@@ -244,6 +244,8 @@ it has no tab and no mark, and the sessions that work in the checkout are not
 touched. An answer is kept as a note, which lands in Inbox as any other, or sent
 to an agent of the checkout as a draft in its prompt, without Enter, and the
 window then shows that session.
+Once the [helper](supervised.md#the-helper) stands in the editor, it takes the
+place of Ask about code, and questions go to a session that knows the work.
 
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
@@ -910,7 +912,7 @@ booster could clean one. So:
 - What a card has of another Project stays on the machine, in `cards-here.json`: what
   the window showed when the note was written, the title of a session, a link to a
   Task or a pull request, a result. The card shows it here and is without it
-  elsewhere.
+  elsewhere, also when that Project becomes Shared later: nobody was asked about it.
 - A file names a Project by its kalfa key, since the names are per machine. The name
   stands beside it only where two Projects have one key.
 
