@@ -2,6 +2,7 @@ package ptyhost
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -91,4 +92,43 @@ func TestTemporaryShell(t *testing.T) {
 	if !lives(normal) {
 		t.Error("the normal shell ended too")
 	}
+}
+
+// TestTemporaryAfterRestart: the next core starts a temporary shell again as a
+// temporary one, which ends after its quiet time, and a normal one as before.
+func TestTemporaryAfterRestart(t *testing.T) {
+	quiet := quietTime
+	t.Cleanup(func() { quietTime = quiet })
+	o := Options{
+		Programs:  map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", `printf '\033]133;D;0\007'; sleep 60`}}},
+		Env:       os.Environ(),
+		StateFile: filepath.Join(t.TempDir(), "sessions.json"),
+	}
+	h := New(o)
+	made := map[string]bool{} // by its id, whether a shell is temporary
+	for _, temporary := range []bool{false, true} {
+		info, err := h.Create(session.Spec{Kind: session.KindShell, Dir: t.TempDir(), Temporary: temporary})
+		if err != nil {
+			t.Fatal(err)
+		}
+		made[info.ID] = temporary
+	}
+	h.Shutdown()
+
+	quietTime = 300 * time.Millisecond
+	next := New(o)
+	t.Cleanup(next.Shutdown)
+	started, errs := next.Restore()
+	if len(errs) > 0 || len(started) != len(made) {
+		t.Fatalf("restored %+v, %v", started, errs)
+	}
+	for _, info := range started {
+		if info.Temporary != made[info.ID] {
+			t.Errorf("after a restart a shell has temporary %v, want %v", info.Temporary, made[info.ID])
+		}
+	}
+	eventually(t, "only the normal shell is left", func() bool {
+		left := next.List()
+		return len(left) == 1 && !made[left[0].ID]
+	})
 }

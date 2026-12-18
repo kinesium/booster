@@ -102,6 +102,9 @@ type Info struct {
 	// Backend.CloseWhenIdle); nil while a session lives, and for one that ended
 	// for another reason.
 	Finished *Finish `json:"finished,omitempty"`
+	// Temporary tells a shell that ends by itself after its last command (see
+	// Spec).
+	Temporary bool `json:"temporary,omitempty"`
 }
 
 // Called is the name of a session: the Operator's, else that of its work, else

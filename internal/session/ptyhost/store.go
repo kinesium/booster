@@ -59,11 +59,24 @@ type savedPrompt struct {
 }
 
 func recordOf(i session.Info) record {
-	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy}
+	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary}
 }
 
 func (r record) info() session.Info {
-	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, WorkName: r.WorkName, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
+	return session.Info{
+		ID:         r.ID,
+		Kind:       r.Kind,
+		Dir:        r.Dir,
+		Agent:      r.Agent,
+		Name:       r.Name,
+		WorkName:   r.WorkName,
+		Size:       r.Size,
+		Started:    r.Started,
+		KalfaAgent: r.KalfaAgent,
+		KalfaRole:  r.KalfaRole,
+		StartedBy:  r.StartedBy,
+		Temporary:  r.Temporary,
+	}
 }
 
 // save writes the live sessions and the due main ones to the state file. While
