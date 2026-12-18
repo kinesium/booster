@@ -28,14 +28,18 @@ const (
 	PiAside     = "\x1b_booster:aside\x1b\\"
 )
 
-// Files are what the agents load.
+// Files are what the agents and the shell load.
 type Files struct {
 	ClaudeSettings string // claude --settings
 	PiExtension    string // pi --extension
+	Zshenv         string // zsh, from the folder that ZDOTDIR names
 }
 
 //go:embed pi.ts
 var piExtension []byte
+
+//go:embed zshenv.zsh
+var zshEnv []byte
 
 // Write writes the files into dir; the hooks run the program booster, an
 // absolute path. environ is the agents' environment: with a status line of the
@@ -43,7 +47,7 @@ var piExtension []byte
 // of it. Without one there is no tap, since any status line takes a row and
 // hides hints of Claude Code's own.
 func Write(dir, booster string, environ []string) (Files, error) {
-	f := Files{ClaudeSettings: filepath.Join(dir, "claude-settings.json"), PiExtension: filepath.Join(dir, "pi-agent-state.ts")}
+	f := Files{ClaudeSettings: filepath.Join(dir, "claude-settings.json"), PiExtension: filepath.Join(dir, "pi-agent-state.ts"), Zshenv: filepath.Join(dir, ".zshenv")}
 	settings, err := json.MarshalIndent(claudeSettings(booster, statusLineIn(claudeUserSettings(environ)) != ""), "", "  ")
 	if err != nil {
 		return Files{}, err
@@ -52,6 +56,9 @@ func Write(dir, booster string, environ []string) (Files, error) {
 		return Files{}, err
 	}
 	if err := os.WriteFile(f.ClaudeSettings, append(settings, '\n'), 0o600); err != nil {
+		return Files{}, err
+	}
+	if err := os.WriteFile(f.Zshenv, zshEnv, 0o600); err != nil {
 		return Files{}, err
 	}
 	return f, os.WriteFile(f.PiExtension, piExtension, 0o600)

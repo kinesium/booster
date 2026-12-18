@@ -485,16 +485,25 @@ func operatorEnviron(environ []string) []string {
 // its state, and pi writes its program status without asking for support.
 // What stands in the input shows on Claude Code's screen, and pi reports it.
 // Both take a first prompt as their last argument; pi reads one that begins
-// with @ as a file unless -- comes before it.
+// with @ as a file unless -- comes before it. zsh reads booster's startup file
+// first, which marks its commands and gives the user's own ZDOTDIR back.
 func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/bash"
 	}
+	var shellEnv []string
+	if filepath.Base(shell) == "zsh" {
+		zdot := os.Getenv("ZDOTDIR")
+		if zdot != "" {
+			shellEnv = append(shellEnv, "BOOSTER_ZDOTDIR="+zdot)
+		}
+		shellEnv = append(shellEnv, "ZDOTDIR="+filepath.Dir(files.Zshenv))
+	}
 	return map[session.Kind]ptyhost.Program{
 		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles, Input: ptyhost.InputClaude, Aside: agents.ClaudeAside},
 		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs, Input: ptyhost.InputReported, Aside: agents.PiAside},
-		session.KindShell:  {Argv: []string{shell, "-l"}},
+		session.KindShell:  {Argv: []string{shell, "-l"}, Env: shellEnv},
 	}
 }
 
