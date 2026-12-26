@@ -1305,15 +1305,16 @@ secrets. booster's core says when it runs, because the core runs also when no ag
 session starts or ends (`internal/memsync`). There is no second sync engine.
 
 A run comes at the core's start, after a wake from sleep, when the network comes back,
-when a window gets the focus, after a card that booster itself changed, every two
-minutes while a window is open, and before the machine sleeps. The timer is there for a
-window that stays in the focus and so raises no event, while the other machine sends
-something. Each run takes unfinished code too (`--code`), so that code which the Operator
-edited with no agent is sent as well; kalfa looks through 41 checkouts for it in less
-than a second (2026-12-26). Events within a second share one run, and there is one run
-at a time. An event during a run asks for one more after it, since the run may be past
-what changed; the focus does not, and it asks for none either when the machine was in
-step less than twenty seconds ago.
+when a window gets the focus, after a card that booster itself changed, after an update
+of kalfa, at the end of a turn of the agent that joins two texts, every two minutes
+while a window is open, and before the machine sleeps. The timer is there for a window
+that stays in the focus and so raises no event, while the other machine sends something.
+Each run takes unfinished code too (`--code`), so that code which the Operator edited
+with no agent is sent as well; kalfa looks through 41 checkouts for it in less than a
+second (2026-12-26). Events within a second share one run, and there is one run at a
+time. An event during a run asks for one more after it, since the run may be past what
+changed; the focus does not, and it asks for none either when the machine was in step
+less than twenty seconds ago.
 
 **A wake and the network** are found in the same way on Linux and macOS, with nothing of
 the system's to listen to. The core looks every five seconds. When a look comes more
@@ -1362,7 +1363,8 @@ keeps the reason of a block near to a wake. With a stand-in for kalfa, and a cor
 was stopped for a while in place of a sleep, the reason was there after 1.3 s, after
 6.6 s when the first run found no network, and after 26.3 s when a run from before the
 sleep had to come to its limit first; with the kalfa of 2026-12-26 and a remote on the
-same disk it was 1.5 s. A machine that really slept was not measured yet.
+same disk it was 1.5 s, and 1.6 s until the window's island had it on the screen. A machine
+that really slept was not measured yet.
 
 **Only booster's own change of a card starts a run,** never a file that a sync brought,
 nor what a look at the folders repairs in it. Else two machines would answer each other
@@ -1398,6 +1400,8 @@ it cannot keep the real laptop awake.
 - `machines` are the names of the others, which kalfa is asked for at the first run and
   again when a sync brought something.
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
+- `updating` says that kalfa is updated at the Operator's click, up to the end of the first
+  run with the new one, since only that shows what the update repaired.
 
 ### What the Operator is told
 
@@ -1406,8 +1410,10 @@ Only a block needs them; the rest repairs itself, and code that stays here is on
 the state folder keeps what was told (`sync-told.json`), so a restart of the core tells
 nothing again. A window with the focus shows a block in its island and says so with
 `POST /api/sync/shown`. When none did after three seconds the desktop tells of it, and a
-click there opens the window. The notification goes away once a window showed the block or
-it is repaired.
+click there opens the window, whose island shows the block by itself. A word that the
+desktop did not take comes again after a minute, and each time after twice as long: the
+core can be up before the desktop, and macOS takes no notification before the Operator
+allows them. The notification goes away once a window showed the block or it is repaired.
 
 A kalfa from before the command that booster starts blocks a machine too, where that one
 shares its memory by hand: kalfa says so itself with the names of the other machines. The
@@ -1419,13 +1425,15 @@ the kalfa of every session at once, so it comes only at the Operator's click. It
 with its reason where kalfa runs from no checkout, on another branch than main, with
 changes that are not committed, and where main cannot simply go forward. kalfa writes its
 build at the end, so a step that fails leaves the kalfa of before, and the same click goes
-on. A sync starts at once after it. Settings of a harness that wait then are not installed
-unseen; they are in the setup of kalfa.
+on. A sync starts at once after it. From a real kalfa of four days before, that was 3.3 s
+from the click (2026-12-26). Settings of a harness that wait then are not installed unseen:
+the island says that they wait and leads to the setup.
 
 **Join them** (`POST /api/sync/join`) starts an agent in the Project that the text is
 about. It shows both texts and asks which words stay; a second click leads to the same
-agent while it lives. No other kind of block has a click: the window shows kalfa's reason
-and way out.
+agent while it lives. A sync runs at the end of each of its turns for as long as the texts
+block one, or the sign could say for two minutes the opposite of what the agent has just
+said. No other kind of block has a click: the window shows kalfa's reason and way out.
 
 ### Continue here
 
@@ -1828,10 +1836,21 @@ button beside the rings for as long as it lasts.
 
 **The island** at rest names the place and the session on the screen, with its
 state, and holds the switch between the agent and the code. An agent's question
-opens it, with the answer one click away. What the Operator opens is in it too,
-from the search and a new note to the questions whose yes cannot be taken back.
-A word that work is done passes through it; then it is the pill again. An amber bead beside it counts the agents that wait, and a
-click goes to the next one. Amber means only that.
+opens it, with the answer one click away. What the Operator opens is in it too, from
+the search and a new note to the questions whose yes cannot be taken back. A word
+that work is done passes through it; then it is the pill again. An amber bead beside
+it counts the agents that wait, and a click goes to the next one. Amber means only
+that something waits for the Operator.
+
+**The sign of the machines** stands at the other side of the island where this machine
+shares kalfa's memory: two lights on one thread, in the manner of the arms of booster's
+jellyfish, this machine at the left and the Operator's other one at the right. The thread is
+whole while they are in step, and a light goes along it while a sync runs. While something
+waits or the remote does not answer it is a line of dots, and the other light is out. An
+amber knot cuts it where the sync needs the Operator. An open ring is another machine whose
+kalfa is too old, and a number in place of this machine counts the checkouts whose code
+stays here. These parts do not depend on each other. Bead and sign go along with the ends
+of the open island.
 
 Each action has a form of its own, tied to what it does, and a light of its own,
 so that it is known before a word of it is read:
@@ -1873,6 +1892,11 @@ so that it is known before a word of it is read:
   below them for what belongs to the chosen one. What came gets its colour where it
   stands and stays until the island closes, so no mark moves under the hand while
   others still come.
+- **The memory sync** is the line between the two machines, lit up to the place where it
+  stops, with a knot there that says why: a kalfa that has to go up, two texts, or a fault.
+  Below it stand what stops it and the click that repairs it, where there is one. It is
+  amber while it asks, blue during an update, green after it, and pale while nothing needs
+  the Operator.
 
 The island stays black and the light is a thin rim, so the colour is a sign and
 no ground; blue, amber, green and red are those of the states and the same in every
@@ -1881,11 +1905,11 @@ a note and a new session could not be told apart.
 
 What opens is one of two kinds. What the Operator opens is their own: it has the
 keys, the window under it goes dim, and Esc or a click beside it closes it. An
-agent's question and a word come by themselves, so they
+agent's question, what blocks the memory sync and a word come by themselves, so they
 take no keys and dim nothing, and what the Operator types goes on where it went.
-A question stays 8 seconds and a word 3.4, longer while the pointer is on it, and
-in a window without the focus their time begins when the focus comes back. A
-question that left still waits: the bead counts it.
+A question or a block stays 8 seconds and a word 3.4, longer while the pointer is on it,
+and in a window without the focus their time begins when the focus comes back. What left
+still waits: the bead counts a question, and a block keeps its knot on the sign.
 
 A question opens the island once, when it is asked: not when its session is on
 the screen, where it can be read, and not for those that stood when the window
@@ -2182,6 +2206,9 @@ when the core does not answer, is shown as it is.
   behind one's own.
 - **Other openings**: a night over the whole window from which a light takes off,
   and the jellyfish that becomes the island in place of the mark.
+- **Other looks of the memory sync**: a call from the other machine in the form of an
+  agent's question, and that machine with a place at the foot of the tree. Its sign was also
+  drawn as a bead whose line runs into the island, and as two laptops.
 - **One scale for the blur and another for the smoke.** Neither alone makes a
   window more see-through.
 - **An extension of GNOME that blurs behind windows**: one more thing to install,
