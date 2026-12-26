@@ -1,8 +1,8 @@
-import { ArrowRight, Check, Clock, FileLock, GitBranch, Laptop, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, Clock, FileLock, GitBranch, GitMerge, Laptop, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Branches, type BranchRow } from "./Branches";
 import type { Elsewhere, Session, SyncView, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickOn, goesOn, leadCame, machineOf, offerOf, refusedWords, wasBusy, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
+import { cameWords, clickOn, comesNow, goesOn, leadCame, machineOf, offerOf, refusedWords, showedHow, wasBusy, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
 import { keepFocus, takeKey } from "./input";
 import { islandQuestion } from "./IslandFaces";
 import { Machines } from "./Machines";
@@ -41,7 +41,7 @@ interface Props {
   onDismiss(): void;
 }
 
-const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: TriangleAlert, heard: Clock, code: GitBranch, here: Check, stays: FileLock };
+const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: TriangleAlert, join: GitMerge, heard: Clock, code: GitBranch, here: Check, stays: FileLock };
 
 /**
  * The work of the other machine as the branch that comes over: that machine
@@ -88,7 +88,8 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
   const withParts = new Set(row.parts.map(workKey));
   const lines = rows.map((r, i): BranchRow => {
     const project = projectOf(r.work.project);
-    const isOnWay = goesOn(clickOn(state, r.key));
+    const click = clickOn(state, r.key);
+    const onWay = click && goesOn(click) && comesNow(click);
     return {
       key: r.key,
       below: r.isPart ? 0 : rows[i - 1]?.isPart ? rows.slice(0, i).reverse().findIndex((b) => !b.isPart) : 0,
@@ -99,9 +100,9 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
           {!r.isPart && <ProjectMark project={project} />}
           {!machine && !r.isPart && <span className="of">{r.work.from.machine}</span>}
           <span className="name">{workName(r.work)}</span>
-          {(wasBusy(r.work.from) || isOnWay) && (
+          {(wasBusy(r.work.from) || onWay) && (
             <span className="run">
-              <span className="state working" title={isOnWay ? "It comes here now" : "A session was in work on it when the machine was last heard of"} />
+              <span className="state working" title={onWay || "A session was in work on it when the machine was last heard of"} />
             </span>
           )}
         </>
@@ -154,8 +155,8 @@ function Facts({ of, onCopy }: { of: readonly Fact[]; onCopy: Props["onCopy"] })
   return (
     <ul className="facts">
       {of.map((f, i) => {
-        const Sign = f.kind === "busy" || f.kind === "part" ? null : signs[f.kind];
-        const isNo = f.kind === "part" && f.works === undefined;
+        const Sign = f.toJoin ? signs.join : f.kind === "busy" || f.kind === "part" ? null : signs[f.kind];
+        const isNo = f.kind === "part" && !f.toJoin && f.works === undefined;
         return (
           <li key={i} className={f.kind === "busy" ? "busy" : f.kind === "no" || isNo ? "no" : undefined}>
             {Sign ? <Sign /> : isNo ? <TriangleAlert /> : <StateMark state={f.kind === "busy" || f.works ? "working" : "idle"} bare />}
@@ -175,12 +176,12 @@ function Facts({ of, onCopy }: { of: readonly Fact[]; onCopy: Props["onCopy"] })
   );
 }
 
-/** The word after a click: what came, what stayed and what comes after it, under a line that is whole now; or why nothing came, with the way back to the work. */
+/** The word after a click: what came, what stayed and what comes after it, under a line that is whole now; or why nothing came, or that the command is there which joins two branches, with the way back to the work. */
 export function ClickFace({ click, works, home, onOpen }: { click: WorkClick; works: readonly WorkElsewhere[]; home: string; onOpen(): void }) {
   const { title, text } = click.came ? cameWords(click, works) : refusedWords(click, home);
   return (
     <section className="over-word" onMouseDown={keepFocus}>
-      <Machines there={click.came?.from ?? click.work.from?.machine ?? "your other machine"} stop={click.came ? "all" : "middle"} knot={click.came ? Check : TriangleAlert} />
+      <Machines there={click.came?.from ?? click.work.from?.machine ?? "your other machine"} stop={click.came ? "all" : "middle"} knot={click.came ? Check : showedHow(click) ? GitMerge : TriangleAlert} />
       <div className="says">
         <div>
           <p className="asked">{title}</p>

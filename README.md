@@ -815,13 +815,13 @@ click: when that machine was last heard of, whether a session was in work on it 
 which commits and changed files come, and how many files stay there. "Continue here"
 brings the code into a worktree, moves the Task to this machine and starts a session on
 it, or goes on in the one that had it before. An orchestrator comes first, and its agent
-then brings its parts. Where both machines committed on the branch, the list has the
-command that joins the two, and the button is off until you did. A
-click can take two minutes, also with the list closed; when it is refused, the reason
-stands beside the work and the same click tries again. The list opens from the sign at the
-left of the island, and from Search Everywhere as "Continue here with the work of another
-machine". While this machine can take nothing in, one line above it says why, with the way
-out, such as "Update kalfa".
+then brings its parts. Where both machines committed on the branch, the button is "Show
+how to join them": one click gives the git command that joins the two, and once you ran
+it the next click goes on. A click can take two minutes, also with the list closed; when
+it is refused, the reason stands beside the work and the same click tries again. The list
+opens from the sign at the left of the island, and from Search Everywhere as "Continue
+here with the work of another machine". While this machine can take nothing in, one line
+above it says why, with the way out, such as "Update kalfa".
 
 A session whose work the other machine has now keeps its row in the Agents tree with
 that machine's name, and a strip under its terminal says that what you type there is no
@@ -833,7 +833,8 @@ this in headless Chrome after `make build`, with two machines in that folder: a 
 the real kalfa on each, and stand-ins for Claude Code and for the way to GitHub. The
 folder needs a short path, as for the setup's run. It takes a minute and a half, since it
 waits out the 20 seconds after a run; with `timer` at the end nobody comes to a window,
-and it takes some minutes.
+and it takes some minutes. With `both` it is another run of half a minute: both machines
+commit on the branch, and the command that the window gives joins the two.
 
 ### The setup
 

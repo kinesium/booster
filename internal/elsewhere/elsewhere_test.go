@@ -250,7 +250,9 @@ func TestARefusedClickLeavesTheWorkInTheList(t *testing.T) {
 }
 
 // TestTheBranchesAreJoined: the reason of the click stays until the list, which has it too,
-// has it no more, and the list can be a read behind the click.
+// has it no more, and the list can be a read behind the click. Once the list has the reason,
+// that of the click is the same one: what the other machine sends since makes git's command
+// an old one, and kalfa's own stands in its place again.
 func TestTheBranchesAreJoined(t *testing.T) {
 	inBubble(t, func(t *testing.T, m *machine, e *Elsewhere) {
 		looks := func(what string, clicks int) {
@@ -262,6 +264,12 @@ func TestTheBranchesAreJoined(t *testing.T) {
 			}
 		}
 		both := &kalfa.Refusal{Reason: kalfa.RefusedBothWentOn, Message: "both machines committed on feat/tides:\ngit merge refs/x"}
+		says := func(want *kalfa.Refusal) {
+			t.Helper()
+			if v := e.View(); len(v.Clicks) != 1 || !reflect.DeepEqual(v.Clicks[0].Refused, want) {
+				t.Errorf("the click says %+v, want %+v", v.Clicks, want)
+			}
+		}
 		looks("at first", 0)
 		m.no = both
 		if err := e.Continue(harbor, "feat-tides"); err != nil {
@@ -269,9 +277,16 @@ func TestTheBranchesAreJoined(t *testing.T) {
 		}
 		m.after(20 * time.Second)
 		looks("the list does not know it yet", 1)
+		says(both)
 		m.list.Works = []kalfa.WorkElsewhere{work("feat-tides"), work("feat-lamp")}
 		m.list.Works[0].Refused = both
 		looks("the list knows it", 1)
+		says(both)
+		more := &kalfa.Refusal{Reason: kalfa.RefusedBothWentOn, Message: "both machines went on with feat/tides:\nkalfa agents continue feat-tides"}
+		m.list.Works = []kalfa.WorkElsewhere{work("feat-tides"), work("feat-lamp")}
+		m.list.Works[0].Refused = more
+		looks("the other machine sent more", 1)
+		says(more)
 		m.list.Works = []kalfa.WorkElsewhere{work("feat-tides"), work("feat-lamp")}
 		looks("they are joined", 0)
 	})

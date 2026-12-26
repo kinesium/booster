@@ -19,7 +19,9 @@ func TestElsewhere(t *testing.T) {
  "session":{"host":"booster","id":"bbbb2222","machine":"desk","state":"asking"},
  "refused":{"reason":"asks","message":"it asks you something"}},
 {"id":"winter","project":"github.com/pier/harbor","role":"orchestrator","goal":"Bookings in winter","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook","inWork":true,"session":{"host":"booster","id":"cccc3333","machine":"macbook"}}},
-{"id":"feat-lamp","project":"github.com/pier/light","role":"worker","goal":"The lamp at noon","branch":"feat/lamp","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook","inWork":false},"code":{"state":"held","why":"the secret scan stopped it"}}
+{"id":"feat-lamp","project":"github.com/pier/light","role":"worker","goal":"The lamp at noon","branch":"feat/lamp","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook","inWork":false},"code":{"state":"held","why":"the secret scan stopped it"}},
+{"id":"feat-rope","project":"github.com/pier/light","role":"worker","goal":"The rope","branch":"feat/rope","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook"},"code":{"state":"none","same":true}},
+{"id":"feat-knot","project":"github.com/pier/light","role":"worker","goal":"The knot","branch":"feat/knot","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook"},"code":{"state":"none"}}
 ],"problems":["a record that cannot be read"]}`
 	got, err := prints(t, "agents continue --json", list).Elsewhere(ctx)
 	want := Elsewhere{Syncs: true, Machine: "desk", Problems: []string{"a record that cannot be read"}, Works: []WorkElsewhere{
@@ -32,6 +34,8 @@ func TestElsewhere(t *testing.T) {
 		},
 		{ID: "winter", Project: "github.com/pier/harbor", Role: RoleOrchestrator, Goal: "Bookings in winter", From: MachineOfWork{Machine: "macbook", InWork: ptr(true), Session: &SessionOfWork{HostSession: HostSession{HostBooster, "cccc3333"}}}}, // from an older kalfa
 		{ID: "feat-lamp", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The lamp at noon", Branch: "feat/lamp", From: MachineOfWork{Machine: "macbook", InWork: ptr(false)}, Code: &CodeElsewhere{State: CodeHeld, Why: "the secret scan stopped it"}},
+		{ID: "feat-rope", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The rope", Branch: "feat/rope", From: MachineOfWork{Machine: "macbook"}, Code: &CodeElsewhere{State: CodeNone, Same: true}},
+		{ID: "feat-knot", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The knot", Branch: "feat/knot", From: MachineOfWork{Machine: "macbook"}, Code: &CodeElsewhere{State: CodeNone}}, // not known, as from an older kalfa
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%v\n got %+v\nwant %+v", err, got, want)

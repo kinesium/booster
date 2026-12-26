@@ -96,7 +96,22 @@ describe("the button", () => {
       expect(html).toContain(`<code>${command.split("'").join("&#x27;")}</code>`);
       expect(html).toContain('aria-label="Copy the command"');
       expect(html).toContain("<p>Then the same click goes on.</p>");
+      expect(html).not.toContain('<li class="no">'); // no fault: only the Operator can do this
     }
+  });
+
+  test("two branches to join before kalfa has git's command: the button gets it, so no command stands there", () => {
+    const refused = { reason: "both-went-on", message: "both machines went on with feat/tides. This says how to join the two:\nkalfa agents continue feat-tides" };
+    const a = work("feat-tides", { refused });
+    const html = draw([a, work("b")]);
+    expect(button(html)).toEqual(["on", "Show how to join them"]);
+    expect(html).toContain("Both machines went on with feat/tides. This says how to join the two.");
+    expect(html).not.toMatch(/kalfa agents continue|Copy the command|<li class="no">/);
+    const runs = draw([a], a, { clicks: [{ at: now.toISOString(), work: a }] });
+    expect(button(runs)).toEqual([' disabled=""', "Show how to join them"]);
+    expect(runs).toContain('title="What macbook has comes here now"');
+    // A part of an orchestrator has the same sign, and no fault either.
+    expect(draw([work("winter", { role: "orchestrator" }), { ...a, partOf: "winter" }])).toMatch(/<li><svg[^>]*git-merge[^]*?<b>Tides<\/b> went on on both machines/);
   });
 
   test("after a refusal the same click is there again", () => {
@@ -152,5 +167,9 @@ test("the word after a click has both machines, and after a refusal the way back
   const came = face({ came: { from: "macbook", how: "started", session: { host: "booster", id: "s1" }, notes: [] } });
   expect(came).toMatch(/data-stop="all"[^]*this machine<\/span>[^]*macbook<\/span>[^]*Tides goes on here/);
   expect(came).not.toContain("Look at it");
+  const toJoin = (command: string) => ({ refused: { reason: "both-went-on", message: `join the two:\n${command}` } });
+  const how = face({ work: work("feat-tides", toJoin("kalfa agents continue feat-tides")), ...toJoin("git merge refs/x") });
+  expect(how).toMatch(/lucide-git-merge[^]*Tides can be joined now[^]*Look at it/);
+  expect(how).not.toContain("lucide-triangle-alert");
   expect(face(refused("offline"))).toMatch(/data-stop="middle"[^]*macbook<\/span>[^]*Tides did not come here[^]*Why offline[^]*Look at it/);
 });

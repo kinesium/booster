@@ -59,14 +59,35 @@ func (c Click) goesOn() bool { return c.Came == nil && c.Refused == nil }
 
 func (c Click) isOf(project, id string) bool { return c.Work.Project == project && c.Work.ID == id }
 
-// isJoined says that a click was refused since two machines went on with the branch, and that
-// the list said so and does not any more: the Operator joined the two. With another reason
-// only a new click can say that it is over, and here the button for it is off.
-func (c Click) isJoined(before, now []kalfa.WorkElsewhere) bool {
-	bothWentOn := func(w kalfa.WorkElsewhere) bool {
-		return c.isOf(w.Project, w.ID) && w.Refused != nil && w.Refused.Reason == kalfa.RefusedBothWentOn
+// bothWentOn is why the list refuses the work of a click, where two machines went on with
+// its branch.
+func (c Click) bothWentOn(works []kalfa.WorkElsewhere) *kalfa.Refusal {
+	for _, w := range works {
+		if c.isOf(w.Project, w.ID) && w.Refused != nil && w.Refused.Reason == kalfa.RefusedBothWentOn {
+			return w.Refused
+		}
 	}
-	return c.Refused != nil && c.Refused.Reason == kalfa.RefusedBothWentOn && slices.ContainsFunc(before, bothWentOn) && !slices.ContainsFunc(now, bothWentOn)
+	return nil
+}
+
+// follow brings the clicks in line with a new list, where two machines went on with the
+// branch. The list is newer than the click then, and the button is off by this reason: the
+// other machine can have sent more since, so that the command of the click is an old one,
+// and a list that had the reason and has it no more says that the two are joined. With
+// another reason only a new click can say that it is over.
+func follow(clicks []Click, before, now []kalfa.WorkElsewhere) []Click {
+	out := []Click{}
+	for _, c := range clicks {
+		if c.Refused != nil && c.Refused.Reason == kalfa.RefusedBothWentOn {
+			if newer := c.bothWentOn(now); newer != nil {
+				c.Refused = newer
+			} else if c.bothWentOn(before) != nil {
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // kept is how many clicks that ended stay in the View.
@@ -212,8 +233,7 @@ func take(v *View, list kalfa.Elsewhere, err error) {
 	case !list.Syncs:
 		none.Stand = memsync.Off
 	default:
-		clicks := slices.DeleteFunc(slices.Clone(v.Clicks), func(c Click) bool { return c.isJoined(v.Works, list.Works) })
-		*v = View{Stand: memsync.On, Machine: list.Machine, Works: append(none.Works, list.Works...), Clicks: clicks, Problems: append(none.Problems, list.Problems...)}
+		*v = View{Stand: memsync.On, Machine: list.Machine, Works: append(none.Works, list.Works...), Clicks: follow(v.Clicks, v.Works, list.Works), Problems: append(none.Problems, list.Problems...)}
 		return
 	}
 	*v = none

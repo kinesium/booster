@@ -1255,6 +1255,8 @@ export interface SessionOfWork {
 /** The code that a click brings: it comes, there is none, it did not go out there, or it cannot be read here. */
 export interface CodeElsewhere {
   state: "comes" | "none" | "held" | "unknown";
+  /** With "none": the other machine has the same code as this one. Without it that is not known, as from an older kalfa. */
+  same?: boolean;
   /** Those that origin does not have. */
   commits: number;
   edits: boolean;

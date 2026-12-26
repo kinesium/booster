@@ -1479,9 +1479,11 @@ goes on with it.
      what the session did counts each open one as in work. Where kalfa does not know,
      nothing is said of a session.
    - the code, one of [comes, none, held, unknown]: how many commits and changed files
-     come, or why none do.
+     come, or why none do. With none, kalfa can know that the other machine has the same
+     code as this one (`same`), and the words say that nothing has to come; an older kalfa
+     does not say it, and then no unfinished code is known there.
    - how many files stay there, because git does not track them or kalfa left them out.
-4. **The button** is one of [Continue here, Go to it, off].
+4. **The button** is one of [Continue here, Go to it, Show how to join them, off].
    - Go to it, in amber: the session here that had this work before still asks something.
      Only the Operator can answer that, so the click leads there, and after the answer the
      work goes on in that session with the usual click.
@@ -1490,16 +1492,22 @@ goes on with it.
      Task has the same reason (`sync-blocked`, `old-kalfa`): it stands once, as one line
      above the list with its way out, such as Update kalfa, and at no Task. A sync that is
      blocked for the sending alone refuses nothing.
-   - Off, with a command to copy: both machines committed on the branch (`both-went-on`).
-     kalfa joins no code by itself, and no click can help before the Operator did. The
-     reason stands with all its lines, and the command as it is, with Copy beside it. Once
-     the list has the reason no more, that of the last click goes too.
+   - Show how to join them: both machines committed on the branch (`both-went-on`), and
+     kalfa joins no code by itself. While its message ends with `kalfa agents continue`,
+     the button is that command, which therefore does not stand there. The click is the
+     usual one, but nothing goes on by it: it keeps what the other machine has beside the
+     branch and is refused with git's command for the two. That is what the Operator asked
+     for, so nothing about it is red, and the word after it says that the work can be joined.
+   - Off, with a command to copy: the message ends with git's command, and no click can
+     help before the Operator ran it. The reason stands with all its lines, and the command
+     as it is, with Copy beside it.
 5. **An orchestrator** has its parts below it, those whose `partOf` names it. The light goes
    through all of them, each says whether a session was in work on it there, and the button
    says how many go on, since the click is the yes for the parts too. It comes alone at
    first: its agent then brings each part with kalfa's command. The words say so before the
    click, the word after it names the parts that are still to come, and so does each of
-   them in the list.
+   them in the list. A part whose two branches are to be joined first does not count: the
+   button says "Continue 2 of 3 here", and the part has its own way in the list.
 6. **The click** is the Operator's yes to what is shown. Nothing goes on by itself. It can
    take two minutes; the light runs along the line meanwhile, and closing the island stops
    nothing. The same click twice does nothing more.
@@ -1538,7 +1546,10 @@ its message. In each message a line that begins with `git` or `kalfa`, after one
 with a colon, is a command to copy. The reason of a refused click stands beside the work
 for ten minutes and leaves the button on, also where the list has the same reason by then:
 only the click can say that it is over.
-That two branches are to join is the exception, as the list says when it is over.
+That two branches are to join is the exception, as the list says when it is over: the
+reason of the click follows the list then. When the other machine sends more, git's command
+is an old one and the list has kalfa's again, so the button is on again; and once the list
+has the reason no more, that of the click goes too.
 
 Rejected: a call for each piece of work, in the form of an agent's question, which shows
 one at a time; and a button in the tree with the facts in the card on hover, where the

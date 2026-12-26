@@ -66,10 +66,13 @@ const (
 
 // CodeElsewhere is what a click brings of the code, and what stays there.
 type CodeElsewhere struct {
-	State   string `json:"state"`
-	Commits int    `json:"commits"`         // that origin does not have
-	Edits   bool   `json:"edits"`           // whether changed files come
-	Files   *int   `json:"files,omitempty"` // how many; nil from an older kalfa there
+	State string `json:"state"`
+	// Same says with CodeNone that the other machine has the same code as this one; false
+	// where that is not known, as from an older kalfa.
+	Same    bool `json:"same,omitempty"`
+	Commits int  `json:"commits"`         // that origin does not have
+	Edits   bool `json:"edits"`           // whether changed files come
+	Files   *int `json:"files,omitempty"` // how many; nil from an older kalfa there
 	// Untracked are the files that git does not track, and LeftOut those whose content
 	// kalfa left out: they stay there.
 	Untracked int    `json:"untracked"`
@@ -87,7 +90,8 @@ type SessionOfWork struct {
 // booster shows each refusal by its message, so it needs no list of kalfa's reasons.
 const (
 	// RefusedBothWentOn says that two machines committed on the branch of the Task. Only
-	// the Operator can join the two, with the command in the message.
+	// the Operator can join the two. The message ends with git's command for it, or before a
+	// first click with kalfa's own, which is that click and gives git's.
 	RefusedBothWentOn = "both-went-on"
 	// RefusedOther is the reason of a refusal that is none of kalfa's own.
 	RefusedOther = "other"
