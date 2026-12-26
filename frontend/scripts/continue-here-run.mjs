@@ -4,9 +4,10 @@ import { join, resolve } from "node:path";
 import { openPage, root, scratchHome, wait } from "./scratch.mjs";
 
 const [scratch, kalfa] = process.argv.slice(2, 4).map((p) => resolve(p));
-/** Nobody comes to a window, so only the timer of each core brings what the other machine sent. */
-const isTimerAlone = process.argv[4] === "timer";
-if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/continue-here-run.mjs <empty folder with a short path> <kalfa.mjs> [timer]");
+/** With "timer" nobody comes to a window, so only the timer of each core brings what the other machine sent. "both" is a run of its own: both machines go on with the branch, and the Operator joins the two. */
+const part = process.argv[4];
+const isTimerAlone = part === "timer";
+if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/continue-here-run.mjs <empty folder with a short path> <kalfa.mjs> [timer | both]");
 const hub = join(scratch, "hub");
 const memory = join(hub, "pier/memory.git");
 const cut = join(scratch, "offline");
@@ -126,7 +127,12 @@ async function onScreen(m, name) {
   await m.page.evaluate(`${row}.click()`);
 }
 
-async function trial() {
+/** What the button of the list says, and whether it is off. */
+const button = (m) => m.page.evaluate(`(() => { const b = document.querySelector("${list} .begins .act.first"); return b.innerText + (b.disabled ? ", off" : ""); })()`);
+const commits = (m, message, ...files) => (m.git(m.tree(branch), "add", ...files), m.git(m.tree(branch), "commit", "-qm", message));
+
+/** A worker on macbook with a branch that origin has. */
+async function begins() {
   for (const m of [macbook, desk]) {
     m.run("booster", ["project", "add", "-name", "harbor", m.harbor]);
     await m.page.send("Page.reload"); // past the setup of a first start
@@ -139,9 +145,96 @@ async function trial() {
   const worker = await eventually("the worker on macbook", async () => (await macbook.sessions()).find((s) => s.kalfaRole === "worker"));
   await idle(macbook, worker.id);
   macbook.edit("table.md", "the table\n");
-  const commits = (m, message, ...files) => (m.git(m.tree(branch), "add", ...files), m.git(m.tree(branch), "commit", "-qm", message));
   commits(macbook, "The table", "table.md");
   macbook.git(macbook.tree(branch), "push", "-qu", "origin", branch); // so the code needs origin too
+  return worker;
+}
+
+async function bothWentOn() {
+  const { page } = macbook;
+  const worker = await begins();
+  const [there, here] = [{ role: "worker" }, { role: "worker", id: worker.id }];
+  macbook.edit("now.md", "the hour of now\n");
+  commits(macbook, "The hour of now", "now.md"); // origin does not have it, so kalfa brings it and can say later that the two are the same
+  macbook.section("The table", "The hours", here);
+  await macbook.sync();
+  await desk.sync();
+  await eventually("the work is in desk's list", async () => (await desk.works()).length === 1);
+  await open(desk);
+  await goesOn(desk);
+  there.id = (await desk.api("elsewhere")).clicks.at(-1).came.session.id;
+  await idle(desk, there.id);
+  desk.section("The start on desk", "The hours", there);
+  /** Each machine sends what it has, and macbook takes in what desk sent. */
+  const meet = async () => {
+    for (const m of [desk, macbook, desk, macbook]) await m.sync();
+  };
+  const item = async () => (await macbook.works())[0];
+  const seen = (text) => page.until(text, page.says(text, list));
+
+  await meet();
+  await eventually("macbook knows that the code is the same", async () => (await item())?.code?.same);
+  await open(macbook);
+  isTrue("the list says that the code there is the same", await seen("desk has the same code as this machine, so none has to come"));
+  await page.shot("b1-same");
+  await page.key("Escape");
+
+  // Each commits on the branch. The button gives git's command for the two.
+  macbook.edit("on-macbook.md", "made on macbook\n");
+  commits(macbook, "On macbook", "on-macbook.md");
+  desk.edit("on-desk.md", "made on desk\n");
+  commits(desk, "On desk", "on-desk.md");
+  desk.section("On desk", "The night", there);
+  await meet();
+  const last = ({ refused }) => refused.message.split("\n").at(-1);
+  const before = await eventually("macbook's list says that both went on", async () => (({ refused } = {}) => refused?.reason === "both-went-on" && { refused })(await item()));
+  isTrue(`before the click kalfa's message ends with its own command: ${last(before)}`, last(before).startsWith("kalfa agents continue"));
+  await open(macbook);
+  await seen("Both machines went on with");
+  isTrue(`the button is "${await button(macbook)}", and no command stands there`, (await button(macbook)) === "Show how to join them" && !(await page.evaluate(`document.querySelector("${list}").innerText.includes("kalfa agents")`)));
+  await page.shot("b2-before");
+  const shown = () => page.evaluate(`document.querySelector("${list} .facts .whole code")?.innerText`);
+  const took = await goesOn(macbook, "Show how to join them");
+  await page.until("git's command", `!!document.querySelector("${list} .facts .whole code")`);
+  isTrue(`one click gives git's command, in ${took}: ${await shown()}`, (await shown()).startsWith("git ") && (await button(macbook)) === "Continue here, off");
+  const given = await shown();
+  await eventually("the list has the same words from then on", async () => last(await item()) === given);
+  isTrue("nothing here changed, and no red stands there", !existsSync(join(macbook.tree(branch), "on-desk.md")) && !(await page.evaluate(`!!document.querySelector("${list} .facts .no")`)));
+  await page.shot("b3-command");
+
+  // desk sends more, so that command is an old one, and the button is on again. The list is closed during the click.
+  desk.edit("later.md", "made on desk later\n");
+  commits(desk, "Later on desk", "later.md");
+  desk.section("Later", "The night", there);
+  await meet();
+  await eventually("the list has kalfa's command again", async () => last(await item()).startsWith("kalfa agents continue"));
+  await page.until("the button is on again", `document.querySelector("${list} .begins .act.first").innerText === "Show how to join them"`);
+  const ends = goesOn(macbook, "Show how to join them");
+  await page.until("the click goes on", page.says("What desk has comes here now", list));
+  await page.key("Escape");
+  await ends;
+  await page.until("the word", page.says("can be joined now", ".over-word"));
+  await page.shot("b4-word");
+  await page.click("Look at it", { within: ".over-word" });
+  await page.until("git's command", `!!document.querySelector("${list} .facts .whole code")`);
+
+  // The command as it stands, in a shell that is anywhere.
+  macbook.run("sh", ["-c", await shown()]);
+  isTrue("the command joined the two", ["on-macbook.md", "on-desk.md", "later.md"].every((f) => existsSync(join(macbook.tree(branch), f))) && macbook.git(macbook.tree(branch), "status", "--porcelain") === "");
+  await eventually("the list has no reason any more", async () => !(await item()).refused);
+  await page.until("the button goes on", `document.querySelector("${list} .begins .act.first").innerText === "Continue here"`);
+  isTrue("and the button is on", (await button(macbook)) === "Continue here");
+  await page.shot("b5-joined");
+  await idle(macbook, worker.id);
+  await goesOn(macbook);
+  const { came } = (await macbook.api("elsewhere")).clicks.at(-1);
+  isTrue("the next click goes on, in the session of before", came?.how === "went-on" && came.session.id === worker.id);
+  await page.until("the word", page.says("goes on here", ".over-word"));
+  await page.shot("b6-went-on");
+}
+
+async function trial() {
+  const worker = await begins();
   macbook.edit("now.md", "the hour of now\n");
   commits(macbook, "The hour of now", "now.md");
   macbook.edit("tides.md", "low, edited\nhigh\n");
@@ -245,4 +338,4 @@ async function trial() {
   isTrue("and the button is off", await desk.page.evaluate(`document.querySelector("${list} .begins .act.first").disabled`));
   await desk.page.shot("9-old-kalfa");
 }
-await desk.page.run(() => macbook.page.run(trial));
+await desk.page.run(() => macbook.page.run(part === "both" ? bothWentOn : trial));
