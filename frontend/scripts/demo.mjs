@@ -72,6 +72,7 @@ function standIns() {
     [ "$4" = --name ] && name=$5 || name=\${3##*/}
     printf '{"schema":1,"written":false,"agent":{"name":"%s","store":"github.com/acme/%s","repositories":[]},"shared":false,"notes":[]}' "$name" "$name"
     exit ;;
+  "agents continue "*) exec node '${script("demo-elsewhere.mjs")}' "$@" ;;
   "sync "*) exec node '${script("demo-sync.mjs")}' "$2" ;;
   "setup init --dry-run") printf 'write kalfa.yaml (commit it):\\n  schema: 1\\nadd .kalfa/ to .gitignore (commit it)\\n'; exit ;;
 esac
