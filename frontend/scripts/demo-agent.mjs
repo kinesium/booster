@@ -164,7 +164,7 @@ function joinTexts() {
 function joined() {
   talk.joins = false;
   repair("texts");
-  steps = [setTimeout(() => finish("The text has your words, and this machine is in step with macbook again."), 1500)];
+  steps = [setTimeout(() => finish("The text has your words, and this machine is in step with macbook again.", { input: "kalfa sync now", output: "in step" }), 1500)];
 }
 
 /** Starts the next worker of its Agent, under itself. */
@@ -186,8 +186,8 @@ function close(text) {
   finish(text);
 }
 
-function finish(text = "That works now, and a test shows it.") {
-  talk.lines.push({ kind: "tool", name: "Bash", input: "npm test", output: "34 passed" }, { kind: "say", text });
+function finish(text = "That works now, and a test shows it.", ran = { input: "npm test", output: "34 passed" }) {
+  talk.lines.push({ kind: "tool", name: "Bash", ...ran }, { kind: "say", text });
   talk.state = "idle";
   showTitle();
   hook("Stop", { last_assistant_message: text });
