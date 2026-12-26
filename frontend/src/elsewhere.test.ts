@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CodeElsewhere, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickKey, countWords, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
+import { cameWords, clickKey, countWords, leadCame, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
 import { codeThere, work } from "./fixtures";
 
 const now = new Date("2026-12-26T20:04:00Z");
@@ -54,6 +54,18 @@ describe("before the click", () => {
   test("a session in work there: what it did since does not come along", () => {
     const [first] = offer(work("a", { from: { machine: "macbook", said: "2026-12-26T20:00:00Z", inWork: true } })).facts;
     expect(first).toEqual({ kind: "busy", text: "macbook was heard of 4 min ago. A session was in work on it then. What it did after that does not come along." });
+  });
+
+  test.each([
+    ["working", "busy: macbook was heard of 4 min ago. A session was in work on it then. What it did after that does not come along."],
+    ["asking", "busy: macbook was heard of 4 min ago. A session was in work on it then. What it did after that does not come along."],
+    ["idle", "heard: macbook was heard of 4 min ago. Its session was idle then."],
+    [undefined, "busy: macbook was heard of 4 min ago. A session was in work on it then. What it did after that does not come along."],
+  ] as const)("what the session there did, where kalfa says it: %s", (state, text) => {
+    const from = { machine: "macbook", said: "2026-12-26T20:00:00Z", inWork: true, session: { host: "booster", id: "s9", state } };
+    expect(says(offer(work("a", { from })).facts)[0]).toBe(text);
+    const [part] = offer(work("winter", { role: "orchestrator", code: undefined }), { parts: [work("feat-snow", { partOf: "winter", from })] }).facts;
+    expect([part.text, part.works]).toEqual(state === "idle" ? ["idle there 4 min ago", false] : ["in work there 4 min ago", true]);
   });
 
   test("where kalfa does not know it, nothing is said of a session", () => {
@@ -118,11 +130,11 @@ test("an orchestrator says what is known of each part, and how many go on", () =
     work("feat-sign", { partOf: "winter", code: undefined, refused: { reason: "no-checkout", message: "It is not cloned here." } }),
   ];
   const o = offer(work("winter", { role: "orchestrator", code: undefined }), { parts });
-  expect([o.next, o.yes]).toEqual(["Its 3 parts go on here too", "Continue all 4 here"]);
+  expect([o.next, o.yes]).toEqual(["It comes first, and its agent then brings its 3 parts", "Continue all 4 here"]);
   expect(says(o.facts)).toEqual(["part: Snow, in work there 4 min ago", "part: Price, no session then", "part: Sign, It is not cloned here.", "code: 7 commits and 6 changed files come", "stays: 2 files that git does not track stay on macbook"]);
   expect(o.facts.map((f) => f.works)).toEqual([true, false, undefined, undefined, undefined]);
   const busy = offer(work("winter", { role: "orchestrator", code: undefined, from: { machine: "macbook", inWork: true } }), { parts: parts.slice(0, 1) });
-  expect([busy.next, busy.yes, busy.facts[0].kind]).toEqual(["Its part goes on here too", "Continue all 2 here", "busy"]);
+  expect([busy.next, busy.yes, busy.facts[0].kind]).toEqual(["It comes first, and its agent then brings its part", "Continue all 2 here", "busy"]);
 });
 
 describe("after the click", () => {
@@ -151,11 +163,41 @@ describe("after the click", () => {
     expect(asks.way).toBe("asks");
   });
 
+  test("two branches to join take no click, whether the list says it or the last click, and a part says it in one line", () => {
+    const refused = { reason: "both-went-on", message: "both machines committed on feat/tides. Join the two:\n  git merge refs/x" };
+    const listed = work("feat-tides", { refused });
+    for (const o of [offer(listed), offer(tides, { click: click(tides, { refused }) }), offer(listed, { click: click(tides, { refused: { reason: "offline", message: "no" } }) })]) {
+      expect([o.way, o.facts[0]]).toEqual(["off", { kind: "no", text: "Both machines committed on feat/tides. Join the two:", lines: [{ text: "Both machines committed on feat/tides. Join the two:", isCommand: false }, { text: "git merge refs/x", isCommand: true }] }]);
+    }
+    expect(says(offer(work("winter", { role: "orchestrator", code: undefined }), { parts: [listed] }).facts)[0]).toBe("part: Tides, Both machines committed on feat/tides. Join the two:");
+    expect(refusedWords(click(tides, { refused }), "/home/me").text).toBe("Both machines committed on feat/tides. Join the two:");
+  });
+
+  test("a command can come with another reason too, and the same click tries again then", () => {
+    const message = "it has changes of its own. This keeps both:\nkalfa sync pickup feat/tides\nkalfa keeps them for 30 days";
+    const o = offer(tides, { click: click(tides, { refused: { reason: "changes-here", message } }) });
+    expect([o.way, o.facts[0].text]).toEqual(["go", "It has changes of its own. This keeps both:\nkalfa keeps them for 30 days"]);
+    expect(o.facts[0].lines?.filter((l) => l.isCommand)).toEqual([{ text: "kalfa sync pickup feat/tides", isCommand: true }]);
+  });
+
+  test("the word of an orchestrator names the parts that its agent still brings, and each of them says so", () => {
+    const came = { from: "macbook", how: "started" as const, session: { host: "booster", id: "s1" }, notes: [] };
+    const winter = click(work("winter", { role: "orchestrator", code: undefined }), { came });
+    const [snow, sign] = [work("feat-snow", { partOf: "winter" }), work("feat-sign", { partOf: "winter" })];
+    expect(cameWords(winter, [snow, tides, sign]).text).toBe("Its agent now brings its 2 parts from macbook: Snow and Sign.");
+    expect(cameWords(winter, [snow]).text).toBe("Its agent now brings its part from macbook: Snow.");
+    expect(cameWords(winter, [tides]).text).toBe("");
+    expect(leadCame(snow, [click(tides, { came }), winter])).toBe(winter);
+    expect(leadCame(tides, [winter])).toBeUndefined();
+    const o = offer(snow, { lead: winter });
+    expect([o.next, o.way]).toEqual(["The agent of Winter is here, and brings this part", "go"]);
+  });
+
   test("the word says what came and what stayed", () => {
     const came = { from: "macbook", how: "started" as const, session: { host: "booster", id: "s1" }, code: { commits: 3, edits: true, files: 4, untracked: 2, leftOut: 0 }, notes: [] };
-    expect(cameWords(click(tides, { came }))).toEqual({ title: "Tides goes on here", text: "3 commits and 4 changed files came. 2 files that git does not track stay on macbook." });
-    expect(cameWords(click(tides, { came: { ...came, how: "went-on", code: undefined } })).text).toBe("Your session of before has it.");
-    expect(cameWords(click(tides, { came: { how: "here", session: came.session, notes: [] } }))).toEqual({ title: "Tides is here already", text: "" });
+    expect(cameWords(click(tides, { came }), [])).toEqual({ title: "Tides goes on here", text: "3 commits and 4 changed files came. 2 files that git does not track stay on macbook." });
+    expect(cameWords(click(tides, { came: { ...came, how: "went-on", code: undefined } }), []).text).toBe("Your session of before has it.");
+    expect(cameWords(click(tides, { came: { how: "here", session: came.session, notes: [] } }), [])).toEqual({ title: "Tides is here already", text: "" });
     expect(refusedWords(click(tides, { refused: { reason: "offline", message: "The remote did not answer." } }), "")).toEqual({ title: "Tides did not come here", text: "The remote did not answer." });
   });
 

@@ -1,6 +1,6 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
-import type { Card, CardClosed, CardMark, CardNote, Column, Session } from "./core";
+import type { Card, CardClosed, CardMark, CardNote, Column, Session, Topic } from "./core";
 import { findCard, isTopic } from "./joined";
 import { keyOf } from "./keys";
 import { sessionState, tabTitle } from "./model";
@@ -38,6 +38,14 @@ function wordsOf(c: Card): string {
   const more = c.joined ? c.notes.length - 1 : 0;
   const words = firstWords(newestNote(c)?.text ?? "", more > 0 ? nameLength - 15 : nameLength);
   return words && more > 0 ? `${words} and ${more} more` : words;
+}
+
+/** The name of the card or the topic in a file of kalfa's memory; none for any other file, and for one that is not known here. */
+export function nameInFile(file: string, cards: readonly Card[], topics: readonly Topic[]): string | undefined {
+  const [, ofTopic, id] = /(?:^|\/)notes\/(topic-)?([^/]+)\.json$/.exec(file) ?? [];
+  if (ofTopic) return topics.find((t) => t.id === id)?.name;
+  const card = cards.find((c) => c.id === id);
+  return card && nameOf(card);
 }
 
 /** No agent has shaped it yet: it has the Operator's words alone, at most under a title of theirs. A whole topic has its steps. */

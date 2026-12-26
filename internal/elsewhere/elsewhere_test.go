@@ -249,6 +249,34 @@ func TestARefusedClickLeavesTheWorkInTheList(t *testing.T) {
 	})
 }
 
+// TestTheBranchesAreJoined: the reason of the click stays until the list, which has it too,
+// has it no more, and the list can be a read behind the click.
+func TestTheBranchesAreJoined(t *testing.T) {
+	inBubble(t, func(t *testing.T, m *machine, e *Elsewhere) {
+		looks := func(what string, clicks int) {
+			t.Helper()
+			e.Look()
+			m.after(time.Second)
+			if v := e.View(); len(v.Clicks) != clicks {
+				t.Errorf("%s: the clicks are %+v, want %d", what, v.Clicks, clicks)
+			}
+		}
+		both := &kalfa.Refusal{Reason: kalfa.RefusedBothWentOn, Message: "both machines committed on feat/tides:\ngit merge refs/x"}
+		looks("at first", 0)
+		m.no = both
+		if err := e.Continue(harbor, "feat-tides"); err != nil {
+			t.Fatal(err)
+		}
+		m.after(20 * time.Second)
+		looks("the list does not know it yet", 1)
+		m.list.Works = []kalfa.WorkElsewhere{work("feat-tides"), work("feat-lamp")}
+		m.list.Works[0].Refused = both
+		looks("the list knows it", 1)
+		m.list.Works = []kalfa.WorkElsewhere{work("feat-tides"), work("feat-lamp")}
+		looks("they are joined", 0)
+	})
+}
+
 // TestClicksOnTwoWorks run one after the other, and each is shown from its click on.
 func TestClicksOnTwoWorks(t *testing.T) {
 	inBubble(t, func(t *testing.T, m *machine, e *Elsewhere) {

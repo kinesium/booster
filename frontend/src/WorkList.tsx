@@ -2,13 +2,14 @@ import { ArrowRight, Check, Clock, FileLock, GitBranch, Laptop, TriangleAlert, t
 import type { KeyboardEvent } from "react";
 import { Branches, type BranchRow } from "./Branches";
 import type { Elsewhere, Session, SyncView, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickOn, goesOn, machineOf, offerOf, refusedWords, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
+import { cameWords, clickOn, goesOn, leadCame, machineOf, offerOf, refusedWords, wasBusy, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
 import { keepFocus, takeKey } from "./input";
 import { islandQuestion } from "./IslandFaces";
 import { Machines } from "./Machines";
 import { useIslandLight } from "./OpenIsland";
 import { KeyBox, moved } from "./popup";
 import { ProjectMark } from "./ProjectMark";
+import { CommandLine } from "./SetupParts";
 import { StateMark } from "./StateMark";
 import { syncLine, type KalfaUpdate, type SyncClick } from "./sync";
 import { SyncLineOf } from "./SyncLineOf";
@@ -35,6 +36,8 @@ interface Props {
   onContinue(work: WorkElsewhere): void;
   /** Shows the session here that had the work before. */
   onSession(id: string): void;
+  /** Puts a text on the clipboard. */
+  onCopy(text: string): Promise<void>;
   onDismiss(): void;
 }
 
@@ -49,12 +52,12 @@ const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: 
  * choose, and Enter clicks, or lets the sync go on while nothing can come. It is
  * dismissed at any time, and that stops nothing.
  */
-export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, now, sync, update, onSync, onSyncOpen, onContinue, onSession, onDismiss }: Props) {
+export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, now, sync, update, onSync, onSyncOpen, onContinue, onSession, onCopy, onDismiss }: Props) {
   const rows = workRows(state.works);
   const at = Math.max(0, rows.findIndex((r) => r.key === chosen));
   const row = rows[at];
   const none = whyNone(state.works);
-  const offer = offerOf(row, { click: clickOn(state, row.key), none, now, home });
+  const offer = offerOf(row, { click: clickOn(state, row.key), lead: leadCame(row.work, state.clicks), none, now, home });
   const before = offer.way === "asks" ? row.work.session?.id : undefined;
   const asker = sessions.find((s) => s.id === before);
   const asks = asker && islandQuestion(asker, home);
@@ -96,7 +99,7 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
           {!r.isPart && <ProjectMark project={project} />}
           {!machine && !r.isPart && <span className="of">{r.work.from.machine}</span>}
           <span className="name">{workName(r.work)}</span>
-          {(r.work.from.inWork || isOnWay) && (
+          {(wasBusy(r.work.from) || isOnWay) && (
             <span className="run">
               <span className="state working" title={isOnWay ? "It comes here now" : "A session was in work on it when the machine was last heard of"} />
             </span>
@@ -131,7 +134,7 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
             <p className="why">Your session here still asks you this. After your answer the same click goes on in that session.</p>
           </div>
         ) : (
-          <Facts of={offer.facts} />
+          <Facts of={offer.facts} onCopy={onCopy} />
         )}
         <div className="take" onMouseDown={keepFocus}>
           <button className="act" type="button" tabIndex={-1} onClick={onDismiss}>
@@ -147,7 +150,7 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
   );
 }
 
-function Facts({ of }: { of: readonly Fact[] }) {
+function Facts({ of, onCopy }: { of: readonly Fact[]; onCopy: Props["onCopy"] }) {
   return (
     <ul className="facts">
       {of.map((f, i) => {
@@ -156,9 +159,15 @@ function Facts({ of }: { of: readonly Fact[] }) {
         return (
           <li key={i} className={f.kind === "busy" ? "busy" : f.kind === "no" || isNo ? "no" : undefined}>
             {Sign ? <Sign /> : isNo ? <TriangleAlert /> : <StateMark state={f.kind === "busy" || f.works ? "working" : "idle"} bare />}
-            <span title={f.kind === "no" ? f.text : undefined}>
-              {f.name && <b>{f.name}</b>} {f.text}
-            </span>
+            {f.lines ? (
+              <div className="whole">
+                {f.lines.map((l) => (l.isCommand ? <CommandLine key={l.text} label="Copy the command" command={l.text} onCopy={onCopy} /> : <p key={l.text}>{l.text}</p>))}
+              </div>
+            ) : (
+              <span title={f.kind === "no" ? f.text : undefined}>
+                {f.name && <b>{f.name}</b>} {f.text}
+              </span>
+            )}
           </li>
         );
       })}
@@ -166,9 +175,9 @@ function Facts({ of }: { of: readonly Fact[] }) {
   );
 }
 
-/** The word after a click: what came and what stayed, under a line that is whole now; or why nothing came, with the way back to the work. */
-export function ClickFace({ click, home, onOpen }: { click: WorkClick; home: string; onOpen(): void }) {
-  const { title, text } = click.came ? cameWords(click) : refusedWords(click, home);
+/** The word after a click: what came, what stayed and what comes after it, under a line that is whole now; or why nothing came, with the way back to the work. */
+export function ClickFace({ click, works, home, onOpen }: { click: WorkClick; works: readonly WorkElsewhere[]; home: string; onOpen(): void }) {
+  const { title, text } = click.came ? cameWords(click, works) : refusedWords(click, home);
   return (
     <section className="over-word" onMouseDown={keepFocus}>
       <Machines there={click.came?.from ?? click.work.from?.machine ?? "your other machine"} stop={click.came ? "all" : "middle"} knot={click.came ? Check : TriangleAlert} />

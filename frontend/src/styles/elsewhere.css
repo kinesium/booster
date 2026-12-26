@@ -28,6 +28,11 @@
 /* A reason can end in all that git said: the words that matter come first, and the rest is on the pointer. */
 .facts .no > span:last-child, .over-word .why { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
 .over-word .why { -webkit-line-clamp: 3; }
+/* Two branches that the Operator has to join: all of the words stand, and the command is one to copy. */
+.facts .whole { display: grid; gap: 6px; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.facts .whole > p { margin: 0; }
+.facts .setup-command { align-items: flex-start; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 8px; background: var(--color-paper-3); }
+.facts .setup-command code { padding: 3px 0 0; font-size: 12px; line-height: 17px; }
 .facts svg { width: 14px; height: 14px; margin-top: 1.5px; }
 .facts .state { justify-self: center; margin-top: 4.5px; }
 .facts .state.idle { opacity: 0.8; }

@@ -1235,13 +1235,21 @@ export interface WorkElsewhere {
     said?: string;
     /** Whether a session was in work on it then; none where that is not known. */
     inWork?: boolean;
+    session?: SessionOfWork;
   };
   /** None for a Task with no branch. */
   code?: CodeElsewhere;
   /** The session here that had it before and goes on with it; none where a new one starts. */
-  session?: { host: string; id: string; state?: "idle" | "working" | "asking" };
+  session?: SessionOfWork;
   /** Why a click would be refused now, as far as this machine knows without the remote. */
   refused?: WorkRefusal;
+}
+
+/** A session that has the work, or had it before. An older kalfa does not say the state of one on another machine. */
+export interface SessionOfWork {
+  host: string;
+  id: string;
+  state?: "idle" | "working" | "asking";
 }
 
 /** The code that a click brings: it comes, there is none, it did not go out there, or it cannot be read here. */

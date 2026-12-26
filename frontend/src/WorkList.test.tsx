@@ -12,7 +12,7 @@ const inStep: SyncView = { stand: "on", sync: { state: "in-step", busy: false, s
 const blockedBy = (kind: SyncBlock["kind"], more: Partial<SyncBlock> = {}): SyncView => ({ ...inStep, sync: { ...inStep.sync!, state: "blocked" }, block: { kind, reason: "", since: "2026-12-26T20:00:00Z", files: [], shown: true, ...more } });
 const draw = (works: WorkElsewhere[], chosen = works[0], more: Partial<Elsewhere> = {}, sync = inStep, update: KalfaUpdate | null = null) =>
   renderToStaticMarkup(
-    <WorkList state={{ stand: "on", works, clicks: [], problems: [], ...more }} chosen={workKey(chosen)} onChoose={nothing} projectOf={(key) => key.split("/").pop()} sessions={[{ ...session("s1@harbor:asks"), title: "Which hours are quiet?" }]} home="/home/me" now={now} sync={sync} update={update} onSync={nothing} onSyncOpen={nothing} onContinue={nothing} onSession={nothing} onDismiss={nothing} />,
+    <WorkList state={{ stand: "on", works, clicks: [], problems: [], ...more }} chosen={workKey(chosen)} onChoose={nothing} projectOf={(key) => key.split("/").pop()} sessions={[{ ...session("s1@harbor:asks"), title: "Which hours are quiet?" }]} home="/home/me" now={now} sync={sync} update={update} onSync={nothing} onSyncOpen={nothing} onContinue={nothing} onSession={nothing} onCopy={async () => {}} onDismiss={nothing} />,
   );
 /** The rows, as "true Snow", and "- " before a part. */
 const rows = (html: string) => [...html.matchAll(/<button type="button" tabindex="-1"( class="[^"]*")?[^>]*aria-pressed="(true|false)".*?<span class="name">([^<]*)/g)].map(([, c, on, name]) => `${/\bpart\b/.test(c ?? "") ? "- " : ""}${on} ${name}`);
@@ -29,6 +29,12 @@ describe("the list", () => {
     expect(html.match(/class="state working" title="A session was in work/g)).toHaveLength(1);
     expect(html).toContain('class="part lit"'); // the light goes through the parts
     expect(button(html)).toEqual(["on", "Continue all 2 here"]);
+  });
+
+  test("a session that was idle there is no work that goes on", () => {
+    const html = draw([work("a", { from: { machine: "macbook", inWork: true, session: { host: "booster", id: "s9", state: "idle" } } })]);
+    expect(html).not.toContain("state working");
+    expect(html).toContain("Its session was idle then.");
   });
 
   test("works on several machines: each row names its own", () => {
@@ -71,6 +77,19 @@ describe("the button", () => {
     expect(html).toContain('class="way runs"');
     expect(html).toContain("also when you close this");
     expect(button(html)?.[0]).toBe(' disabled=""');
+  });
+
+  test("two branches to join: all of the words, the command to copy as it stands, and no click", () => {
+    const command = "git -C /home/me/code/harbor merge refs/kalfa/'feat tides'";
+    const both = { refused: { reason: "both-went-on", message: `both machines committed on feat/tides. Join the two in /home/me/code/harbor:\n  ${command}\nThen the same click goes on.` } };
+    const a = work("a");
+    for (const html of [draw([work("a", both), work("b")]), draw([a], a, { clicks: [{ at: now.toISOString(), work: a, ...both }] })]) {
+      expect(button(html)).toEqual([' disabled=""', "Continue here"]);
+      expect(html).toContain("<p>Both machines committed on feat/tides. Join the two in ~/code/harbor:</p>");
+      expect(html).toContain(`<code>${command.split("'").join("&#x27;")}</code>`);
+      expect(html).toContain('aria-label="Copy the command"');
+      expect(html).toContain("<p>Then the same click goes on.</p>");
+    }
   });
 
   test("after a refusal the same click is there again", () => {
@@ -122,7 +141,7 @@ describe("the line on the sync", () => {
 });
 
 test("the word after a click has both machines, and after a refusal the way back to the work", () => {
-  const face = (more: object) => renderToStaticMarkup(<ClickFace click={{ at: "", work: work("feat-tides"), ...more }} home="/home/me" onOpen={nothing} />);
+  const face = (more: object) => renderToStaticMarkup(<ClickFace click={{ at: "", work: work("feat-tides"), ...more }} works={[]} home="/home/me" onOpen={nothing} />);
   const came = face({ came: { from: "macbook", how: "started", session: { host: "booster", id: "s1" }, notes: [] } });
   expect(came).toMatch(/data-stop="all"[^]*this machine<\/span>[^]*macbook<\/span>[^]*Tides goes on here/);
   expect(came).not.toContain("Look at it");

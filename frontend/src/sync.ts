@@ -60,9 +60,11 @@ export interface SyncWords {
   light: "waits" | "works" | "done" | "rests";
   title: string;
   why: string;
+  /** What ssh or git said, where why has it in plain words. */
+  raw?: string;
   /** why says what went wrong with the click. */
   isFault?: boolean;
-  /** The texts that it is about, by short names. */
+  /** The files of kalfa's memory that it is about. */
   files?: string[];
   /** The checkouts whose code stays here. */
   held?: HeldCode[];
@@ -120,7 +122,7 @@ function ofBlock({ stand, machines }: SyncView, block: SyncBlock, home: string):
       const n = block.files.length;
       const where = machines.length === 1 ? "both machines" : "two machines";
       const title = n > 1 ? `${n} texts were changed on ${where}. Join them?` : `One text was changed on ${where}. Join the two?`;
-      return { ...asks, stop: "middle", knot: "texts", title, why: "An agent shows you both and asks which words stay.", files: block.files.map(shortFile), click: "join" };
+      return { ...asks, stop: "middle", knot: "texts", title, why: "An agent shows you both and asks which words stay.", files: block.files, click: "join" };
     }
     default:
       return { ...asks, stop: block.kind === "remote" ? "middle" : "here", title: blockTitles[block.kind], why: [sentence(block.reason, home), sentence(block.wayOut, home)].filter(Boolean).join(" ") };
@@ -137,20 +139,35 @@ const blockTitles: Record<Exclude<SyncBlock["kind"], "old-kalfa" | "merge">, str
   other: "The sync stands still",
 };
 
+/** What ssh and git say of a remote that they did not reach, in plain words. kalfa's own words stay as they are. */
+const unreached: readonly [RegExp, string][] = [
+  [/Network is (?:unreachable|down)|Could not resolve host|name resolution|No route to host/i, "This machine does not reach the internet."],
+  [/did not answer|timed out|Timeout, server/i, "The remote does not answer."],
+  [/^(?:ssh|fatal|error|client_loop|kex_exchange_identification|git gave no reason)\b|Connection (?:closed|reset|refused|to \S+ closed)|Broken pipe|early EOF|unexpected disconnect/i, "The connection to the remote broke off."],
+];
+
+function offlineWords(reason: string, home: string): Pick<SyncWords, "why" | "raw"> {
+  const plain = unreached.find(([says]) => says.test(reason))?.[1];
+  return plain ? { why: plain, raw: reason } : { why: sentence(reason, home) };
+}
+
 /** Nothing here needs the Operator. */
 function ofState({ sync = nothingYet, machines, fault }: SyncView, now: Date, home: string): SyncWords {
   const [light, held, old] = [sync.busy ? "works" : "rests", sync.codeHeld, sync.oldKalfaOn] as const;
   const synced = ago(sync.synced ?? "", now);
-  const last = sync.busy ? "A sync goes on now" : synced && `Last sync ${synced}`;
   if (isAway(sync, fault)) {
-    const goesOn = [fault ? "booster asks it again by itself." : "It goes on by itself.", sentence(last, home)].filter(Boolean).join(" ");
-    if (held.length > 0) return { stop: "none", light, title: heldTitle(held), why: `All else waits for the next sync. ${goesOn}`, held };
-    const title = fault ? "kalfa did not answer" : sync.state === "offline" ? "The sync is offline" : "Something here waits for the next sync";
-    return { stop: "none", light, title, why: [sentence(fault ?? sync.reason, home), goesOn].filter(Boolean).join(" ") };
+    const isOffline = !fault && sync.state === "offline";
+    const again = `${fault ? "booster asks it again" : isOffline ? "booster tries again" : "It goes on"} ${sync.busy ? "now" : "by itself"}.`;
+    const before = synced && `This machine was in step ${synced}.`;
+    const words = (why: string) => [why, again, before].filter(Boolean).join(" ");
+    if (held.length > 0) return { stop: "none", light, title: heldTitle(held), why: words("All else waits for the next sync."), held };
+    const title = fault ? "kalfa did not answer" : isOffline ? "The sync is offline" : "Something here waits for the next sync";
+    const { why, raw } = isOffline ? offlineWords(sync.reason ?? "", home) : { why: sentence(fault ?? sync.reason, home) };
+    return { stop: "none", light, title, why: words(why), ...(raw && { raw }) };
   }
   if (old.length > 0) return { stop: "there", knot: "up", light, title: `kalfa on ${listed(old)} is too old`, why: `What you do here waits for it. booster on ${old.length === 1 ? old[0] : "each of them"} has the click that updates it.`, held };
   if (held.length > 0) return { stop: "all", light, title: heldTitle(held), why: `All else is in step with ${named(machines)}${synced && `, ${synced}`}.`, held };
-  return { stop: "all", light, title: `In step with ${named(machines)}`, why: last };
+  return { stop: "all", light, title: `In step with ${named(machines)}`, why: sync.busy ? "A sync goes on now" : synced && `Last sync ${synced}` };
 }
 
 /** What the list of the other machine's work says of the sync, in one line. */
@@ -186,7 +203,7 @@ function sentence(line = "", home: string): string {
 }
 
 /** A file of kalfa's memory without the host and the owner of its repository: "harbor/tasks/night.md". */
-const shortFile = (path: string) => path.replace(/^projects\/[^/]+\/[^/]+\//, "");
+export const shortFile = (path: string): string => path.replace(/^projects\/[^/]+\/[^/]+\//, "");
 
 /** What names a block, which comes to the Operator once. */
 export const blockKey = ({ kind, since }: Pick<SyncBlock, "kind" | "since">): string => `${kind} ${since}`;

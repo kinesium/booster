@@ -14,23 +14,23 @@ func TestElsewhere(t *testing.T) {
 	at := func(second int) *time.Time { return ptr(time.Date(2026, 12, 26, 13, 37, second, 0, time.UTC)) }
 	const list = `{"schema":2,"syncs":true,"machine":"desk","tasks":[
 {"id":"feat-tides","project":"github.com/pier/harbor","agent":"harbor","role":"worker","goal":"The tide table on a phone","doneWhen":"it works","kind":"small","branch":"feat/tides","next":"the hour of now","updated":"2026-12-26T13:37:22.800Z","folder":"/src/harbor","partOf":"winter",
- "from":{"machine":"macbook","synced":"2026-12-26T13:37:22.000Z","said":"2026-12-26T13:37:23.000Z","inWork":true,"session":{"host":"booster","id":"aaaa1111","machine":"macbook"}},
+ "from":{"machine":"macbook","synced":"2026-12-26T13:37:22.000Z","said":"2026-12-26T13:37:23.000Z","inWork":true,"session":{"host":"booster","id":"aaaa1111","machine":"macbook","state":"idle"}},
  "code":{"state":"comes","commits":3,"edits":true,"files":4,"untracked":2,"leftOut":1,"made":"2026-12-26T13:37:23.009Z"},
  "session":{"host":"booster","id":"bbbb2222","machine":"desk","state":"asking"},
  "refused":{"reason":"asks","message":"it asks you something"}},
-{"id":"winter","project":"github.com/pier/harbor","role":"orchestrator","goal":"Bookings in winter","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook"}},
+{"id":"winter","project":"github.com/pier/harbor","role":"orchestrator","goal":"Bookings in winter","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook","inWork":true,"session":{"host":"booster","id":"cccc3333","machine":"macbook"}}},
 {"id":"feat-lamp","project":"github.com/pier/light","role":"worker","goal":"The lamp at noon","branch":"feat/lamp","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook","inWork":false},"code":{"state":"held","why":"the secret scan stopped it"}}
 ],"problems":["a record that cannot be read"]}`
 	got, err := prints(t, "agents continue --json", list).Elsewhere(ctx)
 	want := Elsewhere{Syncs: true, Machine: "desk", Problems: []string{"a record that cannot be read"}, Works: []WorkElsewhere{
 		{
 			ID: "feat-tides", Project: "github.com/pier/harbor", Agent: "harbor", Role: RoleWorker, Goal: "The tide table on a phone", Branch: "feat/tides", Next: "the hour of now", Folder: "/src/harbor", PartOf: "winter",
-			From:    MachineOfWork{Machine: "macbook", Synced: at(22), Said: at(23), InWork: ptr(true)},
+			From:    MachineOfWork{Machine: "macbook", Synced: at(22), Said: at(23), InWork: ptr(true), Session: &SessionOfWork{HostSession{HostBooster, "aaaa1111"}, "idle"}},
 			Code:    &CodeElsewhere{State: CodeComes, Commits: 3, Edits: true, Files: ptr(4), Untracked: 2, LeftOut: 1},
-			Session: &SessionBefore{HostSession{HostBooster, "bbbb2222"}, "asking"},
+			Session: &SessionOfWork{HostSession{HostBooster, "bbbb2222"}, "asking"},
 			Refused: &Refusal{Reason: "asks", Message: "it asks you something"},
 		},
-		{ID: "winter", Project: "github.com/pier/harbor", Role: RoleOrchestrator, Goal: "Bookings in winter", From: MachineOfWork{Machine: "macbook"}},
+		{ID: "winter", Project: "github.com/pier/harbor", Role: RoleOrchestrator, Goal: "Bookings in winter", From: MachineOfWork{Machine: "macbook", InWork: ptr(true), Session: &SessionOfWork{HostSession: HostSession{HostBooster, "cccc3333"}}}}, // from an older kalfa
 		{ID: "feat-lamp", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The lamp at noon", Branch: "feat/lamp", From: MachineOfWork{Machine: "macbook", InWork: ptr(false)}, Code: &CodeElsewhere{State: CodeHeld, Why: "the secret scan stopped it"}},
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) {
@@ -71,11 +71,11 @@ func TestAClickThatIsRefused(t *testing.T) {
 		return err
 	}
 	// A reason that booster never heard of is one like the others.
-	for _, reason := range []string{"offline", "changes-here", "a-new-one"} {
+	for _, reason := range []string{"offline", RefusedBothWentOn, "a-new-one"} {
 		var refused *Refusal
 		err := click(`echo "kalfa agents continue: no" >&2
-echo '{"schema":2,"action":"continue","refused":{"reason":"` + reason + `","message":"why not"}}'; exit 1`)
-		if !errors.As(err, &refused) || refused.Reason != reason || refused.Message != "why not" {
+echo '{"schema":2,"action":"continue","refused":{"reason":"` + reason + `","message":"why not\\n  git merge x"}}'; exit 1`)
+		if !errors.As(err, &refused) || refused.Reason != reason || refused.Message != "why not\n  git merge x" {
 			t.Errorf("%s: %v", reason, err)
 		}
 	}
