@@ -31,6 +31,7 @@ const (
 	Focus   Event = "the focus"
 	Card    Event = "a card"
 	Update  Event = "an update of kalfa"
+	Join    Event = "two texts that an agent joins"
 )
 
 const (
@@ -96,7 +97,19 @@ type View struct {
 	Machines []string `json:"machines"`
 	// Fault is why the last run gave no answer; Sync is then the one before it.
 	Fault string `json:"fault,omitempty"`
+	// Updating says that kalfa is updated at the Operator's click, up to the end of the
+	// first run with the new one: only that shows what the update repaired.
+	Updating bool `json:"updating"`
 }
+
+// update is how far an update of kalfa is.
+type update int
+
+const (
+	noUpdate   update = iota
+	updateRuns        // it goes on
+	updateDone        // and no run with the new kalfa has ended yet
+)
 
 // Runner starts the syncs. Run must run for the events to start any.
 type Runner struct {
@@ -113,6 +126,7 @@ type Runner struct {
 	failed int       // the runs in a row that failed
 	others []string  // the names of the other machines; nil until kalfa said them
 	told   told      // the block that the Operator was told of last
+	update update
 	view   View
 	subs   map[chan View]struct{}
 }
@@ -162,6 +176,39 @@ func (r *Runner) Say(e Event) {
 		r.due = time.Now().Add(gather)
 	}
 	r.poke()
+}
+
+// Updating says that an update of kalfa begins. done says whether it came to a good end:
+// then a run starts at once.
+func (r *Runner) Updating() (done func(updated bool)) {
+	if r.opts.Kalfa == nil {
+		return func(bool) {}
+	}
+	r.isAt(updateRuns)
+	return func(updated bool) {
+		if !updated {
+			r.isAt(noUpdate)
+			return
+		}
+		r.isAt(updateDone)
+		r.Say(Update)
+	}
+}
+
+func (r *Runner) isAt(u update) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.update = u
+	r.publish(r.view)
+}
+
+func (r *Runner) newKalfaRan() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.update == updateDone { // and no other one began meanwhile
+		r.update = noUpdate
+		r.publish(r.view)
+	}
 }
 
 // wants says that an event is a reason for a run now. The lock is held.
@@ -280,6 +327,9 @@ func (r *Runner) do(ctx context.Context, ask kalfa.SyncAsk) {
 	r.mu.Lock()
 	r.due, r.retry = time.Time{}, time.Time{}
 	syncs := r.view.Sync != nil
+	if r.update == updateDone { // one that begins now is with the new kalfa
+		defer r.newKalfaRan()
+	}
 	r.mu.Unlock()
 	if !syncs {
 		if on, _ := r.take(r.opts.Kalfa.SyncState(ctx)); !on {
@@ -385,6 +435,7 @@ func (r *Runner) publish(next View) {
 		next.Machines = append(next.Machines, r.others...)
 	}
 	next.Block = r.blockIn(next)
+	next.Updating = r.update != noUpdate
 	was := r.view
 	if reflect.DeepEqual(was, next) {
 		return

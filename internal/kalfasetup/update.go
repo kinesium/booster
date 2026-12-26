@@ -37,19 +37,22 @@ func (s *Setup) Update(ctx context.Context) (State, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updateLimit) // a window that closes stops nothing
 	defer cancel()
 	dir := s.opts.Kalfa.Checkout()
+	done := func(bool) {}
 	err := updatable(dir)
 	if err == nil {
+		if s.opts.Updating != nil {
+			done = s.opts.Updating()
+		}
 		err = s.renew(ctx, dir)
 	}
 	if err != nil {
 		log.Printf("kalfa: the update in %q: %v", dir, err)
+		done(false)
 		return State{}, err
 	}
 	log.Printf("kalfa: updated in %s", dir)
 	state := s.State(ctx, true)
-	if s.opts.Updated != nil {
-		s.opts.Updated()
-	}
+	done(true)
 	return state, nil
 }
 

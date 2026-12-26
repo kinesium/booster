@@ -5,9 +5,11 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/memsync"
@@ -15,38 +17,53 @@ import (
 )
 
 // blockedKalfa is a stand-in for a kalfa whose sync has a block.
-type blockedKalfa struct{ block *kalfa.SyncBlock }
+type blockedKalfa struct {
+	block atomic.Pointer[kalfa.SyncBlock]
+	runs  atomic.Int32
+}
+
+// twoTexts is one that two texts of a file block.
+func twoTexts(file string) *blockedKalfa {
+	k := &blockedKalfa{}
+	k.block.Store(&kalfa.SyncBlock{Kind: kalfa.BlockMerge, Reason: "two texts", Since: time.Date(2026, 12, 26, 20, 0, 0, 0, time.UTC), Files: []string{file}})
+	return k
+}
 
 func (k *blockedKalfa) SyncState(context.Context) (kalfa.SyncAnswer, error) {
 	answer := kalfa.SyncAnswer{Syncs: true, Sync: kalfa.Sync{State: kalfa.SyncInStep}}
-	if k.block != nil {
-		answer.State, answer.Block = kalfa.SyncBlocked, k.block
+	if b := k.block.Load(); b != nil {
+		answer.State, answer.Block = kalfa.SyncBlocked, b
 	}
 	return answer, nil
 }
 func (k *blockedKalfa) RunSync(ctx context.Context, _ kalfa.SyncAsk) (kalfa.SyncAnswer, error) {
+	defer k.runs.Add(1)
 	return k.SyncState(ctx)
 }
 func (*blockedKalfa) OtherMachines(context.Context) ([]string, error) {
 	return []string{"macbook"}, nil
 }
 
-func TestABlockOverTheAPI(t *testing.T) {
+// syncCore starts a core with these syncs and with Projects of these names.
+func syncCore(t *testing.T, syncs *memsync.Runner, names ...string) (Paths, Info) {
+	t.Helper()
 	gittest.Isolate(t)
 	at := gittest.Dir(t)
-	for _, name := range []string{"app", "boats"} {
+	p, _, info := startCoreAt(t, coreDir(t), func(any, string) {}, func(c *Config) { c.Syncs = syncs })
+	for _, name := range names {
 		repo := gittest.Repo(t, filepath.Join(at, name))
 		gittest.Run(t, repo, "remote", "add", "origin", "git@github.com:pier/"+name+".git")
-	}
-	says := &blockedKalfa{block: &kalfa.SyncBlock{Kind: kalfa.BlockMerge, Reason: "two texts", Since: time.Date(2026, 12, 26, 20, 0, 0, 0, time.UTC), Files: []string{"projects/github.com/pier/boats/tasks/a.md"}}}
-	syncs := memsync.New(memsync.Options{Kalfa: says})
-	p, _, _ := startCoreAt(t, coreDir(t), func(any, string) {}, func(c *Config) { c.Syncs = syncs })
-	c := NewClient(p)
-	for _, name := range []string{"app", "boats"} {
-		if _, err := c.CreateProject(filepath.Join(at, name), ""); err != nil {
+		if _, err := NewClient(p).CreateProject(repo, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
+	return p, info
+}
+
+func TestABlockOverTheAPI(t *testing.T) {
+	says := twoTexts("projects/github.com/pier/boats/tasks/a.md")
+	syncs := memsync.New(memsync.Options{Kalfa: says})
+	p, _ := syncCore(t, syncs, "app", "boats")
 	syncs.Now(t.Context(), kalfa.SyncAsk{})
 
 	var view memsync.View
@@ -59,7 +76,7 @@ func TestABlockOverTheAPI(t *testing.T) {
 		return view.Block
 	}
 	b := look()
-	if !b.Same(kalfa.BlockMerge, says.block.Since) || b.Shown {
+	if !b.Same(kalfa.BlockMerge, says.block.Load().Since) || b.Shown {
 		t.Fatalf("the block: %+v", b)
 	}
 	seen, size := shownRequest{b.Kind, b.Since}, joinRequest{session.Size{Cols: 80, Rows: 24}}
@@ -85,12 +102,46 @@ func TestABlockOverTheAPI(t *testing.T) {
 		t.Errorf("the prompt: %s", text)
 	}
 
-	says.block = nil
+	says.block.Store(nil)
 	syncs.Now(t.Context(), kalfa.SyncAsk{})
 	if code := callAsWindow(t, p, http.MethodPost, "/api/sync/join", size, nil); look() != nil || code != http.StatusConflict {
 		t.Errorf("with nothing to join: %d, %+v", code, view.Block)
 	}
 	if code := callAsWindow(t, p, http.MethodPost, "/api/kalfa/update", nil, nil); code != http.StatusUnprocessableEntity {
 		t.Errorf("an update of a kalfa that runs from no checkout: %d, want 422", code)
+	}
+}
+
+// TestTheTextsAreJoined: no window says that the sync stands still once the agent that
+// joins the texts has ended its turn.
+func TestTheTextsAreJoined(t *testing.T) {
+	says := twoTexts("projects/github.com/pier/app/tasks/a.md")
+	syncs := memsync.New(memsync.Options{Kalfa: says})
+	p, info := syncCore(t, syncs, "app")
+	c, l := NewClient(p), listen(t, info)
+	go syncs.Run(t.Context())
+	for end := time.Now().Add(10 * time.Second); syncs.View().Block == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("no sync ran at the start")
+		}
+	}
+	var agent session.Info
+	if code := callAsWindow(t, p, http.MethodPost, "/api/sync/join", joinRequest{session.Size{Cols: 80, Rows: 24}}, &agent); code != http.StatusOK {
+		t.Fatalf("POST /api/sync/join: %d", code)
+	}
+	working(c, l, agent.ID, agentstate.Prompted, agentstate.Working)
+	before := says.runs.Load()
+	says.block.Store(nil)
+	time.Sleep(1500 * time.Millisecond) // longer than events wait for each other
+	if now := says.runs.Load(); now != before || syncs.View().Block == nil {
+		t.Fatalf("%d syncs ran while the agent was at work", now-before)
+	}
+	for end := time.Now().Add(10 * time.Second); syncs.View().Block != nil; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("no sync ran at the end of the turn")
+		}
+		// Again and again: the feed gives only its last view, so a short turn can be missed.
+		working(c, l, agent.ID, agentstate.Finished, agentstate.Idle)
+		working(c, l, agent.ID, agentstate.Prompted, agentstate.Working)
 	}
 }

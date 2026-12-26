@@ -235,6 +235,7 @@ func (s *Server) Serve() {
 	go func() { _ = s.http.Serve(s.tcp) }()
 	go s.followAgents()
 	go s.followTasks()
+	go s.followJoin()
 	<-s.stopped
 }
 

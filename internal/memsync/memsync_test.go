@@ -396,6 +396,40 @@ func TestTheViewsOfARun(t *testing.T) {
 	})
 }
 
+// TestTheViewsOfAnUpdate: they say it until the first run with the new kalfa has ended. One
+// that began before the update was done says nothing of what this repaired.
+func TestTheViewsOfAnUpdate(t *testing.T) {
+	inBubble(t, func(m *machine) { m.answer = stands(kalfa.SyncBlocked) }, func(m *machine) {
+		m.pass(gather + m.takes)
+		is := func(what string, updating, blocked bool) {
+			t.Helper()
+			if v := m.View(); v.Updating != updating || (v.Block != nil) != blocked {
+				t.Errorf("%s: updating %t, blocked by %+v", what, v.Updating, v.Block)
+			}
+		}
+		is("before", false, true)
+		done := m.Updating()
+		is("it goes on", true, true)
+		m.Say(Card)
+		m.pass(gather + m.takes/2)
+		done(true)
+		m.pass(m.takes / 2)
+		is("a run of the old kalfa ended", true, true)
+		m.answer = stands(kalfa.SyncInStep)
+		m.want("an update starts a run", m.after(gather), gather-m.takes/2)
+		is("the run goes on", true, true)
+		m.pass(m.takes / 2)
+		is("the new kalfa synced", false, false)
+
+		m.answer = stands(kalfa.SyncBlocked)
+		m.now(kalfa.SyncAsk{})
+		done = m.Updating()
+		done(false)
+		is("a refused one", false, true)
+		m.want("a refused update starts none", m.after(every-gather))
+	})
+}
+
 // TestWhatASyncBrought: the paths of the run, and none where another process took it.
 func TestWhatASyncBrought(t *testing.T) {
 	inBubble(t, nil, func(m *machine) {
