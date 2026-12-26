@@ -161,16 +161,14 @@ export interface ReasonLine {
   isCommand: boolean;
 }
 
-/** A command has a line of its own, after the words that lead to it. */
+/** The words begin small, as after "kalfa:"; a name stays as it is, and the home is ~. A command has a line of its own, after the words that lead to it. */
 function linesOf(no: WorkRefusal, home: string): ReasonLine[] {
   const lines = no.message.split("\n").map((l) => l.trim()).filter(Boolean);
-  return lines.map((line, i) => (lines[i - 1]?.endsWith(":") && /^(git|kalfa) /.test(line) ? { text: line, isCommand: true } : { text: ownSentence(line, home), isCommand: false }));
-}
-
-/** kalfa's words begin small, as after "kalfa:". A name stays as it is, and the home is ~. */
-function ownSentence(line: string, home: string): string {
-  const says = line.split(`${home}/`).join("~/");
-  return /^(?!kalfa|booster)[a-z]+ /.test(says) ? says[0].toUpperCase() + says.slice(1) : says;
+  return lines.map((line, i) => {
+    if (lines[i - 1]?.endsWith(":") && /^(git|kalfa) /.test(line)) return { text: line, isCommand: true };
+    const text = line.split(`${home}/`).join("~/");
+    return { text: i === 0 && /^(?!kalfa|booster)[a-z]+ /.test(text) ? text[0].toUpperCase() + text.slice(1) : text, isCommand: false };
+  });
 }
 
 /** Why a click is refused, in kalfa's words, as sentences of their own; without the commands. */
@@ -209,7 +207,7 @@ export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { clic
     why ? noFact(why, home) : null,
     ...(why || (parts.length > 0 && !wasBusy(work.from)) ? [] : [session]),
     ...parts.map((p) => partFact(p, !none, now, home)),
-    code,
+    toJoin ? null : code, // the reason has what is on each side
     why ? session : null,
     stays ? { kind: "stays", text: stays } : null,
   ];

@@ -768,8 +768,9 @@ cannot reach the Operator's.
 
 On machines that share kalfa's memory (`kalfa sync init`), booster starts the sync by
 itself: when its core starts, when the machine wakes, when the network comes back, when
-you come to the window, after you change a card, every two minutes while a window is
-open, and before the machine sleeps. Each run also takes unfinished code. A run that
+you come to the window or open the sync, after you change a card, every two minutes while
+a window is open, and before the machine sleeps. Within 20 seconds after a run your look
+waits for the end of that time. Each run also takes unfinished code. A run that
 fails comes again after a short wait that grows. It needs a kalfa that has
 `kalfa sync run`; without that, or without `kalfa sync init`, booster starts no sync.
 
@@ -813,7 +814,9 @@ shows each piece of it, as new as the last sync, with what you have to know befo
 click: when that machine was last heard of, whether a session was in work on it then,
 which commits and changed files come, and how many files stay there. "Continue here"
 brings the code into a worktree, moves the Task to this machine and starts a session on
-it, or goes on in the one that had it before. An orchestrator comes with its parts. A
+it, or goes on in the one that had it before. An orchestrator comes first, and its agent
+then brings its parts. Where both machines committed on the branch, the list has the
+command that joins the two, and the button is off until you did. A
 click can take two minutes, also with the list closed; when it is refused, the reason
 stands beside the work and the same click tries again. The list opens from the sign at the
 left of the island, and from Search Everywhere as "Continue here with the work of another
@@ -828,7 +831,9 @@ part of the work any more. It needs a kalfa that has `kalfa agents continue`.
 `node frontend/scripts/continue-here-run.mjs <empty folder> <kalfa.mjs>` shows all of
 this in headless Chrome after `make build`, with two machines in that folder: a core and
 the real kalfa on each, and stand-ins for Claude Code and for the way to GitHub. The
-folder needs a short path, as for the setup's run.
+folder needs a short path, as for the setup's run. It takes a minute and a half, since it
+waits out the 20 seconds after a run; with `timer` at the end nobody comes to a window,
+and it takes some minutes.
 
 ### The setup
 

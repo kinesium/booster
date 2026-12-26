@@ -119,6 +119,7 @@ describe("before the click", () => {
 test("a reason is a sentence of its own, and a name at its start stays as it is", () => {
   const says = (message: string) => reasonOf({ reason: "other", message }, "/home/me");
   expect(["the branch went on here", "github.com/pier/harbor is not cloned", "kalfa here is too old", "Task feat-x is closed", "/home/me/code/harbor has changes in /home/me/code"].map(says)).toEqual(["The branch went on here", "github.com/pier/harbor is not cloned", "kalfa here is too old", "Task feat-x is closed", "~/code/harbor has changes in ~/code"]);
+  expect(says("git fetch failed in /home/me/code:\nfatal: no access\nand the repository exists.")).toBe("Git fetch failed in ~/code:\nfatal: no access\nand the repository exists.");
   expect(shutWords({ reason: "old-kalfa", message: "format 9" }, "")).toBe("kalfa here is too old, so no work can come over");
   expect(shutWords({ reason: "sync-blocked", message: "this machine does not take in what the others sent" }, "")).toBe("This machine does not take in what the others sent");
 });
@@ -167,6 +168,7 @@ describe("after the click", () => {
     const refused = { reason: "both-went-on", message: "both machines committed on feat/tides. Join the two:\n  git merge refs/x" };
     const listed = work("feat-tides", { refused });
     for (const o of [offer(listed), offer(tides, { click: click(tides, { refused }) }), offer(listed, { click: click(tides, { refused: { reason: "offline", message: "no" } }) })]) {
+      expect(o.facts.map((f) => f.kind)).toEqual(["no", "heard"]);
       expect([o.way, o.facts[0]]).toEqual(["off", { kind: "no", text: "Both machines committed on feat/tides. Join the two:", lines: [{ text: "Both machines committed on feat/tides. Join the two:", isCommand: false }, { text: "git merge refs/x", isCommand: true }] }]);
     }
     expect(says(offer(work("winter", { role: "orchestrator", code: undefined }), { parts: [listed] }).facts)[0]).toBe("part: Tides, Both machines committed on feat/tides. Join the two:");

@@ -3,8 +3,10 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { join, resolve } from "node:path";
 import { openPage, root, scratchHome, wait } from "./scratch.mjs";
 
-const [scratch, kalfa] = process.argv.slice(2).map((p) => resolve(p));
-if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/continue-here-run.mjs <empty folder with a short path> <kalfa.mjs>");
+const [scratch, kalfa] = process.argv.slice(2, 4).map((p) => resolve(p));
+/** Nobody comes to a window, so only the timer of each core brings what the other machine sent. */
+const isTimerAlone = process.argv[4] === "timer";
+if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/continue-here-run.mjs <empty folder with a short path> <kalfa.mjs> [timer]");
 const hub = join(scratch, "hub");
 const memory = join(hub, "pier/memory.git");
 const cut = join(scratch, "offline");
@@ -106,8 +108,18 @@ async function goesOn(m, text = "Continue here") {
   await eventually(`the click on ${m.name} has its end`, async () => (await m.api("elsewhere")).clicks.every((c) => c.came || c.refused), 60_000);
   return `${((Date.now() - from) / 1000).toFixed(1)} s`;
 }
-/** The Operator comes to the window, and the core syncs then, once its last run is 20 s old. */
-const comesBack = (m, what, shows) => eventually(what, () => m.page.evaluate(`window.dispatchEvent(new Event("focus")), ${shows}`), 40_000);
+const looks = (m) => !isTimerAlone && m.page.evaluate(`void window.dispatchEvent(new Event("focus"))`);
+/** The Operator comes to the window again and again, and the core syncs once its last run is 20 s old. */
+async function comesBack(m, what, asks) {
+  const from = Date.now();
+  await eventually(what, async () => (await looks(m), asks()), isTimerAlone ? 150_000 : 40_000);
+  console.log(`     ${what}: after ${((Date.now() - from) / 1000).toFixed(1)} s`);
+}
+/** When the core's last run asked the remote; undefined while one goes on. */
+const lastRun = async (m) => {
+  const { sync } = await m.api("sync");
+  return sync && !sync.busy ? sync.tried : undefined;
+};
 async function onScreen(m, name) {
   const row = `[...document.querySelectorAll(".atree .gr")].find((e) => e.innerText.includes(${JSON.stringify(name)}))`;
   await m.page.until(`the row ${name} on ${m.name}`, `!!${row}`);
@@ -134,10 +146,21 @@ async function trial() {
   commits(macbook, "The hour of now", "now.md");
   macbook.edit("tides.md", "low, edited\nhigh\n");
   macbook.edit("mine.txt", "a word to myself\n");
-  macbook.section("The table", "The hour of now stays in view", { id: worker.id, role: "worker" });
+  macbook.section("The table", "The hour of now", { id: worker.id, role: "worker" });
   await macbook.sync();
-  await desk.sync();
-  await eventually("the work in desk's list", async () => (await desk.works()).length === 1);
+  await comesBack(desk, "the work is in desk's list", async () => (await desk.api("elsewhere")).works.length === 1);
+
+  // The other machine sends something right after a sync here. The Operator comes to the window many times, all of them too early: they share one run, once the last one is 20 s old.
+  macbook.section("The hour of now", "The hour of now stays in view", { id: worker.id, role: "worker" });
+  await macbook.sync();
+  const run = await eventually("no run goes on", () => lastRun(desk));
+  const came = Date.now();
+  for (let i = 0; i < 5; i++) await looks(desk);
+  await eventually("desk's list has what macbook sent", async () => (await desk.api("elsewhere")).works[0].next === "The hour of now stays in view", 150_000);
+  const wrong = (Date.now() - came) / 1000;
+  const made = await eventually("the run that brought it is over", async () => ((at) => at !== run && at)(await lastRun(desk)));
+  await wait(2500);
+  isTrue(`after a look that came too early the list was wrong for ${wrong.toFixed(1)} s, and one run made up for them all`, isTimerAlone || (wrong > 5 && wrong < 25 && (await lastRun(desk)) === made));
 
   // Without the network the click is refused, and the same click goes on once it is there again.
   await open(desk);
@@ -153,8 +176,8 @@ async function trial() {
   took = await goesOn(desk);
   await desk.page.until("the word", desk.page.says("goes on here", ".over-word"));
   await desk.page.shot("3-came");
-  const { came } = (await desk.api("elsewhere")).clicks.at(-1);
-  isTrue(`the same click started a session, in ${took}`, came.how === "started" && (await desk.sessions()).some((s) => s.id === came.session.id && s.kalfaRole === "worker"));
+  const started = (await desk.api("elsewhere")).clicks.at(-1).came;
+  isTrue(`the same click started a session, in ${took}`, started.how === "started" && (await desk.sessions()).some((s) => s.id === started.session.id && s.kalfaRole === "worker"));
   isTrue("the commits and the edits are here, and what git does not know is not", read(desk, "table.md") === "the table\n" && existsSync(join(desk.tree(branch), "now.md")) && read(desk, "tides.md").includes("edited") && !existsSync(join(desk.tree(branch), "mine.txt")));
   await eventually("the new session has its prompt", () => told(desk).includes("goes on with Task feat-tide-table"));
   isTrue("the new session has its prompt, and nothing is in the list any more", (await desk.works()).length === 0);
@@ -163,13 +186,13 @@ async function trial() {
   await desk.page.shot("4-row");
 
   // The session on macbook keeps its row, and says where its work is.
-  await idle(desk, came.session.id);
+  await idle(desk, started.session.id);
   desk.edit("hours.md", "day\nnight, in the dark\n");
   commits(desk, "The hours", "hours.md");
-  desk.section("The hours", "The last tide of a day", { id: came.session.id, role: "worker" });
+  desk.section("The hours", "The last tide of a day", { id: started.session.id, role: "worker" });
   await desk.sync();
   await onScreen(macbook, "Tide table");
-  await comesBack(macbook, "the strip on macbook", `!!document.querySelector(".moved-strip")`);
+  await comesBack(macbook, "the strip is on macbook", () => macbook.page.evaluate(`!!document.querySelector(".moved-strip")`));
   isTrue(`the session on macbook says: ${await macbook.page.evaluate(`document.querySelector(".moved-strip .says").innerText.replace("\\n", ". ")`)}`, await macbook.page.evaluate(macbook.page.says("on desk", ".atree")));
   await macbook.page.shot("5-moved");
 
@@ -209,13 +232,15 @@ async function trial() {
   isTrue("and they are still here", read(desk, "table.md") === "a table of desk's own\n");
   await desk.page.shot("8-changes-here");
 
-  // A kalfa that the memory has outgrown takes nothing in: one line says it above the list, with the click that updates it.
+  // A kalfa that the memory has outgrown takes nothing in: one line says it above the list, with the click that updates it. The list that is opened asks the remote, so no look at the window is needed.
   const newer = join(scratch, "newer");
   desk.git(scratch, "clone", "-qb", "memory", memory, newer);
   writeFileSync(join(newer, "format.yaml"), "format: 99\n");
   desk.git(newer, "commit", "-qam", "a newer form");
   desk.git(newer, "push", "-q");
-  await comesBack(desk, "the line above the list", desk.page.says("no work can come over", `${list} > .shut`));
+  await desk.page.key("Escape");
+  await open(desk);
+  await desk.page.until("the line above the list", desk.page.says("no work can come over", `${list} > .shut`), 40_000);
   isTrue(`nothing can come: ${await desk.page.evaluate(`document.querySelector("${list} > .shut > p").innerText`)}`, (await desk.works()).every((w) => w.refused?.reason === "old-kalfa"));
   isTrue("and the button is off", await desk.page.evaluate(`document.querySelector("${list} .begins .act.first").disabled`));
   await desk.page.shot("9-old-kalfa");

@@ -1,8 +1,8 @@
 /**
  * Stands in for `kalfa agents continue` in the demonstration (demo.mjs): the work of the Operator's other machine, and
  * the click that goes on with it here. A click takes some seconds. One work starts a session, one goes on in the
- * session that had it before, one comes only at the second click, and one cannot come. The words "run" to the session
- * that had it before make it ask first. While the sync (demo-sync.mjs) is blocked for what the others sent, nothing comes.
+ * session that had it before, one comes only at the second click, one cannot come, and one has commits on both machines,
+ * with the command that joins them. The words "run" to the session that had it before make it ask first. While the sync (demo-sync.mjs) is blocked for what the others sent, nothing comes.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,16 +18,17 @@ const booster = (...args) => execFileSync(join(folder, "bin/booster"), args, { e
 
 const comes = (commits, files, untracked = 0) => ({ state: "comes", commits, edits: files > 0, files, untracked, leftOut: 0 });
 const tools = (file) => [["Bash", "kalfa planner task show --handoff"], ["Read", file], ["Edit", file], ["Bash", "npm test"]];
-/** The last written first. `before` is the session here that had it, by its name in demo-world.mjs. */
+/** The last written first. `before` is the session here that had it, by its name in demo-world.mjs, and `there` is what the one on macbook did when that machine was last heard of. */
 const works = [
-  { agent: "tide-table", branch: "feat/tides-on-a-phone", title: "The tide table on a phone", next: "The hour of now stays in view", said: 4, code: comes(3, 4, 2) },
-  { agent: "slipway", branch: "feat/launch-list", title: "The list of the launches", next: "Boats that wait for the tide", said: 4, inWork: true, code: comes(1, 2) },
+  { agent: "tide-table", branch: "feat/tides-on-a-phone", title: "The tide table on a phone", next: "The hour of now stays in view", said: 4, there: "idle", code: comes(3, 4, 2) },
+  { agent: "slipway", branch: "feat/launch-list", title: "The list of the launches", next: "Boats that wait for the tide", said: 4, there: "working", code: comes(1, 2) },
   { agent: "harbor", role: "orchestrator", title: "Bookings in winter", next: "The colours first", said: 4 },
-  { agent: "harbor", branch: "feat/snow-colours", title: "Colours for the snow", partOf: "bookings-in-winter", said: 4, inWork: true, code: comes(5, 2) },
+  { agent: "harbor", branch: "feat/snow-colours", title: "Colours for the snow", partOf: "bookings-in-winter", said: 4, there: "asking", code: comes(5, 2) },
   { agent: "harbor", branch: "feat/winter-prices", title: "Prices of the winter", partOf: "bookings-in-winter", said: 4, code: comes(4, 4, 1) },
   { agent: "ropewalk", branch: "feat/rope-by-metre", title: "Lengths of rope by the metre", before: "rope", next: "The price of a cut", said: 4, code: comes(2, 1) },
   { agent: "atlas", branch: "feat/old-charts", title: "The old charts beside the new", next: "A slider between the two", said: 4, code: comes(2, 0), first: { reason: "changes-here", message: "the branch feat/old-charts has a commit here that macbook does not have. Push it or take it back, then the same click goes on" } },
   { agent: "lighthouse", branch: "fix/lamp-at-noon", title: "The lamp at noon", next: "It stays dark in summer", said: 4, code: comes(1, 1), refused: { reason: "checkout-in-use", message: "another session works in the checkout that takes this code. When it is done, the work can go on here" } },
+  { agent: "fieldnotes", branch: "feat/walks-by-month", title: "The walks by month", next: "The birds of each walk", said: 4, code: comes(2, 0), refused: { reason: "both-went-on", message: `feat/walks-by-month went on on both machines: here it has 1 commit, which macbook does not have, and macbook has 2 commits that are not here.\nThis joins the two:\ngit -C ${codeOf(folder, "fieldnotes")} merge --no-ff --no-edit refs/kalfa/there/macbook/feat/walks-by-month` } },
 ].map((work) => ({ role: "worker", id: nameOf(work), ...work }));
 
 const file = join(folder, "elsewhere.json");
@@ -56,10 +57,10 @@ function shut() {
 }
 
 function itemOf(work) {
-  const { id, agent, role, title, branch, next, partOf, said, inWork = false, code, refused } = work;
+  const { id, agent, role, title, branch, next, partOf, said, there, code, refused } = work;
   return {
     id, project: `github.com/acme/${agent}`, agent, role, goal: title, doneWhen: "it works, and a test shows it", ...(code && { branch, code }), ...(next && { next }), ...(partOf && { partOf }), updated: ago(said), folder: codeOf(folder, agent),
-    from: { machine, synced: ago(said), said: ago(said), inWork }, ...(refused && { refused }), ...sessionBefore(work), ...shut(),
+    from: { machine, synced: ago(said), said: ago(said), inWork: !!there, ...(there && { session: { host: "booster", id: "there", machine, state: there } }) }, ...(refused && { refused }), ...sessionBefore(work), ...shut(),
   };
 }
 
