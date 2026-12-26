@@ -190,7 +190,9 @@ func TestWhatTheDesktopTook(t *testing.T) {
 	}
 	tell("no desktop is there")
 	n.Withdraw(attention.Subject{Sync: true})
-	time.Sleep(100 * time.Millisecond) // served, before the desktop comes
+	for len(n.requests) > 0 { // once this one is taken too, the word before it is served
+		time.Sleep(time.Millisecond)
+	}
 	s := startServer(t, bus)
 	tell("it is there")
 	s.expect(t, "show 41 over 0: it is there |  "+ended)

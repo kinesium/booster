@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -154,17 +156,20 @@ func TestACoreSyncsByItself(t *testing.T) {
 	defer func() { _ = window.CloseNow() }()
 	hears := func(what, says string) {
 		t.Helper()
-		for {
-			_, b, err := window.Read(t.Context())
+		ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
+		defer stop()
+		last := "nothing"
+		for last != says {
+			_, b, err := window.Read(ctx)
 			if err != nil {
-				t.Fatalf("%s: %v", what, err)
+				t.Fatalf("%s: %v. Of the sync the window heard last\n%s\nwant\n%s", what, err, last, says)
 			}
-			if strings.HasPrefix(string(b), `{"type":"sync"`) && strings.TrimSpace(string(b)) == says {
-				return
+			if strings.HasPrefix(string(b), `{"type":"sync"`) {
+				last = strings.TrimSpace(string(b))
 			}
 		}
 	}
-	const blocked = `{"type":"sync","stand":"on","sync":{"state":"blocked","busy":%t,"waiting":1,"oldKalfaOn":["desk"],"codeHeld":[]},"block":{"kind":"old-kalfa","reason":"the home has the form 9","wayOut":"update kalfa","since":"2026-12-26T20:00:00Z","files":[],"shown":false},"machines":[]}`
+	const blocked = `{"type":"sync","stand":"on","sync":{"state":"blocked","busy":%t,"waiting":1,"oldKalfaOn":["desk"],"codeHeld":[]},"block":{"kind":"old-kalfa","reason":"the home has the form 9","wayOut":"update kalfa","since":"2026-12-26T20:00:00Z","files":[],"shown":false},"machines":[],"updating":false}`
 	hears("the block", fmt.Sprintf(blocked, false))
 	if err := window.Write(t.Context(), websocket.MessageText, []byte(`{"type":"active"}`)); err != nil {
 		t.Fatal(err)
