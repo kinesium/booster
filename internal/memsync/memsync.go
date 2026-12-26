@@ -30,6 +30,8 @@ const (
 	Network Event = "the network"
 	Focus   Event = "the focus"
 	Card    Event = "a card"
+	Update  Event = "an update of kalfa"
+	Join    Event = "two texts that an agent joins"
 )
 
 const (
@@ -56,6 +58,7 @@ const (
 type Kalfa interface {
 	RunSync(ctx context.Context, ask kalfa.SyncAsk) (kalfa.SyncAnswer, error)
 	SyncState(ctx context.Context) (kalfa.SyncAnswer, error)
+	OtherMachines(ctx context.Context) ([]string, error)
 }
 
 // Options is what a Runner needs.
@@ -67,6 +70,8 @@ type Options struct {
 	// Took runs after a sync brought something here, also one of another process. paths
 	// are the changed files of the Shared home; none where kalfa did not name them.
 	Took func(paths []string)
+	// File keeps which block the Operator was told of; none for a core that forgets it.
+	File string
 }
 
 // Stand says whether there is a sync to tell of.
@@ -86,9 +91,25 @@ type View struct {
 	// Sync is what kalfa said last; nil unless the stand is On. It is busy also while a
 	// run of this core goes on.
 	Sync *kalfa.Sync `json:"sync,omitempty"`
+	// Block is what a person has to repair; nil for nothing.
+	Block *Block `json:"block,omitempty"`
+	// Machines are the names of the others.
+	Machines []string `json:"machines"`
 	// Fault is why the last run gave no answer; Sync is then the one before it.
 	Fault string `json:"fault,omitempty"`
+	// Updating says that kalfa is updated at the Operator's click, up to the end of the
+	// first run with the new one: only that shows what the update repaired.
+	Updating bool `json:"updating"`
 }
+
+// update is how far an update of kalfa is.
+type update int
+
+const (
+	noUpdate   update = iota
+	updateRuns        // it goes on
+	updateDone        // and no run with the new kalfa has ended yet
+)
 
 // Runner starts the syncs. Run must run for the events to start any.
 type Runner struct {
@@ -103,12 +124,15 @@ type Runner struct {
 	timed  time.Time // when the next run with no event comes
 	asked  time.Time // when kalfa answered last
 	failed int       // the runs in a row that failed
+	others []string  // the names of the other machines; nil until kalfa said them
+	told   told      // the block that the Operator was told of last
+	update update
 	view   View
 	subs   map[chan View]struct{}
 }
 
 func New(opts Options) *Runner {
-	r := &Runner{opts: opts, wake: make(chan struct{}, 1), one: make(chan struct{}, 1), view: View{Stand: Asking}, subs: map[chan View]struct{}{}}
+	r := &Runner{opts: opts, wake: make(chan struct{}, 1), one: make(chan struct{}, 1), told: readTold(opts.File), view: View{Stand: Asking, Machines: []string{}}, subs: map[chan View]struct{}{}}
 	r.clock = newClock(r.Say)
 	if opts.Kalfa == nil {
 		r.view.Stand = Off
@@ -154,13 +178,46 @@ func (r *Runner) Say(e Event) {
 	r.poke()
 }
 
+// Updating says that an update of kalfa begins. done says whether it came to a good end:
+// then a run starts at once.
+func (r *Runner) Updating() (done func(updated bool)) {
+	if r.opts.Kalfa == nil {
+		return func(bool) {}
+	}
+	r.isAt(updateRuns)
+	return func(updated bool) {
+		if !updated {
+			r.isAt(noUpdate)
+			return
+		}
+		r.isAt(updateDone)
+		r.Say(Update)
+	}
+}
+
+func (r *Runner) isAt(u update) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.update = u
+	r.publish(r.view)
+}
+
+func (r *Runner) newKalfaRan() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.update == updateDone { // and no other one began meanwhile
+		r.update = noUpdate
+		r.publish(r.view)
+	}
+}
+
 // wants says that an event is a reason for a run now. The lock is held.
 func (r *Runner) wants(e Event) bool {
 	since := time.Since(r.asked)
 	switch s := r.view.Sync; {
 	case r.opts.Kalfa == nil:
 		return false
-	case r.view.Stand == Asking:
+	case r.view.Stand == Asking, e == Update:
 		return true
 	case s == nil: // only whether it syncs now is a question
 		return e != Card && e != Network && since >= offFor
@@ -270,12 +327,42 @@ func (r *Runner) do(ctx context.Context, ask kalfa.SyncAsk) {
 	r.mu.Lock()
 	r.due, r.retry = time.Time{}, time.Time{}
 	syncs := r.view.Sync != nil
+	if r.update == updateDone { // one that begins now is with the new kalfa
+		defer r.newKalfaRan()
+	}
 	r.mu.Unlock()
-	if !syncs && !r.take(r.opts.Kalfa.SyncState(ctx)) {
-		return
+	if !syncs {
+		if on, _ := r.take(r.opts.Kalfa.SyncState(ctx)); !on {
+			r.meet(ctx, true) // the machine of an old kalfa may share its memory all the same
+			return
+		}
 	}
 	r.busy()
-	r.take(r.opts.Kalfa.RunSync(ctx, ask))
+	_, took := r.take(r.opts.Kalfa.RunSync(ctx, ask))
+	r.meet(ctx, took) // a machine says its name with the first thing that it sends
+}
+
+// meet learns the names of the other machines, where they are not known or new.
+func (r *Runner) meet(ctx context.Context, anew bool) {
+	v := r.View()
+	if v.Stand != On && v.Stand != Old || !anew && r.knows() {
+		return
+	}
+	names, err := r.opts.Kalfa.OtherMachines(ctx)
+	if err != nil && !errors.Is(err, kalfa.ErrOld) { // those from before stay
+		log.Printf("memory sync: the names of the other machines: %v", err)
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.others = append([]string{}, names...)
+	r.publish(r.view)
+}
+
+func (r *Runner) knows() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.others != nil
 }
 
 // busy shows that a run goes on.
@@ -287,8 +374,9 @@ func (r *Runner) busy() {
 	r.publish(View{Stand: On, Sync: &next, Fault: r.view.Fault})
 }
 
-// take keeps an answer of kalfa's. It says whether this machine syncs.
-func (r *Runner) take(answer kalfa.SyncAnswer, err error) bool {
+// take keeps an answer of kalfa's. It says whether this machine syncs, and whether the
+// sync brought something here.
+func (r *Runner) take(answer kalfa.SyncAnswer, err error) (syncs, took bool) {
 	r.mu.Lock()
 	was := r.view.Sync
 	next := View{Stand: On, Sync: &answer.Sync}
@@ -312,10 +400,11 @@ func (r *Runner) take(answer kalfa.SyncAnswer, err error) bool {
 	r.asked = time.Now()
 	r.publish(next)
 	r.mu.Unlock()
-	if took := len(answer.Changed) > 0 || was != nil && next.Sync != nil && !same(was.Taken, next.Sync.Taken); took && r.opts.Took != nil {
+	took = len(answer.Changed) > 0 || was != nil && next.Sync != nil && !same(was.Taken, next.Sync.Taken)
+	if took && r.opts.Took != nil {
 		r.opts.Took(answer.Changed)
 	}
-	return next.Sync != nil
+	return next.Sync != nil, took
 }
 
 func same(a, b *time.Time) bool { return a == b || a != nil && b != nil && a.Equal(*b) }
@@ -338,9 +427,15 @@ func (r *Runner) plan() {
 	r.poke()
 }
 
-// publish hands the View to the subscribers when it differs from the last one. The lock
-// is held.
+// publish completes the View with the other machines and the block, and hands it to the
+// subscribers when it differs from the last one. The lock is held.
 func (r *Runner) publish(next View) {
+	next.Machines = []string{}
+	if next.Stand == On || next.Stand == Old {
+		next.Machines = append(next.Machines, r.others...)
+	}
+	next.Block = r.blockIn(next)
+	next.Updating = r.update != noUpdate
 	was := r.view
 	if reflect.DeepEqual(was, next) {
 		return
@@ -365,8 +460,8 @@ func says(v View) string {
 		return "no answer: " + v.Fault
 	case s == nil:
 		return string(v.Stand)
-	case s.Block != nil:
-		return s.State + " (" + s.Block.Kind + ")"
+	case v.Block != nil:
+		return s.State + " (" + v.Block.Kind + ")"
 	default:
 		return s.State
 	}

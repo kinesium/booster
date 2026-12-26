@@ -1,0 +1,167 @@
+/** What the window draws and says of the memory sync between the Operator's machines: the sign beside the island, and the words in it. No DOM, no React. */
+
+import { clockOf } from "./activity";
+import type { HeldCode, MemorySync, SyncBlock, SyncView } from "./core";
+import { listed } from "./overview";
+import { ago } from "./tree";
+
+/** An update of kalfa at a click in this window, for as long as the island tells of it. */
+export type KalfaUpdate =
+  | { is: "runs" }
+  | { is: "refused"; why: string }
+  /** settings: this kalfa has new ones for the coding agents. */
+  | { is: "done"; settings: boolean };
+
+/** The sign beside the island: two lights on a thread, in three parts that do not depend on each other. */
+export interface Sign {
+  /** The other machine: in reach, out of it, behind what waits for the Operator here, or with a kalfa that is too old. */
+  there: "lit" | "dark" | "dim" | "old";
+  /** The thread to it: whole, with a light that goes along it, in dots, or cut. */
+  thread: "whole" | "light" | "dots" | "cut";
+  /** How many checkouts have code that stays here. */
+  held: number;
+}
+
+const nothingYet: MemorySync = { state: "waiting", busy: false, oldKalfaOn: [], codeHeld: [] };
+
+/** Null where there is no other machine to tell of. */
+export function signOf({ sync = nothingYet, block, machines, fault, updating }: SyncView): Sign | null {
+  const held = sync.codeHeld.length;
+  if (block) return { there: "dim", thread: updating ? "light" : "cut", held };
+  if (sync === nothingYet || machines.length === 0) return null;
+  const away = isAway(sync, fault);
+  return { there: away ? "dark" : sync.oldKalfaOn.length > 0 ? "old" : "lit", thread: updating || sync.busy ? "light" : away ? "dots" : "whole", held };
+}
+
+/** Something did not go out, and a later run repairs that by itself. */
+const isAway = ({ state }: MemorySync, fault: string | undefined) => state === "offline" || state === "waiting" || !!fault;
+
+/** What the pointer reads on the sign. It has times and no ages, since it stays as it is until the next sync. */
+export function signTip(view: SyncView, update: KalfaUpdate | null, now: Date): string {
+  const { title } = syncWords(view, update, now, "");
+  const { synced, codeHeld } = view.sync ?? nothingYet;
+  const held = codeHeld.length > 0 ? heldTitle(codeHeld) : "";
+  return [title, synced && `Last sync: ${clockOf(synced, now)}`, held !== title && held].filter(Boolean).join("\n");
+}
+
+/** Where the light on the line between two machines ends: at this one, between them or at the other one; the whole line has it, or it is out. */
+export type Stop = "here" | "middle" | "there" | "all" | "none";
+
+/** What a click does: gets the newest kalfa, gives the texts to an agent that joins them, or shows the settings that wait for a yes. */
+export type SyncClick = "update" | "join" | "settings";
+
+/** What the open island says of the sync, and the click that it offers. */
+export interface SyncWords {
+  stop: Stop;
+  /** What stands where the light stops: a kalfa that has to go up, texts, a fault, or a tick. */
+  knot?: "up" | "texts" | "fault" | "tick";
+  /** The colour of the light, as that of a state. */
+  light: "waits" | "works" | "done" | "rests";
+  title: string;
+  why: string;
+  /** why says what went wrong with the click. */
+  isFault?: boolean;
+  /** The texts that it is about, by short names. */
+  files?: string[];
+  /** The checkouts whose code stays here. */
+  held?: HeldCode[];
+  click?: SyncClick;
+  /** How long it stays when it came by itself: as a question, or as a word that passes; none for as long as it goes on. */
+  stays?: "ask" | "word";
+}
+
+export function syncWords(view: SyncView, update: KalfaUpdate | null, now: Date, home: string): SyncWords {
+  const goesOn = update ?? (view.updating ? ({ is: "runs" } as const) : null);
+  return goesOn ? ofUpdate(view, goesOn, home) : view.block ? ofBlock(view, view.block, home) : ofState(view, now, home);
+}
+
+function ofUpdate(view: SyncView, update: KalfaUpdate, home: string): SyncWords {
+  switch (update.is) {
+    case "runs":
+      return { stop: "here", knot: "up", light: "works", title: "kalfa is being updated", why: "That takes some seconds, or longer where much is new. It goes on also when you close this." };
+    case "refused":
+      return { stop: "here", knot: "up", light: "waits", title: "kalfa was not updated", why: sentence(update.why, home), isFault: true, click: "update", stays: "ask" };
+    case "done": {
+      const done = { stop: "here", knot: "tick", light: "done", title: "kalfa is updated" } as const;
+      if (update.settings) return { ...done, why: "It has new settings for your coding agents, which wait for your yes.", click: "settings", stays: "ask" };
+      if (view.updating) return { ...done, why: "The sync goes on now." };
+      if (view.block?.kind === "old-kalfa")
+        return { stop: "here", knot: "up", light: "waits", title: "The newest kalfa is too old too", why: `${oneOf(view.machines)} has one that is not on kalfa's main yet. The sync goes on once it is there.`, stays: "ask" };
+      return { ...done, why: afterUpdate(view), stays: "word" };
+    }
+  }
+}
+
+/** What the sync that follows an update came to. */
+function afterUpdate({ sync = nothingYet, block, machines, fault }: SyncView): string {
+  if (block) return "The sync has another question for you.";
+  return isAway(sync, fault) ? "The sync goes on by itself once the remote answers." : `This machine is in step with ${named(machines)} again.`;
+}
+
+/** One machine of several, where nothing says which. */
+const oneOf = (machines: readonly string[]) => (machines.length === 1 ? machines[0] : "One of your other machines");
+const named = (machines: readonly string[]) => listed(machines) || "your other machines";
+
+/** The name at the other end of the line: that of the machine it is about, else one for all. */
+export function otherEnd({ sync, machines }: SyncView): string {
+  const [old] = sync?.oldKalfaOn ?? [];
+  return machines.length === 1 ? machines[0] : sync?.oldKalfaOn.length === 1 ? old : "your other machines";
+}
+
+function ofBlock({ stand, machines }: SyncView, block: SyncBlock, home: string): SyncWords {
+  const asks = { stop: "here", knot: "fault", light: "waits", stays: "ask" } as const;
+  switch (block.kind) {
+    case "old-kalfa": {
+      const why = stand === "old" ? sentence(block.reason, home) : `${oneOf(machines)} writes the memory in a newer form, which this kalfa cannot read.`;
+      return { ...asks, knot: "up", title: "kalfa on this machine is too old. Update it?", why: `${why} The click gets the newest kalfa and builds it, in some seconds. Your open sessions go on.`, click: "update" };
+    }
+    case "merge": {
+      const n = block.files.length;
+      const where = machines.length === 1 ? "both machines" : "two machines";
+      const title = n > 1 ? `${n} texts were changed on ${where}. Join them?` : `One text was changed on ${where}. Join the two?`;
+      return { ...asks, stop: "middle", knot: "texts", title, why: "An agent shows you both and asks which words stay.", files: block.files.map(shortFile), click: "join" };
+    }
+    default:
+      return { ...asks, stop: block.kind === "remote" ? "middle" : "here", title: blockTitles[block.kind], why: [sentence(block.reason, home), sentence(block.wayOut, home)].filter(Boolean).join(" ") };
+  }
+}
+
+/** What has no click: kalfa's own words say what to do. */
+const blockTitles: Record<Exclude<SyncBlock["kind"], "old-kalfa" | "merge">, string> = {
+  secret: "A secret stops the sync",
+  file: "A file stops the sync",
+  remote: "The remote refuses the sync",
+  name: "Two machines have one name",
+  settings: "kalfa's settings stop the sync",
+  other: "The sync stands still",
+};
+
+/** Nothing here needs the Operator. */
+function ofState({ sync = nothingYet, machines, fault }: SyncView, now: Date, home: string): SyncWords {
+  const [light, held, old] = [sync.busy ? "works" : "rests", sync.codeHeld, sync.oldKalfaOn] as const;
+  const synced = ago(sync.synced ?? "", now);
+  const last = sync.busy ? "A sync goes on now" : synced && `Last sync ${synced}`;
+  if (isAway(sync, fault)) {
+    const goesOn = [fault ? "booster asks it again by itself." : "It goes on by itself.", sentence(last, home)].filter(Boolean).join(" ");
+    if (held.length > 0) return { stop: "none", light, title: heldTitle(held), why: `All else waits for the next sync. ${goesOn}`, held };
+    const title = fault ? "kalfa did not answer" : sync.state === "offline" ? "The sync is offline" : "Something here waits for the next sync";
+    return { stop: "none", light, title, why: [sentence(fault ?? sync.reason, home), goesOn].filter(Boolean).join(" ") };
+  }
+  if (old.length > 0) return { stop: "there", knot: "up", light, title: `kalfa on ${listed(old)} is too old`, why: `What you do here waits for it. booster on ${old.length === 1 ? old[0] : "each of them"} has the click that updates it.`, held };
+  if (held.length > 0) return { stop: "all", light, title: heldTitle(held), why: `All else is in step with ${named(machines)}${synced && `, ${synced}`}.`, held };
+  return { stop: "all", light, title: `In step with ${named(machines)}`, why: last };
+}
+
+export const heldTitle = (held: readonly HeldCode[]): string => `Code in ${held.length === 1 ? "one checkout" : `${held.length} checkouts`} stays here`;
+
+/** A line of kalfa's as a sentence of its own, with the home folder as ~. A path, an address or a program's name at its start stays as it is. */
+function sentence(line = "", home: string): string {
+  const words = line.trim().split(`${home}/`).join("~/").replace(/^(?!kalfa\b|booster\b)[a-z]+(?=[\s,])/, (word) => word[0].toUpperCase() + word.slice(1));
+  return words && (/[.!?]$/.test(words) ? words : `${words}.`);
+}
+
+/** A file of kalfa's memory without the host and the owner of its repository: "harbor/tasks/night.md". */
+const shortFile = (path: string) => path.replace(/^projects\/[^/]+\/[^/]+\//, "");
+
+/** What names a block, which comes to the Operator once. */
+export const blockKey = ({ kind, since }: Pick<SyncBlock, "kind" | "since">): string => `${kind} ${since}`;

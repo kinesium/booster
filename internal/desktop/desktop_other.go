@@ -10,7 +10,7 @@ import (
 	"github.com/stevetosak/booster/internal/feed"
 )
 
-// Notifications is an attention.Notifier that shows none: booster has no
+// Notifications is a Notifier and a Teller that shows none: booster has no
 // desktop notifications on this system. The marks in the window show the same
 // things.
 type Notifications struct{}
@@ -19,6 +19,8 @@ type Notifications struct{}
 func New(string, func(attention.Subject), func()) *Notifications { return &Notifications{} }
 
 func (n *Notifications) Show(attention.Notice) {}
+
+func (n *Notifications) Tell(attention.Notice, func()) {}
 
 func (n *Notifications) Withdraw(attention.Subject) {}
 

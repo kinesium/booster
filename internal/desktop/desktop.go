@@ -10,7 +10,10 @@ import (
 	"github.com/stevetosak/booster/internal/attention"
 )
 
-var _ attention.Notifier = (*Notifications)(nil)
+var (
+	_ attention.Notifier = (*Notifications)(nil)
+	_ attention.Teller   = (*Notifications)(nil)
+)
 
 // queueSize is how many requests may wait for the desktop; more are dropped.
 const queueSize = 64
@@ -22,13 +25,19 @@ type requests chan request
 // request is a notice to show, or the withdrawal of a subject's.
 type request struct {
 	notice   attention.Notice
+	took     func() // runs once the desktop has the notice; nil for nothing
 	withdraw bool
 }
 
 func newRequests() requests { return make(requests, queueSize) }
 
 // Show asks for a notice.
-func (q requests) Show(notice attention.Notice) { q.push(request{notice: notice}) }
+func (q requests) Show(notice attention.Notice) { q.Tell(notice, nil) }
+
+// Tell asks for a notice too, and runs took once the desktop has it.
+func (q requests) Tell(notice attention.Notice, took func()) {
+	q.push(request{notice: notice, took: took})
+}
 
 // Withdraw asks for the end of a subject's notice.
 func (q requests) Withdraw(about attention.Subject) {
@@ -43,12 +52,22 @@ func (q requests) push(r request) {
 	}
 }
 
+// served says that the desktop did what a request asks for.
+func (r request) served() {
+	if r.took != nil {
+		r.took()
+	}
+}
+
 // nothing is the subject of a notice that opens nothing.
 var nothing attention.Subject
 
 // nameOf names a subject for the log.
 func nameOf(about attention.Subject) string {
-	if about.Session == "" && about.Agent != "" {
+	switch {
+	case about.Sync:
+		return "the memory sync"
+	case about.Session == "" && about.Agent != "":
 		return "Agent " + about.Agent
 	}
 	return "session " + about.Session
