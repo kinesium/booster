@@ -150,10 +150,11 @@ func TestPromptRefusesMultilineWithoutBrackets(t *testing.T) {
 }
 
 // TestQueryAnsweredWhileDetached checks that the emulator answers a cursor
-// position query when no client is attached.
+// position query when no client is attached. So the wait may not attach one: the
+// host leaves the answer to a client that is there when the program asks.
 func TestQueryAnsweredWhileDetached(t *testing.T) {
 	h, info := newTestHost(t, `stty -echo; printf 'ab\033[6n'; IFS= read -r -s -d R reply; printf '\ngot %s\n' "${reply:2}"; sleep 30`)
-	waitSnapshot(t, h, info.ID, "got 1;3").Detach()
+	desk{t, h, info.ID}.shows("got 1;3")
 }
 
 // TestSnapshotReplaysModes checks that modes the program set reach the client.
