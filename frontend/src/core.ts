@@ -25,7 +25,7 @@ export interface AgentStatus {
  * tasks that still run works.
  */
 export interface AgentShown extends AgentStatus {
-  /** What its last text asks, until the Operator answers. */
+  /** What its last text asks, or a dialog that ended with its program, until the Operator answers. */
   question?: string;
 }
 

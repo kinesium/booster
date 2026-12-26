@@ -1003,7 +1003,9 @@ waits for them: a question anywhere in its last text, or a request near its end
 such as "Tell me when it is installed". The mark goes with the Operator's next
 prompt, or with Needs no answer in the bar over the session, which is also an
 action of Search Everywhere; a prompt that a program typed leaves it, and so does
-a restart. An agent whose turn ended while background tasks run on works, with a
+a restart. A question or a permission that Claude Code has open in a dialog when
+its program ends becomes such a mark too, since the resumed agent does not ask
+again by itself. An agent whose turn ended while background tasks run on works, with a
 mark and words of its own, until the last one ended; a server that it left
 running shows as work for days. [docs/design.md](docs/design.md) has the rule, how
 well it does, and the reasons.

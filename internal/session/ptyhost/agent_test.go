@@ -120,18 +120,25 @@ func TestNewAgentIDIsResumed(t *testing.T) {
 	}
 }
 
-// TestTitlesAndEsc: a program whose titles count, as Claude Code's.
-func TestTitlesAndEsc(t *testing.T) {
-	const titled = session.Kind("titled")
+// kindTitled is a program whose titles count, as Claude Code's: it works after
+// a w and stops after an s.
+const kindTitled = session.Kind("titled")
+
+func titledOptions(t *testing.T) Options {
 	o := restoreOptions(t)
-	o.Programs[titled] = Program{
+	o.Programs[kindTitled] = Program{
 		Argv:   []string{"bash", "-c", `stty -echo -icanon; printf '\033]0;✳ x\007'; while IFS= read -r -n1 c; do case "$c" in w) printf '\033]0;◐ x\007';; s) printf '\033]0;✳ x\007';; esac; done`, "titled"},
 		Start:  []string{idArg},
+		Resume: []string{idArg},
 		Source: agentstate.Titles,
 	}
-	h := New(o)
+	return o
+}
+
+func TestTitlesAndEsc(t *testing.T) {
+	h := New(titledOptions(t))
 	defer h.Shutdown()
-	id := create(t, h, titled, t.TempDir()).ID
+	id := create(t, h, kindTitled, t.TempDir()).ID
 	plain := create(t, h, kindAgent, t.TempDir()).ID // its titles and Esc do not count
 	in := func(id, s string) {
 		t.Helper()
