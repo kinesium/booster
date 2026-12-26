@@ -41,6 +41,12 @@ export function machineOf(works: readonly WorkElsewhere[]): string {
   return names.size === 1 ? [...names][0] : "";
 }
 
+/** "3 pieces of work are on macbook", an orchestrator with its parts as one; "" for none. */
+export function countWords(works: readonly WorkElsewhere[]): string {
+  const n = workRows(works).filter((r) => !r.isPart).length;
+  return n === 0 ? "" : `${plural(n, "piece", "pieces")} of work ${n === 1 ? "is" : "are"} on ${machineOf(works) || "your other machines"}`;
+}
+
 /** The reasons that lie with this machine and not with the work. */
 const ofThisMachine = ["sync-blocked", "old-kalfa"];
 

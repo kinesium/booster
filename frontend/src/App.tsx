@@ -30,7 +30,7 @@ import { Core, CoreError, readParams, type AgentChange, type AgentKind, type Ask
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
-import { clickKey, workKey, worksThere } from "./elsewhere";
+import { clickKey, countWords, workKey, worksThere } from "./elsewhere";
 import { EndedStrip } from "./EndedStrip";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
@@ -367,7 +367,7 @@ function WindowPage() {
   const [shellSearch, setShellSearch] = useState(false);
 
   /** Opens the work of the other machines, at one of them. */
-  const openElsewhere = (work = away.state.works[0]) => work && dispatch({ type: "dialog", dialog: { kind: "elsewhere", work: workKey(work) } });
+  const openElsewhere = useCallback((work = away.state.works[0]) => work && dispatch({ type: "dialog", dialog: { kind: "elsewhere", work: workKey(work) } }), [away.state.works]);
 
   useEffect(() => {
     const e = new Events(core, {
@@ -975,7 +975,7 @@ function WindowPage() {
     feed: ui.feed,
     block: sync?.block,
     shown: seen?.id ?? null,
-    looksAtSync: ui.dialog?.kind === "sync",
+    looksAtSync: ui.dialog?.kind === "sync" || ui.dialog?.kind === "elsewhere", // the list has a line on it
     busy: ui.dialog !== null,
     onMap: ui.map,
     lights,
@@ -1108,7 +1108,7 @@ function WindowPage() {
           return seen && questionIn(seen) && dropQuestion(seen.id);
       }
     },
-    [ui, seen, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting],
+    [ui, seen, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
   );
 
   useEffect(() => {
@@ -1519,6 +1519,11 @@ function WindowPage() {
     return { project: project?.name, onGo: project && hasCheckout(project, path) ? () => openCheckout(project.name, path) : undefined };
   };
 
+  const letSyncGoOn = (click: SyncClick) => {
+    if (click === "update") kalfa.start();
+    else if (click === "settings") toSetup();
+    else attempt(core.joinTexts(pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id })));
+  };
   /** The sync in the island: as the Operator's own, or by itself with an update of kalfa or what blocks it. The same face goes on from one to the other. */
   const syncOpen = (view: SyncView, isOwn: boolean): Open => {
     const words = syncWords(view, kalfa.update, now, params.home);
@@ -1529,9 +1534,7 @@ function WindowPage() {
     };
     const click = (what: SyncClick) => {
       leave();
-      if (what === "update") kalfa.start();
-      else if (what === "settings") toSetup();
-      else attempt(core.joinTexts(pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id })));
+      letSyncGoOn(what);
     };
     return {
       key: "sync",
@@ -1698,8 +1701,14 @@ function WindowPage() {
       }
       case "share":
         return { ...own("share", <ShareDialog share={dialog.share} onAnswer={board.answerShare} />), modal: { onDismiss: () => board.answerShare(false) } };
-      case "elsewhere":
-        if (away.state.works.length === 0) return null;
+      case "elsewhere": {
+        if (!sync || away.state.works.length === 0) return null;
+        /** What came of an update of kalfa stood in the list too, so the island does not say it once more. */
+        const updateSeen = () => kalfa.update?.is !== "runs" && kalfa.leave();
+        const leave = () => {
+          dismiss();
+          updateSeen();
+        };
         return own(
           "work",
           <WorkList
@@ -1710,14 +1719,25 @@ function WindowPage() {
             sessions={sessions}
             home={params.home}
             now={now}
-            onContinue={(work) => attempt(core.continueHere(work))}
+            sync={sync}
+            update={kalfa.update}
+            onSync={(click) => {
+              if (click !== "update") leave(); // the others lead away from the list
+              letSyncGoOn(click);
+            }}
+            onSyncOpen={() => run({ do: "sync" })}
+            onContinue={(work) => {
+              updateSeen();
+              attempt(core.continueHere(work));
+            }}
             onSession={(id) => {
-              dismiss();
+              leave();
               openSession(id);
             }}
-            onDismiss={dismiss}
+            onDismiss={leave}
           />,
         );
+      }
       case "restart":
         return own("restart", <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />);
       case "sync":
@@ -1835,7 +1855,6 @@ function WindowPage() {
     face: (
       <ClickFace
         click={click}
-        here={away.state.machine ?? "this machine"}
         home={params.home}
         onOpen={() => {
           away.leave();
@@ -1879,7 +1898,7 @@ function WindowPage() {
                 }
                 waiting={counts.waiting}
                 onNextWaiting={nextWaiting}
-                sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now), onOpen: () => run({ do: "sync" }) }}
+                sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now, countWords(away.state.works)), onOpen: () => run({ do: away.state.works.length > 0 ? "elsewhere" : "sync" }) }}
                 lost={!connected}
                 pill={pill}
               />

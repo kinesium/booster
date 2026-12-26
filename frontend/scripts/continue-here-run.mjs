@@ -81,8 +81,12 @@ async function eventually(what, asks, limit = 20_000) {
 }
 const idle = (m, id) => eventually(`${m.name}'s session ${id} is idle`, async () => (await m.sessions()).find((s) => s.id === id)?.status?.state === "idle");
 const list = ".work-list";
-/** Opens the list from Search Everywhere. */
-async function open({ page: { click, until, key, says, send } }) {
+/** Opens the list at the sign of the two machines. */
+async function open({ page: { click, until } }) {
+  await click("The memory sync", { within: ".island-place" });
+  await until("the list", `!!document.querySelector("${list}")`);
+}
+async function openFromSearch({ page: { click, until, key, says, send } }) {
   await click("Search Everywhere");
   await until("the search", `!!document.querySelector(".search-face input")`);
   await send("Input.insertText", { text: "continue here" });
@@ -137,7 +141,7 @@ async function trial() {
 
   // Without the network the click is refused, and the same click goes on once it is there again.
   await open(desk);
-  for (const text of ["macbook", "Next: The hour of now stays in view", "1 commit and 1 changed file come", "1 file that git does not track stays on macbook"]) isTrue(`the list says: ${text}`, await desk.page.until(text, desk.page.says(text, list)));
+  for (const text of ["macbook", "Next: The hour of now stays in view", "1 commit and 1 changed file come", "1 file that git does not track stays on macbook", "In step with macbook"]) isTrue(`the list says: ${text}`, await desk.page.until(text, desk.page.says(text, list)));
   await desk.page.shot("1-list");
   writeFileSync(cut, "");
   let took = await goesOn(desk);
@@ -198,11 +202,22 @@ async function trial() {
   desk.edit("table.md", "a table of desk's own\n");
   await desk.sync();
   await eventually("the work in desk's list again", async () => (await desk.works()).length === 1);
-  await open(desk);
+  await openFromSearch(desk);
   took = await goesOn(desk);
   await desk.page.until("the reason", `!!document.querySelector("${list} .facts .no")`);
   isTrue(`changes of its own here refuse it, in ${took}: ${await desk.page.evaluate(`document.querySelector("${list} .facts .no").innerText`)}`, (await desk.api("elsewhere")).clicks.at(-1).refused.reason === "changes-here");
   isTrue("and they are still here", read(desk, "table.md") === "a table of desk's own\n");
   await desk.page.shot("8-changes-here");
+
+  // A kalfa that the memory has outgrown takes nothing in: one line says it above the list, with the click that updates it.
+  const newer = join(scratch, "newer");
+  desk.git(scratch, "clone", "-qb", "memory", memory, newer);
+  writeFileSync(join(newer, "format.yaml"), "format: 99\n");
+  desk.git(newer, "commit", "-qam", "a newer form");
+  desk.git(newer, "push", "-q");
+  await comesBack(desk, "the line above the list", desk.page.says("no work can come over", `${list} > .shut`));
+  isTrue(`nothing can come: ${await desk.page.evaluate(`document.querySelector("${list} > .shut > p").innerText`)}`, (await desk.works()).every((w) => w.refused?.reason === "old-kalfa"));
+  isTrue("and the button is off", await desk.page.evaluate(`document.querySelector("${list} .begins .act.first").disabled`));
+  await desk.page.shot("9-old-kalfa");
 }
 await desk.page.run(() => macbook.page.run(trial));

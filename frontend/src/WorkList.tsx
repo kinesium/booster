@@ -1,14 +1,17 @@
-import { ArrowRight, ArrowUp, Check, Clock, FileLock, GitBranch, Laptop, TriangleAlert, type LucideIcon } from "lucide-react";
-import type { KeyboardEvent, ReactNode } from "react";
+import { ArrowRight, Check, Clock, FileLock, GitBranch, Laptop, TriangleAlert, type LucideIcon } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { Branches, type BranchRow } from "./Branches";
-import type { Elsewhere, Session, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickOn, goesOn, machineOf, offerOf, reasonOf, refusedWords, shutWords, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
+import type { Elsewhere, Session, SyncView, WorkClick, WorkElsewhere } from "./core";
+import { cameWords, clickOn, goesOn, machineOf, offerOf, refusedWords, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
 import { keepFocus, takeKey } from "./input";
 import { islandQuestion } from "./IslandFaces";
+import { Machines } from "./Machines";
 import { useIslandLight } from "./OpenIsland";
 import { KeyBox, moved } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
+import { syncLine, type KalfaUpdate, type SyncClick } from "./sync";
+import { SyncLineOf } from "./SyncLineOf";
 
 interface Props {
   /** Its works; the list is open only while there are some. */
@@ -22,8 +25,13 @@ interface Props {
   sessions: readonly Session[];
   home: string;
   now: Date;
-  /** The way out of what stops every work, beside its reason, where booster has one. */
-  wayOut?: ReactNode;
+  sync: SyncView;
+  /** The update of kalfa at a click in this window. */
+  update: KalfaUpdate | null;
+  /** The click that lets the sync go on. */
+  onSync(click: SyncClick): void;
+  /** Opens all that there is to say of the sync. */
+  onSyncOpen(): void;
   onContinue(work: WorkElsewhere): void;
   /** Shows the session here that had the work before. */
   onSession(id: string): void;
@@ -36,10 +44,12 @@ const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: 
  * The work of the other machine as the branch that comes over: that machine
  * with its work below it, and a lit line through the chosen one to the dot
  * where it goes on here. Beside the dot stands what the Operator has to know
- * before the click, and the click is their yes to it. Up, Down and Tab choose,
- * and Enter clicks. It is dismissed at any time, and that stops nothing.
+ * before the click, and the click is their yes to it. One line says how the
+ * sync stands, since the sign of the machines opens the list. Up, Down and Tab
+ * choose, and Enter clicks, or lets the sync go on while nothing can come. It is
+ * dismissed at any time, and that stops nothing.
  */
-export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, now, wayOut, onContinue, onSession, onDismiss }: Props) {
+export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, now, sync, update, onSync, onSyncOpen, onContinue, onSession, onDismiss }: Props) {
   const rows = workRows(state.works);
   const at = Math.max(0, rows.findIndex((r) => r.key === chosen));
   const row = rows[at];
@@ -50,8 +60,13 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
   const asks = asker && islandQuestion(asker, home);
   useIslandLight(none || offer.way === "asks" ? "var(--color-waiting)" : "var(--color-working)");
 
+  const line = syncLine(sync, update, now, home, none);
+  const toSync = () => (line.click && line.click !== "look" ? onSync(line.click) : onSyncOpen());
+  const syncSays = <SyncLineOf line={line} onClick={toSync} />;
+
   const isOff = offer.way === "off" || offer.way === "goes";
   const go = () => {
+    if (none && line.click) return toSync();
     if (isOff) return;
     if (before) onSession(before);
     else onContinue(row.work);
@@ -99,15 +114,7 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
 
   return (
     <KeyBox label={`The work of ${machine || "your other machines"}`} className={none ? "new-session work-list is-shut" : "new-session work-list"} onDismiss={onDismiss} onKeyDown={key}>
-      {none && (
-        <div className="shut" role="alert">
-          <i className="knot">
-            <ArrowUp />
-          </i>
-          <p title={reasonOf(none, home)}>{shutWords(none, home)}</p>
-          {wayOut}
-        </div>
-      )}
+      {line.above && syncSays}
       <Branches head={head} label="Work" rows={lines} at={at} onChoose={(i) => onChoose(rows[i].key)} runs={offer.way === "goes"}>
         <p className="given">
           {offer.name}
@@ -135,6 +142,7 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
           </button>
         </div>
       </Branches>
+      {!line.above && syncSays}
     </KeyBox>
   );
 }
@@ -159,27 +167,11 @@ function Facts({ of }: { of: readonly Fact[] }) {
 }
 
 /** The word after a click: what came and what stayed, under a line that is whole now; or why nothing came, with the way back to the work. */
-export function ClickFace({ click, here, home, onOpen }: { click: WorkClick; here: string; home: string; onOpen(): void }) {
+export function ClickFace({ click, home, onOpen }: { click: WorkClick; home: string; onOpen(): void }) {
   const { title, text } = click.came ? cameWords(click) : refusedWords(click, home);
   return (
     <section className="over-word" onMouseDown={keepFocus}>
-      <div className="ends" aria-hidden="true">
-        <span className="machine here">
-          <i>
-            <Laptop />
-          </i>
-          {here}
-        </span>
-        <span className="line">
-          <i className="knot">{click.came ? <Check /> : <TriangleAlert />}</i>
-        </span>
-        <span className="machine there">
-          <i>
-            <Laptop />
-          </i>
-          {click.came?.from ?? click.work.from?.machine}
-        </span>
-      </div>
+      <Machines there={click.came?.from ?? click.work.from?.machine ?? "your other machine"} stop={click.came ? "all" : "middle"} knot={click.came ? Check : TriangleAlert} />
       <div className="says">
         <div>
           <p className="asked">{title}</p>

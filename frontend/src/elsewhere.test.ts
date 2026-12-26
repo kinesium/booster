@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CodeElsewhere, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickKey, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
+import { cameWords, clickKey, countWords, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
 import { codeThere, work } from "./fixtures";
 
 const now = new Date("2026-12-26T20:04:00Z");
@@ -22,6 +22,12 @@ describe("the list", () => {
     const desk = work("b", { from: { machine: "desk" } });
     expect(machineOf([work("a"), work("c")])).toBe("macbook");
     expect(machineOf([work("a"), desk])).toBe("");
+  });
+
+  test("it is counted for the sign, an orchestrator with its parts as one", () => {
+    expect(countWords([])).toBe("");
+    expect(countWords([work("winter", { role: "orchestrator" }), work("feat-snow", { partOf: "winter" })])).toBe("1 piece of work is on macbook");
+    expect(countWords([work("a"), work("b", { from: { machine: "desk" } })])).toBe("2 pieces of work are on your other machines");
   });
 
   test("a reason that lies with this machine stands once, where every work has it", () => {

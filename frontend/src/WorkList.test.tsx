@@ -1,20 +1,23 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import type { Elsewhere, WorkElsewhere } from "./core";
+import type { Elsewhere, SyncBlock, SyncView, WorkElsewhere } from "./core";
 import { workKey } from "./elsewhere";
 import { session, work } from "./fixtures";
+import type { KalfaUpdate } from "./sync";
 import { ClickFace, WorkList } from "./WorkList";
 
 const now = new Date("2026-12-26T20:04:00Z");
 const nothing = () => {};
-const draw = (works: WorkElsewhere[], chosen = works[0], more: Partial<Elsewhere> = {}) =>
+const inStep: SyncView = { stand: "on", sync: { state: "in-step", busy: false, synced: "2026-12-26T20:02:00Z", oldKalfaOn: [], codeHeld: [] }, machines: ["macbook"], updating: false };
+const blockedBy = (kind: SyncBlock["kind"], more: Partial<SyncBlock> = {}): SyncView => ({ ...inStep, sync: { ...inStep.sync!, state: "blocked" }, block: { kind, reason: "", since: "2026-12-26T20:00:00Z", files: [], shown: true, ...more } });
+const draw = (works: WorkElsewhere[], chosen = works[0], more: Partial<Elsewhere> = {}, sync = inStep, update: KalfaUpdate | null = null) =>
   renderToStaticMarkup(
-    <WorkList state={{ stand: "on", works, clicks: [], problems: [], ...more }} chosen={workKey(chosen)} onChoose={nothing} projectOf={(key) => key.split("/").pop()} sessions={[{ ...session("s1@harbor:asks"), title: "Which hours are quiet?" }]} home="/home/me" now={now} wayOut={<button type="button">Update kalfa</button>} onContinue={nothing} onSession={nothing} onDismiss={nothing} />,
+    <WorkList state={{ stand: "on", works, clicks: [], problems: [], ...more }} chosen={workKey(chosen)} onChoose={nothing} projectOf={(key) => key.split("/").pop()} sessions={[{ ...session("s1@harbor:asks"), title: "Which hours are quiet?" }]} home="/home/me" now={now} sync={sync} update={update} onSync={nothing} onSyncOpen={nothing} onContinue={nothing} onSession={nothing} onDismiss={nothing} />,
   );
 /** The rows, as "true Snow", and "- " before a part. */
 const rows = (html: string) => [...html.matchAll(/<button type="button" tabindex="-1"( class="[^"]*")?[^>]*aria-pressed="(true|false)".*?<span class="name">([^<]*)/g)].map(([, c, on, name]) => `${/\bpart\b/.test(c ?? "") ? "- " : ""}${on} ${name}`);
-/** The last button: its text, and whether it is off. */
-const button = (html: string) => /<button class="act first"[^>]*?( disabled="")?(?: aria-busy="\w+")?>([^<]*)<\/button>/.exec(html)?.slice(1).map((s) => s ?? "on");
+/** The button beside the dot: its text, and whether it is off. */
+const button = (html: string) => /<button class="act first"[^>]*?( disabled="")? aria-busy="\w+">([^<]*)<\/button>/.exec(html)?.slice(1).map((s) => s ?? "on");
 const refused = (reason: string) => ({ refused: { reason, message: `why ${reason}` } });
 
 describe("the list", () => {
@@ -48,8 +51,8 @@ describe("the button", () => {
   });
 
   test("a reason that every work has stands once above the list, with its way out", () => {
-    const html = draw([work("a", refused("old-kalfa")), work("b", refused("old-kalfa"))]);
-    expect(html).toMatch(/class="shut" role="alert"[^]*title="Why old-kalfa">kalfa here is too old, so no work can come over<[^]*Update kalfa[^]*class="branches"/);
+    const html = draw([work("a", refused("old-kalfa")), work("b", refused("old-kalfa"))], undefined, {}, blockedBy("old-kalfa"));
+    expect(html).toMatch(/class="shut" role="alert"[^]*title="macbook writes the memory in a newer form[^"]*">kalfa here is too old, so no work can come over<[^]*>Update kalfa<[^]*class="branches"/);
     expect(html).not.toContain('<li class="no">');
     expect(html).toContain("is-shut");
     expect(button(html)).toEqual([' disabled=""', "Continue here"]);
@@ -78,10 +81,50 @@ describe("the button", () => {
   });
 });
 
+describe("the line on the sync", () => {
+  const foot = (html: string) => /class="branches"[^]*<button class="sync-line"[^>]*>(.*?)<svg/.exec(html)?.[1].replace(/<[^>]*>/g, "|");
+  const above = (html: string) => /class="shut"[^]*?<p[^>]*>([^<]*)<\/p>(?:<button[^>]*>([^<]*)<)?[^]*class="branches"/.exec(html)?.slice(1);
+  const both = [work("a"), work("b")];
+
+  test("is quiet at the foot while nothing needs the Operator, and leads to the rest", () => {
+    expect(foot(draw(both))).toBe("|In step with macbook||Last sync 2 min ago|");
+    expect(foot(draw(both, undefined, {}, { ...inStep, sync: { ...inStep.sync!, codeHeld: [{ project: "github.com/pier/harbor", path: "/p/harbor", reason: "a merge is not finished there" }] } }))).toContain("|Code in one checkout stays here|");
+    expect(above(draw(both))).toBeUndefined();
+  });
+
+  test("a sync that is blocked for the sending alone stands above the list, and the button is on", () => {
+    const html = draw(both, undefined, {}, blockedBy("secret", { reason: "the secret scan found a.md:3" }));
+    expect(above(html)).toEqual(["A secret stops the sync", "Look at it"]);
+    expect(button(html)).toEqual(["on", "Continue here"]);
+    expect(html).not.toContain("is-shut");
+    expect(foot(html)).toBeUndefined();
+  });
+
+  test("while nothing can come it says what to do about it, with that click", () => {
+    const html = draw([work("a", refused("sync-blocked"))], undefined, {}, blockedBy("merge", { files: ["a.md"] }));
+    expect(above(html)).toEqual(["One text was changed on both machines. Join the two?", "Join them"]);
+    expect(html).toContain("is-shut");
+  });
+
+  test("can say it before the sync does, with the way out that the reason itself gives", () => {
+    expect(above(draw([work("a", refused("old-kalfa"))]))).toEqual(["kalfa here is too old, so no work can come over", "Update kalfa"]);
+    expect(above(draw([work("a", refused("sync-blocked"))]))).toEqual(["Why sync-blocked", undefined]);
+  });
+
+  test("tells of an update of kalfa up to its end", () => {
+    const [old, now] = [[work("a", refused("old-kalfa"))], blockedBy("old-kalfa")];
+    expect(above(draw(old, undefined, {}, now, { is: "runs" }))).toEqual(["kalfa is being updated", undefined]);
+    expect(above(draw(old, undefined, {}, now, { is: "refused", why: "main cannot go forward" }))).toEqual(["kalfa was not updated. Main cannot go forward.", "Update kalfa"]);
+    expect(above(draw(old, undefined, {}, { ...now, updating: true }, { is: "done", settings: false }))).toEqual(["kalfa is updated", undefined]);
+    expect(foot(draw(both, undefined, {}, inStep, { is: "done", settings: false }))).toContain("|kalfa is updated|");
+    expect(above(draw(both, undefined, {}, inStep, { is: "done", settings: true }))).toEqual([expect.stringContaining("which wait for your yes"), "Look at them"]);
+  });
+});
+
 test("the word after a click has both machines, and after a refusal the way back to the work", () => {
-  const face = (more: object) => renderToStaticMarkup(<ClickFace click={{ at: "", work: work("feat-tides"), ...more }} here="desk" home="/home/me" onOpen={nothing} />);
+  const face = (more: object) => renderToStaticMarkup(<ClickFace click={{ at: "", work: work("feat-tides"), ...more }} home="/home/me" onOpen={nothing} />);
   const came = face({ came: { from: "macbook", how: "started", session: { host: "booster", id: "s1" }, notes: [] } });
-  expect(came).toMatch(/desk<\/span>[^]*macbook<\/span>[^]*Tides goes on here/);
+  expect(came).toMatch(/data-stop="all"[^]*this machine<\/span>[^]*macbook<\/span>[^]*Tides goes on here/);
   expect(came).not.toContain("Look at it");
-  expect(face(refused("offline"))).toMatch(/macbook<\/span>[^]*Tides did not come here[^]*Why offline[^]*Look at it/);
+  expect(face(refused("offline"))).toMatch(/data-stop="middle"[^]*macbook<\/span>[^]*Tides did not come here[^]*Why offline[^]*Look at it/);
 });

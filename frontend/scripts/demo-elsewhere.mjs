@@ -2,12 +2,13 @@
  * Stands in for `kalfa agents continue` in the demonstration (demo.mjs): the work of the Operator's other machine, and
  * the click that goes on with it here. A click takes some seconds. One work starts a session, one goes on in the
  * session that had it before, one comes only at the second click, and one cannot come. The words "run" to the session
- * that had it before make it ask first.
+ * that had it before make it ask first. While the sync (demo-sync.mjs) is blocked for what the others sent, nothing comes.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changeTasks, checkoutOf, codeOf, startWorker } from "./demo-session.mjs";
+import { blockNow } from "./demo-sync.mjs";
 import { ago, nameOf, sessions } from "./demo-world.mjs";
 import { wait } from "./scratch.mjs";
 
@@ -47,11 +48,18 @@ function sessionBefore({ before }) {
   return { session, refused: doing === "asking" ? { reason: "asks", message: "the session here that had it asks you something" } : { reason: "at-work", message: "the session here that had it is at work. When its turn has ended, the work can go on in it" } };
 }
 
+/** Why nothing comes to this machine now. A secret here stops only what goes out. */
+function shut() {
+  const block = blockNow();
+  if (!block || block.kind === "secret") return {};
+  return { refused: { reason: block.kind === "old-kalfa" ? "old-kalfa" : "sync-blocked", message: `this machine does not take in what the others sent: ${block.reason}` } };
+}
+
 function itemOf(work) {
   const { id, agent, role, title, branch, next, partOf, said, inWork = false, code, refused } = work;
   return {
     id, project: `github.com/acme/${agent}`, agent, role, goal: title, doneWhen: "it works, and a test shows it", ...(code && { branch, code }), ...(next && { next }), ...(partOf && { partOf }), updated: ago(said), folder: codeOf(folder, agent),
-    from: { machine, synced: ago(said), said: ago(said), inWork }, ...(refused && { refused }), ...sessionBefore(work),
+    from: { machine, synced: ago(said), said: ago(said), inWork }, ...(refused && { refused }), ...sessionBefore(work), ...shut(),
   };
 }
 
