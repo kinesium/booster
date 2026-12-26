@@ -137,6 +137,8 @@ const noteProjectKey = "booster.noteProject";
 const foldedKey = "booster.agentsFolded";
 /** The tree shows the recent past sessions: "1" or nothing. The core's settings file does not have it, since an older build would refuse the whole file. */
 const recentPastKey = "booster.recentPast";
+/** The last word on sessions that were not started again which the Operator dismissed. */
+const notRestoredKey = "booster.notRestored";
 
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
@@ -270,6 +272,9 @@ function WindowPage() {
   const finished = useMemo(() => ui.feed?.finished ?? noFinished, [ui.feed]);
   const projectMarks = useMemo(() => marksOf(ui.feed?.projects ?? noProjects), [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
+  const notRestored = ui.feed?.notRestored ?? "";
+  const [notRestoredSeen, setNotRestoredSeen] = useState(() => stored(notRestoredKey));
+  useEffect(() => store(notRestoredKey, notRestoredSeen), [notRestoredSeen]);
   /** The tree shows the recent past sessions of each Agent. */
   const [recentPast, setRecentPast] = useState(() => stored(recentPastKey) === "1");
   useEffect(() => store(recentPastKey, recentPast ? "1" : ""), [recentPast]);
@@ -1934,6 +1939,7 @@ function WindowPage() {
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
               {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
               {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
+              {notRestored && notRestored !== notRestoredSeen && <NotRestored why={notRestored} onDismiss={() => setNotRestoredSeen(notRestored)} />}
             {prefs.fault && (
               <p className="banner settings-fault" role="alert">
                 The settings file has a fault, so the window keeps the last good settings and saves no change until it is fixed. {prefs.fault}
@@ -2249,6 +2255,19 @@ function whereOf(p: ProjectPlace): string {
 /** A folder with the home folder as "~". */
 function shortHome(dir: string): string {
   return shortDir(dir, params.home);
+}
+
+/** The core could not read the last one's session list, so none of its sessions runs: why, and where the list is. */
+function NotRestored({ why, onDismiss }: { why: string; onDismiss(): void }) {
+  return (
+    <div className="banner" role="alert">
+      <CircleExclamationPoint />
+      <span>The sessions that were open before were not started, since booster cannot read their list. {why}</span>
+      <button className="btn" type="button" onMouseDown={keepFocus} onClick={onDismiss}>
+        Dismiss
+      </button>
+    </div>
+  );
 }
 
 /** The core does not answer: when the window tries again, and a button to try now. */

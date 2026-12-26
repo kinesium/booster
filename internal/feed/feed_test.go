@@ -256,6 +256,22 @@ func TestAReadThatFailsKeepsTheProjects(t *testing.T) {
 	until(t, views, "no fault", func(v View) bool { return v.Error == "" })
 }
 
+// TestTheViewSaysWhatWasNotRestored: a window that opens later hears of it too.
+func TestTheViewSaysWhatWasNotRestored(t *testing.T) {
+	const why = "sessions.json: version 99"
+	f := New(Sources{
+		Sessions:    func() []session.Info { return nil },
+		Projects:    func() (project.Overview, error) { return project.Overview{}, nil },
+		NotRestored: func() string { return why },
+	})
+	go f.Run(t.Context())
+	for _, window := range []string{"the first window", "a later one"} {
+		views, stop := f.Subscribe()
+		until(t, views, "why, for "+window, func(v View) bool { return v.NotRestored == why })
+		stop()
+	}
+}
+
 // TestAStartingAgentIsLookedAt: its state changes by the time alone.
 func TestAStartingAgentIsLookedAt(t *testing.T) {
 	w := &world{sessions: []session.Info{agentIn("a", "/tmp", agentstate.Starting)}}

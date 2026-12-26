@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // Write saves v as indented JSON at path, mode 0600, and makes the folder
@@ -79,6 +80,16 @@ func RemoveDurable(path string) error {
 		return err
 	}
 	return syncDir(filepath.Dir(path))
+}
+
+// SetAside renames the file at path, which its reader cannot use, so that the next
+// write does not replace it, and returns its new path.
+func SetAside(path string) (string, error) {
+	aside := fmt.Sprintf("%s.bad-%d", path, time.Now().Unix())
+	if err := os.Rename(path, aside); err != nil {
+		return "", err
+	}
+	return aside, nil
 }
 
 // syncDir brings a folder's list of names to the disk.

@@ -87,16 +87,47 @@ func (h *Host) save() {
 	}
 }
 
-// load reads what the last core left; nothing when there is no file.
-func (h *Host) load() (f stateFile, err error) {
+// load reads what the last core left; nothing when there is no file. A list that
+// cannot be read is set aside.
+func (h *Host) load() (stateFile, error) {
 	if h.opts.StateFile == "" {
+		return stateFile{}, nil
+	}
+	var f stateFile
+	ok, err := jsonfile.Read(h.opts.StateFile, &f)
+	if err == nil && (!ok || f.Version == stateVersion) {
 		return f, nil
 	}
-	if ok, err := jsonfile.Read(h.opts.StateFile, &f); err != nil || !ok {
-		return stateFile{}, err
+	// A newer list can have a field of a type that does not fit here; its version
+	// then says more than that fault.
+	if err == nil || f.Version > stateVersion {
+		err = fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
 	}
-	if f.Version != stateVersion {
-		return stateFile{}, fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
+	return stateFile{}, h.setAside(err)
+}
+
+// setAside keeps the session list, which cannot be read, from the next save: its
+// ids are the only way back to the conversations. A list that cannot be moved
+// stays where it is, and this host saves none. It returns why with where the list
+// is.
+func (h *Host) setAside(why error) error {
+	aside, err := jsonfile.SetAside(h.opts.StateFile)
+	if err != nil {
+		h.opts.StateFile = ""
+		why = fmt.Errorf("%w; the list stays there, and no session of now is saved: %w", why, err)
+	} else {
+		why = fmt.Errorf("%w; the list is kept as %s", why, aside)
 	}
-	return f, nil
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.notRestored = why.Error()
+	return why
+}
+
+// NotRestored says why Restore started no session of the last core, and where
+// their list is; "" when it could read the list.
+func (h *Host) NotRestored() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.notRestored
 }

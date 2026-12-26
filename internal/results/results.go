@@ -17,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"slices"
 	"sync"
 	"time"
@@ -115,8 +114,8 @@ func Open(path string, onChange func()) (*Store, error) {
 	s := &Store{path: path, onChange: onChange, now: time.Now}
 	var f file
 	if _, err := jsonfile.Read(path, &f); err != nil {
-		aside := fmt.Sprintf("%s.bad-%d", path, time.Now().Unix())
-		if rerr := os.Rename(path, aside); rerr != nil {
+		aside, rerr := jsonfile.SetAside(path)
+		if rerr != nil {
 			return nil, errors.Join(err, rerr)
 		}
 		log.Printf("results: %v; the file is kept as %s and the list starts empty", err, aside)

@@ -48,6 +48,9 @@ type View struct {
 	// Notices says what keeps the desktop notifications from the Operator; nil
 	// for nothing.
 	Notices *NoticeFault `json:"notices,omitempty"`
+	// NotRestored says why no session of the last core was started again, and
+	// where their list is; "" when they were.
+	NotRestored string `json:"notRestored,omitempty"`
 	// Error says why the Projects cannot be read; the list is then the last
 	// one that could.
 	Error string `json:"error,omitempty"`
@@ -95,9 +98,10 @@ type Sources struct {
 	// without it.
 	Results func([]session.Info) []results.Waiting
 	// Offers gives the repositories that no Project has; none without it.
-	Offers  func([]project.Detail) []offers.Offer
-	Limits  func() *agentwork.Limits // none without it
-	Notices func() *NoticeFault      // none without it
+	Offers      func([]project.Detail) []offers.Offer
+	Limits      func() *agentwork.Limits // none without it
+	Notices     func() *NoticeFault      // none without it
+	NotRestored func() string            // "" without it
 }
 
 const (
@@ -197,7 +201,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), Error: fault})
+			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Error: fault})
 		}
 
 		var tick <-chan time.Time
@@ -292,6 +296,13 @@ func (f *Feed) notices() *NoticeFault {
 		return nil
 	}
 	return f.src.Notices()
+}
+
+func (f *Feed) notRestored() string {
+	if f.src.NotRestored == nil {
+		return ""
+	}
+	return f.src.NotRestored()
 }
 
 // publish hands v to the subscribers when it differs from the last view.

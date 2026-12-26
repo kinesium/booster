@@ -93,6 +93,8 @@ type Host struct {
 	stopping   bool // Shutdown runs: the saved list stays for the next core
 	restarting bool // restartRound runs until no restart is due
 	trials     map[session.Kind]*trial
+	// notRestored is what NotRestored gives.
+	notRestored string
 
 	returns sync.Mutex // held while BringBack looks for a session and starts it
 
@@ -178,8 +180,9 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 
 // Restore starts each session of the list the last core saved again, with
 // the same id and its agent resumed. A session that cannot start leaves the
-// list, but for a main session (see DueMains); Restore returns why. The core
-// calls it once, holding its lock, before any Create.
+// list, but for a main session (see DueMains); Restore returns why. A list that
+// cannot be read is kept beside its file (see NotRestored). The core calls it
+// once, holding its lock, before any Create.
 func (h *Host) Restore() ([]session.Info, []error) {
 	saved, err := h.load()
 	if err != nil {
