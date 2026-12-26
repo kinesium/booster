@@ -1793,6 +1793,11 @@ export class Core {
     return this.call("POST", "/api/sync/shown", { kind, since });
   }
 
+  /** Says that the Operator opened what there is to say of the sync, so the core asks the remote again. */
+  syncOpened(): Promise<void> {
+    return this.call("POST", "/api/sync/opened");
+  }
+
   /** The agent that joins the two texts which block the sync: the one that does it already, else a new one. */
   joinTexts(size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sync/join", { size });

@@ -80,7 +80,7 @@ func TestABlockOverTheAPI(t *testing.T) {
 		t.Fatalf("the block: %+v", b)
 	}
 	seen, size := shownRequest{b.Kind, b.Since}, joinRequest{session.Size{Cols: 80, Rows: 24}}
-	for path, in := range map[string]any{"/api/sync/shown": seen, "/api/sync/join": size, "/api/kalfa/update": nil} {
+	for path, in := range map[string]any{"/api/sync/shown": seen, "/api/sync/join": size, "/api/sync/opened": nil, "/api/kalfa/update": nil} {
 		if code := call(t, p, http.MethodPost, path, in, nil); code != http.StatusForbidden {
 			t.Errorf("POST %s on the socket, where the agents are: %d, want 403", path, code)
 		}
@@ -109,6 +109,31 @@ func TestABlockOverTheAPI(t *testing.T) {
 	}
 	if code := callAsWindow(t, p, http.MethodPost, "/api/kalfa/update", nil, nil); code != http.StatusUnprocessableEntity {
 		t.Errorf("an update of a kalfa that runs from no checkout: %d, want 422", code)
+	}
+}
+
+// TestTheOpenedSyncAsksTheRemote: the Operator repaired something, and looks whether it helped.
+func TestTheOpenedSyncAsksTheRemote(t *testing.T) {
+	says := twoTexts("projects/github.com/pier/app/tasks/a.md")
+	syncs := memsync.New(memsync.Options{Kalfa: says})
+	p, _ := syncCore(t, syncs)
+	go syncs.Run(t.Context())
+	ran := func(what string, runs int32) {
+		t.Helper()
+		for end := time.Now().Add(10 * time.Second); says.runs.Load() < runs || syncs.View().Sync.Busy; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s: %d runs, want %d", what, says.runs.Load(), runs)
+			}
+		}
+	}
+	ran("the start", 1)
+	says.block.Store(nil)
+	if code := callAsWindow(t, p, http.MethodPost, "/api/sync/opened", nil, nil); code != http.StatusOK {
+		t.Fatalf("POST /api/sync/opened: %d", code)
+	}
+	ran("the Operator opened it", 2)
+	if v := syncs.View(); v.Block != nil || v.Sync.State != kalfa.SyncInStep {
+		t.Errorf("after the repair: %+v, blocked by %+v", v.Sync, v.Block)
 	}
 }
 

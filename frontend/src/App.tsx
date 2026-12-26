@@ -972,7 +972,8 @@ function WindowPage() {
   const rising = useRef<Rising>(new Map());
   /** The lights of questions on their way up on the map. */
   const mapAsks = useRef<Rising>(new Map());
-  useSyncShown(core, sync?.block);
+  const looksAtSync = ui.dialog?.kind === "sync" || ui.dialog?.kind === "elsewhere"; // the list has a line on it
+  useSyncShown({ core, block: sync?.block, isOpen: looksAtSync });
   const kalfa = useKalfaUpdate(core);
   /** Without the core nothing syncs, so there is nothing to tell of. */
   const syncSign = connected && sync ? signOf(sync) : null;
@@ -980,7 +981,7 @@ function WindowPage() {
     feed: ui.feed,
     block: sync?.block,
     shown: seen?.id ?? null,
-    looksAtSync: ui.dialog?.kind === "sync" || ui.dialog?.kind === "elsewhere", // the list has a line on it
+    looksAtSync,
     busy: ui.dialog !== null,
     onMap: ui.map,
     lights,

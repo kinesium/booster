@@ -3,10 +3,11 @@
 // keeps what kalfa answered last.
 //
 // An event asks for a run: the core's start, a wake from sleep, a window that gets the
-// focus, the network that came back, or a card that booster itself wrote. Beside them a
-// run comes every two minutes while a window is open, and one before the machine sleeps.
-// Events that come together share one run, and there is one run at a time. Each run takes
-// unfinished code too, which the Operator may have edited with no agent.
+// focus or shows how the sync stands, the network that came back, or a card that booster
+// itself wrote. Beside them a run comes every two minutes while a window is open, and one
+// before the machine sleeps. Events that come together share one run, and there is one run
+// at a time. Each run takes unfinished code too, which the Operator may have edited with
+// no agent.
 package memsync
 
 import (
@@ -29,18 +30,22 @@ const (
 	Wake    Event = "a wake from sleep"
 	Network Event = "the network"
 	Focus   Event = "the focus"
+	Opened  Event = "the sync that the Operator opened"
 	Card    Event = "a card"
 	Update  Event = "an update of kalfa"
 	Join    Event = "two texts that an agent joins"
 )
+
+// isLook says that the Operator looks at booster. They can do it many times in a minute,
+// and nothing changed by it here.
+func (e Event) isLook() bool { return e == Focus || e == Opened }
 
 const (
 	// gather is how long an event waits for others that share its run.
 	gather = time.Second
 	// every is how often a run comes with no event while a window is open.
 	every = 2 * time.Minute
-	// fresh is how long after a good run the focus asks for no other one: the Operator
-	// can go to another window and back many times in a minute.
+	// fresh is how long after a good run the next one for a look comes at the earliest.
 	fresh = 20 * time.Second
 	// again is how long after a failed run the next one comes, twice as long after each
 	// more, up to againAtMost.
@@ -120,6 +125,7 @@ type Runner struct {
 
 	mu     sync.Mutex
 	due    time.Time // when the run comes that events asked for; zero for none
+	looked time.Time // the Operator's first look since the last run began; zero for none
 	retry  time.Time // when a failed run comes again; zero for never
 	timed  time.Time // when the next run with no event comes
 	asked  time.Time // when kalfa answered last
@@ -169,13 +175,39 @@ func (r *Runner) Say(e Event) {
 	if !r.wants(e) {
 		return
 	}
-	if e != Focus && e != Card { // what made the last runs fail can be over
-		r.failed = 0
-	}
-	if r.due.IsZero() {
-		r.due = time.Now().Add(gather)
+	if e.isLook() {
+		if r.looked.IsZero() {
+			r.looked = time.Now()
+		}
+	} else {
+		if r.due.IsZero() {
+			r.due = time.Now().Add(gather)
+		}
+		if e != Card { // what made the last runs fail can be over
+			r.failed = 0
+		}
 	}
 	r.poke()
+}
+
+// lookDue is when the run comes that a look asked for; zero for none. No look is lost: the
+// other machine may have sent something right after the last run, or during it. One that
+// comes too early waits. The lock is held.
+func (r *Runner) lookDue() time.Time {
+	if r.looked.IsZero() {
+		return time.Time{}
+	}
+	if s := r.view.Sync; s != nil && s.State == kalfa.SyncInStep && !s.Busy && r.view.Fault == "" {
+		return later(r.looked.Add(gather), r.asked.Add(fresh))
+	}
+	return later(r.looked, r.asked).Add(gather)
+}
+
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
 }
 
 // Updating says that an update of kalfa begins. done says whether it came to a good end:
@@ -211,20 +243,15 @@ func (r *Runner) newKalfaRan() {
 	}
 }
 
-// wants says that an event is a reason for a run now. The lock is held.
+// wants says that an event is a reason for a run. The lock is held.
 func (r *Runner) wants(e Event) bool {
-	since := time.Since(r.asked)
-	switch s := r.view.Sync; {
+	switch {
 	case r.opts.Kalfa == nil:
 		return false
-	case r.view.Stand == Asking, e == Update:
+	case r.view.Stand == Asking, r.view.Sync != nil, e == Update:
 		return true
-	case s == nil: // only whether it syncs now is a question
-		return e != Card && e != Network && since >= offFor
-	case e == Focus: // one that goes on is for it too
-		return !s.Busy && (s.State != kalfa.SyncInStep || since >= fresh)
 	}
-	return true
+	return e != Card && e != Network && time.Since(r.asked) >= offFor // only whether it syncs now is a question
 }
 
 func (r *Runner) poke() {
@@ -263,7 +290,7 @@ func (r *Runner) next() time.Time {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	at := r.timed
-	for _, t := range []time.Time{r.due, r.retry} {
+	for _, t := range []time.Time{r.due, r.retry, r.lookDue()} {
 		if !t.IsZero() && t.Before(at) {
 			at = t
 		}
@@ -285,7 +312,7 @@ func (r *Runner) isDue(window bool) bool {
 	defer r.mu.Unlock()
 	now := time.Now()
 	came := func(t time.Time) bool { return !t.IsZero() && !now.Before(t) }
-	if came(r.due) || came(r.retry) {
+	if came(r.due) || came(r.retry) || came(r.lookDue()) {
 		return true
 	}
 	if !came(r.timed) { // another run came before this one
@@ -325,7 +352,7 @@ func (r *Runner) do(ctx context.Context, ask kalfa.SyncAsk) {
 	ctx = context.WithoutCancel(ctx)
 	defer r.plan()
 	r.mu.Lock()
-	r.due, r.retry = time.Time{}, time.Time{}
+	r.due, r.retry, r.looked = time.Time{}, time.Time{}, time.Time{}
 	syncs := r.view.Sync != nil
 	if r.update == updateDone { // one that begins now is with the new kalfa
 		defer r.newKalfaRan()
