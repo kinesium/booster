@@ -138,9 +138,9 @@ func (d *disk) read(name string, into any) error {
 	if err == nil {
 		return nil
 	}
-	aside := fmt.Sprintf("%s.bad-%d", d.path(name), time.Now().Unix())
-	if err := os.Rename(d.path(name), aside); err != nil {
-		return fmt.Errorf("%s cannot be read (%s): %w", d.path(name), fault(err), err)
+	aside, rerr := jsonfile.SetAside(d.path(name))
+	if rerr != nil {
+		return fmt.Errorf("%s cannot be read (%s): %w", d.path(name), fault(err), rerr)
 	}
 	log.Printf("cards: %s cannot be read: %s; it is kept as %s and starts empty", d.path(name), fault(err), aside)
 	reflect.ValueOf(into).Elem().SetZero() // what was read of it before the fault
