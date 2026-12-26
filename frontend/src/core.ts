@@ -466,6 +466,8 @@ export interface Feed {
   limits?: Limits;
   /** What keeps the desktop notifications away; none while they come. */
   notices?: NoticeFault;
+  /** Why the core started no session of the last one again, and where their list is; none when it did. */
+  notRestored?: string;
   error?: string;
 }
 

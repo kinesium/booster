@@ -8,9 +8,7 @@ package activity
 
 import (
 	"errors"
-	"fmt"
 	"log"
-	"os"
 	"slices"
 	"sync"
 	"time"
@@ -84,8 +82,8 @@ type Log struct {
 func Open(path string) (*Log, error) {
 	l := &Log{path: path}
 	if _, err := jsonfile.Read(path, &l.kept); err != nil {
-		aside := fmt.Sprintf("%s.bad-%d", path, time.Now().Unix())
-		if rerr := os.Rename(path, aside); rerr != nil {
+		aside, rerr := jsonfile.SetAside(path)
+		if rerr != nil {
 			return nil, errors.Join(err, rerr)
 		}
 		log.Printf("activity: %v; the file is kept as %s and the log starts empty", err, aside)

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -68,8 +67,8 @@ type Store struct {
 func Open(path string) (*Store, error) {
 	s := &Store{path: path, now: time.Now}
 	if _, err := jsonfile.Read(path, &s.list); err != nil {
-		aside := fmt.Sprintf("%s.bad-%d", path, time.Now().Unix())
-		if rerr := os.Rename(path, aside); rerr != nil {
+		aside, rerr := jsonfile.SetAside(path)
+		if rerr != nil {
 			return nil, errors.Join(err, rerr)
 		}
 		log.Printf("recent: %v; the file is kept as %s and the list starts empty", err, aside)

@@ -455,6 +455,14 @@ got no message has nothing to resume and starts new with the same id. A
 session the Operator closes leaves the list. One whose program ended and that
 keeps its place stays in it, and comes back with the next core too.
 
+A core that cannot read the list, since another version of booster wrote it or the
+file is broken, starts none of its sessions and keeps the file beside the new one as
+`sessions.json.bad-<time>`. The window and `core.log` say why and name that file. To
+have the sessions back, run `booster stop`, move the file over `sessions.json` and
+start the booster that wrote it; the sessions opened since then leave the list. Each
+conversation can also be resumed by hand, with the id under `agent` in the folder
+under `dir`.
+
 What runs in a shell ends with the core, and the first line of the new shell
 says so; a window that closes ends nothing, and the next one shows each shell's
 screen as it was. The window asks for a shell with `perCheckout` in `POST /api/sessions`: the
