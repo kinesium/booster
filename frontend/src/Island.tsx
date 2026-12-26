@@ -2,6 +2,7 @@ import { CodeXml, Terminal, Unplug } from "lucide-react";
 import type { RefObject } from "react";
 import { keyOf } from "./keys";
 import { StateMark } from "./StateMark";
+import { SyncSign, type SyncAtRest } from "./SyncSign";
 import type { Room } from "./ui";
 
 /** The Project's rooms, how many of its agents wait, and how many files its checkout changed. */
@@ -28,6 +29,8 @@ interface Props {
   /** How many agents wait for the Operator, in every Project. */
   waiting: number;
   onNextWaiting(): void;
+  /** How this machine stands with the Operator's others; none where there is no other to tell of. */
+  sync: SyncAtRest | null;
   /** The core does not answer. */
   lost: boolean;
   /** The pill, which the open island grows from. */
@@ -37,10 +40,11 @@ interface Props {
 /**
  * The island at rest: the black pill at the top of the window. It names the place and
  * the session on the screen and leads between the agent and its code. The amber
- * bead beside it counts the agents that wait, and a click goes to the next one.
+ * bead after it counts the agents that wait, and a click goes to the next one.
+ * The sign before it is that of the memory sync.
  * What opens in the island lies over it (OpenIsland.tsx).
  */
-export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNextWaiting, lost, pill }: Props) {
+export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNextWaiting, sync, lost, pill }: Props) {
   const says = (
     <>
       {lost ? <Unplug className="lost" /> : state && <StateMark state={state} />}
@@ -50,6 +54,7 @@ export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNex
   );
   return (
     <div className="island-place">
+      {sync && <SyncSign {...sync} />}
       <div ref={pill} className="island" role="group" aria-label="Where the window is">
         {onSwitch ? (
           <button className="who" type="button" title={[`Switch Project (${keyOf("switch")})`, tip].filter(Boolean).join("\n")} onClick={onSwitch}>

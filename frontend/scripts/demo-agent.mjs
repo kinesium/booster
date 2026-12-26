@@ -1,13 +1,14 @@
 /**
  * Stands in for Claude Code in the demonstration (demo.mjs). It shows the talk that was written for its session, tells
  * booster its state as Claude Code does, and works for some seconds on what is typed. Of itself, or after the words ask,
- * run, start and done, it asks something, wants a yes for a command, starts a worker, or ends its work. Run as claude -p,
- * it says what a session is about.
+ * run, start and done, it asks something, wants a yes for a command, starts a worker, or ends its work. The agent that
+ * joins two texts asks which words stay. Run as claude -p, it says what a session is about.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { checkoutOf, closeTask, startWorker } from "./demo-session.mjs";
+import { repair } from "./demo-sync.mjs";
 import { aboutOf, workerToCome } from "./demo-world.mjs";
 import { wait } from "./scratch.mjs";
 
@@ -101,11 +102,13 @@ function askWith(tool) {
 
 function workOn(prompt) {
   round++;
-  talk.lines.push({ kind: "you", text: prompt });
+  talk.lines.push({ kind: "you", text: prompt.replace(/\s+/g, " ") });
   Object.assign(talk, { title: talk.title || prompt.slice(0, 40), state: "working", does: "Reading the code", since: Date.now() });
   showTitle();
   hook("UserPromptSubmit", { prompt });
   steps.forEach(clearTimeout);
+  if (prompt.includes("`kalfa sync now`")) return joinTexts();
+  if (talk.joins) return joined();
   const later = typedWords[prompt.toLowerCase()];
   if (later) return doLater({ after: 5, ...later });
   steps = [setTimeout(test, 1500), setTimeout(() => finish(), 6000)];
@@ -143,6 +146,27 @@ function askToRun(command, why) {
   askWith({ tool_name: "Bash", tool_input: { command } });
 }
 
+/** Shows the two texts that stop the sync, and asks which words stay. */
+function joinTexts() {
+  const question = "Which words stay in “Next”?";
+  Object.assign(talk, { title: "Join two texts", does: "Reading both texts", joins: true });
+  steps = [
+    setTimeout(() => {
+      talk.lines.push({ kind: "tool", name: "Bash", input: "kalfa sync now", output: "night-colours.md has two texts in one place" }, { kind: "say", text: "This machine: the calendar in the dark, then the photos." }, { kind: "say", text: "macbook: the calendar in the dark, then the mail." });
+      talk.lines.push({ kind: "question", text: question, options: ["Those of this machine", "Those of macbook", "Both, the photos first"] });
+      talk.state = "waiting";
+      showTitle();
+      askWith({ tool_name: "AskUserQuestion", tool_input: { questions: [{ question }] } });
+    }, 2500),
+  ];
+}
+
+function joined() {
+  talk.joins = false;
+  repair("texts");
+  steps = [setTimeout(() => finish("The text has your words, and this machine is in step with macbook again.", { input: "kalfa sync now", output: "in step" }), 1500)];
+}
+
 /** Starts the next worker of its Agent, under itself. */
 function startOne() {
   const agent = /\/home\/code\/([^/]+?)(?:\.worktrees)?(?:\/|$)/.exec(process.cwd())[1];
@@ -162,8 +186,8 @@ function close(text) {
   finish(text);
 }
 
-function finish(text = "That works now, and a test shows it.") {
-  talk.lines.push({ kind: "tool", name: "Bash", input: "npm test", output: "34 passed" }, { kind: "say", text });
+function finish(text = "That works now, and a test shows it.", ran = { input: "npm test", output: "34 passed" }) {
+  talk.lines.push({ kind: "tool", name: "Bash", ...ran }, { kind: "say", text });
   talk.state = "idle";
   showTitle();
   hook("Stop", { last_assistant_message: text });
@@ -245,7 +269,11 @@ process.stdin.on("data", (data) => {
 process.stdin.on("end", () => process.exit());
 draw();
 tellState();
-setInterval(() => works() && draw(), 200);
+let drawn = talk.state;
+setInterval(() => {
+  if (works() || drawn !== talk.state) draw(); // its last words too, once it does not work any more
+  drawn = talk.state;
+}, 200);
 if (firstPrompt) {
   workOn(firstPrompt);
   draw();

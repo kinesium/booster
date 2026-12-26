@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/memsync"
 	"github.com/stevetosak/booster/internal/project"
@@ -75,6 +77,36 @@ func (s *Server) join(size session.Size) (session.Info, error) {
 		s.joins.since, s.joins.session = b.Since, info.ID
 	}
 	return info, err
+}
+
+// followJoin has a sync run at the end of each turn of the agent that joins the texts,
+// for as long as they block the sync: the Operator has just seen it say that they are
+// joined, and the window is not to say another thing until the next run of its own time.
+func (s *Server) followJoin() {
+	views, stop := s.feed.Subscribe()
+	defer stop()
+	worked := false
+	for {
+		select {
+		case <-s.stopping:
+			return
+		case v := <-views:
+			works := s.joins.worksIn(v.Sessions)
+			if b := s.syncs.View().Block; worked && !works && b != nil && b.Kind == kalfa.BlockMerge {
+				s.syncs.Say(memsync.Join)
+			}
+			worked = works
+		}
+	}
+}
+
+// worksIn says whether the agent that joins is in a turn.
+func (j *joiner) worksIn(live []feed.Session) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return slices.ContainsFunc(live, func(s feed.Session) bool {
+		return s.ID == j.session && s.Status != nil && s.Status.State == agentstate.Working
+	})
 }
 
 // folderOf is where an agent works on files of kalfa's memory: in the first Project that

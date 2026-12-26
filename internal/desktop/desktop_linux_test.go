@@ -180,6 +180,32 @@ func TestWithoutABus(t *testing.T) {
 	n.Withdraw(attention.Subject{Session: "a"})
 }
 
+// TestWhatTheDesktopTook: the sender hears of a notice that arrived, and of no other.
+func TestWhatTheDesktopTook(t *testing.T) {
+	bus := bustest.Start(t)
+	n, _ := start(t, dialing(bus))
+	took := make(chan string, 4)
+	tell := func(title string) {
+		n.Tell(attention.Notice{About: attention.Subject{Sync: true}, Title: title}, func() { took <- title })
+	}
+	tell("no desktop is there")
+	n.Withdraw(attention.Subject{Sync: true})
+	for len(n.requests) > 0 { // once this one is taken too, the word before it is served
+		time.Sleep(time.Millisecond)
+	}
+	s := startServer(t, bus)
+	tell("it is there")
+	s.expect(t, "show 41 over 0: it is there |  "+ended)
+	select {
+	case got := <-took:
+		if got != "it is there" {
+			t.Errorf("the desktop took %q", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the sender did not hear of it")
+	}
+}
+
 // TestAfterTheBusBroke: the next notice connects again.
 func TestAfterTheBusBroke(t *testing.T) {
 	bus := bustest.Start(t)

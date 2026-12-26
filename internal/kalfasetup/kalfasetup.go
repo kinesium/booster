@@ -19,8 +19,8 @@ type Options struct {
 	Changed  func(agent kalfa.Agent, gone bool)
 	// Env is the environment of what Update runs; nil is the process's own.
 	Env []string
-	// Updated runs after an update of kalfa; nil for nothing.
-	Updated func()
+	// Updating runs when an update of kalfa begins, and done at its end; nil for nothing.
+	Updating func() (done func(updated bool))
 }
 
 type Setup struct {

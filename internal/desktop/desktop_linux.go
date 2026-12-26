@@ -90,7 +90,9 @@ func (n *Notifications) Run(ctx context.Context) {
 				if errors.Is(err, dbus.ErrClosed) {
 					c = nil
 				}
+				continue
 			}
+			r.served()
 		}
 	}
 }

@@ -318,6 +318,12 @@ export function ageOf(iso: string, now = new Date()): string {
   return `${Math.floor(s / 86400)} d`;
 }
 
+/** The same in a sentence: "just now", "6 min ago"; "" for no time. */
+export function ago(iso: string, now: Date): string {
+  const age = ageOf(iso, now);
+  return age === "now" ? "just now" : age && `${age} ago`;
+}
+
 /** A repository's name: its Project in booster, else the last part of its key. */
 export function repositoryName(r: TreeRepository): string {
   return r.project ?? r.key.slice(r.key.lastIndexOf("/") + 1);

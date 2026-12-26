@@ -41,6 +41,8 @@ export interface ActionPlace {
   agents?: boolean;
   /** Another machine of the Operator's has work that can go on here. */
   elsewhere?: boolean;
+  /** There is another machine of the Operator's, or something that blocks the sync with it. */
+  sync?: boolean;
 }
 
 export interface WindowAction {
@@ -103,6 +105,7 @@ const entries: Entry[] = [
   { name: "Deliver the waiting prompt now", keys: keyOf("deliver"), command: { do: "deliver" }, when: (p) => p.prompt },
   { name: "The agent's question needs no answer", keys: "", command: { do: "noAnswer" }, when: (p) => p.question },
   { name: "Restart all Agent sessions", keys: "", command: { do: "restart" }, when: (p) => !!p.agents },
+  { name: "The memory sync of your machines", keys: "", command: { do: "sync" }, when: (p) => !!p.sync },
   { name: "End the session", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.session },
   { name: "Close the file", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.code && p.file },
 ];

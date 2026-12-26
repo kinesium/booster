@@ -1,18 +1,22 @@
-/** What comes to the island by itself: an agent's question, and a word that work is done. No DOM, no React. */
+/** What comes to the island by itself: an agent's question, what blocks the memory sync, and a word that work is done. No DOM, no React. */
 
-import type { Feed, FinishedSession, Session } from "./core";
+import type { Feed, FinishedSession, Session, SyncBlock } from "./core";
 import { sessionState, shownOf } from "./model";
+import { blockKey } from "./sync";
 
 /** A question that has not left the island yet: whose it is, and since when it stands. */
-export interface Asked {
+export interface Question {
   session: string;
   since: string;
 }
 
+/** What asks the Operator: an agent, or a block of the memory sync, by its key. */
+export type Asked = Question | { block: string };
+
 export interface News {
   /** What the island told, or had no need to tell: a question or a finished session comes to it once. */
   told: ReadonlySet<string>;
-  /** The questions that wait for their turn, the first asked first. */
+  /** What asks and waits for its turn, the first that asked first. */
   asks: readonly Asked[];
   words: readonly FinishedSession[];
 }
@@ -22,26 +26,42 @@ export const noNews: News = { told: new Set(), asks: [], words: [] };
 /** How many words of finished work wait for each other at most; the tree keeps the rows of all. */
 const maxWords = 3;
 
-export const askKey = (a: Asked): string => `${a.session} ${a.since}`;
+export const askKey = (a: Asked): string => ("block" in a ? a.block : `${a.session} ${a.since}`);
 
 /** What a session asks now; null when it does not wait for the Operator. */
-export function askedBy(s: Session): Asked | null {
+export function askedBy(s: Session): Question | null {
   return sessionState(s) === "waiting" ? { session: s.id, since: shownOf(s)!.since } : null;
 }
 
+/** What is on the screen when the news come. */
+export interface At {
+  /** The session that the Operator sees, whose question is no news. */
+  shown: string | null;
+  /** They look at the sync, so what blocks it is none either. */
+  looksAtSync?: boolean;
+  /** Something of the Operator's is open in the island or over the window: a question waits for its end, a word is not worth that. */
+  busy: boolean;
+  /** The window has only just opened: what stands already is no news. */
+  first?: boolean;
+}
+
 /**
- * Takes what the feed says now. A question comes once, and goes when it is
- * answered, when another one takes its place, or when its session is on the
- * screen. busy says that something of the Operator's is open in the island or
- * over the window: a question waits for its end, a word is not worth that.
- * With first, the window has only just opened: what stands already is no news.
+ * Takes what the feed says now, and what blocks the sync. A question comes
+ * once, and goes when it is answered, when another one takes its place, or
+ * when its session is on the screen. So does a block, which no window showed
+ * before: the core keeps that over a restart, so one that stood already when
+ * this window opened comes too.
  */
-export function takeNews(n: News, feed: Feed, at: { shown: string | null; busy: boolean; first?: boolean }): News {
-  const stands = feed.sessions.flatMap((s) => askedBy(s) ?? []);
+export function takeNews(n: News, feed: Feed, block: SyncBlock | undefined, at: At): News {
+  const questions = feed.sessions.flatMap((s) => askedBy(s) ?? []);
+  const blocks = block ? [{ block: blockKey(block) }] : [];
+  const stands: Asked[] = [...questions, ...blocks];
   const done = feed.finished ?? [];
-  const fresh = (key: string) => !at.first && !n.told.has(key);
-  const newAsks = stands.filter((a) => fresh(askKey(a)));
-  const asks = [...n.asks, ...newAsks].filter((a) => a.session !== at.shown && stands.some((s) => askKey(s) === askKey(a)));
+  const isNew = (key: string) => !n.told.has(key);
+  const fresh = (key: string) => !at.first && isNew(key);
+  const newAsks: Asked[] = [...questions.filter((a) => fresh(askKey(a))), ...blocks.filter((a) => !block?.shown && isNew(askKey(a)))];
+  const isSeen = (a: Asked) => ("block" in a ? at.looksAtSync : a.session === at.shown);
+  const asks = [...n.asks, ...newAsks].filter((a) => !isSeen(a) && stands.some((s) => askKey(s) === askKey(a)));
   const newWords = done.filter((f) => fresh(f.id));
   const words = at.busy || asks.length > 0 ? [] : [...n.words, ...newWords].slice(-maxWords);
   const told = [...stands.map(askKey), ...done.map((f) => f.id)];
@@ -49,7 +69,7 @@ export function takeNews(n: News, feed: Feed, at: { shown: string | null; busy: 
   return { told: new Set([...n.told, ...told]), asks, words };
 }
 
-/** What was in the island leaves it: the question, else the word. */
+/** What was in the island leaves it: what asks, else the word. */
 export function leaveNews(n: News): News {
   return n.asks.length > 0 ? { ...n, asks: n.asks.slice(1) } : { ...n, words: n.words.slice(1) };
 }

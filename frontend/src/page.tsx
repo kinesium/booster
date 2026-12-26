@@ -25,6 +25,7 @@ import "./styles/diff.css";
 import "./styles/ask.css";
 import "./styles/settings.css";
 import "./styles/setup.css";
+import "./styles/sync.css";
 import { App } from "./App";
 import { breatheAsOne } from "./breath";
 import { Region } from "./Region";

@@ -345,7 +345,7 @@ func runCore(e env, args []string) error {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
-	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged, Env: environ, Updated: func() { syncs.Say(memsync.Update) }})
+	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged, Env: environ, Updating: syncs.Updating})
 	tools := setup.NewTools(environ, renewPath)
 	steps, err := setup.Open(setup.Options{
 		File:     filepath.Join(state, "setup.json"),

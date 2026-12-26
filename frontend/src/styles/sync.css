@@ -1,0 +1,77 @@
+/* The memory sync: its sign beside the island (SyncSign.tsx), and what opens in the island for it (SyncFace.tsx). Amber stands
+   where the sync asks for the Operator. */
+
+/* At rest: two lights on a thread, this machine and the other one. It goes along with the island's end, as the bead does. */
+.sync-sign {
+  position: absolute; right: calc(100% + 8px); top: 0; display: grid; place-items: center; height: 36px; padding-inline: 14px; border-radius: 18px; background: var(--black-island);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38); translate: calc(-1 * var(--sign-shift, 0px)); transition: translate 520ms var(--ease-spring);
+  animation: sign-comes 520ms var(--ease-spring);
+}
+@keyframes sign-comes { from { transform: translateX(26px) scale(0.2); } }
+.window-strip:has(.sync-sign) > .start { padding-right: 88px; } /* the sign has its place before the name */
+.sync-sign > svg { display: block; overflow: visible; }
+.sync-sign .arm { fill: none; stroke: color-mix(in oklab, var(--color-ink) 74%, transparent); stroke-width: 1.5; stroke-linecap: round; transition: stroke 260ms; }
+.sync-sign:hover .arm { stroke: var(--color-ink); }
+.sync-sign .arm.low { stroke: color-mix(in oklab, var(--color-ink) 28%, transparent); }
+.sync-sign .arm.dots { stroke: color-mix(in oklab, var(--color-ink) 50%, transparent); stroke-width: 2; stroke-dasharray: 0.01 4.6; }
+.sync-sign .pearl { fill: url(#sync-pearl); transition: opacity 260ms; }
+.sync-sign .pearl.dim { opacity: 0.45; }
+.sync-sign .ring { fill: var(--black-island); stroke: color-mix(in oklab, var(--color-ink) 92%, transparent); stroke-width: 1.25; }
+.sync-sign .ring.dark { stroke: color-mix(in oklab, var(--color-ink) 40%, transparent); }
+.sync-sign .light { offset-path: var(--way); offset-rotate: 0deg; animation: there-and-back var(--way-takes) cubic-bezier(0.5, 0, 0.5, 1) infinite; }
+.sync-sign .glow { fill: url(#sync-glow); }
+.sync-sign .core { fill: white; }
+@keyframes there-and-back { from, to { offset-distance: 0%; } 50% { offset-distance: 100%; } }
+.sync-sign .knot { fill: var(--color-waiting); transform-origin: 22px 9px; animation: knot-comes 520ms var(--ease-spring); }
+.sync-sign .knot > .gap { fill: var(--black-island); }
+.sync-sign .knot > .halo { fill: color-mix(in oklab, var(--color-waiting) 32%, transparent); }
+@keyframes knot-comes { from { transform: scale(0.2); } }
+.sync-sign .count { fill: var(--color-ink-2); }
+.sync-sign .number { fill: oklch(0.2 0.02 250); font: 750 10.5px var(--font-body); font-variant-numeric: tabular-nums; text-anchor: middle; }
+.sync-sign .number.small { font-size: 9.5px; }
+@media (prefers-reduced-motion: reduce) { .sync-sign .light { display: none; } .sync-sign .arm.low { stroke: color-mix(in oklab, var(--color-ink) 50%, transparent); } }
+
+/* Its light is pale while nothing goes on. */
+.island-layer { --still: oklch(0.9 0.045 215); }
+[data-action="sync"] { --color-accent: var(--light); --color-accent-ink: oklch(0.18 0.035 235); }
+
+/* This machine and another one, with the line between them (Machines.tsx): it has light up to --at, from the side that it
+   comes from, and dots after that. */
+.two-machines { display: flex; align-items: center; gap: 14px; }
+.two-machines > .machine { display: flex; flex: 0 1 auto; align-items: center; gap: 10px; min-width: 0; color: var(--color-muted); font-size: 13px; font-weight: 560; }
+.two-machines > .there { flex-direction: row-reverse; }
+.two-machines > .machine > i { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--color-paper-4); color: var(--color-ink); }
+.two-machines > .machine svg { width: 19px; height: 19px; }
+.two-machines > .wire { --at: 50%; --far: color-mix(in oklab, var(--color-ink) 55%, transparent); position: relative; flex: 1; min-width: 60px; height: 38px; }
+.two-machines > .wire::before, .two-machines > .wire::after { content: ""; position: absolute; top: 18.25px; height: 1.5px; border-radius: 1px; }
+.two-machines > .wire::before { left: var(--at); right: 0; background: linear-gradient(90deg, var(--color-accent), var(--far)); box-shadow: 0 0 10px color-mix(in oklab, var(--color-accent) 50%, transparent); }
+.two-machines > .wire::after { left: 0; right: calc(100% - var(--at)); background: repeating-linear-gradient(90deg, var(--color-rule-strong) 0 3px, transparent 3px 7px); }
+.two-machines:is([data-stop="middle"], [data-stop="there"]) > .wire::after { background: linear-gradient(90deg, var(--far), var(--color-accent)); }
+.two-machines[data-stop="here"] > .wire { --at: 15px; }
+.two-machines[data-stop="there"] > .wire { --at: calc(100% - 15px); }
+.two-machines[data-stop="all"] > .wire { --at: 0%; --far: var(--color-accent); }
+.two-machines[data-stop="none"] > .wire { --at: 100%; }
+.two-machines[data-stop="none"] > .wire::before { content: none; }
+:is([data-stop="here"] > .here, [data-stop="there"] > .there) > i { box-shadow: 0 0 0 1.5px var(--color-accent); }
+.two-machines .knot { position: absolute; z-index: 1; left: var(--at); top: 6px; display: grid; place-items: center; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: var(--color-accent); color: var(--color-accent-ink); box-shadow: 0 0 0 4px var(--black-island), 0 0 22px 5px color-mix(in oklab, var(--color-accent) 42%, transparent); }
+.two-machines .knot > svg { width: 14px; height: 14px; stroke-width: 2.75; }
+/* While something comes over, a light runs along the line, again and again. */
+.two-machines .spark { position: absolute; inset: 0; clip-path: inset(0); }
+.two-machines .spark::before { content: ""; position: absolute; top: 10px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: radial-gradient(circle, white 1.5px, color-mix(in oklab, var(--color-accent) 70%, transparent) 2.5px, transparent 9px); animation: comes-over 1.8s linear infinite; }
+@keyframes comes-over { from { left: 100%; } to { left: 0; } }
+@media (prefers-reduced-motion: reduce) { .two-machines .spark { display: none; } }
+
+/* What opens in the island: the machines, the words with the one click, and the checkouts whose code stays here. */
+.sync-face { width: min(600px, calc(100vw - 24px)); padding: 18px 22px 20px; }
+.sync-face > .says { display: flex; align-items: flex-end; gap: 22px; margin-top: 16px; }
+.sync-face > .says > div:first-child { flex: 1; min-width: 0; }
+.sync-face .asked { margin: 0; font-size: 17px; font-weight: 560; line-height: 24px; letter-spacing: -0.008em; }
+.sync-face .why { margin: 3px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 17px; white-space: pre-line; overflow-wrap: anywhere; }
+.sync-face .why.not { color: var(--color-stop); }
+.sync-face code { display: block; width: fit-content; max-width: 100%; margin-top: 7px; padding: 3px 9px; border-radius: 7px; background: var(--color-paper-3); overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.sync-face .take { display: flex; gap: 8px; }
+.sync-face .act { height: 38px; border-radius: 19px; }
+.sync-face > .results { max-height: min(40dvh, 280px); margin: 12px -10px -6px; overflow-y: auto; }
+.sync-face .row { gap: 10px; font-size: 13px; }
+.sync-face .row > .name { flex: 0 0 auto; max-width: 45%; }
+.sync-face .row > .end { min-width: 0; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; }

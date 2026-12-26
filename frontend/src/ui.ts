@@ -33,6 +33,8 @@ export type Dialog =
   | { kind: "restart" }
   /** The work of the other machines, with the chosen one by its key. */
   | { kind: "elsewhere"; work: string }
+  /** How the Operator's machines stand to each other, and what blocks their sync. */
+  | { kind: "sync" }
   /** Ends a session after a yes. */
   | CloseQuestion
   /** A new note, which becomes a card of Inbox. */

@@ -23,7 +23,7 @@ rest works.
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
 make install    # ~/.local/bin/booster, the main instance: the daily booster, with its desktop entry (on macOS also an app)
 make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
-make demo       # the window with stand-in agents at invented work, beside the daily booster; they ask, start a worker and finish by themselves, or on a typed word, and it all ends when the window closes
+make demo       # the window with stand-in agents at invented work, beside the daily booster; they ask, start a worker and finish by themselves, or on a typed word, the memory sync comes to each of its states, and it all ends when the window closes
 ```
 
 One binary has every role. `booster` opens the window and starts the core
@@ -98,18 +98,19 @@ bin/booster card list               # the Operator's notes as cards, for agents:
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
-The window is a pane of glass with a sheet of smoked glass, the well, in it: what
-leads somewhere lies on the glass, and what is read lies in the well. The island, the
-black pill at the top, names the place and the session on the screen, with its
-state; its tip has the branch, the folder and how many agents work, and a click
-on it changes the Project. The amber bead beside it counts the agents that wait,
-and a click on it goes to the next one. The island opens when an agent asks, with
+The window is a pane of glass with a sheet of smoked glass, the well, in it: what leads
+somewhere lies on the glass, and what is read lies in the well. The island, the black
+pill at the top, names the place and the session on the screen, with its state; its tip
+has the branch, the folder and how many agents work, and a click on it changes the
+Project. The amber bead beside it counts the agents that wait, and a click on it goes to
+the next one. The two lights at its other side say how this machine stands with your
+others ([The memory sync](#the-memory-sync)). The island opens when an agent asks, with
 the question and the way to it, and for a moment when a worker's work is done. What the
-Operator opens is in it too, from the search and a new note to the questions in red, whose
-yes cannot be taken back. At the top right are the buttons of the
-views at the right, then the search, a new note, a new session and Settings; the
-buttons of the other views are at the foot of the left side. A drag of a view's
-button moves the view to another slot, and a right click has the slots in a menu.
+Operator opens is in it too, from the search and a new note to the questions in red,
+whose yes cannot be taken back. At the top right are the buttons of the views at the
+right, then the search, a new note, a new session and Settings; the buttons of the other
+views are at the foot of the left side. A drag of a view's button moves the view to
+another slot, and a right click has the slots in a menu.
 
 On Linux the page draws the frame of the window. A drag of the strip at the top
 moves it, a double click and a right click there do what the desktop has for a
@@ -764,6 +765,23 @@ open, and before the machine sleeps. Each run also takes unfinished code. A run 
 fails comes again after a short wait that grows. It needs a kalfa that has
 `kalfa sync run`; without that, or without `kalfa sync init`, booster starts no sync.
 
+The sign at the left of the island says how the machines stand, and a click on it says more:
+
+| The sign | What it means |
+|---|---|
+| Two lights on a whole thread | In step. A light goes along the thread while a sync runs. |
+| A thread of dots, and one light out | Something waits for the next sync, or the remote does not answer. It goes on by itself. |
+| An amber knot on the thread | The sync stands still, and needs you. |
+| An open ring at the right | The kalfa of the other machine is too old. booster there has the click that updates it. |
+| A number at the left | That many checkouts have code that stays here. The list has the reason of each. |
+
+When the sync needs you, the island opens once and says what stops it. Where no window has
+the focus, a desktop notification does. Two of these have a click. **Update kalfa** brings
+kalfa's checkout to its newest main and builds it. It says why when it cannot, as with
+changes in that checkout or another branch than main. **Join them** starts an agent that
+shows you both texts where two machines changed the same one, and asks which words stay. For
+the rest the island has kalfa's reason and what to do.
+
 The sleep waits until the run before it ends, 20 seconds at the most. On Linux booster
 holds the lid for that: after you close it, the machine sleeps once the run has ended. A
 sleep from the menu gets less time (5 seconds, unless `InhibitDelayMaxSec` in
@@ -771,7 +789,7 @@ sleep from the menu gets less time (5 seconds, unless `InhibitDelayMaxSec` in
 use it, so there the other runs do the work.
 
 [design.md](docs/design.md#the-memory-sync) has the rules, and what `GET /api/sync`
-says. The window does not show the state yet.
+says.
 
 Another instance than the main one starts no sync. `booster core -syncs` turns it on for
 a trial, with an `XDG_DATA_HOME` of its own. A copy of a Shared home still has its

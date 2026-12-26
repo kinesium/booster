@@ -19,7 +19,9 @@ type checkout struct {
 	t       *testing.T
 	dir     string
 	remote  string
+	began   int // the updates that were told
 	updated int
+	failed  int
 }
 
 const (
@@ -62,7 +64,16 @@ fi
 if [ "$1" = run ]; then cp ../new dist/kalfa.mjs; fi
 `)
 	t.Setenv("PATH", filepath.Join(at, "bin")+":"+os.Getenv("PATH"))
-	c.Setup = New(Options{Kalfa: &kalfa.Client{Command: filepath.Join(c.dir, "dist", "kalfa.mjs")}, Updated: func() { c.updated++ }})
+	c.Setup = New(Options{Kalfa: &kalfa.Client{Command: filepath.Join(c.dir, "dist", "kalfa.mjs")}, Updating: func() func(bool) {
+		c.began++
+		return func(updated bool) {
+			if updated {
+				c.updated++
+			} else {
+				c.failed++
+			}
+		}
+	}})
 	return c
 }
 
@@ -101,8 +112,8 @@ func TestUpdate(t *testing.T) {
 	if state.Stand != Ready || len(state.Harnesses) != 1 || len(state.Harnesses[0].Changes) != 1 {
 		t.Errorf("after the update: %+v, want a kalfa whose changes of the settings wait", state)
 	}
-	if c.updated != 1 {
-		t.Errorf("the update was told %d times, want once", c.updated)
+	if c.began != 1 || c.updated != 1 {
+		t.Errorf("the update was told %d times and its end %d times, want once", c.began, c.updated)
 	}
 }
 
@@ -139,8 +150,8 @@ func TestAnUpdateIsRefused(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), c.says) {
 				t.Errorf("it said %v, want %q", err, c.says)
 			}
-			if b, _ := os.ReadFile(filepath.Join(co.dir, "dist", "kalfa.mjs")); string(b) != oldKalfa || len(co.ran()) != 0 || co.updated != 0 {
-				t.Errorf("something changed: npm ran %q, told %d times", co.ran(), co.updated)
+			if b, _ := os.ReadFile(filepath.Join(co.dir, "dist", "kalfa.mjs")); string(b) != oldKalfa || len(co.ran()) != 0 || co.updated != 0 || co.failed != co.began {
+				t.Errorf("something changed: npm ran %q; told: %d began, %d done, %d failed", co.ran(), co.began, co.updated, co.failed)
 			}
 		})
 	}
@@ -156,8 +167,8 @@ func TestAnUpdateThatFailsGoesOn(t *testing.T) {
 			if _, err := c.Update(t.Context()); err == nil || !strings.HasSuffix(err.Error(), ": 404 no such package: zod") || !strings.HasPrefix(err.Error(), "npm "+step) {
 				t.Errorf("it said %v", err)
 			}
-			if b, _ := os.ReadFile(filepath.Join(c.dir, "dist", "kalfa.mjs")); string(b) != oldKalfa || c.updated != 0 {
-				t.Errorf("a failed update is told %d times, and kalfa is now\n%s", c.updated, b)
+			if b, _ := os.ReadFile(filepath.Join(c.dir, "dist", "kalfa.mjs")); string(b) != oldKalfa || c.updated != 0 || c.failed != 1 {
+				t.Errorf("a failed update is told as done %d times and as failed %d times, and kalfa is now\n%s", c.updated, c.failed, b)
 			}
 			if err := os.Remove(filepath.Join(c.dir, "broken")); err != nil {
 				t.Fatal(err)
