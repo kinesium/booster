@@ -62,6 +62,7 @@ describe("the sign", () => {
     expect(signTip(view({ codeHeld: held("a", "b") }), null, now)).toBe(`Code in 2 checkouts stays here\nLast sync: ${time}`);
     expect(signTip(view({ oldKalfaOn: ["macbook"], codeHeld: held("a") }), null, now)).toBe(`kalfa on macbook is too old\nLast sync: ${time}\nCode in one checkout stays here`);
     expect(signTip(fromBefore(), null, now)).toBe("kalfa on this machine is too old. Update it?");
+    expect(signTip(view(), null, now, "2 pieces of work are on macbook")).toBe(`In step with macbook\nLast sync: ${time}\n2 pieces of work are on macbook`);
   });
 });
 

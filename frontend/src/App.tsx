@@ -26,10 +26,11 @@ import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type WaitingResult } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
+import { clickKey, countWords, workKey, worksThere } from "./elsewhere";
 import { EndedStrip } from "./EndedStrip";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
@@ -102,15 +103,17 @@ import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState,
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
-import { foldersGroup, liveIn, ownerOf, projectOfAgent, treeView } from "./tree";
+import { foldersGroup, liveIn, ownerOf, projectOfAgent, rowOfSession, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
 import { GlassOfWindow } from "./useGlass";
+import { useElsewhere } from "./useElsewhere";
 import { useIslandNews } from "./useIslandNews";
 import { useKalfaUpdate } from "./useKalfaUpdate";
 import { MapView } from "./MapView";
+import { MovedStrip } from "./MovedStrip";
 import type { Rising } from "./useTreeMotion";
 import { useLook } from "./useLook";
 import { useSetup } from "./useSetup";
@@ -119,6 +122,7 @@ import { UsagesDialog } from "./UsagesDialog";
 import { slotNames, slots, titled, viewOf, type Slot, type ViewId } from "./views";
 import { heldOf } from "./waiting";
 import { WindowGlass } from "./windowGlass";
+import { ClickFace, WorkList } from "./WorkList";
 
 const params = readParams();
 const core = new Core(params.address, wails.locateCore);
@@ -274,8 +278,10 @@ function WindowPage() {
   /** The tree shows the recent past sessions of each Agent. */
   const [recentPast, setRecentPast] = useState(() => stored(recentPastKey) === "1");
   useEffect(() => store(recentPastKey, recentPast ? "1" : ""), [recentPast]);
+  const closeElsewhere = useCallback(() => dispatch({ type: "dialog", dialog: null, only: "elsewhere" }), []);
+  const away = useElsewhere({ core, open: ui.dialog?.kind === "elsewhere" ? ui.dialog.work : null, sessions, onClose: closeElsewhere });
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast);
+  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast, worksThere(away.state));
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished, ui.feed?.projects), [agents.tree, sessions, finished, ui.feed?.projects]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
@@ -365,6 +371,9 @@ function WindowPage() {
   /** The scrollback search of the shown shell is open. */
   const [shellSearch, setShellSearch] = useState(false);
 
+  /** Opens the work of the other machines, at one of them. */
+  const openElsewhere = useCallback((work = away.state.works[0]) => work && dispatch({ type: "dialog", dialog: { kind: "elsewhere", work: workKey(work) } }), [away.state.works]);
+
   useEffect(() => {
     const e = new Events(core, {
       feed: (feed) => dispatch({ type: "feed", feed }),
@@ -385,6 +394,7 @@ function WindowPage() {
         setThemes(state);
         config.room.changed({ dir: configPlace.dir, all: true });
       },
+      elsewhere: away.take,
       sync: setSync,
     });
     events.current = e;
@@ -653,6 +663,8 @@ function WindowPage() {
     [ui.feed, params.home],
   );
   const offers = ui.feed?.offers ?? noOffers;
+  /** The Project whose repository has a key. */
+  const projectWithKey = (key: string) => ui.feed?.projects.find((p) => p.worktrees?.[0]?.key === key)?.name;
   const bringing = useRef(new Bringing());
   const namesNow = useRef<string[]>([]);
   namesNow.current = ui.feed?.projects.map((p) => p.name) ?? [];
@@ -968,7 +980,7 @@ function WindowPage() {
     feed: ui.feed,
     block: sync?.block,
     shown: seen?.id ?? null,
-    looksAtSync: ui.dialog?.kind === "sync",
+    looksAtSync: ui.dialog?.kind === "sync" || ui.dialog?.kind === "elsewhere", // the list has a line on it
     busy: ui.dialog !== null,
     onMap: ui.map,
     lights,
@@ -1053,6 +1065,8 @@ function WindowPage() {
           return groupOwner && dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: groupOwner.name } });
         case "restart":
           return dispatch({ type: "dialog", dialog: { kind: "restart" } });
+        case "elsewhere":
+          return openElsewhere();
         case "sync":
           return dispatch({ type: "dialog", dialog: { kind: "sync" } });
         case "settingsFile":
@@ -1099,7 +1113,7 @@ function WindowPage() {
           return seen && questionIn(seen) && dropQuestion(seen.id);
       }
     },
-    [ui, seen, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting],
+    [ui, seen, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
   );
 
   useEffect(() => {
@@ -1186,6 +1200,9 @@ function WindowPage() {
     onPlace: (to) => dispatch(to === "past" ? { type: "past" } : { type: "view", view: to, open: true }),
   };
   const now = new Date();
+  /** The session on the screen, while another machine has its work, and that work while it is in the list. */
+  const movedRow = shown && rowOfSession(tree, shown.id);
+  const movedWork = shown && movedRow?.moved ? away.state.works.find((w) => w.id === movedRow.node.task?.id && projectWithKey(w.project) === shown.project) : undefined;
   /** The path of a file of the config folder, as the window names it. */
   const configPath = (path: string) => shortHome(`${prefs.file.slice(0, prefs.file.lastIndexOf("/"))}/${path}`);
   const settingHits = settingDefs.map((def): SettingHit => {
@@ -1507,6 +1524,11 @@ function WindowPage() {
     return { project: project?.name, onGo: project && hasCheckout(project, path) ? () => openCheckout(project.name, path) : undefined };
   };
 
+  const letSyncGoOn = (click: SyncClick) => {
+    if (click === "update") kalfa.start();
+    else if (click === "settings") toSetup();
+    else attempt(core.joinTexts(pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id })));
+  };
   /** The sync in the island: as the Operator's own, or by itself with an update of kalfa or what blocks it. The same face goes on from one to the other. */
   const syncOpen = (view: SyncView, isOwn: boolean): Open => {
     const words = syncWords(view, kalfa.update, now, params.home);
@@ -1517,9 +1539,7 @@ function WindowPage() {
     };
     const click = (what: SyncClick) => {
       leave();
-      if (what === "update") kalfa.start();
-      else if (what === "settings") toSetup();
-      else attempt(core.joinTexts(pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id })));
+      letSyncGoOn(what);
     };
     return {
       key: "sync",
@@ -1542,7 +1562,7 @@ function WindowPage() {
               sessions: everySession,
               cards: [...cardSource.cards, ...(board.archive ?? [])],
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0 }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1686,6 +1706,43 @@ function WindowPage() {
       }
       case "share":
         return { ...own("share", <ShareDialog share={dialog.share} onAnswer={board.answerShare} />), modal: { onDismiss: () => board.answerShare(false) } };
+      case "elsewhere": {
+        if (!sync || away.state.works.length === 0) return null;
+        /** What came of an update of kalfa stood in the list too, so the island does not say it once more. */
+        const updateSeen = () => kalfa.update?.is !== "runs" && kalfa.leave();
+        const leave = () => {
+          dismiss();
+          updateSeen();
+        };
+        return own(
+          "work",
+          <WorkList
+            state={away.state}
+            chosen={dialog.work}
+            onChoose={(work) => dispatch({ type: "dialog", dialog: { kind: "elsewhere", work } })}
+            projectOf={projectWithKey}
+            sessions={sessions}
+            home={params.home}
+            now={now}
+            sync={sync}
+            update={kalfa.update}
+            onSync={(click) => {
+              if (click !== "update") leave(); // the others lead away from the list
+              letSyncGoOn(click);
+            }}
+            onSyncOpen={() => run({ do: "sync" })}
+            onContinue={(work) => {
+              updateSeen();
+              attempt(core.continueHere(work));
+            }}
+            onSession={(id) => {
+              leave();
+              openSession(id);
+            }}
+            onDismiss={leave}
+          />,
+        );
+      }
       case "restart":
         return own("restart", <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />);
       case "sync":
@@ -1797,9 +1854,34 @@ function WindowPage() {
     face: <AskFace session={s} of={ownerName(s)} home={params.home} more={news.more} onGo={() => openSession(s.id)} onLater={news.leave} />,
     leaves: { after: stays.ask, onLeave: news.leave },
   });
+  const wordOf = (click: WorkClick): Open => ({
+    key: `click ${clickKey(click)}`,
+    action: click.came ? "done" : "question",
+    face: (
+      <ClickFace
+        click={click}
+        home={params.home}
+        onOpen={() => {
+          away.leave();
+          openElsewhere(click.work);
+        }}
+      />
+    ),
+    leaves: { after: click.came ? stays.end : stays.ask, onLeave: away.leave },
+  });
   const doneOpen = (word: FinishedSession): Open => ({ key: `done ${word.id}`, action: "done", face: <DoneFace session={word} />, leaves: { after: stays.word, onLeave: news.leave } });
-  /** What is open in the island: the Operator's own, else a question, else the sync, else a word that work is done. */
-  const open: Open | null = inIsland() ?? (asking ? askOpen(asking) : sync && (kalfa.update || news.block) ? syncOpen(sync, false) : news.word && doneOpen(news.word));
+  /** What is open in the island: the Operator's own, else a question, else the sync, else a word that work is done or came here. */
+  const open: Open | null =
+    inIsland() ??
+    (asking
+      ? askOpen(asking)
+      : sync && (kalfa.update || news.block)
+        ? syncOpen(sync, false)
+        : news.word
+          ? doneOpen(news.word)
+          : !dialog && away.word
+            ? wordOf(away.word)
+            : null);
 
   return (
     <ProjectMarks.Provider value={projectMarks}>
@@ -1821,7 +1903,7 @@ function WindowPage() {
                 }
                 waiting={counts.waiting}
                 onNextWaiting={nextWaiting}
-                sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now), onOpen: () => run({ do: "sync" }) }}
+                sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now, countWords(away.state.works)), onOpen: () => run({ do: away.state.works.length > 0 ? "elsewhere" : "sync" }) }}
                 lost={!connected}
                 pill={pill}
               />
@@ -1979,7 +2061,10 @@ function WindowPage() {
                 {ui.feed && room === "agents" && !past && !shown && group && <EmptyRoom group={group} hasProjects={ui.feed.projects.length > 0} offers={offers} onNew={() => openNew(group.key)} onImport={() => openImport()} onAdd={() => openAdd()} onOffer={openOffers} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
-              {shown && isEnded(shown) && room === "agents" && !transcript && !past && <EndedStrip session={shown} taskOpen={hasOpenTask(tree, shown.id)} onBack={() => attempt(bringBack(shown.id))} onClose={() => close(shown)} />}
+              {shown && movedRow?.moved && room === "agents" && !transcript && !past && (
+                <MovedStrip session={shown} moved={movedRow.moved} closed={movedRow.node.task?.status === "closed"} now={now} onContinue={movedWork && (() => openElsewhere(movedWork))} onClose={() => close(shown)} />
+              )}
+              {shown && isEnded(shown) && !movedRow?.moved && room === "agents" && !transcript && !past && <EndedStrip session={shown} taskOpen={hasOpenTask(tree, shown.id)} onBack={() => attempt(bringBack(shown.id))} onClose={() => close(shown)} />}
               <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
                 <CodeView
                   checkout={checkout}
@@ -2134,7 +2219,7 @@ function WindowPage() {
 }
 
 /** How long a question and a word stay in the island when nobody touches them, in ms. */
-const stays = { ask: 8000, word: 3400 };
+const stays = { ask: 8000, word: 3400, /** What came of a click has more to read. */ end: 6000 };
 
 /** Whose session it is, for a name that does not say so: its Agent's, else its Project's. */
 const ownerName = (s: Session) => s.kalfaAgent ?? s.project;
