@@ -7,7 +7,7 @@
  * argument it runs in that one, stays in the terminal, and leaves the folder there.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,8 @@ if (!given) {
   const log = openSync(join(folder, "demo.log"), "w");
   spawn(process.execPath, [me, folder, "remove"], { detached: true, stdio: ["ignore", log, log] }).unref();
   console.log(`booster's window opens in some seconds, with stand-in agents. Close it, and all of it ends.
-Some seconds after it opened an agent asks, then one starts a worker, one is done, the new worker is done, and one asks again. Type ask, run, start or done to an agent and go to another place: it does that 5 seconds later.\nIf no window comes, ${folder}/demo.log says why.`);
+Some seconds after it opened an agent asks, then one starts a worker, one is done, the new worker is done, and one asks again. Type ask, run, start or done to an agent and go to another place: it does that 5 seconds later.
+Each time that you come back to the window, and else every two minutes, the sync with the other machine comes to its next state.\nIf no window comes, ${folder}/demo.log says why.`);
   process.exit();
 }
 
@@ -33,10 +34,12 @@ const instance = `demo-${process.pid}`; // two of one name share one window
 const { at, env } = scratchHome(resolve(given), instance);
 const coreFile = at(`run/booster-${instance}/core.json`);
 const socket = at(`run/booster-${instance}/core.sock`);
+const kalfaCheckout = at("kalfa-checkout");
 Object.assign(env, {
   BOOSTER_DEMO: at(),
   SHELL: "/bin/bash",
   PATH: `${at("bin")}:${process.env.PATH}`,
+  XDG_DATA_HOME: at("data"), // a core that is not the daily one starts syncs only with a data folder beside the home's
 });
 
 /** What the window needs of the desktop. The place of Wayland's socket is told from the runtime folder, which is another one here. */
@@ -59,14 +62,17 @@ const over = (child) => new Promise((done) => (child.exitCode ?? child.signalCod
 /** Programs of the demonstration's own, which are found before the real ones. No systemd: a service would live on after the end. */
 function standIns() {
   copyFileSync(built, at("bin/booster")); // the next build changes nothing here
+  const script = (name) => join(dirname(me), name);
   const programs = {
-    claude: `exec node '${join(dirname(me), "demo-agent.mjs")}' "$@"`,
+    claude: `exec node '${script("demo-agent.mjs")}' "$@"`,
     kalfa: `case "$*" in
+  --version) echo 1.0.0; exit ;;
   *--help*) echo "planner agents notes"; exit ;;
   "agents add "*) # what the yes to a new Agent would do; nothing is written
     [ "$4" = --name ] && name=$5 || name=\${3##*/}
     printf '{"schema":1,"written":false,"agent":{"name":"%s","store":"github.com/acme/%s","repositories":[]},"shared":false,"notes":[]}' "$name" "$name"
     exit ;;
+  "sync "*) exec node '${script("demo-sync.mjs")}' "$2" ;;
   "setup init --dry-run") printf 'write kalfa.yaml (commit it):\\n  schema: 1\\nadd .kalfa/ to .gitignore (commit it)\\n'; exit ;;
 esac
 for name in "$1-$2-$3-$5" "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
@@ -74,6 +80,9 @@ for name in "$1-$2-$3-$5" "\${PWD##*/}/$1-$2-$3" "$1-$2-$3" "$1-$2"; do
 done
 echo "kalfa: unknown command $*" >&2
 exit 2`,
+    npm: `[ "$PWD" = '${kalfaCheckout}' ] || exec env PATH='${process.env.PATH}' npm "$@"
+sleep 2
+[ "$1" != run ] || exec node '${script("demo-sync.mjs")}' repair old`,
     systemctl: "exit 1",
     "systemd-run": "exit 1",
   };
@@ -81,6 +90,14 @@ exit 2`,
     writeFileSync(at("bin", name), `#!/bin/sh\n${does}\n`);
     chmodSync(at("bin", name), 0o755);
   }
+  // kalfa runs from a checkout of its repository, which a click in the window brings to its newest main.
+  write(join(kalfaCheckout, ".gitignore"), "dist/\n");
+  mkdirSync(join(kalfaCheckout, "dist"));
+  renameSync(at("bin/kalfa"), join(kalfaCheckout, "dist/kalfa"));
+  symlinkSync(join(kalfaCheckout, "dist/kalfa"), at("bin/kalfa"));
+  git(at(), "init", "-q", "--bare", "kalfa-origin.git");
+  firstCommit(kalfaCheckout, at("kalfa-origin.git"));
+  git(kalfaCheckout, "push", "-qu", "origin", "main");
 }
 
 function home() {
@@ -95,12 +112,16 @@ function home() {
 const code = (project) => codeOf(at(), project);
 const checkout = (session) => checkoutOf(at(), session);
 
+function firstCommit(dir, origin) {
+  git(dir, "init", "-q");
+  git(dir, "remote", "add", "origin", origin);
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "The first files");
+}
+
 function repository(name, files) {
   for (const [file, text] of Object.entries(files)) write(join(code(name), file), text);
-  git(code(name), "init", "-q");
-  git(code(name), "remote", "add", "origin", `https://github.com/acme/${name}.git`);
-  git(code(name), "add", ".");
-  git(code(name), "commit", "-qm", "The first files");
+  firstCommit(code(name), `https://github.com/acme/${name}.git`);
 }
 
 function repositories() {
@@ -144,7 +165,7 @@ async function show() {
   repositories();
   answersOfKalfa(() => "");
   fromBefore();
-  core = start(["core", "-brief-sessions"], "core.log"); // its small model is a stand-in too
+  core = start(["core", "-brief-sessions", "-syncs"], "core.log"); // its small model and its kalfa are stand-ins too
   for (let i = 0; !existsSync(coreFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${readFileSync(at("core.log"), "utf8")}`);
     await wait(100);
