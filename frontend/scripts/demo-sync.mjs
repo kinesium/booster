@@ -51,6 +51,9 @@ async function run() {
   if (!states[read().story[0]].state) write({ synced: now() });
 }
 
+/** What blocks the sync now; undefined for nothing. */
+export const blockNow = () => states[read().story[0]].block;
+
 /** What a repair does; the next run tells it. */
 export const repair = (name) => write({ repaired: name });
 

@@ -26,9 +26,9 @@ interface Props {
   onLeave(): void;
 }
 
-const knots: Record<NonNullable<SyncWords["knot"]>, LucideIcon> = { up: ArrowUp, texts: Files, fault: TriangleAlert, tick: Check };
-const lights: Record<SyncWords["light"], string> = { waits: "var(--color-waiting)", works: "var(--color-working)", done: "var(--color-ok)", rests: "var(--still)" };
-const clicks: Record<SyncClick, string> = { update: "Update kalfa", join: "Join them", settings: "Look at them" };
+export const knots: Record<NonNullable<SyncWords["knot"]>, LucideIcon> = { up: ArrowUp, texts: Files, fault: TriangleAlert, tick: Check };
+export const lights: Record<SyncWords["light"], string> = { waits: "var(--color-waiting)", works: "var(--color-working)", done: "var(--color-ok)", rests: "var(--still)" };
+export const clicks: Record<SyncClick, string> = { update: "Update kalfa", join: "Join them", settings: "Look at them" };
 /** So many texts have their names; the others are a number. */
 const maxFiles = 3;
 

@@ -765,7 +765,9 @@ open, and before the machine sleeps. Each run also takes unfinished code. A run 
 fails comes again after a short wait that grows. It needs a kalfa that has
 `kalfa sync run`; without that, or without `kalfa sync init`, booster starts no sync.
 
-The sign at the left of the island says how the machines stand, and a click on it says more:
+The sign at the left of the island says how the machines stand. A click on it says more, or
+opens [the work of the other machine](#continue-here) while there is some, whose list has a
+line on the sync that leads to the rest:
 
 | The sign | What it means |
 |---|---|
@@ -795,6 +797,30 @@ Another instance than the main one starts no sync. `booster core -syncs` turns i
 a trial, with an `XDG_DATA_HOME` of its own. A copy of a Shared home still has its
 remote: take that off the copy first, or the trial sends to your real one. No sleep waits
 for a trial, unless `DBUS_SYSTEM_BUS_ADDRESS` names a system bus of its own.
+
+### Continue here
+
+Work that a session on your other machine holds goes on here with one click. The list
+shows each piece of it, as new as the last sync, with what you have to know before the
+click: when that machine was last heard of, whether a session was in work on it then,
+which commits and changed files come, and how many files stay there. "Continue here"
+brings the code into a worktree, moves the Task to this machine and starts a session on
+it, or goes on in the one that had it before. An orchestrator comes with its parts. A
+click can take two minutes, also with the list closed; when it is refused, the reason
+stands beside the work and the same click tries again. The list opens from the sign at the
+left of the island, and from Search Everywhere as "Continue here with the work of another
+machine". While this machine can take nothing in, one line above it says why, with the way
+out, such as "Update kalfa".
+
+A session whose work the other machine has now keeps its row in the Agents tree with
+that machine's name, and a strip under its terminal says that what you type there is no
+part of the work any more. It needs a kalfa that has `kalfa agents continue`.
+[design.md](docs/design.md#continue-here) has the rules.
+
+`node frontend/scripts/continue-here-run.mjs <empty folder> <kalfa.mjs>` shows all of
+this in headless Chrome after `make build`, with two machines in that folder: a core and
+the real kalfa on each, and stand-ins for Claude Code and for the way to GitHub. The
+folder needs a short path, as for the setup's run.
 
 ### The setup
 
@@ -1308,6 +1334,7 @@ no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GE
 | `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
 | `internal/memsync` | When kalfa's memory sync runs, and how this machine stands with the others |
+| `internal/elsewhere` | The work of the Operator's other machines, as new as the last sync, and the clicks that go on with it here |
 | `internal/sleep` | Has the machine wait with its sleep until something is done: logind's inhibitor on Linux, IOKit on macOS |
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |

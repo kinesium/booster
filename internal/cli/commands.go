@@ -29,6 +29,7 @@ import (
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/desktop"
+	"github.com/stevetosak/booster/internal/elsewhere"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gitcli"
 	"github.com/stevetosak/booster/internal/github"
@@ -156,10 +157,16 @@ func runCore(e env, args []string) error {
 		},
 		File: filepath.Join(state, "sync-told.json"),
 	}
-	if *startSyncs {
-		syncing.Kalfa = kalfaCLI
+	comes := elsewhere.Options{
+		Ended: func(project string) { // the click took in what the machines sent, and says no paths
+			syncing.Took(nil)
+			tasks.TookIn([]string{"projects/" + project + "/tasks"})
+		},
 	}
-	syncs := memsync.New(syncing)
+	if *startSyncs {
+		syncing.Kalfa, comes.Kalfa = kalfaCLI, kalfaCLI
+	}
+	syncs, away := memsync.New(syncing), elsewhere.New(comes)
 	kept.OnShared(func() { syncs.Say(memsync.Card) })
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
@@ -382,6 +389,7 @@ func runCore(e env, args []string) error {
 		Transcripts: transcripts,
 		Briefs:      briefs,
 		Syncs:       syncs,
+		Elsewhere:   away,
 		BeforeStop:  gives.Stop,
 		Harnesses:   tools.Harnesses,
 	})
@@ -425,6 +433,7 @@ func runCore(e env, args []string) error {
 	go watcher.Run(ctx, views)
 	go attention.TellSync(ctx, notifications, syncs)
 	go syncs.Run(ctx) // after Listen: only one core of an instance syncs
+	go away.Follow(ctx, syncs)
 	if holdsSleep(e.inst) {
 		go syncs.HoldSleep(ctx)
 	}

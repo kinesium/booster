@@ -1,4 +1,4 @@
-import type { Changes, Core, Feed, FileChanges, SettingsState, SyncView, ThemesState } from "./core";
+import type { Changes, Core, Elsewhere, Feed, FileChanges, SettingsState, SyncView, ThemesState } from "./core";
 
 /**
  * How long after a lost connection the page tries again. Each time in a row
@@ -25,6 +25,8 @@ export interface EventHandlers {
   settings(state: SettingsState): void;
   /** The themes: at once, and again at each change of the themes folder. */
   themes(state: ThemesState): void;
+  /** The work of the other machines: at once, and again at each change. */
+  elsewhere(state: Elsewhere): void;
   /** How this machine stands with the Operator's others: at once, and again at each change. */
   sync(view: SyncView): void;
 }
@@ -154,6 +156,9 @@ export class Events {
       } else if (msg.type === "themes") {
         const { type: _, ...state } = msg as ThemesState & { type: string };
         this.handlers.themes(state);
+      } else if (msg.type === "elsewhere") {
+        const { type: _, ...state } = msg as Elsewhere & { type: string };
+        this.handlers.elsewhere(state);
       } else if (msg.type === "sync") {
         const { type: _, ...view } = msg as SyncView & { type: string };
         this.handlers.sync(view);

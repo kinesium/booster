@@ -1,7 +1,8 @@
 /** What the window draws and says of the memory sync between the Operator's machines: the sign beside the island, and the words in it. No DOM, no React. */
 
 import { clockOf } from "./activity";
-import type { HeldCode, MemorySync, SyncBlock, SyncView } from "./core";
+import type { HeldCode, MemorySync, SyncBlock, SyncView, WorkRefusal } from "./core";
+import { reasonOf, shutWords } from "./elsewhere";
 import { listed } from "./overview";
 import { ago } from "./tree";
 
@@ -36,12 +37,12 @@ export function signOf({ sync = nothingYet, block, machines, fault, updating }: 
 /** Something did not go out, and a later run repairs that by itself. */
 const isAway = ({ state }: MemorySync, fault: string | undefined) => state === "offline" || state === "waiting" || !!fault;
 
-/** What the pointer reads on the sign. It has times and no ages, since it stays as it is until the next sync. */
-export function signTip(view: SyncView, update: KalfaUpdate | null, now: Date): string {
+/** What the pointer reads on the sign, with the work there that can go on here. It has times and no ages, since it stays as it is until the next sync. */
+export function signTip(view: SyncView, update: KalfaUpdate | null, now: Date, work = ""): string {
   const { title } = syncWords(view, update, now, "");
   const { synced, codeHeld } = view.sync ?? nothingYet;
   const held = codeHeld.length > 0 ? heldTitle(codeHeld) : "";
-  return [title, synced && `Last sync: ${clockOf(synced, now)}`, held !== title && held].filter(Boolean).join("\n");
+  return [title, synced && `Last sync: ${clockOf(synced, now)}`, held !== title && held, work].filter(Boolean).join("\n");
 }
 
 /** Where the light on the line between two machines ends: at this one, between them or at the other one; the whole line has it, or it is out. */
@@ -150,6 +151,30 @@ function ofState({ sync = nothingYet, machines, fault }: SyncView, now: Date, ho
   if (old.length > 0) return { stop: "there", knot: "up", light, title: `kalfa on ${listed(old)} is too old`, why: `What you do here waits for it. booster on ${old.length === 1 ? old[0] : "each of them"} has the click that updates it.`, held };
   if (held.length > 0) return { stop: "all", light, title: heldTitle(held), why: `All else is in step with ${named(machines)}${synced && `, ${synced}`}.`, held };
   return { stop: "all", light, title: `In step with ${named(machines)}`, why: last };
+}
+
+/** What the list of the other machine's work says of the sync, in one line. */
+export interface SyncLine {
+  text: string;
+  /** What more there is to say, such as what the click does. */
+  more: string;
+  /** It stands above the list, since the sync asks for the Operator or lets nothing come. Else it is quiet, at the foot. */
+  above: boolean;
+  light: SyncWords["light"];
+  knot?: SyncWords["knot"];
+  /** The way out above the list; to look is to open all that there is to say of the sync. */
+  click?: SyncClick | "look";
+}
+
+/** none is why no work can come here now, where this machine takes nothing in. The list can say so before the sync does. */
+export function syncLine(view: SyncView, update: KalfaUpdate | null, now: Date, home: string, none: WorkRefusal | null): SyncLine {
+  const { title, why, light, knot, click } = syncWords(view, update, now, home);
+  const isUpdate = !!update || view.updating;
+  if (none && !isUpdate && (none.reason === "old-kalfa" || !view.block)) {
+    const wayOut = none.reason === "old-kalfa" ? ({ knot: "up", click: "update" } as const) : ({ knot: "fault" } as const);
+    return { text: shutWords(none, home), more: view.block ? why : reasonOf(none, home), above: true, light: "waits", ...wayOut };
+  }
+  return { text: isUpdate && click ? `${title}. ${why}` : title, more: why, above: !!none || light === "waits" || !!click, light, knot, click: click ?? (light === "waits" ? "look" : undefined) };
 }
 
 export const heldTitle = (held: readonly HeldCode[]): string => `Code in ${held.length === 1 ? "one checkout" : `${held.length} checkouts`} stays here`;
