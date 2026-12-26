@@ -4,7 +4,7 @@ import { openShape, pillShape, type Shape } from "./islandPlace";
 import { fadeOut } from "./motion";
 
 /** What the island opens for. Each has a light and a form of its own (styles/faces.css), so that it is known before a word of it is read. */
-export type IslandAction = "search" | "note" | "session" | "question" | "done" | "end" | "project" | "send" | "share" | "restart" | "recent" | "find" | "add" | "agent";
+export type IslandAction = "search" | "note" | "session" | "question" | "done" | "end" | "project" | "send" | "share" | "restart" | "recent" | "find" | "add" | "agent" | "sync";
 
 /** What a face can ask of the island that it is in. */
 interface Asks {
@@ -40,8 +40,8 @@ export interface Open {
   face: ReactNode;
   /** It is the Operator's and has the keys: the window under it goes dim, and a click there dismisses it. */
   modal?: { onDismiss(): void };
-  /** It came by itself, and leaves after so many ms in which the window has the focus and the pointer is not on it. */
-  leaves?: { after: number; onLeave(): void };
+  /** It came by itself, and leaves after so many ms in which the window has the focus and the pointer is not on it. With another turn that time begins anew. */
+  leaves?: { after: number; turn?: string; onLeave(): void };
 }
 
 interface Props {
@@ -72,11 +72,13 @@ export function OpenIsland({ pill, lights, open }: Props) {
   useLayoutEffect(() => {
     const el = shape.current!;
     const from = () => pill.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 9, 0, 36);
-    /** The bead goes along with the island's end. */
+    /** The bead and the sign of the sync go along with the island's ends. */
     const place = (s: Shape) => {
       Object.assign(el.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.width}px`, height: `${s.height}px` });
       el.style.setProperty("--round", `${s.radius}px`);
-      pill.current?.parentElement?.style.setProperty("--bead-shift", `${Math.max(0, s.x + s.width - from().right)}px`);
+      const [rest, ends] = [from(), pill.current?.parentElement?.style];
+      ends?.setProperty("--bead-shift", `${Math.max(0, s.x + s.width - rest.right)}px`);
+      ends?.setProperty("--sign-shift", `${Math.max(0, rest.left - s.x)}px`);
     };
     if (key === null) {
       if (!atRest.current) place(pillShape(from()));
@@ -100,7 +102,7 @@ export function OpenIsland({ pill, lights, open }: Props) {
     return () => sizes.disconnect();
   }, [key, pill]);
 
-  useLeaving(shape, key, open?.leaves);
+  useLeaving(shape, key && `${key} ${open?.leaves?.turn ?? ""}`, open?.leaves);
 
   const held = useRef(false);
   const asks = useMemo<Asks>(() => ({ light: (colour) => layer.current?.style.setProperty("--light", colour), hold: (holds) => void (held.current = holds) }), []);
@@ -146,7 +148,7 @@ function Face({ action, box, gone, children }: { action: IslandAction; box: RefO
 }
 
 /** Lets what came by itself leave. In a window without the focus nobody has seen it, so its time begins with the focus. */
-function useLeaving(shape: RefObject<HTMLElement>, key: string | null, leaves: Open["leaves"]): void {
+function useLeaving(shape: RefObject<HTMLElement>, turn: string | null, leaves: Open["leaves"]): void {
   const now = useRef(leaves);
   now.current = leaves;
   const after = leaves?.after;
@@ -171,5 +173,5 @@ function useLeaving(shape: RefObject<HTMLElement>, key: string | null, leaves: O
       window.removeEventListener("focus", start);
       window.removeEventListener("blur", stop);
     };
-  }, [shape, key, after]);
+  }, [shape, turn, after]);
 }

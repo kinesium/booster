@@ -10,7 +10,7 @@ import type { Brief, FinishedSession, PastSession, Project, Session, ToolNow, Tr
 import { questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { lastSection, plural } from "./overview";
 import { cameOf } from "./past";
-import { ageOf, footOf, isHeld, repositoryName, threadText, toolText, type NoMain, type TreeRow } from "./tree";
+import { ageOf, ago, footOf, isHeld, repositoryName, threadText, toolText, type NoMain, type TreeRow } from "./tree";
 import type { CardOf } from "./treeCards";
 import { heldOf } from "./waiting";
 
@@ -109,11 +109,6 @@ const ofProject = (p: Project, starts: boolean): About => ({
   state: "off",
   age: "",
 });
-
-function ago(iso: string, now: Date): string {
-  const age = ageOf(iso, now);
-  return age === "now" ? "just now" : age && `${age} ago`;
-}
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

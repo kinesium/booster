@@ -34,7 +34,7 @@ describe("the strip", () => {
 });
 
 describe("the island", () => {
-  const island = (more: Partial<Parameters<typeof Island>[0]> = {}) => html(<Island name="harbour" what="Fix the tide tables" state="working" tip="feat, ~/code/harbour" onSwitch={noop} rooms={null} waiting={0} onNextWaiting={noop} lost={false} {...more} />);
+  const island = (more: Partial<Parameters<typeof Island>[0]> = {}) => html(<Island name="harbour" what="Fix the tide tables" state="working" tip="feat, ~/code/harbour" onSwitch={noop} rooms={null} waiting={0} onNextWaiting={noop} sync={null} lost={false} {...more} />);
 
   test("it names the place and the session, and leads to another Project", () => {
     expect(island()).toContain("<strong>harbour</strong>");

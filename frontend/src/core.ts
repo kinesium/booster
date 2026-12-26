@@ -531,6 +531,57 @@ export interface KalfaRefusal {
   threads?: string[];
 }
 
+/** How this machine stands with the Operator's others, which share kalfa's memory. */
+export interface SyncView {
+  /** There is a sync to tell of with "on"; "old" is a kalfa from before the syncs that booster starts. */
+  stand: "asking" | "off" | "missing" | "old" | "on";
+  /** What kalfa said last; only with "on". */
+  sync?: MemorySync;
+  /** What the Operator has to repair; a later run repairs all else by itself. */
+  block?: SyncBlock;
+  /** The names of the other machines. */
+  machines: string[];
+  /** Why the last run gave no answer; sync is then the one before it. */
+  fault?: string;
+  /** kalfa is updated at the Operator's click, up to the end of the first sync with the new one. */
+  updating: boolean;
+}
+
+export interface MemorySync {
+  state: "in-step" | "waiting" | "offline" | "blocked";
+  /** Why it is offline or something waits. */
+  reason?: string;
+  /** One goes on now. */
+  busy: boolean;
+  /** When one came to its end last, and when one was tried last; none for never. */
+  synced?: string;
+  tried?: string;
+  /** The other machines whose kalfa is too old for what this one sends. */
+  oldKalfaOn: string[];
+  codeHeld: HeldCode[];
+}
+
+/** A checkout whose unfinished code stays on this machine, whatever the state is. */
+export interface HeldCode {
+  /** The key of its repository. */
+  project: string;
+  path: string;
+  branch?: string;
+  reason: string;
+}
+
+/** kind and since name it: both stay the same while the same thing blocks. */
+export interface SyncBlock {
+  kind: "old-kalfa" | "merge" | "secret" | "file" | "remote" | "name" | "settings" | "other";
+  reason: string;
+  /** What a person does about it, where the reason does not say it. */
+  wayOut?: string;
+  since: string;
+  files: string[];
+  /** A window had it before the Operator already. */
+  shown: boolean;
+}
+
 export interface AgentChange {
   written: boolean;
   agent: { name: string; store?: string; systems: string[] | null };
@@ -1639,6 +1690,21 @@ export class Core {
 
   installKalfa(shown: readonly Harness[]): Promise<KalfaState> {
     return this.call("POST", "/api/kalfa/install", { shown: shown.map(({ name, changes }) => ({ name, changes })) });
+  }
+
+  /** Says that a window has what blocks the sync before the Operator, who then gets no notification of it. */
+  syncShown({ kind, since }: SyncBlock): Promise<void> {
+    return this.call("POST", "/api/sync/shown", { kind, since });
+  }
+
+  /** The agent that joins the two texts which block the sync: the one that does it already, else a new one. */
+  joinTexts(size: Size): Promise<SessionInfo> {
+    return this.call("POST", "/api/sync/join", { size });
+  }
+
+  /** Gets the newest kalfa and builds it, in some seconds to minutes, and a sync starts after it; a CoreError says why that is refused. */
+  updateKalfa(): Promise<KalfaState> {
+    return this.call("POST", "/api/kalfa/update");
   }
 
   endSetup(how: "finished" | "away"): Promise<void> {
