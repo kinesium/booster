@@ -68,7 +68,7 @@ export const leadCame = (work: WorkElsewhere, clicks: readonly WorkClick[]): Wor
 
 /** One line beside the dot: what the Operator has to know before the click. */
 export interface Fact {
-  kind: "no" | "busy" | "heard" | "code" | "here" | "stays" | "part";
+  kind: "no" | "join" | "busy" | "heard" | "code" | "here" | "stays" | "part";
   text: string;
   /** The text in its lines, where some of them are commands to copy. */
   lines?: ReasonLine[];
@@ -76,6 +76,8 @@ export interface Fact {
   name?: string;
   /** Whether a session was in work on a part there. */
   works?: boolean;
+  /** A part whose two branches are to be joined first. */
+  toJoin?: boolean;
 }
 
 /** What the button does. */
@@ -113,7 +115,9 @@ function codeFact(works: readonly WorkElsewhere[], isRefused: boolean): Fact | n
   if (text) return { kind: "code", text: `${text} ${isOne(text) ? "comes" : "come"}` };
   const away = codes.find(isUnread);
   if (away) return { kind: "code", text: isRefused || !away.why ? "Its code does not come" : `Its code does not come: ${away.why}` };
-  return { kind: "code", text: come.length > 0 ? "Its branch comes, as origin has it" : "No unfinished code is known there" };
+  if (come.length > 0) return { kind: "code", text: "Its branch comes, as origin has it" };
+  const isSame = codes.every((c) => c.state === "none" && c.same);
+  return { kind: "code", text: isSame ? `${works[0].from.machine} has the same code as this machine, so none has to come` : "No unfinished code is known there" };
 }
 
 /** What stays on the other machine: "2 files that git does not track stay on macbook"; "" for nothing. */
@@ -145,6 +149,7 @@ function sessionFact({ from }: WorkElsewhere, now: Date): Fact | null {
 
 function partFact(part: WorkElsewhere, said: boolean, now: Date, home: string): Fact {
   const name = workName(part);
+  if (areToJoin(part.refused) && said) return { kind: "part", name, toJoin: true, text: "went on on both machines, so its two branches are to be joined first" };
   if (part.refused && said) return { kind: "part", name, text: reasonOf(part.refused, home) };
   const age = ageOf(part.from.said ?? part.from.synced ?? "", now);
   const then = age === "now" ? " just now" : age && ` ${age} ago`;
@@ -152,8 +157,11 @@ function partFact(part: WorkElsewhere, said: boolean, now: Date, home: string): 
   return { kind: "part", name, works: wasBusy(part.from), text };
 }
 
-/** Both machines committed on the branch. Only the Operator can join the two, with the command that kalfa gives, so another click cannot help. */
+/** Both machines committed on the branch. Only the Operator can join the two, with the command that kalfa gives. */
 const areToJoin = (no: WorkRefusal | undefined): boolean => no?.reason === "both-went-on";
+
+/** They are to join, and kalfa does not have git's command for it yet: its message ends with the command that is this click. The click gets what the other machine has and leaves it beside the branch, and is refused with git's command. */
+const clickShowsHow = (no: WorkRefusal | undefined): boolean => areToJoin(no) && /(^|\n) *kalfa agents continue [^\n]*$/.test(no!.message.trimEnd());
 
 /** A line of kalfa's words. A command stands as it is, since the Operator copies it. */
 export interface ReasonLine {
@@ -179,6 +187,14 @@ function noFact(why: WorkRefusal, home: string): Fact {
   return { kind: "no", text: reasonOf(why, home), ...(lines.some((l) => l.isCommand) && { lines }) };
 }
 
+/** Two branches to join, with git's command to copy; or the words that lead to the click which gives it, as the button does what the command there does. */
+function joinFact(why: WorkRefusal, home: string): Fact {
+  return clickShowsHow(why) ? { kind: "join", text: reasonOf(why, home).replace(/:$/, ".") } : { ...noFact(why, home), kind: "join" };
+}
+
+/** What a click brings that goes on now. */
+export const comesNow = ({ work }: WorkClick): string => (clickShowsHow(work.refused) ? `What ${work.from.machine} has comes here now` : "It comes here now");
+
 /** Why no work can come over at all, as one line above the list. */
 export const shutWords = (none: WorkRefusal, home: string): string => (none.reason === "old-kalfa" ? "kalfa here is too old, so no work can come over" : reasonOf(none, home));
 
@@ -188,43 +204,54 @@ const reasonFor = 10 * 60_000;
 /**
  * What stands beside the dot for the chosen work. none is why no work can come
  * now, which stands above the list and not here again. A click that was refused
- * leaves its reason here and the button on, since the same click tries again,
- * but for two branches that are to join first; and where the code came before
- * the refusal, the list has none any more. lead is the click that brought the
- * orchestrator of this part.
+ * leaves its reason here and the button on, since the same click tries again.
+ * With two branches to join the button is on only until kalfa has git's command
+ * for it. Where the code came before the refusal, the list has none any more.
+ * lead is the click that brought the orchestrator of this part.
  */
 export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { click, lead, none, now, home }: { click?: WorkClick; lead?: WorkClick; none: WorkRefusal | null; now: Date; home: string }): Offer {
-  const all = [work, ...parts];
+  const coming = parts.filter((p) => !areToJoin(p.refused));
   const no = click && now.getTime() - Date.parse(click.at) < reasonFor ? click.refused : undefined;
-  const toJoin = [work.refused, no].find((r) => areToJoin(r));
-  const way: Way = goesOn(click) ? "goes" : none ? "off" : work.refused?.reason === "asks" ? "asks" : toJoin || (work.refused && !no) ? "off" : "go";
-  const why = way === "goes" || none ? undefined : (toJoin ?? work.refused ?? no);
+  const join = none ? undefined : [no, work.refused].find(areToJoin); // the click knows it before the list does
+  const showsHow = clickShowsHow(join);
+  const way: Way = goesOn(click) ? "goes" : none ? "off" : work.refused?.reason === "asks" ? "asks" : join ? (showsHow ? "go" : "off") : work.refused && !no ? "off" : "go";
+  const lastClick = showsHow && no !== join ? no : undefined; // why the click that asked how gave no command
+  const why = way === "goes" || none ? undefined : join ? lastClick : (work.refused ?? no);
   const came = click?.refused && click.work.code?.state === "comes" && work.code?.state !== "comes" ? codeText([click.work.code]) : "";
-  const code: Fact | null = came ? { kind: "here", text: `${came} ${isOne(came) ? "is" : "are"} here already` } : codeFact(all, !!why);
-  const stays = why ? "" : staysText(all.flatMap((w) => (w.code?.state === "comes" ? w.code : [])), work.from.machine);
+  const code: Fact | null = came ? { kind: "here", text: `${came} ${isOne(came) ? "is" : "are"} here already` } : codeFact([work, ...coming], !!why);
+  const stays = why || join ? "" : staysText([work, ...coming].flatMap((w) => (w.code?.state === "comes" ? w.code : [])), work.from.machine);
   const session = sessionFact(work, now);
+  const isBelow = !!why || !!join; // the reason stands first
   const facts: (Fact | null)[] = [
     why ? noFact(why, home) : null,
-    ...(why || (parts.length > 0 && !wasBusy(work.from)) ? [] : [session]),
+    join ? joinFact(join, home) : null,
+    ...(isBelow || (parts.length > 0 && !wasBusy(work.from)) ? [] : [session]),
     ...parts.map((p) => partFact(p, !none, now, home)),
-    toJoin ? null : code, // the reason has what is on each side
-    why ? session : null,
+    join ? null : code, // the reason has what is on each side
+    isBelow ? session : null,
     stays ? { kind: "stays", text: stays } : null,
   ];
   const next = () => {
     if (way === "asks") return "Your session here had this work before";
-    if (way === "goes") return "It comes here now, also when you close this";
-    if (parts.length > 0) return `It comes first, and its agent then brings its ${parts.length === 1 ? "part" : `${parts.length} parts`}`;
+    if (way === "goes") return `${comesNow(click!)}, also when you close this`;
+    if (parts.length > 0 && !join) return `It comes first, and ${partsWords(parts.length, coming.length)}`;
     if (lead) return `The agent of ${workName(lead.work)} is here, and brings this part`;
     return work.next ? `Next: ${firstStep(work.next)}` : "";
   };
-  return {
-    name: workName(work),
-    next: next(),
-    way,
-    yes: way === "asks" ? "Go to it" : parts.length > 0 ? `Continue all ${all.length} here` : "Continue here",
-    facts: facts.filter((f) => f !== null),
+  const yes = () => {
+    if (way === "asks") return "Go to it";
+    if (showsHow) return "Show how to join them";
+    if (coming.length === 0) return "Continue here";
+    return coming.length === parts.length ? `Continue all ${parts.length + 1} here` : `Continue ${coming.length + 1} of ${parts.length + 1} here`;
   };
+  return { name: workName(work), next: next(), way, yes: yes(), facts: facts.filter((f) => f !== null) };
+}
+
+/** What the agent of an orchestrator does with its parts, of which some come. */
+function partsWords(all: number, come: number): string {
+  if (come === all) return `its agent then brings its ${all === 1 ? "part" : `${all} parts`}`;
+  if (come > 0) return `its agent then brings ${come} of its ${all} parts`;
+  return `its ${all === 1 ? "part" : `${all} parts`} once the two branches of ${all === 1 ? "it" : "each"} are joined`;
 }
 
 /** What the island says once a click came to its end. */
@@ -243,7 +270,16 @@ export function cameWords({ work, came }: WorkClick, works: readonly WorkElsewhe
   return { title: `${workName(work)} ${came?.how === "here" ? "is here already" : "goes on here"}`, text: says.join(" ") };
 }
 
-export const refusedWords = ({ work, refused }: WorkClick, home: string): EndWords => ({ title: `${workName(work)} did not come here`, text: refused ? reasonOf(refused, home) : "" });
+/** The click was to show how two branches are joined, and that is what came of it. */
+export const showedHow = ({ work, refused }: WorkClick): boolean => clickShowsHow(work.refused) && areToJoin(refused) && !clickShowsHow(refused);
+
+/** The command that joins two branches is for the list, where it can be copied. */
+export function refusedWords(click: WorkClick, home: string): EndWords {
+  const { work, refused } = click;
+  if (showedHow(click)) return { title: `${workName(work)} can be joined now`, text: "The command for it stands in the list." };
+  const text = areToJoin(refused) ? "Both machines went on with its branch. The list shows how the two are joined." : refused ? reasonOf(refused, home) : "";
+  return { title: `${workName(work)} did not come here`, text };
+}
 
 /** Names a click: the same work can have several, one after the other. */
 export const clickKey = (c: WorkClick): string => `${workKey(c.work)} ${c.at}`;
