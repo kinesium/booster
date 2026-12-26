@@ -765,7 +765,9 @@ open, and before the machine sleeps. Each run also takes unfinished code. A run 
 fails comes again after a short wait that grows. It needs a kalfa that has
 `kalfa sync run`; without that, or without `kalfa sync init`, booster starts no sync.
 
-The sign at the left of the island says how the machines stand, and a click on it says more:
+The sign at the left of the island says how the machines stand. A click on it says more, or
+opens [the work of the other machine](#continue-here) while there is some, whose list has a
+line on the sync that leads to the rest:
 
 | The sign | What it means |
 |---|---|
@@ -805,8 +807,10 @@ which commits and changed files come, and how many files stay there. "Continue h
 brings the code into a worktree, moves the Task to this machine and starts a session on
 it, or goes on in the one that had it before. An orchestrator comes with its parts. A
 click can take two minutes, also with the list closed; when it is refused, the reason
-stands beside the work and the same click tries again. The list is in Search Everywhere
-as "Continue here with the work of another machine".
+stands beside the work and the same click tries again. The list opens from the sign at the
+left of the island, and from Search Everywhere as "Continue here with the work of another
+machine". While this machine can take nothing in, one line above it says why, with the way
+out, such as "Update kalfa".
 
 A session whose work the other machine has now keeps its row in the Agents tree with
 that machine's name, and a strip under its terminal says that what you type there is no

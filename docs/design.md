@@ -1448,7 +1448,11 @@ goes on with it.
 
 1. **Work** is an open Task whose session or code is on another machine. kalfa lists it
    from this machine's own files, so the list is as new as the last sync.
-2. **The list** opens from the sign of the two machines, left of the island. It has the
+2. **The list** opens from the sign of the two machines, left of the island, while there is
+   work; without any the sign opens the state of the sync. One line on the sync is in the
+   list, so that no state is hidden by the work: quiet at its foot, such as "In step with
+   macbook" or "Code in 2 checkouts stays here", where a click opens the rest, and above the
+   list while the sync asks for the Operator, with the way out. The list has the
    form of a new session: the other machine in the place of the Agent, its work below it,
    each with its Project's mark, and a lit line through the chosen one to the dot where it
    goes on here. Work on which a session was busy when the machine was last heard of has
