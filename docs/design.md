@@ -1305,16 +1305,24 @@ secrets. booster's core says when it runs, because the core runs also when no ag
 session starts or ends (`internal/memsync`). There is no second sync engine.
 
 A run comes at the core's start, after a wake from sleep, when the network comes back,
-when a window gets the focus, after a card that booster itself changed, after an update
-of kalfa, at the end of a turn of the agent that joins two texts, every two minutes
-while a window is open, and before the machine sleeps. The timer is there for a window
-that stays in the focus and so raises no event, while the other machine sends something.
-Each run takes unfinished code too (`--code`), so that code which the Operator edited
-with no agent is sent as well; kalfa looks through 41 checkouts for it in less than a
-second (2026-12-26). Events within a second share one run, and there is one run at a
-time. An event during a run asks for one more after it, since the run may be past what
-changed; the focus does not, and it asks for none either when the machine was in step
-less than twenty seconds ago.
+when a window gets the focus, when the Operator opens the sync or the list of the other
+machine's work, after a card that booster itself changed, after an update of kalfa, at
+the end of a turn of the agent that joins two texts, every two minutes while a window is
+open, and before the machine sleeps. The timer is there for a window that stays in the
+focus and so raises no event, while the other machine sends something. Each run takes
+unfinished code too (`--code`), so that code which the Operator edited with no agent is
+sent as well; kalfa looks through 41 checkouts for it in less than a second (2026-12-26).
+Events within a second share one run, and there is one run at a time. An event during a
+run asks for one more after it, since the run may be past what changed.
+
+**A look** is the focus or the opened sync. The Operator can look many times in a minute,
+so a machine that is in step runs for a look twenty seconds after its last run at the
+earliest. A look that comes before that, or during a run, waits for this moment and is not
+dropped: the other machine may have sent something right after the last run, and only the
+timer would bring it. Many looks share the one run, and a run that comes for another
+reason meanwhile is for them too. With two real cores the list was wrong for 19.5 s after
+such a focus, and for 116.9 s while it was dropped (2026-12-26). A machine that is offline
+or blocked runs at once, since the Operator may come from the repair.
 
 **A wake and the network** are found in the same way on Linux and macOS, with nothing of
 the system's to listen to. The core looks every five seconds. When a look comes more
@@ -1403,9 +1411,15 @@ it cannot keep the real laptop awake.
 - `updating` says that kalfa is updated at the Operator's click, up to the end of the first
   run with the new one, since only that shows what the update repaired.
 
+`POST /api/sync/opened` says that the Operator opened the sync. An agent gets a 403.
+
 ### What the Operator is told
 
 Only a block needs them; the rest repairs itself, and code that stays here is only shown.
+An offline sync says in plain words what is wrong, one of [no way to the internet, no
+answer, a connection that broke off], when the machine was in step last, and that booster
+tries again. What ssh said is on the pointer. A Note that two machines changed has its
+title in place of its file.
 **One block is told once**, however many runs it stops. `kind` and `since` name it, and
 the state folder keeps what was told (`sync-told.json`), so a restart of the core tells
 nothing again. A window with the focus shows a block in its island and says so with
@@ -1460,8 +1474,10 @@ goes on with it.
 3. **Beside the dot** stand the name of the chosen work, its next step, and what the
    Operator has to know before the click:
    - when the machine was last heard of, and whether a session was in work on it then. If
-     so, what that one did since does not come along, and the words say it. Where kalfa
-     does not know, nothing is said of a session.
+     so, what that one did since does not come along, and the words say it. An idle one did
+     nothing since, so it has no such words and no mark of work; a kalfa that does not say
+     what the session did counts each open one as in work. Where kalfa does not know,
+     nothing is said of a session.
    - the code, one of [comes, none, held, unknown]: how many commits and changed files
      come, or why none do.
    - how many files stay there, because git does not track them or kalfa left them out.
@@ -1474,9 +1490,16 @@ goes on with it.
      Task has the same reason (`sync-blocked`, `old-kalfa`): it stands once, as one line
      above the list with its way out, such as Update kalfa, and at no Task. A sync that is
      blocked for the sending alone refuses nothing.
+   - Off, with a command to copy: both machines committed on the branch (`both-went-on`).
+     kalfa joins no code by itself, and no click can help before the Operator did. The
+     reason stands with all its lines, and the command as it is, with Copy beside it. Once
+     the list has the reason no more, that of the last click goes too.
 5. **An orchestrator** has its parts below it, those whose `partOf` names it. The light goes
    through all of them, each says whether a session was in work on it there, and the button
-   says how many go on, since the click is the yes for the parts too.
+   says how many go on, since the click is the yes for the parts too. It comes alone at
+   first: its agent then brings each part with kalfa's command. The words say so before the
+   click, the word after it names the parts that are still to come, and so does each of
+   them in the list.
 6. **The click** is the Operator's yes to what is shown. Nothing goes on by itself. It can
    take two minutes; the light runs along the line meanwhile, and closing the island stops
    nothing. The same click twice does nothing more.
@@ -1510,9 +1533,12 @@ cards again, since kalfa's sync in the click may have brought more than this wor
   yes.
 
 kalfa's reasons grow with it, so booster knows only the few that it treats in a way of
-their own (`asks`, `sync-blocked`, `old-kalfa`) and shows any other one by its message. The
-reason of a refused click stands beside the work for ten minutes and leaves the button on,
-also where the list has the same reason by then: only the click can say that it is over.
+their own (`asks`, `sync-blocked`, `old-kalfa`, `both-went-on`) and shows any other one by
+its message. In each message a line that begins with `git` or `kalfa`, after one that ends
+with a colon, is a command to copy. The reason of a refused click stands beside the work
+for ten minutes and leaves the button on, also where the list has the same reason by then:
+only the click can say that it is over.
+That two branches are to join is the exception, as the list says when it is over.
 
 Rejected: a call for each piece of work, in the form of an agent's question, which shows
 one at a time; and a button in the tree with the facts in the card on hover, where the

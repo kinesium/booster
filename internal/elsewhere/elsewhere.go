@@ -59,6 +59,16 @@ func (c Click) goesOn() bool { return c.Came == nil && c.Refused == nil }
 
 func (c Click) isOf(project, id string) bool { return c.Work.Project == project && c.Work.ID == id }
 
+// isJoined says that a click was refused since two machines went on with the branch, and that
+// the list said so and does not any more: the Operator joined the two. With another reason
+// only a new click can say that it is over, and here the button for it is off.
+func (c Click) isJoined(before, now []kalfa.WorkElsewhere) bool {
+	bothWentOn := func(w kalfa.WorkElsewhere) bool {
+		return c.isOf(w.Project, w.ID) && w.Refused != nil && w.Refused.Reason == kalfa.RefusedBothWentOn
+	}
+	return c.Refused != nil && c.Refused.Reason == kalfa.RefusedBothWentOn && slices.ContainsFunc(before, bothWentOn) && !slices.ContainsFunc(now, bothWentOn)
+}
+
 // kept is how many clicks that ended stay in the View.
 const kept = 10
 
@@ -202,7 +212,8 @@ func take(v *View, list kalfa.Elsewhere, err error) {
 	case !list.Syncs:
 		none.Stand = memsync.Off
 	default:
-		*v = View{Stand: memsync.On, Machine: list.Machine, Works: append(none.Works, list.Works...), Clicks: v.Clicks, Problems: append(none.Problems, list.Problems...)}
+		clicks := slices.DeleteFunc(slices.Clone(v.Clicks), func(c Click) bool { return c.isJoined(v.Works, list.Works) })
+		*v = View{Stand: memsync.On, Machine: list.Machine, Works: append(none.Works, list.Works...), Clicks: clicks, Problems: append(none.Problems, list.Problems...)}
 		return
 	}
 	*v = none

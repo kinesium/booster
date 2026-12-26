@@ -73,10 +73,30 @@ describe("what needs nobody", () => {
     expect(says(view({}, { machines: ["macbook", "attic", "mini"] })).title).toBe("In step with macbook, attic and mini");
   });
 
-  test("what is offline or waits goes on by itself, with kalfa's reason", () => {
-    expect(says(view({ state: "offline", reason: "the remote did not answer in time" }))).toEqual({ stop: "none", light: "rests", title: "The sync is offline", why: "The remote did not answer in time. It goes on by itself. Last sync 1 min ago." });
+  test("what is offline or waits goes on by itself, and was in step before", () => {
+    const offline = { state: "offline", reason: "the remote did not answer in time" } as const;
+    expect(says(view(offline))).toEqual({ stop: "none", light: "rests", title: "The sync is offline", why: "The remote does not answer. booster tries again by itself. This machine was in step 1 min ago.", raw: "the remote did not answer in time" });
+    expect(says(view({ ...offline, busy: true, synced: undefined }))).toMatchObject({ light: "works", why: "The remote does not answer. booster tries again now." });
     expect(says(view({ state: "waiting", synced: undefined })).why).toBe("It goes on by itself.");
-    expect(says(view({}, { fault: "kalfa sync run: exit status 1" }))).toMatchObject({ title: "kalfa did not answer", why: "kalfa sync run: exit status 1. booster asks it again by itself. Last sync 1 min ago." });
+    expect(says(view({}, { fault: "kalfa sync run: exit status 1" }))).toMatchObject({ title: "kalfa did not answer", why: "kalfa sync run: exit status 1. booster asks it again by itself. This machine was in step 1 min ago." });
+  });
+
+  test.each([
+    ["ssh: connect to host github.com port 22: Network is unreachable", "This machine does not reach the internet."],
+    ["ssh: Could not resolve hostname github.com: Temporary failure in name resolution", "This machine does not reach the internet."],
+    ["ssh: connect to host github.com port 22: Connection timed out", "The remote does not answer."],
+    ["the remote did not answer within 19.6 s", "The remote does not answer."],
+    ["Connection closed by 192.0.2.7 port 22", "The connection to the remote broke off."],
+    ["fatal: early EOF / fatal: index-pack failed", "The connection to the remote broke off."],
+    ["git gave no reason", "The connection to the remote broke off."],
+  ])("offline has plain words, and what ssh said on the pointer: %s", (reason, plain) => {
+    const { why, raw } = says(view({ state: "offline", synced: undefined, reason }));
+    expect([why, raw]).toEqual([`${plain} booster tries again by itself.`, reason]);
+  });
+
+  test("offline has kalfa's own words where they are plain already", () => {
+    const { why, raw } = says(view({ state: "offline", synced: undefined, reason: "the remote moved during each try; the next sync goes on" }));
+    expect([why, raw]).toEqual(["The remote moved during each try; the next sync goes on. booster tries again by itself.", undefined]);
   });
 
   test("an old kalfa on the other machine is no question here", () => {
@@ -113,7 +133,7 @@ describe("what blocks", () => {
 
   test("texts that were changed on both machines ask to be joined", () => {
     const one = says(blocked("merge", { files: ["projects/github.com/pier/harbor/tasks/night.md"] }));
-    expect(one).toMatchObject({ stop: "middle", click: "join", title: "One text was changed on both machines. Join the two?", files: ["harbor/tasks/night.md"] });
+    expect(one).toMatchObject({ stop: "middle", click: "join", title: "One text was changed on both machines. Join the two?", files: ["projects/github.com/pier/harbor/tasks/night.md"] });
     expect(says(blocked("merge", { files: ["a.md", "b.md"] }, { machines: ["macbook", "attic"] })).title).toBe("2 texts were changed on two machines. Join them?");
   });
 

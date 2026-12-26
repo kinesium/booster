@@ -1,7 +1,7 @@
 /** The work of the Operator's other machines, and Continue here: what the list says of each, and what became of a click. No DOM, no React. */
 
 import type { CodeElsewhere, Elsewhere, WorkClick, WorkElsewhere, WorkRefusal } from "./core";
-import { firstStep, plural, taskName } from "./overview";
+import { firstStep, listed, plural, taskName } from "./overview";
 import { ageOf } from "./tree";
 
 /** Names a work: two Projects can have a Task of one name. */
@@ -22,6 +22,9 @@ export interface WorkRow {
   isPart: boolean;
 }
 
+/** The parts of an orchestrator that are on another machine still. */
+const partsOf = (lead: Pick<WorkElsewhere, "id" | "role">, works: readonly WorkElsewhere[]) => (lead.role === "orchestrator" ? works.filter((w) => w.partOf === lead.id && w.id !== lead.id) : []);
+
 /** The works in the order of the list, each orchestrator with its parts right below it. */
 export function workRows(works: readonly WorkElsewhere[]): WorkRow[] {
   const leads = new Set(works.filter((w) => w.role === "orchestrator").map((w) => w.id));
@@ -30,7 +33,7 @@ export function workRows(works: readonly WorkElsewhere[]): WorkRow[] {
   return works
     .filter((w) => !isPart(w))
     .flatMap((w) => {
-      const parts = w.role === "orchestrator" ? works.filter((p) => isPart(p) && p.partOf === w.id) : [];
+      const parts = partsOf(w, works);
       return [row(w, parts), ...parts.map((p) => row(p, []))];
     });
 }
@@ -60,10 +63,15 @@ export const clickOn = (state: Elsewhere, key: string): WorkClick | undefined =>
 
 export const goesOn = (c: WorkClick | undefined): boolean => !!c && !c.came && !c.refused;
 
+/** The click that brought the orchestrator of a part here, whose agent brings the part. */
+export const leadCame = (work: WorkElsewhere, clicks: readonly WorkClick[]): WorkClick | undefined => clicks.find((c) => c.came && partsOf(c.work, [work]).length > 0);
+
 /** One line beside the dot: what the Operator has to know before the click. */
 export interface Fact {
   kind: "no" | "busy" | "heard" | "code" | "here" | "stays" | "part";
   text: string;
+  /** The text in its lines, where some of them are commands to copy. */
+  lines?: ReasonLine[];
   /** The name of a part, before the text. */
   name?: string;
   /** Whether a session was in work on a part there. */
@@ -121,11 +129,17 @@ function heardText({ machine, said, synced }: WorkElsewhere["from"], now: Date):
   return age && `${machine} was heard of ${age === "now" ? "just now" : `${age} ago`}`;
 }
 
+/** A session was open on it there and did nothing, so nothing that it did stays behind. */
+const wasIdle = ({ inWork, session }: WorkElsewhere["from"]) => !!inWork && session?.state === "idle";
+
+/** A session there may have gone on after the machine was last heard of. An older kalfa does not say what it did, so each one that was open counts. */
+export const wasBusy = (from: WorkElsewhere["from"]): boolean => !!from.inWork && !wasIdle(from);
+
 function sessionFact({ from }: WorkElsewhere, now: Date): Fact | null {
   const heard = heardText(from, now);
   const says = (...sentences: string[]) => sentences.filter(Boolean).map((s) => `${s}.`).join(" ");
-  if (from.inWork) return { kind: "busy", text: says(heard, "A session was in work on it then", "What it did after that does not come along") };
-  const text = says(heard, from.inWork === false ? "No session was in work on it then" : "");
+  if (wasBusy(from)) return { kind: "busy", text: says(heard, "A session was in work on it then", "What it did after that does not come along") };
+  const text = says(heard, wasIdle(from) ? "Its session was idle then" : from.inWork === false ? "No session was in work on it then" : "");
   return text ? { kind: "heard", text } : null;
 }
 
@@ -134,13 +148,35 @@ function partFact(part: WorkElsewhere, said: boolean, now: Date, home: string): 
   if (part.refused && said) return { kind: "part", name, text: reasonOf(part.refused, home) };
   const age = ageOf(part.from.said ?? part.from.synced ?? "", now);
   const then = age === "now" ? " just now" : age && ` ${age} ago`;
-  return { kind: "part", name, works: !!part.from.inWork, text: part.from.inWork ? `in work there${then}` : part.from.inWork === false ? "no session then" : "" };
+  const text = wasBusy(part.from) ? `in work there${then}` : wasIdle(part.from) ? `idle there${then}` : part.from.inWork === false ? "no session then" : "";
+  return { kind: "part", name, works: wasBusy(part.from), text };
 }
 
-/** Why a click is refused, in kalfa's words, as a sentence of its own: they begin small, as after "kalfa:". A name stays as it is, and the home is ~. */
-export function reasonOf({ message }: WorkRefusal, home: string): string {
-  const says = message.split(`${home}/`).join("~/");
-  return /^(?!kalfa|booster)[a-z]+ /.test(says) ? says[0].toUpperCase() + says.slice(1) : says;
+/** Both machines committed on the branch. Only the Operator can join the two, with the command that kalfa gives, so another click cannot help. */
+const areToJoin = (no: WorkRefusal | undefined): boolean => no?.reason === "both-went-on";
+
+/** A line of kalfa's words. A command stands as it is, since the Operator copies it. */
+export interface ReasonLine {
+  text: string;
+  isCommand: boolean;
+}
+
+/** The words begin small, as after "kalfa:"; a name stays as it is, and the home is ~. A command has a line of its own, after the words that lead to it. */
+function linesOf(no: WorkRefusal, home: string): ReasonLine[] {
+  const lines = no.message.split("\n").map((l) => l.trim()).filter(Boolean);
+  return lines.map((line, i) => {
+    if (lines[i - 1]?.endsWith(":") && /^(git|kalfa) /.test(line)) return { text: line, isCommand: true };
+    const text = line.split(`${home}/`).join("~/");
+    return { text: i === 0 && /^(?!kalfa|booster)[a-z]+ /.test(text) ? text[0].toUpperCase() + text.slice(1) : text, isCommand: false };
+  });
+}
+
+/** Why a click is refused, in kalfa's words, as sentences of their own; without the commands. */
+export const reasonOf = (no: WorkRefusal, home: string): string => linesOf(no, home).filter((l) => !l.isCommand).map((l) => l.text).join("\n");
+
+function noFact(why: WorkRefusal, home: string): Fact {
+  const lines = linesOf(why, home);
+  return { kind: "no", text: reasonOf(why, home), ...(lines.some((l) => l.isCommand) && { lines }) };
 }
 
 /** Why no work can come over at all, as one line above the list. */
@@ -152,29 +188,39 @@ const reasonFor = 10 * 60_000;
 /**
  * What stands beside the dot for the chosen work. none is why no work can come
  * now, which stands above the list and not here again. A click that was refused
- * leaves its reason here and the button on, since the same click tries again;
- * and where the code came before the refusal, the list has none any more.
+ * leaves its reason here and the button on, since the same click tries again,
+ * but for two branches that are to join first; and where the code came before
+ * the refusal, the list has none any more. lead is the click that brought the
+ * orchestrator of this part.
  */
-export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { click, none, now, home }: { click?: WorkClick; none: WorkRefusal | null; now: Date; home: string }): Offer {
+export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { click, lead, none, now, home }: { click?: WorkClick; lead?: WorkClick; none: WorkRefusal | null; now: Date; home: string }): Offer {
   const all = [work, ...parts];
   const no = click && now.getTime() - Date.parse(click.at) < reasonFor ? click.refused : undefined;
-  const way: Way = goesOn(click) ? "goes" : none ? "off" : work.refused?.reason === "asks" ? "asks" : work.refused && !no ? "off" : "go";
-  const why = way === "goes" || none ? undefined : (work.refused ?? no);
+  const toJoin = [work.refused, no].find((r) => areToJoin(r));
+  const way: Way = goesOn(click) ? "goes" : none ? "off" : work.refused?.reason === "asks" ? "asks" : toJoin || (work.refused && !no) ? "off" : "go";
+  const why = way === "goes" || none ? undefined : (toJoin ?? work.refused ?? no);
   const came = click?.refused && click.work.code?.state === "comes" && work.code?.state !== "comes" ? codeText([click.work.code]) : "";
   const code: Fact | null = came ? { kind: "here", text: `${came} ${isOne(came) ? "is" : "are"} here already` } : codeFact(all, !!why);
   const stays = why ? "" : staysText(all.flatMap((w) => (w.code?.state === "comes" ? w.code : [])), work.from.machine);
   const session = sessionFact(work, now);
   const facts: (Fact | null)[] = [
-    why ? { kind: "no", text: reasonOf(why, home) } : null,
-    ...(why || (parts.length > 0 && !work.from.inWork) ? [] : [session]),
+    why ? noFact(why, home) : null,
+    ...(why || (parts.length > 0 && !wasBusy(work.from)) ? [] : [session]),
     ...parts.map((p) => partFact(p, !none, now, home)),
-    code,
+    toJoin ? null : code, // the reason has what is on each side
     why ? session : null,
     stays ? { kind: "stays", text: stays } : null,
   ];
+  const next = () => {
+    if (way === "asks") return "Your session here had this work before";
+    if (way === "goes") return "It comes here now, also when you close this";
+    if (parts.length > 0) return `It comes first, and its agent then brings its ${parts.length === 1 ? "part" : `${parts.length} parts`}`;
+    if (lead) return `The agent of ${workName(lead.work)} is here, and brings this part`;
+    return work.next ? `Next: ${firstStep(work.next)}` : "";
+  };
   return {
     name: workName(work),
-    next: way === "asks" ? "Your session here had this work before" : way === "goes" ? "It comes here now, also when you close this" : parts.length > 0 ? (parts.length === 1 ? "Its part goes on here too" : `Its ${parts.length} parts go on here too`) : work.next ? `Next: ${firstStep(work.next)}` : "",
+    next: next(),
     way,
     yes: way === "asks" ? "Go to it" : parts.length > 0 ? `Continue all ${all.length} here` : "Continue here",
     facts: facts.filter((f) => f !== null),
@@ -187,10 +233,13 @@ export interface EndWords {
   text: string;
 }
 
-export function cameWords({ work, came }: WorkClick): EndWords {
+/** works are those that are still on another machine: an orchestrator comes alone, and its parts after it. */
+export function cameWords({ work, came }: WorkClick, works: readonly WorkElsewhere[]): EndWords {
   const machine = came?.from ?? work.from?.machine ?? "";
   const [text, stays] = came?.code ? [codeText([came.code]), staysText([came.code], machine)] : ["", ""];
-  const says = [text && `${text} came`, stays, came?.how === "went-on" && "Your session of before has it"].filter(Boolean).map((s) => `${s}.`);
+  const parts = partsOf(work, works).map(workName);
+  const comes = parts.length > 0 && `Its agent now brings its ${parts.length === 1 ? "part" : `${parts.length} parts`} from ${machine}: ${listed(parts)}`;
+  const says = [text && `${text} came`, stays, came?.how === "went-on" && "Your session of before has it", comes].filter(Boolean).map((s) => `${s}.`);
   return { title: `${workName(work)} ${came?.how === "here" ? "is here already" : "goes on here"}`, text: says.join(" ") };
 }
 

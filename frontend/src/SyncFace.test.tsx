@@ -11,7 +11,7 @@ const held = [
 ];
 const asks: SyncWords = { stop: "here", knot: "up", light: "waits", title: "Update it?", why: "It is too old.", click: "update", stays: "ask" };
 const face = (words: Partial<SyncWords>, more: Partial<Parameters<typeof SyncFace>[0]> = {}) =>
-  renderToStaticMarkup(<SyncFace words={{ ...asks, ...words }} there="macbook" own={false} placeOf={() => ({})} onClick={nothing} onLeave={nothing} {...more} />);
+  renderToStaticMarkup(<SyncFace words={{ ...asks, ...words }} there="macbook" own={false} placeOf={() => ({})} titleOf={() => undefined} onClick={nothing} onLeave={nothing} {...more} />);
 const buttons = (html: string) => [...html.matchAll(/<button class="act[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]);
 
 describe("the sync in the island", () => {
@@ -49,6 +49,16 @@ describe("the sync in the island", () => {
     const html = face({ files: ["a.md", "b.md", "c.md", "d.md", "e.md"] });
     expect(html.match(/<code>/g)).toHaveLength(3);
     expect(html).toContain("and 2 more");
+  });
+
+  test("a card has its title, with the file on the pointer, and any other text its file", () => {
+    const [note, task] = ["projects/github.com/pier/harbor/notes/bell.json", "projects/github.com/pier/harbor/tasks/night.md"];
+    const html = face({ files: [note, task] }, { titleOf: (file) => (file === note ? "The bell rings too early" : undefined) });
+    expect(html).toContain('<span class="text" title="harbor/notes/bell.json">The bell rings too early</span><code>harbor/tasks/night.md</code>');
+  });
+
+  test("has what ssh said only on the pointer", () => {
+    expect(face({ why: "The remote does not answer.", raw: "ssh: connect to host" })).toContain('<p class="why" title="ssh: connect to host">The remote does not answer.</p>');
   });
 
   test("lists the checkouts whose code stays here, with the way to those that booster has", () => {

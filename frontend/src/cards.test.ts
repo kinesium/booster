@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { agentsFor, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, projectName, quoted, readyText, startSays, startStuck, startText, theCards, verdictText } from "./cards";
+import { agentsFor, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameInFile, nameOf, noteFoot, oneLine, projectName, quoted, readyText, startSays, startStuck, startText, theCards, verdictText } from "./cards";
 import type { Card, CardMark, Session } from "./core";
 import { card, closedAt, joined, session, shell } from "./fixtures";
 import { ageText } from "./overview";
@@ -21,6 +21,12 @@ describe("a card's name", () => {
     expect(firstWords("onetwothree", 6)).toBe("onetwo…");
     expect(firstWords("one two", 7)).toBe("one two");
   });
+});
+
+test("the name of what lies in a file of kalfa's memory", () => {
+  const [bell, raw] = [card("bell@harbor", { title: "The bell rings too early" }), card("raw@harbor")];
+  const names = ["projects/github.com/pier/harbor/notes/bell.json", "personal/notes/raw.json", "projects/github.com/pier/harbor/notes/topic-tides.json", "projects/github.com/pier/harbor/notes/gone.json", "projects/github.com/pier/harbor/tasks/bell.md"].map((file) => nameInFile(file, [bell, raw], [{ id: "tides", name: "The tides" }]));
+  expect(names).toEqual(["The bell rings too early", "idea raw", "The tides", undefined, undefined]);
 });
 
 test("a card is raw until an agent gave it more than the Operator's words", () => {

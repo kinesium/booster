@@ -44,6 +44,11 @@ func (s *Server) syncRoutes(mux *http.ServeMux) {
 			s.reply(w, nil, nil)
 		}
 	}))
+	// Only the Operator's look asks for a run: an agent that reads the state has it above.
+	mux.HandleFunc("POST /api/sync/opened", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		s.syncs.Say(memsync.Opened)
+		s.reply(w, nil, nil)
+	}))
 	mux.HandleFunc("POST /api/sync/join", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
 		var req joinRequest
 		if decode(w, r, &req) {

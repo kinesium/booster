@@ -22,7 +22,7 @@ import { archiveGroup, forYou, groupOf, isOpen as isOpenGroup, openCounts, rowKe
 import { BoardLayer } from "./BoardLayer";
 import { PickBar } from "./PickBar";
 import { BoardPage } from "./BoardPage";
-import { agentsFor, beforeWork, nameOf, theCards } from "./cards";
+import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
@@ -972,7 +972,8 @@ function WindowPage() {
   const rising = useRef<Rising>(new Map());
   /** The lights of questions on their way up on the map. */
   const mapAsks = useRef<Rising>(new Map());
-  useSyncShown(core, sync?.block);
+  const looksAtSync = ui.dialog?.kind === "sync" || ui.dialog?.kind === "elsewhere"; // the list has a line on it
+  useSyncShown({ core, block: sync?.block, isOpen: looksAtSync });
   const kalfa = useKalfaUpdate(core);
   /** Without the core nothing syncs, so there is nothing to tell of. */
   const syncSign = connected && sync ? signOf(sync) : null;
@@ -980,7 +981,7 @@ function WindowPage() {
     feed: ui.feed,
     block: sync?.block,
     shown: seen?.id ?? null,
-    looksAtSync: ui.dialog?.kind === "sync" || ui.dialog?.kind === "elsewhere", // the list has a line on it
+    looksAtSync,
     busy: ui.dialog !== null,
     onMap: ui.map,
     lights,
@@ -1529,6 +1530,7 @@ function WindowPage() {
     else if (click === "settings") toSetup();
     else attempt(core.joinTexts(pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id })));
   };
+  const everyCard = [...cardSource.cards, ...(board.archive ?? [])];
   /** The sync in the island: as the Operator's own, or by itself with an update of kalfa or what blocks it. The same face goes on from one to the other. */
   const syncOpen = (view: SyncView, isOwn: boolean): Open => {
     const words = syncWords(view, kalfa.update, now, params.home);
@@ -1544,7 +1546,7 @@ function WindowPage() {
     return {
       key: "sync",
       action: "sync",
-      face: <SyncFace words={words} there={otherEnd(view)} own={isOwn} placeOf={heldAt} onClick={click} onLeave={leave} />,
+      face: <SyncFace words={words} there={otherEnd(view)} own={isOwn} placeOf={heldAt} titleOf={(file) => nameInFile(file, everyCard, cardSource.topics)} onClick={click} onLeave={leave} />,
       ...(isOwn ? { modal: { onDismiss: leave } } : words.stays && { leaves: { after: stays[words.stays], turn: words.title, onLeave: leave } }),
     };
   };
@@ -1560,7 +1562,7 @@ function WindowPage() {
             sources={{
               groups: all,
               sessions: everySession,
-              cards: [...cardSource.cards, ...(board.archive ?? [])],
+              cards: everyCard,
               settings: settingHits,
               actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0 }),
             }}
@@ -1739,6 +1741,7 @@ function WindowPage() {
               leave();
               openSession(id);
             }}
+            onCopy={wails.copy}
             onDismiss={leave}
           />,
         );
@@ -1860,6 +1863,7 @@ function WindowPage() {
     face: (
       <ClickFace
         click={click}
+        works={away.state.works}
         home={params.home}
         onOpen={() => {
           away.leave();

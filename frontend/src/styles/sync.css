@@ -68,7 +68,7 @@
 .sync-face .asked { margin: 0; font-size: 17px; font-weight: 560; line-height: 24px; letter-spacing: -0.008em; }
 .sync-face .why { margin: 3px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 17px; white-space: pre-line; overflow-wrap: anywhere; }
 .sync-face .why.not { color: var(--color-stop); }
-.sync-face code { display: block; width: fit-content; max-width: 100%; margin-top: 7px; padding: 3px 9px; border-radius: 7px; background: var(--color-paper-3); overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.sync-face :is(code, .text) { display: block; width: fit-content; max-width: 100%; margin-top: 7px; padding: 3px 9px; border-radius: 7px; background: var(--color-paper-3); overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .sync-face .take { display: flex; gap: 8px; }
 .sync-face .act { height: 38px; border-radius: 19px; }
 .sync-face > .results { max-height: min(40dvh, 280px); margin: 12px -10px -6px; overflow-y: auto; }

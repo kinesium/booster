@@ -145,6 +145,7 @@ func TestEachEventStartsARun(t *testing.T) {
 		Wake:    func(m *machine) { m.slept += time.Hour },
 		Network: func(m *machine) { m.way = "10.0.0.7" },
 		Focus:   func(m *machine) { m.Say(Focus) },
+		Opened:  func(m *machine) { m.Say(Opened) },
 		Card:    func(m *machine) { m.Say(Card) },
 	} {
 		t.Run(string(event), func(t *testing.T) {
@@ -218,22 +219,60 @@ func TestEventsShareARun(t *testing.T) {
 	})
 }
 
-func TestTheFocusOfAFreshMachineStartsNoRun(t *testing.T) {
+// TestALookThatCameTooEarlyGetsItsRun once the machine was in step for a while: the other
+// one may have sent something right after the last run here. No window is open, so nothing
+// but the looks can start it.
+func TestALookThatCameTooEarlyGetsItsRun(t *testing.T) {
+	for _, look := range []Event{Focus, Opened} {
+		t.Run(string(look), func(t *testing.T) {
+			inBubble(t, nil, func(m *machine) {
+				m.after(gather + m.takes)
+				m.Say(look)
+				m.want("one look", m.after(time.Hour), fresh)
+
+				m.Say(look)
+				m.want("a look at a machine that ran long ago", m.after(gather+m.takes), gather)
+				for range 5 {
+					m.Say(look)
+					m.Say(Focus)
+					m.want("many in a row", m.after(3*time.Second))
+				}
+				m.want("one run for them all", m.after(time.Hour), fresh-15*time.Second)
+			})
+		})
+	}
+}
+
+// TestALookDuringARun: that one may be past what the other machine sends.
+func TestALookDuringARun(t *testing.T) {
+	inBubble(t, func(m *machine) { m.takes = 10 * time.Second }, func(m *machine) {
+		m.pass(gather + 4*time.Second)
+		m.Say(Focus)
+		m.Say(Opened)
+		m.want("in step", m.after(time.Hour), 6*time.Second+fresh)
+
+		m.answer = stands(kalfa.SyncBlocked)
+		m.Say(Focus)
+		m.pass(gather + 4*time.Second)
+		m.Say(Opened)
+		m.want("blocked", m.after(time.Hour), 6*time.Second+gather)
+	})
+}
+
+// TestARunThatCameMeanwhileIsForTheLookToo, whatever started it.
+func TestARunThatCameMeanwhileIsForTheLookToo(t *testing.T) {
 	inBubble(t, nil, func(m *machine) {
 		m.after(gather + m.takes)
-		for range 5 {
-			m.Say(Focus)
-			m.want("in step a moment ago", m.after(3*time.Second))
-		}
-		m.after(fresh)
 		m.Say(Focus)
-		m.want("later", m.after(time.Minute), gather)
-
-		m.takes = 10 * time.Second
+		m.pass(3 * time.Second)
 		m.Say(Card)
-		m.pass(2 * gather)
+		m.want("a card after it", m.after(time.Hour), gather)
+
+		m.Say(Card)
+		m.pass(gather + m.takes)
 		m.Say(Focus)
-		m.want("while a run goes on", m.after(time.Minute))
+		m.now(kalfa.SyncAsk{})
+		m.want("a run now after it", m.after(time.Hour))
 	})
 }
 
@@ -283,7 +322,7 @@ func TestABlockWaitsForAPerson(t *testing.T) {
 			t.Fatalf("the view: %+v", v)
 		}
 		m.want("with no event", m.after(time.Hour))
-		for _, e := range []Event{Card, Focus, Network, Wake} {
+		for _, e := range []Event{Card, Focus, Opened, Network, Wake} {
 			m.Say(e)
 			m.want(string(e), m.after(gather+m.takes), gather)
 		}

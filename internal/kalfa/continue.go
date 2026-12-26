@@ -38,7 +38,7 @@ type WorkElsewhere struct {
 	Code *CodeElsewhere `json:"code,omitempty"`
 	// Session is the one here that had the Task before and goes on with it; nil where a new
 	// one starts.
-	Session *SessionBefore `json:"session,omitempty"`
+	Session *SessionOfWork `json:"session,omitempty"`
 	// Refused is why a click would be refused now, as far as kalfa knows without the remote.
 	Refused *Refusal `json:"refused,omitempty"`
 }
@@ -52,6 +52,8 @@ type MachineOfWork struct {
 	Said   *time.Time `json:"said,omitempty"`
 	// InWork says whether a session was in work on it then; nil where that is not known.
 	InWork *bool `json:"inWork,omitempty"`
+	// Session is that one; nil where it is not known.
+	Session *SessionOfWork `json:"session,omitempty"`
 }
 
 // The states of the code on the other machine.
@@ -75,15 +77,21 @@ type CodeElsewhere struct {
 	Why       string `json:"why,omitempty"`
 }
 
-// SessionBefore is the session here that had the work before it went on elsewhere.
-type SessionBefore struct {
+// SessionOfWork is a session that has the work, or had it before it went on elsewhere.
+type SessionOfWork struct {
 	HostSession
-	State string `json:"state,omitempty"` // idle, working or asking
+	// State is idle, working or asking; none where that is not known, as from an older kalfa.
+	State string `json:"state,omitempty"`
 }
 
-// RefusedOther is the reason of a refusal that is none of kalfa's own. booster shows each
-// one by its message, so it needs no list of them.
-const RefusedOther = "other"
+// booster shows each refusal by its message, so it needs no list of kalfa's reasons.
+const (
+	// RefusedBothWentOn says that two machines committed on the branch of the Task. Only
+	// the Operator can join the two, with the command in the message.
+	RefusedBothWentOn = "both-went-on"
+	// RefusedOther is the reason of a refusal that is none of kalfa's own.
+	RefusedOther = "other"
+)
 
 // Continued is what a click did.
 type Continued struct {

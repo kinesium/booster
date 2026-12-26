@@ -7,7 +7,7 @@ import { baseName } from "./model";
 import { useIslandLight } from "./OpenIsland";
 import { KeyBox, moved, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
-import type { SyncClick, SyncWords } from "./sync";
+import { shortFile, type SyncClick, type SyncWords } from "./sync";
 
 /** What booster has of a checkout whose code stays here: its Project, and the way to it while it is there. */
 export interface HeldAt {
@@ -22,6 +22,8 @@ interface Props {
   /** The Operator opened it, so it has the keys; else it came by itself. */
   own: boolean;
   placeOf(code: HeldCode): HeldAt;
+  /** The title of what lies in a file of kalfa's memory; none for one that has none here. */
+  titleOf(file: string): string | undefined;
   onClick(click: SyncClick): void;
   onLeave(): void;
 }
@@ -38,8 +40,8 @@ const maxFiles = 3;
  * the one click that lets it go on. In the Operator's own, Enter is that click,
  * or goes to the chosen checkout.
  */
-export function SyncFace({ words, there, own, placeOf, onClick, onLeave }: Props) {
-  const { stop, knot, light, title, why, isFault, files = [], held = [], click, stays } = words;
+export function SyncFace({ words, there, own, placeOf, titleOf, onClick, onLeave }: Props) {
+  const { stop, knot, light, title, why, raw, isFault, files = [], held = [], click, stays } = words;
   useIslandLight(lights[light]);
   const [pointed, setPointed] = useState(0);
   const at = Math.min(pointed, held.length - 1);
@@ -58,10 +60,21 @@ export function SyncFace({ words, there, own, placeOf, onClick, onLeave }: Props
       <div className="says">
         <div>
           <p className="asked">{title}</p>
-          {why && <p className={isFault ? "why not" : "why"}>{why}</p>}
-          {files.slice(0, maxFiles).map((f) => (
-            <code key={f}>{f}</code>
-          ))}
+          {why && (
+            <p className={isFault ? "why not" : "why"} title={raw}>
+              {why}
+            </p>
+          )}
+          {files.slice(0, maxFiles).map((f) => {
+            const name = titleOf(f);
+            return name ? (
+              <span key={f} className="text" title={shortFile(f)}>
+                {name}
+              </span>
+            ) : (
+              <code key={f}>{shortFile(f)}</code>
+            );
+          })}
           {files.length > maxFiles && <p className="why">and {files.length - maxFiles} more</p>}
         </div>
         {away && (
