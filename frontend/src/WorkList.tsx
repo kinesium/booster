@@ -57,7 +57,7 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
   const at = Math.max(0, rows.findIndex((r) => r.key === chosen));
   const row = rows[at];
   const none = whyNone(state.works);
-  const offer = offerOf(row, { click: clickOn(state, row.key), lead: leadCame(row.work, state.clicks), none, now, home });
+  const offer = offerOf(row, { click: clickOn(state, row.key), lead: row.isPart ? undefined : leadCame(row.work, state.clicks), none, now, home });
   const before = offer.way === "asks" ? row.work.session?.id : undefined;
   const asker = sessions.find((s) => s.id === before);
   const asks = asker && islandQuestion(asker, home);
@@ -161,7 +161,7 @@ function Facts({ of, onCopy }: { of: readonly Fact[]; onCopy: Props["onCopy"] })
             {Sign ? <Sign /> : isNo ? <TriangleAlert /> : <StateMark state={f.kind === "busy" || f.works ? "working" : "idle"} bare />}
             {f.lines ? (
               <div className="whole">
-                {f.lines.map((l) => (l.isCommand ? <CommandLine key={l.text} label="Copy the command" command={l.text} onCopy={onCopy} /> : <p key={l.text}>{l.text}</p>))}
+                {f.lines.map((l, at) => (l.isCommand ? <CommandLine key={at} label="Copy the command" command={l.text} onCopy={onCopy} /> : <p key={at}>{l.text}</p>))}
               </div>
             ) : (
               <span title={f.kind === "no" ? f.text : undefined}>

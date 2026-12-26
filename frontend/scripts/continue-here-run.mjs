@@ -160,7 +160,7 @@ async function trial() {
   const wrong = (Date.now() - came) / 1000;
   const made = await eventually("the run that brought it is over", async () => ((at) => at !== run && at)(await lastRun(desk)));
   await wait(2500);
-  isTrue(`after a look that came too early the list was wrong for ${wrong.toFixed(1)} s, and one run made up for them all`, isTimerAlone || (wrong > 5 && wrong < 25 && (await lastRun(desk)) === made));
+  isTrue(`${isTimerAlone ? "with nobody there" : "after looks that came too early"} the list was wrong for ${wrong.toFixed(1)} s, until one run`, isTimerAlone || (wrong > 5 && wrong < 25 && (await lastRun(desk)) === made));
 
   // Without the network the click is refused, and the same click goes on once it is there again.
   await open(desk);

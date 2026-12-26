@@ -1308,13 +1308,12 @@ A run comes at the core's start, after a wake from sleep, when the network comes
 when a window gets the focus, when the Operator opens the sync or the list of the other
 machine's work, after a card that booster itself changed, after an update of kalfa, at
 the end of a turn of the agent that joins two texts, every two minutes while a window is
-open, and before the machine sleeps. The timer is there for a window
-that stays in the focus and so raises no event, while the other machine sends something.
-Each run takes unfinished code too (`--code`), so that code which the Operator edited
-with no agent is sent as well; kalfa looks through 41 checkouts for it in less than a
-second (2026-12-26). Events within a second share one run, and there is one run at a
-time. An event during a run asks for one more after it, since the run may be past what
-changed.
+open, and before the machine sleeps. The timer is there for a window that stays in the
+focus and so raises no event, while the other machine sends something. Each run takes
+unfinished code too (`--code`), so that code which the Operator edited with no agent is
+sent as well; kalfa looks through 41 checkouts for it in less than a second (2026-12-26).
+Events within a second share one run, and there is one run at a time. An event during a
+run asks for one more after it, since the run may be past what changed.
 
 **A look** is the focus or the opened sync. The Operator can look many times in a minute,
 so a machine that is in step runs for a look twenty seconds after its last run at the

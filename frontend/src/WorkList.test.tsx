@@ -37,6 +37,13 @@ describe("the list", () => {
     expect(html).toContain("Its session was idle then.");
   });
 
+  test("a part whose orchestrator came says so, but not one whose orchestrator went away again", () => {
+    const [lead, snow] = [work("winter", { role: "orchestrator" }), work("feat-snow", { partOf: "winter" })];
+    const clicks = [{ at: now.toISOString(), work: lead, came: { from: "macbook", how: "started" as const, session: { host: "booster", id: "s1" }, notes: [] } }];
+    expect(draw([snow], snow, { clicks })).toContain("The agent of Winter is here, and brings this part");
+    expect(draw([lead, snow], snow, { clicks })).not.toContain("The agent of Winter is here");
+  });
+
   test("works on several machines: each row names its own", () => {
     const html = draw([work("a"), work("b", { from: { machine: "desk" } })]);
     expect(html).toContain('<span class="name">Your other machines</span>');
