@@ -99,6 +99,8 @@ func (n *Notifications) Run(ctx context.Context) {
 		case r := <-n.requests:
 			if err := n.serve(r); err != nil {
 				log.Printf("notifications: %s: %v", nameOf(r.notice.About), err)
+			} else {
+				r.served()
 			}
 			look(true)
 		case a := <-n.answers:
