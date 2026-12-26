@@ -196,6 +196,63 @@ func TestAQuestionOutlivesTheCore(t *testing.T) {
 	}
 }
 
+// TestTheQuestionOfADialogOutlivesTheProgram: only while the dialog is open.
+func TestTheQuestionOfADialogOutlivesTheProgram(t *testing.T) {
+	boat := Report{Event: Asked, Detail: "AskUserQuestion", Text: "Which colour\nfor the boat?"}
+	asks := func(r Report) func(*Tracker) { return func(tr *Tracker) { tr.Report(r) } }
+	title := func(s string) func(*Tracker) { return func(tr *Tracker) { tr.Title(s) } }
+	types := func(s string) func(*Tracker) { return func(tr *Tracker) { tr.Input([]byte(s)) } }
+	open := []func(*Tracker){title("◐ x"), asks(Report{Event: Prompted}), title("✳ x"), asks(boat)}
+	for name, c := range map[string]struct {
+		steps []func(*Tracker)
+		want  string
+	}{
+		"open":                          {nil, "Which colour for the boat?"},
+		"open, and the program went":    {[]func(*Tracker){title(""), func(tr *Tracker) { tr.Down("it ended") }}, "Which colour for the boat?"},
+		"open, and Ctrl+C leaves it":    {[]func(*Tracker){types("\x03")}, "Which colour for the boat?"},
+		"answered":                      {[]func(*Tracker){title("◐ x")}, ""},
+		"answered, and the turn ended":  {[]func(*Tracker){title("◐ x"), asks(Report{Event: Finished}), title("✳ x")}, ""},
+		"answered, and the text asks":   {[]func(*Tracker){title("◐ x"), asks(Report{Event: Finished, Text: "Merge?"}), title("✳ x")}, "Merge?"},
+		"ended with Esc":                {[]func(*Tracker){types("\x1b")}, ""},
+		"another dialog says no text":   {[]func(*Tracker){title("◐ x"), title("✳ x"), asks(Report{Event: Asked, Detail: "MCP"})}, ""},
+		"the conversation was cleared":  {[]func(*Tracker){asks(Report{Event: Started})}, ""},
+		"a rule answers while it works": {[]func(*Tracker){title("◐ x"), asks(boat)}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tr := NewTracker(Titles, nil)
+			for _, step := range append(open[:len(open):len(open)], c.steps...) {
+				step(tr)
+			}
+			if got := tr.Unanswered().Text; got != c.want {
+				t.Errorf("the next core is told %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestALostQuestionThatIsAskedAgain: the answer to the new dialog is the answer
+// to the lost one, and that to another dialog is not.
+func TestALostQuestionThatIsAskedAgain(t *testing.T) {
+	for again, want := range map[string]string{"Which colour?": "", "May I use Bash: make?": "Which colour?"} {
+		tr := NewTracker(Titles, nil)
+		tr.SetQuestion(Question{Text: "Which colour?", Asked: t0})
+		tr.Report(Report{Event: Started})
+		tr.Title("✳ x")
+		tr.Typed()
+		tr.Title("◐ x")
+		tr.Report(Report{Event: Prompted})
+		tr.Title("✳ x")
+		tr.Report(Report{Event: Asked, Text: again})
+		if got := tr.Unanswered().Text; got != again {
+			t.Errorf("while %q is open the next core is told %q", again, got)
+		}
+		tr.Title("◐ x")
+		if got := tr.Unanswered().Text; got != want {
+			t.Errorf("after the answer to %q the question is %q, want %q", again, got, want)
+		}
+	}
+}
+
 // TestWhatIsShownDelaysNoPrompt: a prompt that waits goes by the activity, in
 // which neither a question that goes nor a shell that ends counts.
 func TestWhatIsShownDelaysNoPrompt(t *testing.T) {

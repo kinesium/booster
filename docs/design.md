@@ -1704,9 +1704,21 @@ turn, unless the turn ends with one of its own. A look is no answer either. It
 takes the notification away, as for every other state, and leaves the mark,
 since an Operator who reads a question and goes on to the next session would
 lose it otherwise. The question also outlives a restart of the core, which does
-not notify of it again. A session that ends itself when its turn is over, as
-that of a worker whose Task is done, is not marked: what is left to ask comes
-from the session that gets its result.
+not notify of it again.
+
+A dialog, such as Claude Code's question with its options or a permission, does
+not outlive its program: the resumed agent stands at an empty input, in the
+middle of a turn that never ended, and asks nothing. Such a session looked idle,
+and nobody was told that it waits. So what an open dialog asks is kept from the
+moment it opens, and it stands after a restart as a question of the last text
+does. The answer is then a prompt, for a permission a plain "yes",
+after which the agent asks for it again. Rejected: to find such a session in the
+agent's own transcript, which ends there with a use of a tool that has no
+result. That form is not documented, and the hooks say the same.
+
+A session that ends itself when its turn is over, as that of a worker whose Task
+is done, is not marked: what is left to ask comes from the session that gets its
+result.
 
 ### Work in the background
 

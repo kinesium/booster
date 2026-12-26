@@ -286,7 +286,11 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	s.scr.onTitle = func(title string) {
 		s.called = cmp.Or(agentstate.Label(title), s.called) // under the session's lock, as each write to the screen
 		if s.agent != nil {
+			before := s.agent.Unanswered()
 			s.agent.Title(title)
+			if s.agent.Unanswered() != before {
+				go h.save() // it takes the session's lock
+			}
 		}
 		h.opts.OnChange()
 	}
@@ -437,7 +441,11 @@ func (h *Host) Write(id string, input []byte) error {
 			return nil
 		}
 		s.input.typed(input, s.agent.Activity(), time.Now())
+		before := s.agent.Unanswered()
 		s.agent.Input(input)
+		if s.agent.Unanswered() != before {
+			h.save()
+		}
 		return s.write(input)
 	})
 }
@@ -497,12 +505,12 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	if s.agent == nil {
 		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
 	}
-	asked := s.agent.Question()
+	before := s.agent.Unanswered()
 	own := s.report(r)
 	if r.Event == agentstate.Prompted {
 		s.talks.Store(true)
 	}
-	if s.agent.Question() != asked {
+	if s.agent.Unanswered() != before {
 		h.save() // the next core shows it
 	}
 	if h.opts.OnReport != nil {

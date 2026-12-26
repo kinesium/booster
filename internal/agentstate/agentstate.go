@@ -70,7 +70,8 @@ type Report struct {
 	// Prompt is the text of the prompt at Prompted, perhaps cut, as far as the
 	// agent says it.
 	Prompt string `json:"prompt,omitempty"`
-	// Text is the agent's last text at Finished, as far as it says it.
+	// Text is the agent's last text at Finished, and at Asked what its dialog
+	// asks, as far as it says them.
 	Text string `json:"text,omitempty"`
 	// Background counts the background tasks that run on after Finished, and
 	// Programs those of them that are programs, which the system shows.
@@ -144,9 +145,10 @@ type Tracker struct {
 	// What only the Operator is shown (see Shown); no prompt waits for it.
 	shown    Shown
 	question Question
-	programs int // of background
-	ended    int // of programs: those that the system shows no more
-	typed    int // prompts of the core's that began no turn yet
+	dialog   Question // what the last dialog asks, see Unanswered
+	programs int      // of background
+	ended    int      // of programs: those that the system shows no more
+	typed    int      // prompts of the core's that began no turn yet
 	typedAt  time.Time
 }
 
@@ -243,6 +245,7 @@ func (t *Tracker) Report(r Report) (own bool) {
 	case Asked:
 		t.asks++
 		t.detail = r.Detail
+		t.opens(r.Text)
 	case Answered:
 		t.asks = max(0, t.asks-1)
 	case Finished:

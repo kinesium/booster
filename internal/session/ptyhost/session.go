@@ -98,7 +98,7 @@ func (s *ptySession) record() record {
 	}
 	r.Prompts = s.delivery.prompts()
 	if s.agent != nil {
-		r.Question = s.agent.Question()
+		r.Question = s.agent.Unanswered()
 	}
 	return r
 }
