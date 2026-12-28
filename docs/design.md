@@ -1928,7 +1928,9 @@ These parts do not depend on each other, but for the knot, which stands with no 
 the one that needs the Operator. How many pieces of work there are is in the tip. The
 Operator picked the blue on 2026-12-28, over the sign without it and over a number at that
 light, which would stand near the count of the bead and in the place of the ring. Bead and
-sign go along with the ends of the open island.
+sign go along with the ends of the open island. In a window too narrow for that they
+would lie over the strip's buttons, so there they are not seen until it is the pill again;
+a question says itself how many more ask.
 
 Each action has a form of its own, tied to what it does, and a light of its own,
 so that it is known before a word of it is read:
@@ -2212,6 +2214,11 @@ What moves on the map has a layer of its own from the start. Where a movement ma
 or drops one, WebKitGTK shows nothing in its place for one or two pictures, and the
 same holds for the well, whose layer therefore stays too. Each box fades alone: a
 fade of all as one group held the page for 120 ms.
+
+While a name is on its way its row does not show it a second time. The words of the row
+are cut away for that with `clip-path`: words that end in dots and come back from
+`visibility: hidden` are not painted again by WebKitGTK 2.50.4, so rows stood empty after
+the map had folded until something else drew them.
 
 In the rest of the window all of it is one movement that ends. Only the mark of a
 working session moves without end. WebKitGTK on GTK 3 draws the whole window for each change of the
