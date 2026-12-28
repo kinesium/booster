@@ -1,9 +1,18 @@
 package cli
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +21,7 @@ import (
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/updates"
 	"github.com/stevetosak/booster/internal/versions"
 )
 
@@ -22,6 +32,24 @@ const (
 	fallsLater  = "\nfalls later"
 )
 
+// installedAs is an instance as the main one, and not that of a checkout's builds.
+const installedAs = "installed"
+
+// releaseMark and a number are the last bytes of a build that is a release.
+const releaseMark = "\nrelease "
+
+// asRelease has a build say the number that it was given, and get its updates from
+// the test's stand-in for GitHub.
+func asRelease() {
+	releases = updates.Source{API: os.Getenv("TEST_RELEASES")}
+	self, _ := os.Executable()
+	program, _ := os.ReadFile(self)
+	if i := bytes.LastIndex(program, []byte(releaseMark)); i > len(program)-30 && slices.Equal(os.Args[1:], []string{"version"}) {
+		fmt.Println("booster", string(program[i+len(releaseMark):]))
+		os.Exit(0)
+	}
+}
+
 // runFaults gives the core of a build with a fault what makes it fall: at once is
 // before it has the sessions, and later is while it runs them.
 func runFaults() {
@@ -30,7 +58,7 @@ func runFaults() {
 	}
 	self, _ := os.Executable()
 	program, _ := os.ReadFile(self)
-	themes := filepath.Join(os.Getenv("HOME"), ".config", "booster-dev", "themes")
+	themes := filepath.Join(os.Getenv("HOME"), ".config", "booster-"+installedAs, "themes")
 	if info, err := os.Stat(themes); err == nil && !info.IsDir() {
 		_ = os.Remove(themes) // from a build that fell at once
 	}
@@ -66,6 +94,7 @@ func install(t *testing.T) *installed {
 	if err := os.Mkdir(filepath.Dir(at), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	environ = append(environ, instance.EnvName+"="+installedAs)
 	i := &installed{t: t, dir: dir, environ: environ, at: copyOf(t, at)}
 	i.start()
 	var err error
@@ -81,7 +110,7 @@ func install(t *testing.T) *installed {
 
 func (i *installed) start() {
 	i.t.Helper()
-	i.paths, i.client = runningCoreOf(i.t, i.at, i.dir, instance.Dev, i.environ, "-trial", "1s")
+	i.paths, i.client = runningCoreOf(i.t, i.at, i.dir, installedAs, i.environ, "-trial", "1s")
 }
 
 func (i *installed) runsOn() bool { return runs(i.t, i.paths, i.busy.ID, "sleep 303") }
@@ -127,7 +156,7 @@ func (i *installed) is(mark string) {
 }
 
 func (i *installed) state() versions.Store {
-	return versions.In(filepath.Join(i.dir, ".local", "state", "booster-dev"))
+	return versions.In(filepath.Join(i.dir, ".local", "state", "booster-"+installedAs))
 }
 
 func TestAnInstallTakesOverAndGoesBack(t *testing.T) {
@@ -189,7 +218,7 @@ func TestAVersionThatFallsLaterGivesWayAtTheNextStart(t *testing.T) {
 func TestAVersionThatCannotReadTheFilesChangesNothing(t *testing.T) {
 	i := install(t)
 	pid := i.pid()
-	offers := filepath.Join(i.dir, ".local", "state", "booster-dev", offersFile)
+	offers := filepath.Join(i.dir, ".local", "state", "booster-"+installedAs, offersFile)
 	if err := os.WriteFile(offers, []byte(`{"version": 99}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -203,5 +232,80 @@ func TestAVersionThatCannotReadTheFilesChangesNothing(t *testing.T) {
 	}
 	if i.pid() != pid || !i.runsOn() {
 		t.Error("the core is another one")
+	}
+}
+
+// release has a stand-in for GitHub give the program as the newest release.
+func (i *installed) release(number, program string) {
+	i.t.Helper()
+	b, err := os.ReadFile(program)
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	var packed bytes.Buffer
+	zipped, _ := gzip.NewWriterLevel(&packed, gzip.BestSpeed)
+	files := tar.NewWriter(zipped)
+	err = files.WriteHeader(&tar.Header{Name: "booster", Typeflag: tar.TypeReg, Mode: 0o755, Size: int64(len(b))})
+	_, wrote := files.Write(b)
+	if err := errors.Join(err, wrote, files.Close(), zipped.Close()); err != nil {
+		i.t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	i.t.Cleanup(server.Close)
+	mux.HandleFunc("/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"tag_name": "v%s", "assets": [{"name": "booster-%s-%s.tar.gz", "size": %d, "digest": "sha256:%x", "browser_download_url": "%s/file"}]}`,
+			number, runtime.GOOS, runtime.GOARCH, packed.Len(), sha256.Sum256(packed.Bytes()), server.URL)
+	})
+	mux.HandleFunc("/file", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(packed.Bytes()) })
+	i.environ = append(i.environ, "TEST_RELEASES="+server.URL)
+}
+
+func TestAnUpdateGetsTheReleaseAndGoesBack(t *testing.T) {
+	i := install(t)
+	pid := i.pid()
+	const mark = releaseMark + "9.8.7"
+	i.release("9.8.7", i.build(mark))
+	if out, err := i.run(i.at, "update"); err != nil || !strings.Contains(out, "newest release: 9.8.7") || !strings.Contains(out, "run on") {
+		t.Fatalf("%v: %s", err, out)
+	}
+	i.is(mark)
+	if i.pid() != pid || !i.runsOn() {
+		t.Error("the command in the session does not run on in the same core")
+	}
+	left, err := filepath.Glob(filepath.Join(i.dir, ".local", "state", "booster-"+installedAs, "versions", "new-*"))
+	if err != nil || len(left) != 0 {
+		t.Errorf("the update left %v (%v)", left, err)
+	}
+	if out, err := i.run(i.at, "update", "-back"); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if b, err := os.ReadFile(i.at); err != nil || strings.HasSuffix(string(b), mark) {
+		t.Errorf("the version before is not back (%v)", err)
+	}
+	if i.pid() != pid || !i.runsOn() {
+		t.Error("the command in the session does not run on after the way back")
+	}
+}
+
+func TestAnUpdateThatIsNotTheReleaseChangesNothing(t *testing.T) {
+	i := install(t)
+	const two = "\nthe second"
+	i.release("9.8.7", i.build(two)) // it says no number
+	out, err := i.run(i.at, "update")
+	if err == nil || !strings.Contains(out, "nothing is changed") {
+		t.Errorf("the update says %q, %v", out, err)
+	}
+	if b, err := os.ReadFile(i.at); err != nil || strings.HasSuffix(string(b), two) || !i.runsOn() {
+		t.Errorf("another booster is installed, or runs (%v)", err)
+	}
+}
+
+func TestABuildOfACheckoutIsNoPlaceForARelease(t *testing.T) {
+	dir, environ := scratchHome(t)
+	cmd := exec.Command(copyOf(t, filepath.Join(dir, "booster")), "update")
+	cmd.Env = environ
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "a build of a checkout") {
+		t.Errorf("the update says %q, %v", out, err)
 	}
 }

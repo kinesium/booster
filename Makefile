@@ -44,7 +44,7 @@ test-page: frontend/node_modules/.package-lock.json
 	cd frontend && npm test
 
 fmt:
-	@out=$$(gofmt -l main.go internal); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	@out=$$(gofmt -l main.go internal packaging); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 vet: page
 	go vet -tags '$(TAGS)' ./...

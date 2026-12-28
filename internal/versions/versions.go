@@ -230,6 +230,15 @@ func (s Store) TakenBack(commit string) (bool, error) {
 	return slices.Contains(k.TakenBack, commit), err
 }
 
+// Room is a new empty folder for a version that comes from elsewhere, until it is
+// installed. The temporary folder of a system can forbid that a program in it runs.
+func (s Store) Room() (string, error) {
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(s.dir, "new-")
+}
+
 // put makes to a copy of from. What is there is replaced as a whole, so a program
 // that runs from it keeps its file, and nobody finds half of the new one.
 func put(from, to Item) error {
