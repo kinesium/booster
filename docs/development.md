@@ -48,6 +48,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep; which one is that of an old session |
 | `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
 | `internal/priority` | The lower priority of what booster starts for an agent |
+| `internal/scope` | A group of its own for each session's programs, with the limit on its memory; `scopetest` gives tests real ones |
 | `internal/setup` | The first setup: the state of each step, the tools and how a missing one comes to this system, and what was skipped |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |

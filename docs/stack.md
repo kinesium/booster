@@ -263,10 +263,36 @@ lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines eac
 the middle of a command and with an open question. The window attaches again by
 itself.
 
+The scopes that limit a session's memory stay as they are, since their names hold the
+core's process id. A session that an older build started without one is moved into a
+scope after the takeover, with all that runs in it; the memory that it took before
+stays counted in the core's unit.
+
 A crash of the core or a reboot is no takeover and still ends the programs. A holder
 per session would survive a crash, but the holders would then need an update of
 their own. On macOS a read of a PTY has no deadline, so the core waits with `select`
 before each read; that way is tested on Linux, and no takeover was seen on a Mac yet.
+
+### A scope for each session
+
+One unit held the core and all sessions until 2026-12-28, so one command that took all
+memory ended them all: systemd-oomd ends whole units, and a service whose `OOMPolicy`
+is `stop`, the standard, ends when the kernel ends one program in it. The core now
+asks the user's systemd over D-Bus for a transient scope per session
+(`internal/scope`). The program waits behind a small shell until it is in the scope,
+since what it starts before that would stay outside, and starts without a limit when
+no scope can be made. `systemd-run --scope` does the same but fails with the program,
+and an agent whose resume fails is started new. Groups of the core's own below a unit
+with `Delegate=yes` need no call to systemd, but a core that took over keeps the unit
+that an older build made. A new shell takes about 40 ms longer.
+
+- `BindsTo` ties a scope to the unit of the core, so a crash of the core leaves nothing
+  behind. `Before` has an ordered stop, such as a logout, end the core first: it ends
+  the sessions itself, and they stay on its list.
+- From systemd 253 on a scope has an `OOMPolicy` too, and needs `continue`; the 249 of
+  Ubuntu 22.04 refuses the property.
+- There is no `MemoryHigh`: it slows a command down instead of ending it, and the
+  pressure that this makes has systemd-oomd end the whole scope.
 
 ### Measured: many terminals in one page (2026-12-01)
 
