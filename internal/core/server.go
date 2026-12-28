@@ -116,6 +116,9 @@ type Config struct {
 	// CanTakeOver says why the booster program at that path cannot take the place
 	// of this core; nil for a core that nothing takes the place of.
 	CanTakeOver func(program string) error
+	// OwnWork names short work of the core that a takeover waits for, as the clone of
+	// a repository; "" for none.
+	OwnWork func() string
 	// EndOwnWork ends what the core does beside this server, while the server still
 	// answers, and GiveOn then takes the sessions for the next core: both run where
 	// another program takes over, in place of Backend.Shutdown.
@@ -208,7 +211,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 
 	lock := cfg.Before.Lock
 	if lock == nil {
-		lock, err = p.takeLock()
+		lock, err = p.TakeLock()
 	}
 	if err != nil {
 		return nil, err
@@ -231,7 +234,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})),
-		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), can: cfg.CanTakeOver, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
+		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
 		return nil, err
@@ -283,7 +286,7 @@ func (s *Server) Stop() {
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, pong{PID: os.Getpid(), Image: s.image}) })
+	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.pong()) })
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.backend.List()) })
 	mux.HandleFunc("POST /api/sessions", s.handleCreate)
 	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {

@@ -1,7 +1,6 @@
 package project
 
 import (
-	"fmt"
 	"iter"
 	"log"
 	"path/filepath"
@@ -28,7 +27,7 @@ const markColours = 12
 // writes the list.
 const marksName = "project-marks.json"
 
-const marksVersion = 1
+var marksForm = jsonfile.Form{Reads: 1, Writes: 1}
 
 type marksFile struct {
 	Version int        `json:"version"`
@@ -60,13 +59,14 @@ func (r *Registry) marks(projects []Project) []*Mark {
 }
 
 func giveMarks(path string, projects []Project) ([]*Mark, error) {
-	f := marksFile{Version: marksVersion}
+	f := marksFile{Version: marksForm.Writes}
 	if _, err := jsonfile.Read(path, &f); err != nil {
 		return nil, err
 	}
-	if f.Version != marksVersion {
-		return nil, fmt.Errorf("%s: version %d, this booster reads version %d", path, f.Version, marksVersion)
+	if err := marksForm.Check(path, f.Version); err != nil {
+		return nil, err
 	}
+	f.Version = marksForm.Writes
 	before := slices.Clone(f.Marks)
 	out := make([]*Mark, len(projects))
 	for i, p := range projects {

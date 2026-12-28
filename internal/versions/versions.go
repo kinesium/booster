@@ -1,0 +1,295 @@
+// Package versions keeps the booster that is installed and the one before it. A
+// new version is on trial: it has to run for a while, and when it falls before
+// that, the next start puts the version before back in its place.
+package versions
+
+import (
+	"debug/buildinfo"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/stevetosak/booster/internal/jsonfile"
+)
+
+// TrialTime is how long a new version has to run before it stays.
+const TrialTime = time.Minute
+
+var form = jsonfile.Form{Reads: 1, Writes: 1}
+
+// ErrNoneBefore says that there is no version to go back to.
+var ErrNoneBefore = errors.New("no version from before is kept on this machine")
+
+// inApp is where the program is in the app of macOS.
+const inApp = "Contents/MacOS/booster"
+
+// Item is what an install replaces as a whole: the program, and on macOS the app
+// around it.
+type Item string
+
+// ItemOf is the item that a program belongs to.
+func ItemOf(program string) Item {
+	if app, ok := strings.CutSuffix(program, "/"+inApp); ok && strings.HasSuffix(app, ".app") {
+		return Item(app)
+	}
+	return Item(program)
+}
+
+// Program is the path of the program in the item.
+func (i Item) Program() string {
+	if strings.HasSuffix(string(i), ".app") {
+		return filepath.Join(string(i), inApp)
+	}
+	return string(i)
+}
+
+// Commit is the commit that a program was built from; "" when it does not say.
+func Commit(program string) string {
+	info, err := buildinfo.ReadFile(program)
+	if err != nil {
+		return ""
+	}
+	for _, s := range info.Settings {
+		if s.Key == "vcs.revision" {
+			return s.Value
+		}
+	}
+	return ""
+}
+
+// Store keeps the version before and what is known of the trial, in a folder of
+// the instance's state.
+type Store struct{ dir string }
+
+// In is the store in the instance's state folder.
+func In(state string) Store { return Store{filepath.Join(state, "versions")} }
+
+type kept struct {
+	Version int    `json:"version"`
+	Trial   *trial `json:"trial,omitempty"`
+	// Fell says that the last version that was installed fell in its trial.
+	Fell bool `json:"fell,omitempty"`
+	// TakenBack are the commits that were left for the version before; none of
+	// them comes again by itself.
+	TakenBack []string `json:"takenBack,omitempty"`
+}
+
+type trial struct {
+	Item Item `json:"item"`
+	// Begun is when a core of the new version started; zero until then.
+	Begun time.Time `json:"begun,omitzero"`
+}
+
+func (s Store) file() string { return filepath.Join(s.dir, "versions.json") }
+
+func (s Store) read() (kept, error) {
+	k := kept{Version: form.Writes}
+	if _, err := jsonfile.Read(s.file(), &k); err != nil {
+		return k, err
+	}
+	err := form.Check(s.file(), k.Version)
+	k.Version = form.Writes
+	return k, err
+}
+
+func (s Store) change(f func(*kept)) error {
+	k, err := s.read()
+	if err != nil {
+		return err
+	}
+	f(&k)
+	return jsonfile.WriteDurable(s.file(), k)
+}
+
+// before is where the version before lies. It has the item's name, since on macOS
+// an app is only one with its ending.
+func (s Store) before(item Item) Item {
+	return Item(filepath.Join(s.dir, "before", filepath.Base(string(item))))
+}
+
+// Before is the version before the item, to go back to.
+func (s Store) Before(item Item) (Item, error) {
+	b := s.before(item)
+	if _, err := os.Stat(b.Program()); err != nil {
+		return "", ErrNoneBefore
+	}
+	return b, nil
+}
+
+// Install puts the item from in the place of the item at, keeps the one that was
+// there, and begins the trial. On an empty place there is no trial, since there is
+// nothing to go back to.
+func (s Store) Install(from, at Item) error {
+	if _, err := os.Stat(at.Program()); errors.Is(err, os.ErrNotExist) {
+		return put(from, at)
+	}
+	// One that is still on trial is nothing to go back to: the version before it is.
+	k, err := s.read()
+	if err != nil {
+		return err
+	}
+	if _, err := s.Before(at); err != nil || k.Trial == nil || k.Trial.Item != at {
+		if err := put(at, s.before(at)); err != nil {
+			return fmt.Errorf("keep the version before: %w", err)
+		}
+	}
+	// The mark comes first: a new version with no mark would have no way back.
+	if err := s.change(func(k *kept) { k.Trial, k.Fell = &trial{Item: at}, false }); err != nil {
+		return err
+	}
+	return put(from, at)
+}
+
+// Fall is Back for a version that did not hold.
+func (s Store) Fall(at Item) error {
+	if err := s.Back(at); err != nil {
+		return err
+	}
+	return s.change(func(k *kept) { k.Fell = true })
+}
+
+// Fell says whether the last version that was installed fell in its trial.
+func (s Store) Fell() (bool, error) {
+	k, err := s.read()
+	return k.Fell, err
+}
+
+// Back exchanges the item and the version before, which needs no trial.
+func (s Store) Back(at Item) error {
+	before, err := s.Before(at)
+	if err != nil {
+		return err
+	}
+	left := Commit(at.Program())
+	aside := Item(filepath.Join(s.dir, "left", filepath.Base(string(at))))
+	if err := put(at, aside); err != nil {
+		return err
+	}
+	defer os.RemoveAll(filepath.Dir(string(aside)))
+	if err := put(before, at); err != nil {
+		return err
+	}
+	if err := put(aside, before); err != nil {
+		return err
+	}
+	return s.change(func(k *kept) {
+		k.Trial, k.Fell = nil, false
+		if left != "" && !slices.Contains(k.TakenBack, left) {
+			k.TakenBack = append(k.TakenBack, left)
+		}
+	})
+}
+
+// Trial is the one of a core that runs now.
+type Trial struct {
+	store Store
+	begun time.Time
+}
+
+// Begin is for a core that starts from the item. It gives its trial, nil when the
+// item is on none, and says whether the item fell: a core of it started before and
+// got neither to Pass nor to Pause.
+func (s Store) Begin(item Item) (_ *Trial, fell bool, err error) {
+	k, err := s.read()
+	if err != nil || k.Trial == nil || k.Trial.Item != item {
+		return nil, false, err
+	}
+	if !k.Trial.Begun.IsZero() {
+		return nil, true, nil
+	}
+	t := &Trial{store: s, begun: time.Now().Round(0)}
+	return t, false, s.change(func(k *kept) { k.Trial.Begun = t.begun })
+}
+
+// Pass ends the trial: the version stays.
+func (t *Trial) Pass() error { return t.change(func(k *kept) { k.Trial = nil }) }
+
+// Pause is for a core that was told to stop, which is no fall. The next one begins
+// the trial again.
+func (t *Trial) Pause() error {
+	return t.change(func(k *kept) { k.Trial.Begun = time.Time{} })
+}
+
+// change is for this trial alone: another version may be installed already, with a
+// trial of its own.
+func (t *Trial) change(f func(*kept)) error {
+	if t == nil {
+		return nil
+	}
+	return t.store.change(func(k *kept) {
+		if k.Trial != nil && k.Trial.Begun.Equal(t.begun) {
+			f(k)
+		}
+	})
+}
+
+// TakenBack says whether the Operator, or a fall, left that commit for the version
+// before it.
+func (s Store) TakenBack(commit string) (bool, error) {
+	k, err := s.read()
+	return slices.Contains(k.TakenBack, commit), err
+}
+
+// put makes to a copy of from. What is there is replaced as a whole, so a program
+// that runs from it keeps its file, and nobody finds half of the new one.
+func put(from, to Item) error {
+	dir := filepath.Dir(string(to))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp(dir, ".booster-new-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	fresh, old := filepath.Join(tmp, "new"), filepath.Join(tmp, "old")
+	info, err := os.Stat(string(from))
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		if err := copyFile(string(from), fresh); err != nil {
+			return err
+		}
+		return os.Rename(fresh, string(to))
+	}
+	if err := os.CopyFS(fresh, os.DirFS(string(from))); err != nil {
+		return err
+	}
+	// A folder with files in it cannot be renamed over.
+	if err := os.Rename(string(to), old); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(fresh, string(to)); err != nil {
+		return errors.Join(err, os.Rename(old, string(to)))
+	}
+	return nil
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Sync()
+	}
+	return errors.Join(err, out.Close())
+}
+
+// CanRead says whether this booster can read what another one keeps here.
+func (s Store) CanRead() error {
+	var k kept
+	return form.CanRead(s.file(), &k, &k.Version)
+}

@@ -238,6 +238,18 @@ func (o *Offers) Stop(key string) error {
 	return nil
 }
 
+// Cloning says whether a clone runs or waits for another one.
+func (o *Offers) Cloning() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for _, c := range o.clones {
+		if !c.ended {
+			return true
+		}
+	}
+	return false
+}
+
 // Close stops every clone and lets none start any more.
 func (o *Offers) Close() {
 	o.mu.Lock()
