@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	// bash does not hear a signal that comes just before its read begins to wait, until
+	// that read ends: so each read ends after a second.
 	harnessScript = `
 version=$(cat "$HARNESS_VERSION")
 [ "$version" = broken ] && { echo "cannot run"; exit 4; }
@@ -20,7 +22,7 @@ version=$(cat "$HARNESS_VERSION")
 trap 'sleep 0.3; exit 0' HUP
 trap 'exit 0' INT
 printf 'args:%s on %s\n' "$*" "$version"
-while :; do IFS= read -r line && printf 'got:%s\n' "$line"; [ "$line" = /exit ] && exit 0; [ "$line" = crash ] && exit 3; done`
+while :; do IFS= read -r -t 1 line && printf 'got:%s\n' "$line"; [ "$line" = /exit ] && exit 0; [ "$line" = crash ] && exit 3; done`
 	kindOther = session.Kind("other")
 	kindThird = session.Kind("third")
 )

@@ -979,9 +979,11 @@ func TestAProjectGoesWhileTheCoreRuns(t *testing.T) {
 			if !k.local {
 				must(s.LetTopicGo(topic, "Counting", "what is counted"))(t)
 			}
-			if got := s.Topics(); got[0].Of != cards.OfShared || len(s.Problems()) > 0 {
-				t.Errorf("the topic is %+v, and the Operator is told %q", got, s.Problems())
+			if got := s.Topics(); got[0].Of != cards.OfShared {
+				t.Errorf("the topic is %+v", got)
 			}
+			// A look in the middle of kalfa sync add finds a Project whose Notes are not moved yet.
+			within(t, 10*time.Second, "the Operator is told of no problem", func() bool { return len(s.Problems()) == 0 })
 			if must(s.Get(a))(t).Topic != topic || must(s.Get(b))(t).Topic != topic {
 				t.Error("a card lost its topic")
 			}

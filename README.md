@@ -26,15 +26,16 @@ booster hosts [Claude Code](https://code.claude.com/docs) and [pi](https://www.n
 
 ## Try it
 
-There is no release to download yet. booster is built from its source, on Linux (built and used on Ubuntu 22.04) and on macOS (Apple silicon):
+On Linux (x86-64; built and used on Ubuntu 22.04), the newest [release](https://github.com/stevetosak/booster/releases/latest) is two lines away:
 
 ```sh
-git clone https://github.com/stevetosak/booster.git && cd booster
-make demo       # the window with stand-in agents; it needs no agent and no account
-make install    # ~/.local/bin/booster for your own work; on macOS also an app
+curl -fL https://github.com/stevetosak/booster/releases/latest/download/booster-linux-amd64.tar.gz | tar -xz
+./booster install ~/.local/bin/booster
 ```
 
-The build needs Go 1.26 and Node 24, and on Ubuntu `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`. [Install](docs/install.md) has the rest and what differs on a Mac. At the first start, [the setup](docs/install.md#the-setup) leads to the first agent.
+It needs `libwebkit2gtk-4.1-0` and `ripgrep`. A Mac (Apple silicon) has [its own lines](docs/install.md#a-release). From then on booster [updates itself](docs/command-line.md#an-update) while you are away, or at a click, and the agents work on. At the first start, [the setup](docs/install.md#the-setup) leads to the first agent.
+
+To look at it first, `make demo` in a clone opens the window with stand-in agents; it needs no agent and no account, but [the tools of the build](docs/install.md#from-the-source).
 
 **With and without kalfa.** Sessions, shells, the code room, the review and the notes work on their own. Agents that start workers, the cards that go to them, the Overview and the work on two machines come from [kalfa](https://github.com/stevetosak/kalfa), a toolset for work with agents across many projects.
 
