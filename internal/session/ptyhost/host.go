@@ -29,6 +29,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/priority"
 	"github.com/stevetosak/booster/internal/realpath"
+	"github.com/stevetosak/booster/internal/scope"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"
 )
@@ -70,6 +71,9 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// Scopes puts the programs of each session into a group of their own with a
+	// memory limit; nil for none.
+	Scopes *scope.Scopes
 	// TaskClosed reports whether the kalfa Task of a session is known to be
 	// closed; nil for never. It may read git, and may not call the Host.
 	TaskClosed func(session.Info) bool
@@ -251,7 +255,11 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	cmd.Dir = r.Dir
 	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
 	cmd.Env = childEnv(shellenv.Current(h.opts.Env), append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
+	var f *os.File
+	err := h.opts.Scopes.Start(r.ID, cmd, func() (err error) {
+		f, err = pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
+		return err
+	})
 	if errors.Is(err, exec.ErrNotFound) {
 		return session.Info{}, fmt.Errorf("%s is not installed, or your shell does not find it; “Set up booster” says how to get it", argv[0])
 	}
@@ -297,6 +305,7 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 		aside:    prog.Aside,
 		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
 		tasks:    tasks{poll: h.opts.tasksPoll},
+		scopes:   h.opts.Scopes,
 	}
 	if h.opts.OnTyped != nil {
 		s.delivery.told = func(key string) { h.opts.OnTyped(r.ID, key) }
