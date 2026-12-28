@@ -294,7 +294,7 @@ since what it starts before that would stay outside, and starts without a limit 
 no scope can be made. `systemd-run --scope` does the same but fails with the program,
 and an agent whose resume fails is started new. Groups of the core's own below a unit
 with `Delegate=yes` need no call to systemd, but a core that took over keeps the unit
-that an older build made. A new shell takes about 40 ms longer.
+that an older build made. A new shell takes 10 to 40 ms longer.
 
 - `BindsTo` ties a scope to the unit of the core, so a crash of the core leaves nothing
   behind. `Before` has an ordered stop, such as a logout, end the core first: it ends
