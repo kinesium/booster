@@ -507,7 +507,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		log.Printf("restore: %v", err)
 	}
 	for _, s := range started {
-		if s.KalfaRole == kalfa.RoleMain {
+		if taken == nil && s.KalfaRole == kalfa.RoleMain {
 			log.Printf("started %s's main session %s in %s: it was open when the last core stopped", s.KalfaAgent, s.ID, s.Dir)
 		}
 	}
