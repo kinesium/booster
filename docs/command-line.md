@@ -57,6 +57,12 @@ one that GitHub names, and it replaces nothing until it has run on this system a
 its number. It also takes the place of an installed local build, but not of a build in a
 checkout. No login is needed.
 
+The window does the same. An installed booster looks for a release each hour, and the
+number of a newer one stands beside booster's name; a click on it has **Update now**.
+**Settings, Updates** has that too, with a look at once and the way back. Afterwards the
+window says which version runs, or why the new one did not hold. After an update by a
+click it opens again as soon as no text waits to be sent.
+
 An update waits for no agent: turns, open questions, background tasks and
 commands in a shell run on ([how](stack.md#another-build-takes-over)). It waits only
 for short work of booster itself, as the clone of a repository or a memory sync, for
@@ -68,7 +74,7 @@ that is typed in a field and not sent, or an open box, holds it for as long as i
 there; a minimized window waits until it is shown.
 
 With the setting **Update by itself** (`updates.auto`, off at first) the core of an
-installed release looks for a newer one each hour and gets it. It takes over once nobody
+installed release also gets it by itself. It takes over once nobody
 touched a window for five minutes and no window holds text that is not sent or an open
 box; with no window open it waits for nothing. A local build is never replaced by itself,
 and neither does a version come again that was taken back, by a fall or by `-back`. One
