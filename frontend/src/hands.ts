@@ -2,6 +2,9 @@
 const rest = 3000;
 /** How often the page looks whether they rest. */
 const look = 500;
+/** How long nobody touches the window before booster may update itself, and how often the page looks for that. */
+const longRest = 5 * 60_000;
+const longLook = 5000;
 
 /** A field as far as unfinished text goes. */
 export interface Field {
@@ -32,9 +35,9 @@ export class Hands {
     this.fields.add(field);
   }
 
-  rest(): boolean {
+  rest(long = rest): boolean {
     for (const f of this.fields) if (!f.isConnected || !f.value.trim()) this.fields.delete(f);
-    return this.fields.size === 0 && this.now() - this.touched >= rest;
+    return this.fields.size === 0 && this.now() - this.touched >= long;
   }
 }
 
@@ -54,8 +57,21 @@ export function followHands(hands: Hands): () => void {
   };
 }
 
-/** Runs act once the hands rest and no box is open, and again after each rest while the page is still there; it returns the end of it. An open card is a page to read and no box. */
-export function whenTheyRest(hands: Hands, act: () => void, boxOpen = () => document.querySelector("[role=dialog]:not(.board-sheet)") !== null): () => void {
+/** An open card is a page to read and no box. */
+const boxOnPage = () => document.querySelector("[role=dialog]:not(.board-sheet)") !== null;
+
+/** Tells at each change whether the hands have rested for long, with no box open; it returns the end of it. */
+export function tellLongRest(hands: Hands, tell: (rests: boolean) => void, boxOpen = boxOnPage): () => void {
+  let told = false;
+  const timer = setInterval(() => {
+    const rests = hands.rest(longRest) && !boxOpen();
+    if (rests !== told) tell((told = rests));
+  }, longLook);
+  return () => clearInterval(timer);
+}
+
+/** Runs act once the hands rest and no box is open, and again after each rest while the page is still there; it returns the end of it. */
+export function whenTheyRest(hands: Hands, act: () => void, boxOpen = boxOnPage): () => void {
   const timer = setInterval(() => {
     if (!hands.rest() || boxOpen()) return;
     hands.touch();

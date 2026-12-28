@@ -21,6 +21,7 @@ import (
 func TestMain(m *testing.M) {
 	if os.Getenv("TEST_RUN_BOOSTER") != "" {
 		runFaults()
+		asRelease()
 		os.Exit(Main(os.Args[1:], nil))
 	}
 	if os.Getenv("TEST_RUN_STATUSLINE") != "" {

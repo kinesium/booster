@@ -27,6 +27,14 @@ func TestNumbersAreInOrder(t *testing.T) {
 	}
 }
 
+func TestABuildIsBeforeANewerRelease(t *testing.T) {
+	for number, want := range map[string]bool{"": true, "0.9.9": true, "0.10.0": false, "0.10.1": false, "1.0.0": false} {
+		if got := (Build{Number: number}).Before(Number{0, 10, 0}); got != want {
+			t.Errorf("%q before 0.10.0 is %v", number, got)
+		}
+	}
+}
+
 func TestABuildSaysWhatItIs(t *testing.T) {
 	const commit = "60022a6d0c5b0b7a9d9b2f4b7c3a1e5f60718293"
 	settings := func(changed string) *debug.BuildInfo {

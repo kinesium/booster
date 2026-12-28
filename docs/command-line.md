@@ -8,7 +8,7 @@ An instance has one window: a second start brings it to the front.
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
+bin/booster core                    # the core in the foreground; -updates-every sets how often it looks for a release (1h in the main instance, 0 for never in any other; see An update); -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -19,7 +19,7 @@ bin/booster close <id>              # -idle ends it once its agent's turn has en
 bin/booster restart                 # starts each agent's session again on the harness that is installed now, once nothing in it would be lost; -now does not wait, -cancel leaves those that still wait (see A new harness for every session)
 bin/booster takeover                # this build takes the place of the core that runs, and the programs of all sessions run on (see An update)
 bin/booster install <path>          # puts this build in the place of the booster at the path, keeps the one from before and takes over; make install runs it
-bin/booster update -back            # goes back to the version before
+bin/booster update                  # gets the newest release from GitHub and lets it take over; -back goes back to the version before (see An update)
 bin/booster version                 # the number of the release and its commit, or a local build and its commit
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
@@ -50,16 +50,30 @@ would follow puts the core in the window's cgroup.
 
 ### An update
 
-`make install` builds booster, puts it in place and lets the core that runs become
-the new version. It waits for no agent: turns, open questions, background tasks and
+`booster update` gets the newest [release](development.md#releases) from GitHub, puts
+it in place and lets the core that runs become the new version; `make install` does the
+same with a build of the checkout. The release is unpacked only when its SHA-256 is the
+one that GitHub names, and it replaces nothing until it has run on this system and said
+its number. It also takes the place of an installed local build, but not of a build in a
+checkout. No login is needed.
+
+An update waits for no agent: turns, open questions, background tasks and
 commands in a shell run on ([how](stack.md#another-build-takes-over)). It waits only
 for short work of booster itself, as the clone of a repository or a memory sync, for
-a minute at most, and says so. 
+a minute at most, and says so.
 An open window saves its files, closes, and opens again as the new version: in its
 place, on its workspace, with the session that it showed, and without the keys when
 another window had them. It does so once nobody touched it for three seconds. Text
 that is typed in a field and not sent, or an open box, holds it for as long as it is
 there; a minimized window waits until it is shown.
+
+With the setting **Update by itself** (`updates.auto`, off at first) the core of an
+installed release looks for a newer one each hour and gets it. It takes over once nobody
+touched a window for five minutes and no window holds text that is not sent or an open
+box; with no window open it waits for nothing. A local build is never replaced by itself,
+and neither does a version come again that was taken back, by a fall or by `-back`. One
+that did not take over is left until the next start of the core or the next release.
+`core.log` says each step.
 
 A new version is on trial for a minute. One that cannot take over, or cannot read the
 files of the version that runs, is refused and changes nothing. One that cannot begin

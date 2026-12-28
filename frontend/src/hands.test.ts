@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Hands, whenTheyRest } from "./hands";
+import { Hands, tellLongRest, whenTheyRest } from "./hands";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -47,4 +47,24 @@ test("an open box holds the page", () => {
   open = false;
   vi.advanceTimersByTime(500);
   expect(act).toHaveBeenCalledTimes(1);
+});
+
+test("a rest of five minutes is told once, and so is its end", () => {
+  const hands = new Hands();
+  const tell = vi.fn();
+  let open = false;
+  const end = tellLongRest(hands, tell, () => open);
+  vi.advanceTimersByTime(4 * 60_000);
+  hands.touch();
+  vi.advanceTimersByTime(4 * 60_000);
+  expect(tell).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(20 * 60_000);
+  expect(tell.mock.calls).toEqual([[true]]);
+  hands.touch();
+  vi.advanceTimersByTime(5000);
+  expect(tell.mock.calls).toEqual([[true], [false]]);
+  open = true;
+  vi.advanceTimersByTime(20 * 60_000);
+  expect(tell).toHaveBeenCalledTimes(2);
+  end();
 });

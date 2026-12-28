@@ -93,7 +93,7 @@ import { Bringing, type BringingDone } from "./bringing";
 import { EmptyRoom } from "./EmptyRoom";
 import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
-import { followHands, Hands, whenTheyRest } from "./hands";
+import { followHands, Hands, tellLongRest, whenTheyRest } from "./hands";
 import { agentsOnly, restartsDue } from "./restart";
 import { RestartDialog } from "./RestartDialog";
 import { SendDialog } from "./SendDialog";
@@ -543,17 +543,21 @@ function WindowPage() {
     if (codeAt && shownFile) core.recordFile(codeAt.project, codeAt.dir, shownFile).catch((e: unknown) => console.warn("recent:", e));
   }, [codeAt?.project, codeAt?.dir, shownFile]);
 
-  // The window of another build comes once the Operator's hands rest.
+  // The window of another build comes once the Operator's hands rest, and booster
+  // updates itself only after they rested for long.
   const lookedAt = useRef("");
   lookedAt.current = seen?.id ?? "";
   useEffect(() => {
     const hands = new Hands();
-    const ends = [followHands(hands)];
-    ends.push(
+    let again: (() => void) | undefined;
+    const ends = [
+      followHands(hands),
+      tellLongRest(hands, (rests) => events.current?.rest(rests)),
       wails.onNewBuild(() => {
-        if (ends.length === 2) ends.push(whenTheyRest(hands, () => wails.openAgain(lookedAt.current)));
+        again ??= whenTheyRest(hands, () => wails.openAgain(lookedAt.current));
       }),
-    );
+      () => again?.(),
+    ];
     return () => ends.forEach((end) => end());
   }, []);
 

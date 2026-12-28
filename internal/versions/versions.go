@@ -230,6 +230,26 @@ func (s Store) TakenBack(commit string) (bool, error) {
 	return slices.Contains(k.TakenBack, commit), err
 }
 
+// Room is a new empty folder for a version that comes from elsewhere, until it is
+// installed. The temporary folder of a system can forbid that a program in it runs.
+func (s Store) Room() (string, error) {
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(s.dir, "new-")
+}
+
+// Next is the empty folder for the version that the core gets by itself, until it takes
+// over. It is one for all, so what an earlier core left there goes; only the core that
+// has the instance's lock uses it.
+func (s Store) Next() (string, error) {
+	dir := filepath.Join(s.dir, "next")
+	if err := os.RemoveAll(dir); err != nil {
+		return "", err
+	}
+	return dir, os.MkdirAll(dir, 0o700)
+}
+
 // put makes to a copy of from. What is there is replaced as a whole, so a program
 // that runs from it keeps its file, and nobody finds half of the new one.
 func put(from, to Item) error {

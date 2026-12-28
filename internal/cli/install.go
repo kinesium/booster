@@ -1,18 +1,23 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/takeover"
+	"github.com/stevetosak/booster/internal/updates"
 	"github.com/stevetosak/booster/internal/versions"
 )
 
@@ -34,19 +39,27 @@ func runInstall(e env, args []string) error {
 	if from == to {
 		return fmt.Errorf("this is the booster at %s already", at)
 	}
-	return replace(e, from, to, func(s versions.Store) error { return s.Install(from, to) })
+	return replace(e, from, to, func(s versions.Store) error {
+		if err := installEntry(e.inst, to); err != nil {
+			return err
+		}
+		return s.Install(from, to)
+	})
 }
 
-// runUpdate goes back to the version before; to get a release comes with the first
-// one.
+var (
+	thisBuild = versions.Self()
+	releases  = updates.GitHub() // where an update comes from
+)
+
 func runUpdate(e env, args []string) error {
 	flags := flag.NewFlagSet("update", flag.ContinueOnError)
 	back := flags.Bool("back", false, "go back to the version before")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || !*back {
-		return usageError("usage: booster update -back")
+	if flags.NArg() != 0 {
+		return usageError("usage: booster update [-back]")
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -56,19 +69,64 @@ func runUpdate(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	at := itemOf(self)
-	before, err := versions.In(state).Before(at)
+	store, at := versions.In(state), itemOf(self)
+	if !*back {
+		return update(e, store, at)
+	}
+	before, err := store.Before(at)
 	if err != nil {
 		return err
 	}
 	return replace(e, before, at, func(s versions.Store) error { return s.Back(at) })
 }
 
+// update gets the newest release, which then puts itself in the place of this
+// booster. A local build gives way too, since the Operator asks for it here.
+func update(e env, store versions.Store, at versions.Item) error {
+	if e.inst.Name == instance.Dev {
+		return errors.New("this booster is a build of a checkout, and a release takes the place of an installed one: run the one that `make install` put in place")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	newest, err := releases.Newest(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("this version: %v\nnewest release: %v, %d MB\n", thisBuild, newest.Number, newest.Size/1e6)
+	if !thisBuild.Before(newest.Number) {
+		fmt.Println("there is nothing newer to get")
+		return nil
+	}
+	room, err := store.Room()
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(room)
+	item, err := newest.Get(ctx, room)
+	if err != nil {
+		return fmt.Errorf("nothing is changed: %w", err)
+	}
+	if err := installItself(item, at, e.inst, os.Stdout); err != nil {
+		return fmt.Errorf("the install of booster %v: %w", newest.Number, err)
+	}
+	return nil
+}
+
+// installItself has a version that came put itself in the place of the one at the
+// path, as its own install does it. Named, the instance's own core is the one that it
+// reaches, also from a session of another one.
+func installItself(item, at versions.Item, inst instance.Instance, out *os.File) error {
+	install := exec.Command(item.Program(), "install", string(at))
+	install.Env = append(os.Environ(), instance.EnvName+"="+inst.Name)
+	install.Stdout, install.Stderr = out, os.Stderr
+	return install.Run()
+}
+
 func runVersion(_ env, args []string) error {
 	if len(args) != 0 {
 		return usageError("usage: booster version")
 	}
-	fmt.Println("booster", versions.Self())
+	fmt.Println("booster", thisBuild)
 	return nil
 }
 

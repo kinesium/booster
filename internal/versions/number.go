@@ -44,6 +44,13 @@ func Self() Build {
 	return b
 }
 
+// Before says whether that release is newer. Every release is, to a local build,
+// which has no number to compare.
+func (b Build) Before(release Number) bool {
+	own, err := ParseNumber(b.Number)
+	return err != nil || own.Compare(release) < 0
+}
+
 func buildOf(info *debug.BuildInfo) Build {
 	var b Build
 	if info == nil {

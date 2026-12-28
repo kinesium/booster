@@ -59,6 +59,7 @@ import (
 	"github.com/stevetosak/booster/internal/takeover"
 	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/transcript"
+	"github.com/stevetosak/booster/internal/updates"
 	"github.com/stevetosak/booster/internal/versions"
 	"github.com/stevetosak/booster/internal/window"
 
@@ -136,6 +137,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
+	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster to change to by itself, when the setting updates.auto is on, 0 for never (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
 	if err := parse(flags, args); err != nil {
 		return nil, err
@@ -542,6 +544,15 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		scopes.Renew()
 	})
 	go notifications.Run(ctx)
+	go updates.New(updates.Options{
+		Source:  releases,
+		Own:     thisBuild,
+		Store:   versions.In(state),
+		Every:   *updatesEvery,
+		On:      func() bool { return settings.Get[bool](prefs, "updates.auto") },
+		Rest:    srv.HandsRest,
+		Install: func(item versions.Item) error { return installItself(item, itemOf(self), e.inst, os.Stderr) },
+	}).Run(ctx) // after Listen: the core's lock
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()
@@ -582,6 +593,15 @@ func sortAfter(inst instance.Instance) time.Duration {
 		return 0
 	}
 	return sorter.After
+}
+
+// updatesEvery is how often an instance looks for a release. Another one than the main
+// one is a build of a checkout, or for a test.
+func updatesEvery(inst instance.Instance) time.Duration {
+	if inst.Name != instance.Main {
+		return 0
+	}
+	return updates.Every
 }
 
 // follow calls changed after each change of the settings until ctx ends.

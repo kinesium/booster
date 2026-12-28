@@ -89,6 +89,24 @@ test("a lost core: the window is asked where the core is now, and the events fol
   events.close();
 });
 
+test("a new core learns that the hands rest, and nothing when they do not", async () => {
+  const address = { base: "http://127.0.0.1:1", token: "t" };
+  const events = new Events(new Core(address, async () => address), handlers().h);
+  last().open();
+  events.rest(true);
+  expect(last().sent).toEqual([JSON.stringify({ type: "rest", rests: true })]);
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(last().sent).toEqual([JSON.stringify({ type: "rest", rests: true })]);
+  events.rest(false);
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(last().sent).toEqual([]);
+  events.close();
+});
+
 test("a session that the Operator came to with no connection is a new look for the core", async () => {
   const address = { base: "http://127.0.0.1:1", token: "t" };
   const events = new Events(new Core(address, async () => address), handlers().h);
