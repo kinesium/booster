@@ -54,12 +54,7 @@ func Commit(program string) string {
 	if err != nil {
 		return ""
 	}
-	for _, s := range info.Settings {
-		if s.Key == "vcs.revision" {
-			return s.Value
-		}
-	}
-	return ""
+	return buildOf(info).Commit
 }
 
 // Store keeps the version before and what is known of the trial, in a folder of

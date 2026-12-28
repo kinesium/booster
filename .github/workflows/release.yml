@@ -1,0 +1,127 @@
+# Builds a release of booster for Linux and for macOS. It publishes nothing yet.
+#
+# It takes the newest commit of main that passed its checks, and gives it the next
+# number (internal/release).
+#
+# macOS is built here and only here, on a Mac of GitHub: it can take hours to get one,
+# and nothing but the release waits for it. The checks run on Linux (ci.yml).
+#
+# A pull request that changes how a release is made builds the one for Linux, as a
+# trial.
+name: release
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/release.yml", "internal/release/**", "packaging/**", "Makefile"]
+permissions:
+  contents: read
+# One release at a time. Of those that wait the newest stays, and it takes the newest
+# commit, so none is lost.
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  next:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.next.outputs.commit }}
+      number: ${{ steps.next.outputs.number }} # empty when there is nothing new
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # with the tags
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAL: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if [ "$TRIAL" = true ]; then
+            commit=$(git rev-parse HEAD)
+          else
+            commit=$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha')
+            git checkout -q --detach "$commit"
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          released=$(git tag --list 'v*' --contains "$commit")
+          if [ -n "$released" ]; then
+            echo "$commit is in a release already:" $released
+            exit
+          fi
+          number=$(git tag | go run ./internal/release)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "$number from $commit" >> "$GITHUB_STEP_SUMMARY"
+
+  # The oldest Ubuntu that booster runs on: a program needs the C library of the
+  # system that built it, or a newer one. It is a container, since GitHub takes its
+  # machines with this Ubuntu away in April 2027. No cache: a release is built from
+  # its commit alone.
+  linux:
+    needs: next
+    if: needs.next.outputs.number != ''
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+    timeout-minutes: 30
+    steps:
+      # git comes before the checkout, which else takes the files with no commit.
+      - name: The C packages, git and make
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git make gcc g++ pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.next.outputs.commit }}
+      # The folder belongs to the machine's user and not to the container's.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - &pack
+        name: The release, packed and proved
+        env:
+          NUMBER: ${{ needs.next.outputs.number }}
+          COMMIT: ${{ needs.next.outputs.commit }}
+        run: |
+          make release NUMBER="$NUMBER"
+          packaging/check-release.sh "$NUMBER" "$COMMIT"
+      - &keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.job }}
+          path: bin/release/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  macos:
+    needs: next
+    if: needs.next.outputs.number != '' && github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.next.outputs.commit }}
+      - *go
+      - *node
+      - *pack
+      - *keep

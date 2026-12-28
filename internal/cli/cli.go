@@ -89,6 +89,7 @@ func commands() []command {
 		{"takeover", "", "let this build of booster take the place of the core that runs; the programs of all sessions run on", runTakeover},
 		{"install", "<path>", "put this build in the place of the booster at the path and let it take over; the version before stays on the machine (make install runs it)", runInstall},
 		{"update", "-back", "go back to the version before; the programs of all sessions run on", runUpdate},
+		{"version", "", "say which version this is: the number of its release, or a local build, and its commit", runVersion},
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},
 		{"statusline", "claude", "pass a status line's input on to the core, then run the Operator's own (Claude Code runs it)", runStatusLine},
