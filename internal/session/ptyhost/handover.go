@@ -99,11 +99,17 @@ type heldTasks struct {
 // its session is to be held.
 const holdWait = 3 * time.Second
 
-// HandOver holds every session and gives them on, with the PTY of each program by
-// the session's id. The Host does nothing after it: the caller keeps the PTYs
-// open until the next core has them. The saved list is as at Shutdown, for a core
-// that starts new after all.
-func (h *Host) HandOver() (Handover, map[string]*os.File) {
+// Beside is what a Handover holds that is no JSON, each by the session's id: the
+// PTYs of the programs, which must stay open until the next core has them, and
+// the lines above the screens.
+type Beside struct {
+	PTYs  map[string]*os.File
+	Above map[string][]byte
+}
+
+// HandOver holds every session and gives them on. The Host does nothing after it.
+// The saved list is as at Shutdown, for a core that starts new after all.
+func (h *Host) HandOver() (Handover, Beside) {
 	h.stopRestarting()
 	for !h.allHeld() {
 		var all sync.WaitGroup
@@ -121,17 +127,20 @@ func (h *Host) HandOver() (Handover, map[string]*os.File) {
 	for kind, t := range h.trials {
 		given.Trials[kind] = heldTrial{Session: t.session, Proven: t.proven}
 	}
-	ptys := map[string]*os.File{}
+	beside := Beside{PTYs: map[string]*os.File{}, Above: map[string][]byte{}}
 	given.Sessions = make([]heldSession, len(h.sessions))
 	var all sync.WaitGroup
 	for i, s := range slices.Collect(maps.Values(h.sessions)) {
 		all.Go(func() { given.Sessions[i] = s.given() })
 		if !s.down.Load() {
-			ptys[s.info.ID] = s.pty
+			beside.PTYs[s.info.ID] = s.pty
 		}
 	}
 	all.Wait()
-	return given, ptys
+	for _, s := range given.Sessions {
+		beside.Above[s.ID] = s.Screen.above
+	}
+	return given, beside
 }
 
 // allHeld says that no program is left which this Host still serves, and from
@@ -262,7 +271,7 @@ func (d *delivery) goOn(line []heldPrompt, waits session.WaitReason, typed *held
 // TakeOver goes on with the sessions that another Host gave from this process.
 // The core calls it in place of Restore. It gives why a session could not go on:
 // its program is left alone then, and ends with its terminal.
-func (h *Host) TakeOver(g Handover, ptys map[string]*os.File) ([]session.Info, []error) {
+func (h *Host) TakeOver(g Handover, beside Beside) ([]session.Info, []error) {
 	h.mu.Lock()
 	h.notRestored = g.NotRestored
 	if g.Limits != nil {
@@ -280,7 +289,8 @@ func (h *Host) TakeOver(g Handover, ptys map[string]*os.File) ([]session.Info, [
 	var all sync.WaitGroup
 	for i, held := range g.Sessions {
 		all.Go(func() {
-			if taken[i], errs[i] = h.goOn(held, ptys[held.ID]); errs[i] != nil {
+			held.Screen.above = beside.Above[held.ID]
+			if taken[i], errs[i] = h.goOn(held, beside.PTYs[held.ID]); errs[i] != nil {
 				errs[i] = fmt.Errorf("session %s (%s in %s): %w", held.ID, held.Kind, held.Dir, errs[i])
 			}
 		})

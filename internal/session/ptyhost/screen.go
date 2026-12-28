@@ -1,10 +1,10 @@
 package ptyhost
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 
-	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/vt"
 )
@@ -14,10 +14,16 @@ import (
 // modes and the title). It is not safe for concurrent use; the session's lock
 // guards it.
 type screen struct {
-	emu   *vt.Emulator
-	osc   oscFilter
-	open  unfinished
-	char  []byte // the start of a character whose rest did not come yet
+	emu  *vt.Emulator
+	osc  oscFilter
+	open unfinished
+	char []byte // the start of a character whose rest did not come yet
+	// repeat is how often the last character comes again (see write).
+	repeat int
+	// above are the lines from before another core took over, drawn; those that
+	// came since are the emulator's. There are at most most of both.
+	above [][]byte
+	most  int
 	modes map[modeKey]bool
 	order []modeKey // modes in the order the program first set them
 	title string
@@ -43,12 +49,24 @@ var notReplayed = map[modeKey]bool{
 func newScreen(cols, rows, scrollback int) *screen {
 	s := &screen{
 		emu:   vt.NewEmulator(cols, rows),
+		most:  scrollback,
 		modes: map[modeKey]bool{},
 	}
 	s.emu.SetScrollbackSize(scrollback)
 	s.emu.SetCallbacks(vt.Callbacks{
 		EnableMode:  func(m ansi.Mode) { s.setMode(m, true) },
 		DisableMode: func(m ansi.Mode) { s.setMode(m, false) },
+	})
+	s.emu.RegisterCsiHandler('b', func(params ansi.Params) bool {
+		n, _, _ := params.Param(0, 1)
+		s.repeat = min(max(n, 1), s.emu.Width()*s.emu.Height())
+		return true
+	})
+	s.emu.RegisterCsiHandler('J', func(params ansi.Params) bool {
+		if n, _, _ := params.Param(0, 0); n == 3 && !s.emu.IsAltScreen() {
+			s.above = nil
+		}
+		return false // the emulator does the rest
 	})
 	s.osc.onTitle = func(t string) {
 		s.title = t
@@ -60,13 +78,22 @@ func newScreen(cols, rows, scrollback int) *screen {
 }
 
 // write feeds the program's output to the emulator, the titles and program
-// statuses taken out (see oscFilter).
+// statuses taken out (see oscFilter). It repeats a character itself where the
+// program asks for that (REP), since x/vt v0.1.0 repeats the last one of ASCII:
+// the lines that Claude Code draws around its input came out as letters.
 func (s *screen) write(p []byte) {
 	p = append(s.char, s.osc.filter(p)...)
 	whole := cutChar(p)
 	s.char = append([]byte(nil), p[whole:]...)
-	s.open.take(p[:whole])
-	_, _ = s.emu.Write(p[:whole])
+	for rest := p[:whole]; len(rest) > 0; {
+		n := s.open.take(rest)
+		_, _ = s.emu.Write(rest[:n])
+		if s.repeat > 0 {
+			_, _ = s.emu.Write(bytes.Repeat(s.open.last, s.repeat))
+			s.repeat = 0
+		}
+		rest = rest[n:]
+	}
 }
 
 func (s *screen) setMode(m ansi.Mode, on bool) {
@@ -99,19 +126,19 @@ func (s *screen) drawing() bool { return s.modes[modeKey{true, 2026}] }
 // restored.
 func (s *screen) snapshot() []byte {
 	var b strings.Builder
-	sb := s.emu.Scrollback()
 	lines := 0
-	writeLine := func(l uv.Line) {
+	writeLine := func(l string) {
 		if lines > 0 {
 			b.WriteString("\r\n")
 		}
-		b.WriteString(l.Render())
+		b.WriteString(l)
 		lines++
 	}
-	if sb != nil {
-		for _, l := range sb.Lines() {
-			writeLine(l)
-		}
+	for _, l := range s.before() {
+		writeLine(string(l))
+	}
+	for _, l := range s.emu.Scrollback().Lines() {
+		writeLine(l.Render())
 	}
 	if s.emu.IsAltScreen() {
 		// The scrollback belongs to the main screen; the alternate screen
@@ -120,7 +147,7 @@ func (s *screen) snapshot() []byte {
 		lines = 0
 	}
 	for y := range s.emu.Height() {
-		writeLine(lineOf(s.emu, y))
+		writeLine(lineOf(s.emu, y).Render())
 	}
 
 	cur := s.emu.CursorPosition()
@@ -138,6 +165,11 @@ func (s *screen) snapshot() []byte {
 		fmt.Fprintf(&b, "\x1b]2;%s\x07", s.title)
 	}
 	return []byte(b.String())
+}
+
+// before are the lines of above that still have a place.
+func (s *screen) before() [][]byte {
+	return s.above[max(0, len(s.above)+s.emu.ScrollbackLen()-s.most):]
 }
 
 func modeSequence(k modeKey, on bool) string {

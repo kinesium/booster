@@ -1,6 +1,7 @@
 package ptyhost
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"maps"
@@ -18,11 +19,11 @@ import (
 // it must not notice either that another core reads it, so this also has what
 // shows only in what the program writes next.
 type drawing struct {
-	// Above are the lines above the screen, and Wide is how many cells hold the
-	// longest of them: a line keeps its length when the screen gets smaller.
-	Above  [][]byte `json:"above,omitempty"`
-	Wide   int      `json:"wide,omitempty"`
-	Screen []byte   `json:"screen"`
+	Screen []byte `json:"screen"`
+	Last   []byte `json:"last,omitempty"` // the character that the program may repeat
+	// above are the lines above the screen, each with a line end. They go beside
+	// the JSON: there can be megabytes of them, and the program waits.
+	above []byte
 }
 
 // carried is what a screen keeps beside its cells.
@@ -58,12 +59,7 @@ func (s *screen) carry() drawing {
 	rest := slices.Concat(s.char, s.open.bytes(), s.osc.held())
 	_, _ = s.emu.Write([]byte{can}) // what follows is no part of an open sequence
 
-	var d drawing
-	if sb := s.emu.Scrollback(); sb != nil {
-		for _, l := range slices.Clone(sb.Lines()) { // use can scroll
-			d.Above, d.Wide = append(d.Above, []byte(l.Render())), max(d.Wide, len(l)+1)
-		}
-	}
+	d := drawing{Last: slices.Clone(s.open.last), above: s.drawnAbove()}
 	// The one that shows is drawn last: only one of them can wait at the edge.
 	here, there := altScreen, mainScreen
 	if !s.emu.IsAltScreen() {
@@ -90,12 +86,22 @@ func (s *screen) carry() drawing {
 	return d
 }
 
-// page is how many lines above the screen are drawn at once.
-const page = 100
+func (s *screen) drawnAbove() []byte {
+	var b bytes.Buffer
+	for _, l := range s.before() {
+		b.Write(l)
+		b.WriteByte('\n')
+	}
+	for _, l := range s.emu.Scrollback().Lines() {
+		b.WriteString(l.Render())
+		b.WriteByte('\n')
+	}
+	return b.Bytes()
+}
 
-// take makes a new screen the one that another core gave. The lines above it are
-// drawn on a sheet and laid there: to scroll each of them through the screen
-// takes seven times as long, and the program waits.
+// take makes a new screen the one that another core gave. The lines above it stay
+// as they were drawn: to read 10,000 of them again takes a tenth of a second and
+// a hundred times their memory, and they are only ever shown.
 func (s *screen) take(d drawing) {
 	// What the emulator answers to it was answered before.
 	drained := make(chan struct{})
@@ -113,17 +119,11 @@ func (s *screen) take(d drawing) {
 		<-drained
 	}()
 
-	sheet := vt.NewEmulator(max(d.Wide, 1), page)
-	for lines := range slices.Chunk(d.Above, page) {
-		_, _ = sheet.WriteString("\x1b[H\x1b[J")
-		for y, l := range lines {
-			_, _ = fmt.Fprintf(sheet, "\x1b[%d;1H%s", y+1, l)
-		}
-		for y := range lines {
-			s.emu.Scrollback().Push(lineOf(sheet, y))
-		}
+	if len(d.above) > 0 {
+		s.above = bytes.Split(bytes.TrimSuffix(d.above, []byte("\n")), []byte("\n"))
 	}
 	s.write(d.Screen)
+	s.open.last = slices.Clone(d.Last)
 }
 
 // byState are the modes that carry gives by the state they made: the alternate

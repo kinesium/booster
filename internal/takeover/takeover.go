@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -38,7 +39,14 @@ const checkTimeout = 20 * time.Second
 type state struct {
 	Form  int             `json:"form"`
 	Files map[string]int  `json:"files"` // descriptors by name
+	Bytes map[string]span `json:"bytes,omitempty"`
 	State json.RawMessage `json:"state"`
+}
+
+// span is where bytes are in the file with the state, before it.
+type span struct {
+	At  int64 `json:"at"`
+	Len int   `json:"len"`
 }
 
 // Takes reports whether this build takes what a build gives in that form.
@@ -74,6 +82,8 @@ type Next struct {
 	// their names.
 	State any
 	Files map[string]*os.File
+	// Bytes go as they are: what is large does not fit in JSON well.
+	Bytes map[string][]byte
 	// Dir is the folder for the file with the state. Nobody else sees that file:
 	// it has no name from the moment it is open.
 	Dir string
@@ -92,7 +102,7 @@ func Exec(n Next) error {
 			return fmt.Errorf("the file %s: %w", name, err)
 		}
 	}
-	carrier, err := unnamed(n.Dir, s)
+	carrier, err := unnamed(n.Dir, s, n.Bytes)
 	if err != nil {
 		return err
 	}
@@ -118,30 +128,42 @@ func Exec(n Next) error {
 	return fmt.Errorf("start %s in place of this one: %w", n.Program, err)
 }
 
-// unnamed is an open file with the state in it that has no name any more.
-func unnamed(dir string, s state) (*os.File, error) {
+// unnamed is an open file that has no name any more, with the bytes and then the
+// state in it; it stands at the state.
+func unnamed(dir string, s state, parts map[string][]byte) (_ *os.File, err error) {
 	f, err := os.CreateTemp(dir, "takeover-") // its mode is 0600
 	if err != nil {
 		return nil, err
 	}
-	err = os.Remove(f.Name())
-	if err == nil {
-		err = json.NewEncoder(f).Encode(s)
-	}
-	if err == nil {
-		_, err = f.Seek(0, 0)
-	}
-	if err != nil {
-		_ = f.Close()
+	defer func() {
+		if err != nil {
+			_ = f.Close()
+		}
+	}()
+	if err := os.Remove(f.Name()); err != nil {
 		return nil, err
 	}
-	return f, nil
+	s.Bytes = map[string]span{}
+	at := int64(0)
+	for name, b := range parts {
+		if _, err := f.Write(b); err != nil {
+			return nil, err
+		}
+		s.Bytes[name] = span{at, len(b)}
+		at += int64(len(b))
+	}
+	if err := json.NewEncoder(f).Encode(s); err != nil {
+		return nil, err
+	}
+	_, err = f.Seek(at, io.SeekStart)
+	return f, err
 }
 
 // Taken is what the image before gave.
 type Taken struct {
 	state json.RawMessage
 	files map[string]*os.File
+	bytes map[string][]byte
 }
 
 // Take gives what this process took over; nil when it started as any program
@@ -171,7 +193,14 @@ func Take() (*Taken, error) {
 	if err := Takes(s.Form); err != nil {
 		return nil, err
 	}
-	t := &Taken{state: s.State, files: map[string]*os.File{}}
+	t := &Taken{state: s.State, files: map[string]*os.File{}, bytes: map[string][]byte{}}
+	for name, at := range s.Bytes {
+		b := make([]byte, at.Len)
+		if _, err := carrier.ReadAt(b, at.At); err != nil {
+			return nil, fmt.Errorf("the bytes %s: %w", name, err)
+		}
+		t.bytes[name] = b
+	}
 	for name, fd := range s.Files {
 		if err := closeOnExec([]int{fd}, true); err != nil {
 			return nil, fmt.Errorf("the file %s: %w", name, err)
@@ -187,6 +216,9 @@ func (t *Taken) State(v any) error { return json.Unmarshal(t.state, v) }
 // File is the file that was given under that name; nil for none. The caller
 // closes it.
 func (t *Taken) File(name string) *os.File { return t.files[name] }
+
+// Bytes are those that were given under that name; nil for none.
+func (t *Taken) Bytes(name string) []byte { return t.bytes[name] }
 
 // without is environ without what this package put into it.
 func without(environ []string) []string {

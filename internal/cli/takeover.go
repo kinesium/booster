@@ -33,7 +33,8 @@ const (
 const (
 	lockFile   = "lock"
 	socketFile = "socket"
-	ptyFile    = "pty/" // and the session's id
+	ptyFile    = "pty/"   // and the session's id
+	aboveBytes = "above/" // and the session's id
 )
 
 // handover is what a core gives the next one beside the files.
@@ -115,11 +116,11 @@ func (t *takenCore) sessions(host *ptyhost.Host, watcher *attention.Watcher) ([]
 	if t == nil {
 		return host.Restore()
 	}
-	ptys := map[string]*os.File{}
+	beside := ptyhost.Beside{PTYs: map[string]*os.File{}, Above: map[string][]byte{}}
 	for _, s := range t.Host.Sessions {
-		ptys[s.ID] = t.files.File(ptyFile + s.ID)
+		beside.PTYs[s.ID], beside.Above[s.ID] = t.files.File(ptyFile+s.ID), t.files.Bytes(aboveBytes+s.ID)
 	}
-	started, errs := host.TakeOver(t.Host, ptys)
+	started, errs := host.TakeOver(t.Host, beside)
 	host.WaitForOthers(t.children)
 	watcher.GoOn(t.Told)
 	log.Printf("core %d took over %d sessions; it answers %v after the one before", os.Getpid(), len(started), time.Since(t.Silent).Round(time.Millisecond))
@@ -129,19 +130,23 @@ func (t *takenCore) sessions(host *ptyhost.Host, watcher *attention.Watcher) ([]
 // successor is the core that takes this one's place.
 type successor struct {
 	*core.Successor
-	args  []string // those of this core
-	given handover
-	ptys  map[string]*os.File
-	dir   string // for the file with what it is given
+	args   []string // those of this core
+	given  handover
+	beside ptyhost.Beside
+	dir    string // for the file with what it is given
 }
 
 // exec makes this process the next core; it returns only when nothing could.
 func (s *successor) exec() error {
 	files := map[string]*os.File{lockFile: s.Doors.Lock, socketFile: s.Doors.Socket}
-	for id, pty := range s.ptys {
+	for id, pty := range s.beside.PTYs {
 		files[ptyFile+id] = pty
 	}
-	next := takeover.Next{Program: s.Program, Args: append([]string{"core"}, s.args...), Env: webviewgpu.OriginalEnviron(), State: s.given, Files: files, Dir: s.dir}
+	above := map[string][]byte{}
+	for id, b := range s.beside.Above {
+		above[aboveBytes+id] = b
+	}
+	next := takeover.Next{Program: s.Program, Args: append([]string{"core"}, s.args...), Env: webviewgpu.OriginalEnviron(), State: s.given, Files: files, Bytes: above, Dir: s.dir}
 	err := takeover.Exec(next)
 	log.Printf("%v; this build goes on", err)
 	next.Program = ownProgram()

@@ -31,6 +31,7 @@ func TestChildEnviron(t *testing.T) {
 	desktop := []string{"SHELL=" + sh, "PATH=" + path, "HOME=/home/op"}
 	terminal := append(slices.Clone(desktop), "TERM=xterm-256color", noUpdates+"=0")
 	broken := []string{"SHELL=/nowhere/zsh", "PATH=" + path}
+	children := func(inst instance.Instance, environ []string) []string { return childEnviron(inst, operatorEnviron(environ)) }
 
 	for _, inst := range []instance.Instance{{Name: instance.Main}, {Name: instance.Dev}, {Name: "try"}} {
 		t.Run(inst.Name, func(t *testing.T) {
@@ -40,13 +41,13 @@ func TestChildEnviron(t *testing.T) {
 			if inst.Name == instance.Main {
 				added, own = nil, "core"
 			}
-			if got, want := childEnviron(inst, terminal), slices.Concat(terminal, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
+			if got, want := children(inst, terminal), slices.Concat(terminal, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
 				t.Errorf("from a terminal: %q, the core's PATH %q; want %q and the PATH as it was", got, os.Getenv("PATH"), want)
 			}
-			if got, want := childEnviron(inst, broken), slices.Concat(broken, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
+			if got, want := children(inst, broken), slices.Concat(broken, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
 				t.Errorf("a shell that fails: %q, the core's PATH %q; want %q and the PATH as it was", got, os.Getenv("PATH"), want)
 			}
-			got := childEnviron(inst, desktop)
+			got := children(inst, desktop)
 			const want = "/opt/node/bin:" + path
 			if shellenv.Get(got, "PATH") != want || os.Getenv("PATH") != want || shellenv.Get(got, "HOME") != "/home/op" {
 				t.Errorf("from the desktop: %q, the core's PATH %q; want the login shell's", got, os.Getenv("PATH"))

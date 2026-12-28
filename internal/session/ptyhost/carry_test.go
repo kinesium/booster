@@ -61,7 +61,7 @@ const sample = "plain \x1b[1;31mred ✳ wörld\x1b[0m\r\n" +
 	"\x1b[?2004h\x1b[?1h\x1b[?2026h\x1b[2;4r\x1b[3;1H\x1b[44mscrolls\n\n\n\x1b[r\x1b[?2026l" +
 	"\x1b[2;7H\x1b7\x1b[5;1H\x1b(0qqq\x1b(B\x1bP+q544e\x1b\\\x1b[3 q\x1b[32mmore\r\n1\r\n2\r\n3\r\n4" +
 	"\x1b[?1049h\x1b[H\x1b[7mfull ⏺ screen\x1b[m\x1b[3;5r\x1b[5;20H\x1b[33m界!!\x1b7\x1b[?25l" +
-	"\x1b[2;2H\x1b]7501;state=working\x07inside"
+	"\x1b[2;2H\x1b]7501;state=working\x07inside ─\x1b[5b┐\x1b[?1049l\x1b[3Jnothing above\r\n\n\n\n"
 
 const strings20 = "12345678901234567890"
 
@@ -95,7 +95,7 @@ func TestCarryOfAnyOutput(t *testing.T) {
 		"\x1b[H", "\x1b[3;3H", "\x1b[6;20H", "\x1b[2;5r", "\x1b[r", "\x1b7", "\x1b8" + moved, "\x1bM", "\x1bD",
 		"\x1b[2J", "\x1b[K", "\x1b[2L" + moved, "\x1b[2M" + moved, "\x1b[3P", "\x1b[4@", "\x1b[?25l", "\x1b[?25h",
 		"\x1b[?1049h", "\x1b[?1049l" + moved, "\x1b[?7l", "\x1b[?7h", "\x1b(0", "\x1b(B", "\x1b[?2026h", "\x1b[?2026l", "\x1b[2 q",
-		"\x1b]2;t\x07", "\x1b]8;id=1;https://example.com\x1b\\", "\x1b]8;;\x1b\\", "\x1bP1;2q\x1b\\", "\x1b[?6h", "\x1b[?6l",
+		"\x1b]2;t\x07", "\x1b]8;id=1;https://example.com\x1b\\", "\x1b]8;;\x1b\\", "\x1bP1;2q\x1b\\", "\x1b[?6h", "\x1b[?6l", "\x1b[3b", "\x1b[3J",
 	}
 	const shards = 8
 	for shard := range uint64(shards) {
@@ -137,8 +137,18 @@ func TestCarryOfALongScrollback(t *testing.T) {
 	next := newScreen(90, 30, 10000)
 	next.take(out)
 	t.Logf("given in %v and taken in %v", gave, time.Since(from)-gave)
-	lines := next.emu.Scrollback().Lines()
-	if len(lines) != 10000 || lines[0].Render() != above || lines[9999].Render() != above {
-		t.Errorf("%d lines above the screen, the first %q, want %q", len(lines), lines[0].Render(), above)
+	next.write([]byte("\x1b[30;1H" + strings.Repeat("new\r\n", 100)))
+	lines := strings.Split(string(next.drawnAbove()), "\n")
+	if len(lines) != 10001 || lines[0] != above || lines[9998] != "new" {
+		t.Errorf("%d lines above the screen, from %q to %q, want %q first", len(lines), lines[0], lines[9998], above)
+	}
+}
+
+func TestACharacterThatRepeats(t *testing.T) {
+	s := newScreen(10, 2, 10)
+	s.write([]byte("a─\x1b[3"))
+	s.write([]byte("b┐\x1b[1mb\x1b[bc"))
+	if got := lineOf(s.emu, 0).String(); got != "a────┐bbc" {
+		t.Errorf("the line is %q", got)
 	}
 }

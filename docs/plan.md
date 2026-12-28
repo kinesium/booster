@@ -67,6 +67,7 @@ no separate Herdr or ttt window.
 | 44 | A hidden window on macOS | WebKit's own switch for the timers of a hidden page, `_setHiddenPageDOMTimerThrottlingEnabled:`, is turned off when that WebKit has it. A hidden page otherwise gets one timer a second, so a terminal falls behind its program; `inactiveSchedulingPolicy` and an activity of the process change nothing. The switch is not in WebKit's headers, which only an app in Apple's store may not use. Rejected: a pump of the page's timers through `MessageChannel`, which would replace `setTimeout` for every library (2026-12-13) |
 | 45 | Supervised work | The Operator writes the code and an agent helps, for topics that they do not know yet: the scope and its parts in the session, two keys and a helper beside the code in the editor ([supervised.md](supervised.md), 2026-12-18, after a trial on a real card). Rejected: a tree of intents to read after an agent wrote the code, and a fresh agent for each question |
 | 46 | The look of the window | The island: one pane of glass, a dark well for what is read, and a black pill that says where the window is and becomes what it asks; six themes with Deep water as the standard one, a light one among them; glass on Linux too, which the window draws below its page from the desktop's picture and, on X11, the windows behind it; and motion that shows what came from where ([design.md](design.md#the-look), `design/mockup/whole-ui.html`). It ends 29's tosak theme, dark only and with magenta for the current place, the title, top and status bars, and 36's three presets, and it takes up the light theme that 36 rejected. Rejected: One line, The working model (too near the Operator's home page) and a solid window on Linux (2026-12-22) |
+| 47 | An update of a booster that runs | A takeover: the core becomes the new build in the same process and gives it the terminals, so no program ends and nobody waits until the agents are quiet, which with many sessions almost never comes ([stack.md](stack.md#another-build-takes-over)). Rejected: a holder process for each session, which survives a crash of the core too but adds a process and a second program to update; to wait for quiet agents; and the restart, which cuts off each turn (2026-12-28) |
 
 ## 1. Platform spike
 
@@ -321,6 +322,38 @@ pictures before a step with a screen is built.
 - [x] (b) The state in the island: in step, syncing, offline, or blocked with its reason; one notification for each block, and "Update kalfa" with one click ([design.md](design.md#what-the-operator-is-told)). Seen with an old kalfa in an instance of its own (2026-12-26, PR #141).
 - [x] (c) Continue here: the work that a session on the other machine holds, with what comes and what stays behind, and one click that goes on with it ([the picked form](design.md#continue-here)). Seen in both directions between two scratch homes with a real core and the real kalfa on each (2026-12-26, PR #143).
 - [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine.
+
+## 13. Releases, updates and the takeover
+
+**Done when:** a release is made by the pipeline and can be got from GitHub; booster
+updates itself from it, by a command and by itself, with a way back; a restart after a
+local build is one action that waits for nobody and ends no program; and what nobody saw
+on a Mac is named.
+
+`main → its checks pass → release → this machine gets it → the running booster takes it over → it stays, or the version before comes back`
+
+1. A version is one build of booster, window, core and command together, and names its commit.
+2. It comes from one of `[release, local]`: the pipeline made it from `main`, or `make install` built it on the machine from any branch.
+3. A release is made each time the checks of `main` pass, and nobody changes it later. Its number is `major.minor.patch`: a patch for a fault or a small improvement, which the pipeline raises by itself; a minor for a new feature, which the change that completes it raises on purpose; a major for a large change, on the Operator's word.
+4. In a takeover the running version gives the next one all that it holds, and no program ends.
+5. A takeover waits for no agent, only for booster's own short work, a minute at most, and for the Operator's hands: an open window saves, closes and opens again.
+6. It is started by one of `[command, click, by itself]`. By itself booster looks for a release each hour and takes it over when nobody touched the window for five minutes; a setting turns that off.
+7. A local version is never replaced by itself.
+8. Each new version is on trial. Before the takeover it must be able to read all that it will get; after it, it must hold all sessions for a minute, or the next start takes the version before.
+9. The version before stays on the machine, and the way back is a takeover too. A version that was taken back does not come again by itself.
+10. booster's own files have forms with a number, and a version reads its own form and every older one.
+11. A new form is written only when the version before reads it too, so the way back always finds files that it can read. A session is never lost on it.
+12. A build that cannot read the files is refused before the takeover.
+13. An old kalfa stops no update.
+14. A crash of the core and a reboot are no takeover.
+
+- [x] (a) The takeover, by `booster takeover`: an agent in a turn, one with an open question and a shell with a running command go on. Seen with Claude Code in an instance of its own on Linux.
+- [ ] (b) `make install` takes over; the trial, the version before and the way back. Seen with a version that brings a new form, falls and goes back with all sessions.
+- [ ] (c) The pipeline, up to the first public release.
+- [ ] (d) `booster update` from a release.
+- [ ] (e) The update by itself, with its setting.
+- [ ] (f) What the window shows of it, picked from pictures.
+- [ ] (g) The docs for people who install booster, and the first update of the daily booster.
 
 ## Later parts
 

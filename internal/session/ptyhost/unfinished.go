@@ -8,6 +8,7 @@ import "unicode/utf8"
 type unfinished struct {
 	state seqState
 	buf   []byte // the sequence so far
+	last  []byte // the last character outside a sequence
 }
 
 type seqState int
@@ -30,12 +31,24 @@ const (
 	sub = 0x1a // and so does this
 )
 
-func (u *unfinished) take(p []byte) {
-	for _, b := range p {
-		if u.state != seqNone || b == esc {
+// take follows p up to the first sequence in it that repeats a character (see
+// screen.write), and says how much that is.
+func (u *unfinished) take(p []byte) int {
+	for i, b := range p {
+		switch {
+		case u.state != seqNone || b == esc:
+			repeats := u.state == seqCSI && b == 'b'
 			u.next(b)
+			if repeats {
+				return i + 1
+			}
+		case utf8.RuneStart(b) && b >= ' ':
+			u.last = append(u.last[:0], b)
+		case b >= utf8.RuneSelf:
+			u.last = append(u.last, b)
 		}
 	}
+	return len(p)
 }
 
 func (u *unfinished) next(b byte) {

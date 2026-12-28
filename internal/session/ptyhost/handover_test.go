@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
 
 	"github.com/stevetosak/booster/internal/agentstate"
@@ -23,7 +24,7 @@ import (
 // lost here too.
 func movedTo(t *testing.T, h *Host, opts Options) *Host {
 	t.Helper()
-	given, ptys := h.HandOver()
+	given, beside := h.HandOver()
 	b, err := json.Marshal(given)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +35,7 @@ func movedTo(t *testing.T, h *Host, opts Options) *Host {
 	}
 	next := New(opts)
 	t.Cleanup(next.Shutdown)
-	if _, errs := next.TakeOver(taken, ptys); len(errs) > 0 {
+	if _, errs := next.TakeOver(taken, beside); len(errs) > 0 {
 		t.Fatal(errs)
 	}
 	return next
@@ -98,8 +99,8 @@ func TestNoOutputIsLostOnTheWay(t *testing.T) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var all []string
-	for _, l := range s.scr.emu.Scrollback().Lines() {
-		all = append(all, l.String())
+	for l := range strings.Lines(ansi.Strip(string(s.scr.drawnAbove()))) {
+		all = append(all, strings.TrimSuffix(l, "\n"))
 	}
 	for y := range s.scr.emu.Height() {
 		all = append(all, lineOf(s.scr.emu, y).String())
@@ -122,8 +123,8 @@ func TestAProgramThatEndsOnTheWay(t *testing.T) {
 		}
 		ended <- info
 	}
-	given, ptys := h.HandOver()
-	if _, err := ptys[info.ID].WriteString("\n"); err != nil {
+	given, beside := h.HandOver()
+	if _, err := beside.PTYs[info.ID].WriteString("\n"); err != nil {
 		t.Fatal(err)
 	}
 	// It is a child that ended and nobody waited for.
@@ -133,7 +134,7 @@ func TestAProgramThatEndsOnTheWay(t *testing.T) {
 	})
 	next := New(opts)
 	t.Cleanup(next.Shutdown)
-	if _, errs := next.TakeOver(given, ptys); len(errs) > 0 {
+	if _, errs := next.TakeOver(given, beside); len(errs) > 0 {
 		t.Fatal(errs)
 	}
 	select {

@@ -223,7 +223,7 @@ restarts the daily core. A holder process per session, the dtach model, would
 keep running turns alive across a core restart, at the cost of a holder
 protocol and more processes; tmux as the backend would do the same with its
 own emulator for the restore. Both stay possible behind `session.Backend`
-(decision of 2026-11-22).
+(decision of 2026-11-22). An upgrade ends nothing any more: see the takeover below.
 
 The same resume moves the sessions onto an updated harness while the core runs
 (2026-12-22). The core holds a restart for whatever a resume does not bring back.
@@ -239,6 +239,32 @@ It also brings back a session whose program ended (2026-12-22). Claude Code's
 checkout that was removed and made again does not stop it. Its `SessionEnd` hook
 gives one reason for each end at the prompt (`prompt_input_exit`), so the last key
 that the core passed on tells Ctrl+C or Ctrl+D from `/exit`.
+
+### Another build takes over
+
+`booster takeover` lets the build that runs it take the place of the running core
+while the programs of all sessions run on (2026-12-28). The core replaces its own
+image with `execve`, so the new build is the same process: the programs stay its
+children, a systemd unit stays up, and every file that was left open stays open.
+What it needs goes with it (`internal/takeover`): the PTYs, the lock and the Unix
+socket as open files, and what the session host knows as JSON in a file that never
+has a name. A screen goes as terminal output that draws it, the one form that every
+build reads, down to the pen, the margins and an escape sequence that was half read.
+The lines above it stay text, since they are only shown again.
+
+The new build is asked first whether it can take over, by its own command line. An
+older one does not know the question, and one for another instance says no; both
+leave the core as it is. A call that comes in between waits in the socket. The gap
+matters because an agent's hook gives up after 1.5 seconds and its report is then
+lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines each
+0.5 s for the first takeover and 0.15 s for the next. Claude Code 2.1.358 went on in
+the middle of a command and with an open question. The window attaches again by
+itself.
+
+A crash of the core or a reboot is no takeover and still ends the programs. A holder
+per session would survive a crash, but the holders would then need an update of
+their own. On macOS a read of a PTY has no deadline, so the core waits with `select`
+before each read; that way is tested on Linux, and no takeover was seen on a Mac yet.
 
 ### Measured: many terminals in one page (2026-12-01)
 

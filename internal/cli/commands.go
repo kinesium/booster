@@ -381,7 +381,7 @@ func serveCore(e env, args []string) (*successor, error) {
 	}
 	var endOwnWork func() // set before Serve
 	var given handover
-	var ptys map[string]*os.File
+	var beside ptyhost.Beside
 	srv, err = core.Listen(core.Config{
 		Paths:      e.paths(),
 		Backend:    host,
@@ -421,7 +421,7 @@ func serveCore(e env, args []string) (*successor, error) {
 			given.Silent = time.Now()
 		},
 		GiveOn: func() {
-			given.Host, ptys = host.HandOver()
+			given.Host, beside = host.HandOver()
 			given.Told = watcher.Told()
 		},
 		Harnesses: tools.Harnesses,
@@ -512,7 +512,7 @@ func serveCore(e env, args []string) (*successor, error) {
 		return nil, nil
 	}
 	given.Environ = shellenv.Current(resolved)
-	return &successor{Successor: next, args: args, given: given, ptys: ptys, dir: e.paths().Dir}, nil
+	return &successor{Successor: next, args: args, given: given, beside: beside, dir: e.paths().Dir}, nil
 }
 
 // holdsSleep says whether the machine's sleep waits for the instance's core. A trial of
