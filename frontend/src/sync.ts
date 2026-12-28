@@ -13,7 +13,7 @@ export type KalfaUpdate =
   /** settings: this kalfa has new ones for the coding agents. */
   | { is: "done"; settings: boolean };
 
-/** The sign beside the island: two lights on a thread, in three parts that do not depend on each other. */
+/** The sign beside the island: two lights on a thread. */
 export interface Sign {
   /** The other machine: in reach, out of it, behind what waits for the Operator here, or with a kalfa that is too old. */
   there: "lit" | "dark" | "dim" | "old";
@@ -21,17 +21,19 @@ export interface Sign {
   thread: "whole" | "light" | "dots" | "cut";
   /** How many checkouts have code that stays here. */
   held: number;
+  /** Work of the other machine can go on here. */
+  work: boolean;
 }
 
 const nothingYet: MemorySync = { state: "waiting", busy: false, oldKalfaOn: [], codeHeld: [] };
 
-/** Null where there is no other machine to tell of. */
-export function signOf({ sync = nothingYet, block, machines, fault, updating }: SyncView): Sign | null {
+/** Null where there is no other machine to tell of. What blocks the sync asks for the Operator, so it stands alone, without the work there. */
+export function signOf({ sync = nothingYet, block, machines, fault, updating }: SyncView, work: boolean): Sign | null {
   const held = sync.codeHeld.length;
-  if (block) return { there: "dim", thread: updating ? "light" : "cut", held };
+  if (block) return { there: "dim", thread: updating ? "light" : "cut", held, work: false };
   if (sync === nothingYet || machines.length === 0) return null;
   const away = isAway(sync, fault);
-  return { there: away ? "dark" : sync.oldKalfaOn.length > 0 ? "old" : "lit", thread: updating || sync.busy ? "light" : away ? "dots" : "whole", held };
+  return { there: away ? "dark" : sync.oldKalfaOn.length > 0 ? "old" : "lit", thread: updating || sync.busy ? "light" : away ? "dots" : "whole", held, work };
 }
 
 /** Something did not go out, and a later run repairs that by itself. */

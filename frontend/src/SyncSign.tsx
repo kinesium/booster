@@ -19,12 +19,14 @@ const wayTakes = 2200;
  * the island: two lights on a thread, in the manner of the arms of booster's
  * jellyfish. While a sync runs a light goes along the thread. Amber on it asks
  * for the Operator, and a number at this machine counts the checkouts whose
- * code stays here.
+ * code stays here. The other light is blue while work of that machine can go on
+ * here.
  */
-export function SyncSign({ sign: { there, thread, held }, tip, onOpen }: SyncAtRest) {
+export function SyncSign({ sign: { there, thread, held, work }, tip, onOpen }: SyncAtRest) {
   const isCut = thread === "cut";
   const runs = useWholeWays(thread === "light") && !isCut;
   const dim = isCut || there === "dim" ? "pearl dim" : "pearl";
+  const isOut = there === "old" || there === "dark";
   return (
     <button className="sync-sign" type="button" title={tip} style={{ "--way": `path("${whole}")`, "--way-takes": `${wayTakes}ms` } as CSSProperties} onClick={onOpen}>
       <svg width="44" height="18" viewBox="0 0 44 18" aria-hidden="true">
@@ -33,6 +35,11 @@ export function SyncSign({ sign: { there, thread, held }, tip, onOpen }: SyncAtR
             <stop offset="0" stopColor="#fff" />
             <stop offset=".45" stopColor="#cdd9df" />
             <stop offset="1" stopColor="#6f8691" />
+          </radialGradient>
+          <radialGradient id="sync-work" cx=".36" cy=".3" r=".8">
+            <stop offset="0" />
+            <stop offset=".4" />
+            <stop offset="1" />
           </radialGradient>
           <radialGradient id="sync-glow">
             <stop offset="0" stopColor="#7fd6ff" stopOpacity=".95" />
@@ -51,7 +58,8 @@ export function SyncSign({ sign: { there, thread, held }, tip, onOpen }: SyncAtR
         ) : (
           <circle className={dim} cx="6" cy="12.5" r="5" />
         )}
-        {there === "old" || there === "dark" ? <circle className={`ring ${there}`} cx="38" cy="5.5" r="3.5" /> : <circle className={dim} cx="38" cy="5.5" r="4" />}
+        {work && <circle className="work" cx="38" cy="5.5" r={isOut ? 6.5 : 7.5} />}
+        {isOut ? <circle className={`ring ${there}`} cx="38" cy="5.5" r="3.5" /> : <circle className={dim} cx="38" cy="5.5" r="4" />}
         {runs && (
           <g className="light">
             <circle className="glow" r="9" />

@@ -18,6 +18,13 @@
 .sync-sign .pearl.dim { opacity: 0.45; }
 .sync-sign .ring { fill: var(--black-island); stroke: color-mix(in oklab, var(--color-ink) 92%, transparent); stroke-width: 1.25; }
 .sync-sign .ring.dark { stroke: color-mix(in oklab, var(--color-ink) 40%, transparent); }
+/* Work there can go on here: the other light has the blue of an agent's work, and a soft ring as the dot in the list. */
+.sync-sign .work { fill: color-mix(in oklab, var(--color-working) 30%, transparent); transform-origin: 38px 5.5px; animation: knot-comes 520ms var(--ease-spring); }
+.sync-sign .work + .pearl { fill: url(#sync-work); }
+.sync-sign .work + .ring { stroke: var(--color-working); stroke-width: 1.5; }
+#sync-work > stop { stop-color: var(--color-working); }
+#sync-work > :first-child { stop-color: color-mix(in oklab, var(--color-working) 15%, white); }
+#sync-work > :last-child { stop-color: color-mix(in oklab, var(--color-working) 66%, oklch(0.2 0.1 250)); }
 .sync-sign .light { offset-path: var(--way); offset-rotate: 0deg; animation: there-and-back var(--way-takes) cubic-bezier(0.5, 0, 0.5, 1) infinite; }
 .sync-sign .glow { fill: url(#sync-glow); }
 .sync-sign .core { fill: white; }
