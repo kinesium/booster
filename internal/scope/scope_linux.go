@@ -131,12 +131,18 @@ func (s *Scopes) Adopt(session string, pids func() []int) {
 		if group == "" || strings.HasPrefix(unitIn(group), s.prefix) {
 			return // it ended, or has a scope
 		}
-		all = slices.DeleteFunc(all, func(pid int) bool { return cgroupOf(strconv.Itoa(pid)) != group })
-		if err = s.make(session, all); err == nil {
+		if err = s.make(session, together(group, all)); err == nil {
 			break
 		}
 	}
 	s.tell(session, err)
+}
+
+// together leaves out the processes that are not in the group, which is that of the
+// first one. The first one stays in, also when it ended meanwhile: systemd then says so.
+func together(group string, pids []int) []int {
+	others := slices.DeleteFunc(slices.Clone(pids[1:]), func(pid int) bool { return cgroupOf(strconv.Itoa(pid)) != group })
+	return append(pids[:1:1], others...)
 }
 
 // End ends all that still runs in the scopes of a session.
