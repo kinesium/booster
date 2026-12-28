@@ -67,12 +67,33 @@ func In(state string) Store { return Store{filepath.Join(state, "versions")} }
 type kept struct {
 	Version int    `json:"version"`
 	Trial   *trial `json:"trial,omitempty"`
-	// Fell says that the last version that was installed fell in its trial.
-	Fell bool `json:"fell,omitempty"`
+	// News is the last change of the installed version.
+	News *News `json:"news,omitempty"`
 	// TakenBack are the commits that were left for the version before; none of
 	// them comes again by itself.
 	TakenBack []string `json:"takenBack,omitempty"`
 }
+
+// Change is what became of the installed version.
+type Change string
+
+const (
+	Came     Change = "came"
+	WentBack Change = "back" // the Operator took the version before
+	Fell     Change = "fell" // it did not hold, so the version before runs again
+)
+
+// News is a change of the installed version, for the Operator.
+type News struct {
+	Is Change `json:"is"`
+	// Number is the release that fell; "" for a local build. After another change it
+	// is the version that runs.
+	Number string    `json:"number,omitempty"`
+	Why    string    `json:"why,omitempty"` // it fell
+	At     time.Time `json:"at"`
+}
+
+func newsOf(is Change) *News { return &News{Is: is, At: time.Now().Round(0)} }
 
 type trial struct {
 	Item Item `json:"item"`
@@ -134,24 +155,30 @@ func (s Store) Install(from, at Item) error {
 		}
 	}
 	// The mark comes first: a new version with no mark would have no way back.
-	if err := s.change(func(k *kept) { k.Trial, k.Fell = &trial{Item: at}, false }); err != nil {
+	if err := s.change(func(k *kept) { k.Trial = &trial{Item: at} }); err != nil {
 		return err
 	}
-	return put(from, at)
+	if err := put(from, at); err != nil {
+		return err
+	}
+	return s.change(func(k *kept) { k.News = newsOf(Came) })
 }
 
-// Fall is Back for a version that did not hold.
-func (s Store) Fall(at Item) error {
+// Fall is Back for a version that did not hold, with its number and the reason.
+func (s Store) Fall(at Item, number string, why error) error {
 	if err := s.Back(at); err != nil {
 		return err
 	}
-	return s.change(func(k *kept) { k.Fell = true })
+	return s.change(func(k *kept) {
+		k.News = newsOf(Fell)
+		k.News.Number, k.News.Why = number, why.Error()
+	})
 }
 
-// Fell says whether the last version that was installed fell in its trial.
-func (s Store) Fell() (bool, error) {
+// News is the last change of the installed version; nil for none that is known.
+func (s Store) News() (*News, error) {
 	k, err := s.read()
-	return k.Fell, err
+	return k.News, err
 }
 
 // Back exchanges the item and the version before, which needs no trial.
@@ -173,7 +200,7 @@ func (s Store) Back(at Item) error {
 		return err
 	}
 	return s.change(func(k *kept) {
-		k.Trial, k.Fell = nil, false
+		k.Trial, k.News = nil, newsOf(WentBack)
 		if left != "" && !slices.Contains(k.TakenBack, left) {
 			k.TakenBack = append(k.TakenBack, left)
 		}

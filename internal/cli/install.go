@@ -1,15 +1,20 @@
 package cli
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"syscall"
 	"time"
 
@@ -106,21 +111,52 @@ func update(e env, store versions.Store, at versions.Item) error {
 	if err != nil {
 		return fmt.Errorf("nothing is changed: %w", err)
 	}
-	if err := installItself(item, at, e.inst, os.Stdout); err != nil {
+	install := byItself(e.inst, item, "install", string(at))
+	install.Stdout, install.Stderr = os.Stdout, os.Stderr
+	if err := install.Run(); err != nil {
 		return fmt.Errorf("the install of booster %v: %w", newest.Number, err)
 	}
 	return nil
 }
 
-// installItself has a version that came put itself in the place of the one at the
-// path, as its own install does it. Named, the instance's own core is the one that it
-// reaches, also from a session of another one.
-func installItself(item, at versions.Item, inst instance.Instance, out *os.File) error {
-	install := exec.Command(item.Program(), "install", string(at))
-	install.Env = append(os.Environ(), instance.EnvName+"="+inst.Name)
-	install.Stdout, install.Stderr = out, os.Stderr
-	return install.Run()
+// updaterOf has the core of the installed program self update it.
+func updaterOf(inst instance.Instance, state, self string, o updates.Options) (*updates.Updater, error) {
+	built, err := os.Stat(self)
+	if err != nil {
+		return nil, err
+	}
+	at := itemOf(self)
+	o.Source, o.Own, o.Item, o.Built = releases, thisBuild, at, built.ModTime()
+	o.Store, o.File = versions.In(state), filepath.Join(state, "update-told.json")
+	o.Install = func(item versions.Item) error { return fromCore(byItself(inst, item, "install", string(at))) }
+	o.Back = func() error { return fromCore(byItself(inst, at, "update", "-back")) }
+	return updates.New(o), nil
 }
+
+// byItself is a command of the booster at the item, as the Operator gives it in a
+// terminal. Named, the instance's own core is the one that it reaches, also from a
+// session of another one.
+func byItself(inst instance.Instance, item versions.Item, args ...string) *exec.Cmd {
+	cmd := exec.Command(item.Program(), args...)
+	cmd.Env = append(os.Environ(), instance.EnvName+"="+inst.Name)
+	return cmd
+}
+
+// fromCore runs such a command for the core, whose log has what it says. The fault that
+// the command ends with is the error.
+func fromCore(cmd *exec.Cmd) error {
+	var said bytes.Buffer
+	cmd.Stdout, cmd.Stderr = os.Stderr, io.MultiWriter(os.Stderr, &said)
+	err := cmd.Run()
+	if err == nil {
+		return nil
+	}
+	lines := logTime.Split(said.String(), -1)
+	return errors.New(cmp.Or(strings.TrimSpace(lines[len(lines)-1]), err.Error()))
+}
+
+// logTime begins each line that a command logs.
+var logTime = regexp.MustCompile(`(?m)^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d `)
 
 func runVersion(_ env, args []string) error {
 	if len(args) != 0 {
@@ -164,7 +200,7 @@ func replace(e env, from, to versions.Item, change func(versions.Store) error) e
 	if err := client.TakeOver(to.Program(), sayWait); err != nil {
 		return err
 	}
-	if fell, err := store.Fell(); err != nil || fell {
+	if news, err := store.News(); err != nil || news != nil && news.Is == versions.Fell {
 		return errors.Join(errors.New("the new version fell, and the version before runs again; the reason is in "+e.paths().Log), err)
 	}
 	fmt.Println("it runs, and the programs of all sessions run on")
@@ -214,7 +250,7 @@ func (t *trial) failed(err error) bool { return t.fell || err != nil && t.runnin
 // their conversations come back.
 func (t *trial) back(e env, args []string, taken *takenCore, why error) error {
 	log.Printf("%v; the version before takes its place", why)
-	if err := t.store.Fall(t.item); err != nil {
+	if err := t.store.Fall(t.item, thisBuild.Number, why); err != nil {
 		return errors.Join(why, err)
 	}
 	next := takeover.Next{Program: t.item.Program(), Args: append([]string{"core"}, args...), Env: originalEnviron(), Dir: e.paths().Dir}

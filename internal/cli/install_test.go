@@ -91,6 +91,14 @@ func install(t *testing.T) *installed {
 	t.Helper()
 	i := putInPlace(t)
 	i.start()
+	i.works()
+	return i
+}
+
+// works has a command run in a session.
+func (i *installed) works() {
+	t := i.t
+	t.Helper()
 	var err error
 	if i.busy, err = i.client.Create(session.Spec{Kind: session.KindShell, Dir: i.dir}); err != nil {
 		t.Fatal(err)
@@ -99,7 +107,6 @@ func install(t *testing.T) *installed {
 		t.Fatal(err)
 	}
 	eventually(t, "the shell runs its command", i.runsOn)
-	return i
 }
 
 // putInPlace puts the program there, and starts nothing.
@@ -317,6 +324,66 @@ func TestAReleaseTakesOverByItself(t *testing.T) {
 		return err == nil && now.PID == before.PID && now.Build != before.Build && i.client.Ping() == nil
 	})
 	i.is(newer)
+}
+
+// click is one in the window; it says whether the core takes it.
+func (i *installed) click(path string) bool {
+	i.t.Helper()
+	info, err := core.ReadInfo(i.paths)
+	if err != nil {
+		return false
+	}
+	req, err := http.NewRequest(http.MethodPost, "http://"+info.Addr+path, nil)
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+info.Token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false // another core took its place just now
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+// changes clicks until the core takes it, and waits until another build is the core.
+func (i *installed) changes(path string, news versions.Change) {
+	i.t.Helper()
+	before, err := core.ReadInfo(i.paths)
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	eventually(i.t, "the click on "+path+" is taken", func() bool { return i.click(path) })
+	eventually(i.t, "another build runs in the same core", func() bool {
+		now, err := core.ReadInfo(i.paths)
+		return err == nil && now.PID == before.PID && now.Build != before.Build && i.client.Ping() == nil
+	})
+	if n, err := i.state().News(); err != nil || n == nil || n.Is != news {
+		i.t.Errorf("after %s the news are %+v, %v, want %s", path, n, err, news)
+	}
+	if !i.runsOn() {
+		i.t.Errorf("after %s the command in the session does not run on", path)
+	}
+}
+
+func TestAClickInTheWindowChangesTheVersion(t *testing.T) {
+	i := putInPlace(t)
+	i.mark(i.at, releaseMark+"9.8.6")
+	const newer = releaseMark + "9.8.7"
+	i.release("9.8.7", i.build(newer))
+	i.args = append(i.args, "-updates-every", "1h")
+	i.start()
+	i.works()
+	if i.click("/api/update") {
+		t.Error("there is an update before the first look")
+	}
+	if !i.click("/api/update/look") {
+		t.Fatal("it does not look")
+	}
+	i.changes("/api/update", versions.Came)
+	i.is(newer)
+	i.changes("/api/update/back", versions.WentBack)
+	i.is(releaseMark + "9.8.6")
 }
 
 func TestAnUpdateThatIsNotTheReleaseChangesNothing(t *testing.T) {

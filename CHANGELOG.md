@@ -8,5 +8,6 @@ small improvements need none, since they raise only the patch.
 
 The first release: the window with the agents of all Projects, their questions and their
 results in one place, the cards, the code room, the Overview, and the work of your other
-machines. `booster update` gets a new version, which takes over while the agents work
-on, and `booster update -back` goes back to the one before.
+machines. A click in the window or `booster update` gets a new version, which takes over
+while the agents work on, and Settings or `booster update -back` goes back to the one
+before.

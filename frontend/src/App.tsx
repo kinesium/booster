@@ -26,7 +26,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -85,6 +85,9 @@ import { Strip } from "./Strip";
 import { SwitchProject } from "./SwitchProject";
 import { otherEnd, signOf, signTip, syncWords, type SyncClick } from "./sync";
 import { SyncFace, type HeldAt } from "./SyncFace";
+import { fellWords, signOfUpdate, updatedWord, updateWords } from "./update";
+import { UpdatedFace, UpdateFace } from "./UpdateFace";
+import { UpdateRows } from "./UpdateRows";
 import { AddProject } from "./AddProject";
 import { MakeAgent, RemoveAgent } from "./AgentDialogs";
 import { DeleteCard } from "./DeleteCard";
@@ -119,6 +122,7 @@ import type { Rising } from "./useTreeMotion";
 import { useLook } from "./useLook";
 import { useSetup } from "./useSetup";
 import { useSyncShown } from "./useSyncShown";
+import { useUpdate } from "./useUpdate";
 import { UsagesDialog } from "./UsagesDialog";
 import { slotNames, slots, titled, viewOf, type Slot, type ViewId } from "./views";
 import { heldOf } from "./waiting";
@@ -221,6 +225,10 @@ function WindowPage() {
   /** The themes, once the core sent them. */
   const [themes, setThemes] = useState<ThemesState | null>(null);
   const [sync, setSync] = useState<SyncView | null>(null);
+  const [versions, setVersions] = useState<UpdateView | null>(null);
+  const update = useUpdate(core, versions, connected);
+  /** The core does not answer, and that is no moment of an update. */
+  const lost = !connected && !update.asked;
   const theme = useMemo(() => chosenTheme(themes?.themes ?? [], page.theme), [themes, page.theme]);
   /** The last find in files, which the next Ctrl+Shift+F shows again. */
   const lastFind = useRef<FindState>(noFind);
@@ -397,6 +405,7 @@ function WindowPage() {
       },
       elsewhere: away.take,
       sync: setSync,
+      update: setVersions,
     });
     events.current = e;
     return () => e.close();
@@ -554,7 +563,7 @@ function WindowPage() {
       followHands(hands),
       tellLongRest(hands, (rests) => events.current?.rest(rests)),
       wails.onNewBuild(() => {
-        again ??= whenTheyRest(hands, () => wails.openAgain(lookedAt.current));
+        again ??= whenTheyRest(hands, () => wails.openAgain(lookedAt.current), { asked: update.wanted });
       }),
       () => again?.(),
     ];
@@ -995,7 +1004,13 @@ function WindowPage() {
   useSyncShown({ core, block: sync?.block, isOpen: looksAtSync });
   const kalfa = useKalfaUpdate(core);
   /** Without the core nothing syncs, so there is nothing to tell of. */
-  const syncSign = connected && sync ? signOf(sync, canGoOn(away.state.works)) : null;
+  const syncSign = !lost && sync ? signOf(sync, canGoOn(away.state.works)) : null;
+  /** Without the core nothing can be updated. */
+  const newVersion = !lost && update.view && signOfUpdate(update.view);
+  const nothingNew = ui.dialog?.kind === "update" && !update.view?.new && !update.view?.goes;
+  useEffect(() => {
+    if (nothingNew) dispatch({ type: "dialog", dialog: null, only: "update" });
+  }, [nothingNew]);
   const news = useIslandNews({
     feed: ui.feed,
     block: sync?.block,
@@ -1089,6 +1104,8 @@ function WindowPage() {
           return openElsewhere();
         case "sync":
           return dispatch({ type: "dialog", dialog: { kind: "sync" } });
+        case "update":
+          return dispatch({ type: "dialog", dialog: { kind: "update" } });
         case "settingsFile":
           return openConfig(settingsFile);
         case "past":
@@ -1570,6 +1587,28 @@ function WindowPage() {
     };
   };
 
+  const openPage = (url: string) => attempt(wails.openURL(url));
+  /** Another version of booster in the island: as the Operator's own, or by itself after their click. */
+  const updateOpen = (view: UpdateView, isOwn: boolean): Open | null => {
+    const words = updateWords(view, update.asked, everySession.length);
+    if (!words) return null;
+    const leave = () => {
+      if (isOwn) dismiss();
+      update.leave();
+    };
+    const click = () => {
+      if (isOwn) dismiss();
+      update.start(words.click!);
+    };
+    return { key: "update", action: "update", face: <UpdateFace words={words} own={isOwn} onClick={click} onPage={openPage} onLeave={leave} />, ...(isOwn && { modal: { onDismiss: leave } }) };
+  };
+  /** What the last change of the version was: a word that passes, or a version that did not hold, which stays until it is closed. */
+  const versionNews = (view: UpdateView, news: VersionNews): Open => {
+    const told = () => update.told(news);
+    if (news.is === "fell") return { key: "fell", action: "update", face: <UpdateFace words={fellWords(view, news)} own={false} onClick={told} onPage={openPage} onLeave={told} /> };
+    return { key: "updated", action: "done", face: <UpdatedFace word={updatedWord(view, news, everySession.length)} onPage={openPage} />, leaves: { after: stays.end, onLeave: told } };
+  };
+
   /** What the Operator opened in the island: it has the keys until they dismiss it. */
   const own = (action: IslandAction, face: ReactNode): Open => ({ key: dialog!.kind, action, face, modal: { onDismiss: dismiss } });
   const inIsland = (): Open | null => {
@@ -1583,7 +1622,7 @@ function WindowPage() {
               sessions: everySession,
               cards: everyCard,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0 }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1769,6 +1808,8 @@ function WindowPage() {
         return own("restart", <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />);
       case "sync":
         return sync && syncOpen(sync, true);
+      case "update":
+        return update.view && updateOpen(update.view, true);
       case "recent":
         return own(
           "recent",
@@ -1893,18 +1934,23 @@ function WindowPage() {
     leaves: { after: click.came ? stays.end : stays.ask, onLeave: away.leave },
   });
   const doneOpen = (word: FinishedSession): Open => ({ key: `done ${word.id}`, action: "done", face: <DoneFace session={word} />, leaves: { after: stays.word, onLeave: news.leave } });
-  /** What is open in the island: the Operator's own, else a question, else the sync, else a word that work is done or came here. */
+  const newsOfVersion = !dialog && update.view?.news ? versionNews(update.view, update.view.news) : null;
+  /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version that fell, else a word: that work is done or came here, or that another version runs. */
   const open: Open | null =
     inIsland() ??
     (asking
       ? askOpen(asking)
-      : sync && (kalfa.update || news.block)
-        ? syncOpen(sync, false)
-        : news.word
-          ? doneOpen(news.word)
-          : !dialog && away.word
-            ? wordOf(away.word)
-            : null);
+      : update.view && update.asked
+        ? updateOpen(update.view, false)
+        : sync && (kalfa.update || news.block)
+          ? syncOpen(sync, false)
+          : update.view?.news?.is === "fell"
+            ? newsOfVersion
+            : news.word
+              ? doneOpen(news.word)
+              : !dialog && away.word
+                ? wordOf(away.word)
+                : newsOfVersion);
 
   return (
     <ProjectMarks.Provider value={projectMarks}>
@@ -1914,6 +1960,7 @@ function WindowPage() {
           <Strip
             frame={frame}
             actions={wails}
+            update={newVersion ? { number: newVersion, onOpen: () => run({ do: "update" }) } : undefined}
             island={
               <Island
                 {...said}
@@ -1927,7 +1974,7 @@ function WindowPage() {
                 waiting={counts.waiting}
                 onNextWaiting={nextWaiting}
                 sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now, countWords(away.state.works)), onOpen: () => run({ do: away.state.works.length > 0 ? "elsewhere" : "sync" }) }}
-                lost={!connected}
+                lost={lost}
                 pill={pill}
               />
             }
@@ -1960,7 +2007,7 @@ function WindowPage() {
         <div {...under(ui.map)} className="well">
           <main className={onPage ? "main-area page" : "main-area"}>
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
-              {!connected && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
+              {lost && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
               {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
               {notRestored && notRestored !== notRestoredSeen && <NotRestored why={notRestored} onDismiss={() => setNotRestoredSeen(notRestored)} />}
             {prefs.fault && (
@@ -2055,6 +2102,7 @@ function WindowPage() {
                   themes={themes}
                   theme={theme}
                   layout={layout}
+                  rows={update.view ? { Updates: <UpdateRows view={update.view} now={now} onDo={(what) => (what === "look" ? attempt(core.lookForUpdate()) : update.start(what))} onPage={openPage} /> } : undefined}
                   at={ui.setting}
                   onSet={(key, value) => writeSetting(settings.set(key, value))}
                   onDefault={(key) => writeSetting(settings.remove(key))}
@@ -2242,7 +2290,7 @@ function WindowPage() {
 }
 
 /** How long a question and a word stay in the island when nobody touches them, in ms. */
-const stays = { ask: 8000, word: 3400, /** What came of a click has more to read. */ end: 6000 };
+const stays = { ask: 8000, word: 3400, /** What came of a click, or of an update, has more to read. */ end: 6000 };
 
 /** Whose session it is, for a name that does not say so: its Agent's, else its Project's. */
 const ownerName = (s: Session) => s.kalfaAgent ?? s.project;

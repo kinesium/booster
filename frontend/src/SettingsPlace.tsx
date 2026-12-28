@@ -21,6 +21,8 @@ interface Props {
   /** The theme on the screen. */
   theme: Theme | null;
   layout: Layout;
+  /** Rows of a group that are no settings; they stand above its settings. */
+  rows?: Readonly<Record<string, ReactNode>>;
   /** The setting to show first; a new object shows it again. */
   at: { key: string } | null;
   onSet(key: string, value: unknown): void;
@@ -129,6 +131,7 @@ export function SettingsPlace(p: Props) {
             <section key={g} className="set-group" data-group={g} aria-label={g}>
               <h2>{g}</h2>
               <div className="sheet">
+                {p.rows?.[g]}
                 {shown
                   .filter((d) => d.group === g)
                   .map((d) => (

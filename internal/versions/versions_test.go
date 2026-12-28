@@ -85,15 +85,11 @@ func TestAVersionThatFellIsKnown(t *testing.T) {
 		must(t, begins(t, s, at, true, false).Pause()) // a stop is no fall
 		begins(t, s, at, true, false)
 		begins(t, s, at, false, true)
-		must(t, s.Fall(at))
+		must(t, s.Fall(at, "1.2.3", errors.New("no files")))
 		is(t, at, "one")
 		begins(t, s, at, false, false)
-		if fell, err := s.Fell(); err != nil || !fell {
-			t.Errorf("the version fell: %v, %v", fell, err)
-		}
-		must(t, s.Install(build("four"), at))
-		if fell, err := s.Fell(); err != nil || fell {
-			t.Errorf("the next one fell too: %v, %v", fell, err)
+		if n, err := s.News(); err != nil || n.Is != Fell || n.Number != "1.2.3" || n.Why != "no files" {
+			t.Errorf("after the fall the news are %+v, %v", n, err)
 		}
 	})
 }
@@ -115,6 +111,28 @@ func TestBackAndForthAgain(t *testing.T) {
 		if err != nil || len(left) != 1 {
 			t.Errorf("beside the item: %v (%v)", left, err)
 		}
+	})
+}
+
+func TestTheNewsAreOfTheLastChange(t *testing.T) {
+	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
+		must(t, s.Install(build("one"), at))
+		if n, err := s.News(); err != nil || n != nil {
+			t.Errorf("the first version is news: %+v, %v", n, err)
+		}
+		var last time.Time
+		is := func(want Change) {
+			t.Helper()
+			n, err := s.News()
+			if err != nil || n.Is != want || !n.At.After(last) || n.Number != "" {
+				t.Fatalf("the news are %+v, %v, want %s", n, err, want)
+			}
+			last = n.At
+		}
+		must(t, s.Install(build("two"), at))
+		is(Came)
+		must(t, s.Back(at))
+		is(WentBack)
 	})
 }
 
