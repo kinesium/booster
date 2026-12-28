@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -69,6 +70,26 @@ func TestStartWithoutSystemd(t *testing.T) {
 	}
 	s.End("a")
 	s.Renew()
+}
+
+// TestTheFirstProgramStays: it can end after its group was read, and what is to be
+// moved is then not nothing.
+func TestTheFirstProgramStays(t *testing.T) {
+	ended := exec.Command("true")
+	if err := ended.Run(); err != nil {
+		t.Fatal(err)
+	}
+	gone, self := ended.Process.Pid, os.Getpid()
+	group := cgroupOf("self")
+	for name, c := range map[string]struct{ pids, want []int }{
+		"alone":                      {[]int{gone}, []int{gone}},
+		"with one that runs":         {[]int{gone, self}, []int{gone, self}},
+		"another one that ended too": {[]int{self, gone}, []int{self}},
+	} {
+		if got := together(group, c.pids); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
 }
 
 func TestStartKeepsTheError(t *testing.T) {
