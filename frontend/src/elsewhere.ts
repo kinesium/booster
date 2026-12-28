@@ -163,6 +163,9 @@ const areToJoin = (no: WorkRefusal | undefined): boolean => no?.reason === "both
 /** They are to join, and kalfa does not have git's command for it yet: its message ends with the command that is this click. The click gets what the other machine has and leaves it beside the branch, and is refused with git's command. */
 const clickShowsHow = (no: WorkRefusal | undefined): boolean => areToJoin(no) && /(^|\n) *kalfa agents continue [^\n]*$/.test(no!.message.trimEnd());
 
+/** Whether the Operator can go on here with any of it: with a click, or once they answered the session here that had it, or joined its two branches. */
+export const canGoOn = (works: readonly WorkElsewhere[]): boolean => works.some(({ refused: no }) => !no || no.reason === "asks" || areToJoin(no));
+
 /** A line of kalfa's words. A command stands as it is, since the Operator copies it. */
 export interface ReasonLine {
   text: string;

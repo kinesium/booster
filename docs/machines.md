@@ -21,6 +21,7 @@ line on the sync that leads to the rest:
 |---|---|
 | Two lights on a whole thread | In step. A light goes along the thread while a sync runs. |
 | A thread of dots, and one light out | Something waits for the next sync, or the remote does not answer. It goes on by itself. |
+| The light at the right in blue | Work of the other machine can go on here. A click on the sign lists it. |
 | An amber knot on the thread | The sync stands still, and needs you. |
 | An open ring at the right | The kalfa of the other machine is too old. booster there has the click that updates it. |
 | A number at the left | That many checkouts have code that stays here. The list has the reason of each. |
