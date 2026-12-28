@@ -16,6 +16,8 @@ import (
 type screen struct {
 	emu   *vt.Emulator
 	osc   oscFilter
+	open  unfinished
+	char  []byte // the start of a character whose rest did not come yet
 	modes map[modeKey]bool
 	order []modeKey // modes in the order the program first set them
 	title string
@@ -60,7 +62,11 @@ func newScreen(cols, rows, scrollback int) *screen {
 // write feeds the program's output to the emulator, the titles and program
 // statuses taken out (see oscFilter).
 func (s *screen) write(p []byte) {
-	_, _ = s.emu.Write(s.osc.filter(p))
+	p = append(s.char, s.osc.filter(p)...)
+	whole := cutChar(p)
+	s.char = append([]byte(nil), p[whole:]...)
+	s.open.take(p[:whole])
+	_, _ = s.emu.Write(p[:whole])
 }
 
 func (s *screen) setMode(m ansi.Mode, on bool) {
@@ -113,15 +119,8 @@ func (s *screen) snapshot() []byte {
 		b.WriteString("\x1b[?1049h\x1b[H")
 		lines = 0
 	}
-	w, h := s.emu.Width(), s.emu.Height()
-	for y := 0; y < h; y++ {
-		l := make(uv.Line, w)
-		for x := 0; x < w; x++ {
-			if c := s.emu.CellAt(x, y); c != nil {
-				l[x] = *c
-			}
-		}
-		writeLine(l)
+	for y := range s.emu.Height() {
+		writeLine(lineOf(s.emu, y))
 	}
 
 	cur := s.emu.CursorPosition()

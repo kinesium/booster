@@ -152,12 +152,12 @@ type Tracker struct {
 	typedAt  time.Time
 }
 
-type glyph int
+type glyph string
 
 const (
-	noGlyph glyph = iota
-	spinner
-	still
+	noGlyph glyph = ""
+	spinner glyph = "spinner"
+	still   glyph = "still"
 )
 
 // NewTracker follows an agent that just started. onChange, when not nil, runs
