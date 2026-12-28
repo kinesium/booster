@@ -76,8 +76,9 @@ The build is in [Install](install.md). The other pages for work on booster:
 ## Releases
 
 A release is one build of booster for Linux (x86-64) and one for macOS (Apple silicon),
-both from the same commit of `main`. The workflow `release` builds them
-(`.github/workflows/release.yml`).
+both from the same commit of `main`. The workflow `release`
+(`.github/workflows/release.yml`) makes one each time the checks of `main` have passed.
+While one waits for its Mac, later merges wait too, and the next release has them all.
 
 Its number is `major.minor.patch`. The entry on top of [CHANGELOG.md](../CHANGELOG.md)
 gives the major and the minor, and the change that completes a new feature adds that
