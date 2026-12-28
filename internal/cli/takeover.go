@@ -19,7 +19,6 @@ import (
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/takeover"
-	"github.com/stevetosak/booster/internal/webviewgpu"
 )
 
 // The flags of `booster core` that ask a build whether it can take over; it says
@@ -146,7 +145,7 @@ func (s *successor) exec() error {
 	for id, b := range s.beside.Above {
 		above[aboveBytes+id] = b
 	}
-	next := takeover.Next{Program: s.Program, Args: append([]string{"core"}, s.args...), Env: webviewgpu.OriginalEnviron(), State: s.given, Files: files, Bytes: above, Dir: s.dir}
+	next := takeover.Next{Program: s.Program, Args: append([]string{"core"}, s.args...), Env: originalEnviron(), State: s.given, Files: files, Bytes: above, Dir: s.dir}
 	err := takeover.Exec(next)
 	log.Printf("%v; this build goes on", err)
 	next.Program = ownProgram()

@@ -123,7 +123,7 @@ func Exec(n Next) error {
 	if err := closeOnExec(kept, false); err != nil {
 		return err
 	}
-	env := append(without(n.Env), variable+"="+strconv.Itoa(number))
+	env := append(Without(n.Env), variable+"="+strconv.Itoa(number))
 	err = syscall.Exec(n.Program, append([]string{n.Program}, n.Args...), env)
 	return fmt.Errorf("start %s in place of this one: %w", n.Program, err)
 }
@@ -220,8 +220,9 @@ func (t *Taken) File(name string) *os.File { return t.files[name] }
 // Bytes are those that were given under that name; nil for none.
 func (t *Taken) Bytes(name string) []byte { return t.bytes[name] }
 
-// without is environ without what this package put into it.
-func without(environ []string) []string {
+// Without is environ without what this package put into it. A process that reads
+// its environment before Take must give no child what it read.
+func Without(environ []string) []string {
 	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool { return strings.HasPrefix(kv, variable+"=") })
 }
 

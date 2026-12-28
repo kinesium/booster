@@ -31,7 +31,9 @@ func TestChildEnviron(t *testing.T) {
 	desktop := []string{"SHELL=" + sh, "PATH=" + path, "HOME=/home/op"}
 	terminal := append(slices.Clone(desktop), "TERM=xterm-256color", noUpdates+"=0")
 	broken := []string{"SHELL=/nowhere/zsh", "PATH=" + path}
-	children := func(inst instance.Instance, environ []string) []string { return childEnviron(inst, operatorEnviron(environ)) }
+	children := func(inst instance.Instance, environ []string) []string {
+		return childEnviron(inst, operatorEnviron(environ))
+	}
 
 	for _, inst := range []instance.Instance{{Name: instance.Main}, {Name: instance.Dev}, {Name: "try"}} {
 		t.Run(inst.Name, func(t *testing.T) {

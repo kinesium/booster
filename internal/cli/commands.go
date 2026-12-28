@@ -55,6 +55,7 @@ import (
 	"github.com/stevetosak/booster/internal/setup"
 	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/sorter"
+	"github.com/stevetosak/booster/internal/takeover"
 	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/transcript"
 	"github.com/stevetosak/booster/internal/window"
@@ -80,7 +81,7 @@ func runWindow(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	launch := core.Launch{Self: self, Env: webviewgpu.OriginalEnviron(), Unit: e.inst.CoreUnit()}
+	launch := core.Launch{Self: self, Env: originalEnviron(), Unit: e.inst.CoreUnit()}
 	locate := func() (core.Info, error) { return core.Ensure(e.paths(), launch) }
 	info, err := locate()
 	if err != nil {
@@ -136,7 +137,7 @@ func serveCore(e env, args []string) (*successor, error) {
 	if err != nil {
 		return nil, err
 	}
-	resolved := taken.environ(webviewgpu.OriginalEnviron())
+	resolved := taken.environ(originalEnviron())
 	environ := childEnviron(e.inst, resolved)
 	self, err := os.Executable()
 	if err != nil {
@@ -569,7 +570,7 @@ func outliveTerminal() {
 // the front instead.
 func openWindow(inst instance.Instance, self, id string) {
 	cmd := exec.Command(self, "window", "-session", id)
-	cmd.Env = append(webviewgpu.OriginalEnviron(), inst.ChildEnv()...)
+	cmd.Env = append(originalEnviron(), inst.ChildEnv()...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the window outlives the core
 	if err := cmd.Start(); err != nil {
 		log.Printf("open the window: %v", err)
@@ -589,6 +590,10 @@ func openMain(agent string, keep *keeper.Keeper, notifier attention.Notifier, sh
 	}
 	show(info.ID)
 }
+
+// originalEnviron is the environment that booster was started with. A core that
+// took over was started with one variable more, which is for it alone.
+func originalEnviron() []string { return takeover.Without(webviewgpu.OriginalEnviron()) }
 
 // childEnviron is the environment of the core's children (the sessions, the
 // Ask runs, the language servers, kalfa): the Operator's, as operatorEnviron
@@ -622,7 +627,7 @@ func operatorEnviron(environ []string) []string {
 }
 
 func renewPath() {
-	if err := shellenv.Renew(webviewgpu.OriginalEnviron(), shellenv.Timeout); err != nil {
+	if err := shellenv.Renew(originalEnviron(), shellenv.Timeout); err != nil {
 		log.Printf("the login shell's PATH, read again: %v", err)
 	}
 }
