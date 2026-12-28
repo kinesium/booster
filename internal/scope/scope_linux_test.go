@@ -3,12 +3,14 @@ package scope
 import (
 	"errors"
 	"math"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -88,4 +90,28 @@ func TestNoScopes(t *testing.T) {
 	s.Adopt("a", func() []int { t.Error("asked for the programs"); return nil })
 	s.End("a")
 	s.Renew()
+}
+
+// TestABusThatDoesNotAnswer: a session waits for its scope no longer than the time
+// limit.
+func TestABusThatDoesNotAnswer(t *testing.T) {
+	address := filepath.Join(t.TempDir(), "bus")
+	silent, err := net.Listen("unix", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+address)
+	s := New("booster-test", func() int { return 40 })
+	cmd := exec.Command("true")
+	began := time.Now()
+	if err := s.Start("a", cmd, cmd.Start); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Error(err)
+	}
+	if took := time.Since(began); took > callTimeout+2*time.Second {
+		t.Errorf("the program began after %v", took)
+	}
 }

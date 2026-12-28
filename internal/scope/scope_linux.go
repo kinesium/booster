@@ -57,21 +57,28 @@ func New(app string, share func() int) *Scopes {
 		prefix: fmt.Sprintf("%s-session-%d-", app, os.Getpid()),
 		share:  share,
 		limit:  share(),
-		dial: func() (*dbus.Conn, error) {
-			bus, err := dbus.SessionBusPrivateNoAutoStartup()
-			if err != nil {
-				return nil, err
-			}
-			if err = bus.Auth(nil); err == nil {
-				err = bus.Hello()
-			}
-			if err != nil {
-				_ = bus.Close()
-				return nil, err
-			}
-			return bus, nil
-		},
+		dial:   dialUser,
 	}
+}
+
+func dialUser() (*dbus.Conn, error) {
+	bus, err := dbus.SessionBusPrivateNoAutoStartup()
+	if err != nil {
+		return nil, err
+	}
+	// Neither step has a time limit of its own; both end when the connection does.
+	late := time.AfterFunc(callTimeout, func() { _ = bus.Close() })
+	if err = bus.Auth(nil); err == nil {
+		err = bus.Hello()
+	}
+	if !late.Stop() && err == nil {
+		err = fmt.Errorf("no answer within %v", callTimeout)
+	}
+	if err != nil {
+		_ = bus.Close()
+		return nil, err
+	}
+	return bus, nil
 }
 
 // gate is a program that waits until its third file ends, and then becomes the
@@ -120,11 +127,11 @@ func (s *Scopes) Adopt(session string, pids func() []int) {
 		if len(all) == 0 {
 			return
 		}
-		unit := unitOf(all[0])
-		if strings.HasPrefix(unit, s.prefix) {
-			return
+		group := cgroupOf(strconv.Itoa(all[0]))
+		if group == "" || strings.HasPrefix(unitIn(group), s.prefix) {
+			return // it ended, or has a scope
 		}
-		all = slices.DeleteFunc(all, func(pid int) bool { return unitOf(pid) != unit })
+		all = slices.DeleteFunc(all, func(pid int) bool { return cgroupOf(strconv.Itoa(pid)) != group })
 		if err = s.make(session, all); err == nil {
 			break
 		}
