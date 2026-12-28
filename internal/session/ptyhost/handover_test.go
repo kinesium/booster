@@ -127,11 +127,8 @@ func TestAProgramThatEndsOnTheWay(t *testing.T) {
 	if _, err := beside.PTYs[info.ID].WriteString("\n"); err != nil {
 		t.Fatal(err)
 	}
-	// It is a child that ended and nobody waited for.
-	eventually(t, "the program ends", func() bool {
-		all, _ := processes()
-		return slices.ContainsFunc(all, func(p process) bool { return p.pid == given.Sessions[0].PID && p.ended() })
-	})
+	// It is a child that nobody waited for.
+	eventually(t, "the program ends", func() bool { return isOver(given.Sessions[0].PID) })
 	next := New(opts)
 	t.Cleanup(next.Shutdown)
 	if _, errs := next.TakeOver(given, beside); len(errs) > 0 {
