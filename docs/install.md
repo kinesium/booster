@@ -1,12 +1,51 @@
 # Install
 
-booster runs on Linux and on macOS; what differs on a Mac, its prerequisites
-and its install are in [macOS](#macos). The build needs Go 1.26, Node 24 and, on
-Ubuntu 22.04, the GTK3 and WebKitGTK 4.1 headers
-(`libgtk-3-dev libwebkit2gtk-4.1-dev`): Wails' default GTK4 backend needs GTK
-4.10 or later. The core runs ripgrep (`rg`) for the files of
-Search Everywhere and for find in files; without it, those two say so and the
+booster runs on Linux and on macOS; what differs on a Mac is in [macOS](#macos). It is
+installed from a release or built from its source. The core runs ripgrep (`rg`) for the
+files of Search Everywhere and for find in files; without it, those two say so and the
 rest works.
+
+## A release
+
+A [release](https://github.com/stevetosak/booster/releases/latest) has booster for Linux
+on x86-64 and for macOS on Apple silicon.
+
+On Linux it needs glibc 2.35 or newer, as in Ubuntu 22.04, and GTK3 and WebKitGTK 4.1
+(on Ubuntu `sudo apt install libwebkit2gtk-4.1-0 ripgrep`):
+
+```sh
+curl -fL https://github.com/stevetosak/booster/releases/latest/download/booster-linux-amd64.tar.gz | tar -xz
+./booster install ~/.local/bin/booster && rm booster
+```
+
+The install also writes the desktop entry and its icons, so booster is among the apps of
+the desktop. `~/.local/bin` has to be on the `PATH` for the command `booster`; Ubuntu
+adds the folder at the next login once it is there.
+
+On a Mac the app goes into `~/Applications`, and the command is a script that starts the
+program inside it:
+
+```sh
+curl -fL https://github.com/stevetosak/booster/releases/latest/download/booster-darwin-arm64.tar.gz | tar -xz
+./booster.app/Contents/MacOS/booster install ~/Applications/booster.app && rm -r booster.app
+mkdir -p ~/.local/bin
+printf '#!/bin/sh\nexec "%s" "$@"\n' ~/Applications/booster.app/Contents/MacOS/booster > ~/.local/bin/booster
+chmod 755 ~/.local/bin/booster
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # once: macOS does not have this folder on the PATH
+```
+
+The download has to be the one of `curl`. A browser marks what it gets, and macOS then
+refuses the app, which has no signature of an Apple Developer account.
+
+An update is a click in the window or `booster update`, at any time: the agents and the
+commands in the sessions run on, and `booster update -back` goes back to the version
+before ([An update](command-line.md#an-update)).
+
+## From the source
+
+The build needs Go 1.26, Node 24 and, on Ubuntu 22.04, the GTK3 and WebKitGTK 4.1 headers
+(`libgtk-3-dev libwebkit2gtk-4.1-dev`): Wails' default GTK4 backend needs GTK 4.10 or
+later. What a Mac needs is in [macOS](#macos).
 
 ```sh
 make            # bin/booster, the dev instance: the page built and embedded, the GTK3 window
@@ -15,10 +54,8 @@ make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
 make demo       # the window with stand-in agents at invented work, beside the daily booster; they ask, start a worker and finish by themselves, or on a typed word, the memory sync comes to each of its states, and it all ends when the window closes
 ```
 
-An update is `booster update`, which gets the newest release, or `git pull` and
-`make install`, at any time: the agents and the commands in the sessions run on, and
-`booster update -back` goes back to the version before
-([An update](command-line.md#an-update)).
+`git pull` and `make install` are an update too, and nothing in the sessions ends.
+`booster update` puts the newest release in the place of such a build.
 
 ## macOS
 
@@ -38,11 +75,12 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # once: macOS does 
 ```
 
 booster opens from Spotlight, from Finder or with `booster` in a new terminal.
-An update is the same here. Neither a takeover nor `booster update` was seen on a
-Mac yet; where the takeover fails, `booster stop` starts the installed version.
+An update is the same here. Neither the install of a release, nor a takeover, nor
+`booster update` was seen on a Mac yet; where the takeover fails, `booster stop` starts
+the installed version.
 
-The app is signed ad hoc, which needs no Apple Developer account and is meant for
-the Mac that built it: macOS stops such an app when it was downloaded. The
+The app is signed ad hoc, which needs no Apple Developer account: macOS stops such an app
+when a browser downloaded it. The
 signature names the exact build, so after an update macOS may ask again whether
 booster may read a folder such as Documents. `make install` replaces the whole
 app, and the command is a small script, since a program started through a link
