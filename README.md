@@ -33,7 +33,7 @@ curl -fL https://github.com/stevetosak/booster/releases/latest/download/booster-
 ./booster install ~/.local/bin/booster
 ```
 
-It needs `libwebkit2gtk-4.1-0` and `ripgrep`. A Mac (Apple silicon) has [its own lines](docs/install.md#a-release). From then on booster [updates itself](docs/command-line.md#an-update) at a click, while the agents work on. At the first start, [the setup](docs/install.md#the-setup) leads to the first agent.
+It needs `libwebkit2gtk-4.1-0` and `ripgrep`. A Mac (Apple silicon) has [its own lines](docs/install.md#a-release). From then on booster [updates itself](docs/command-line.md#an-update) while you are away, or at a click, and the agents work on. At the first start, [the setup](docs/install.md#the-setup) leads to the first agent.
 
 To look at it first, `make demo` in a clone opens the window with stand-in agents; it needs no agent and no account, but [the tools of the build](docs/install.md#from-the-source).
 

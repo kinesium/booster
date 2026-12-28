@@ -37,9 +37,10 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # once: macOS does 
 The download has to be the one of `curl`. A browser marks what it gets, and macOS then
 refuses the app, which has no signature of an Apple Developer account.
 
-An update is a click in the window or `booster update`, at any time: the agents and the
-commands in the sessions run on, and `booster update -back` goes back to the version
-before ([An update](command-line.md#an-update)).
+An update comes by itself while nobody is at the window, or at once by a click there or
+by `booster update`: the agents and the commands in the sessions run on, and
+`booster update -back` goes back to the version before
+([An update](command-line.md#an-update)).
 
 ## From the source
 
