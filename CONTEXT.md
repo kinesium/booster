@@ -27,8 +27,16 @@ The page that leads a new Operator to their first Agent session: the tools, the 
 _Avoid_: onboarding, wizard, first run, install (booster installs no tool)
 
 **Folders**:
-The place in booster of the sessions in a folder of no Project; a new session there asks for its folder. A session in a Project that no kalfa Agent owns stands under that Project.
+The place in booster of the sessions in a folder of no Project, until Conversations take it over; a new session there asks for its folder. A session in a Project that no kalfa Agent owns stands under that Project.
 _Avoid_: Elsewhere (its old name), other, home, default project
+
+**Conversation**:
+An Agent session about one subject that belongs to no Project and no kalfa Agent, with a folder of its own or one that the Operator names. It is open until the Operator closes it, and sleeps when it was idle for long: its program has ended, and the next message starts it again in its talk. It changes no repository that a kalfa Agent owns, and gives such work to that Agent as a request, after the Operator's word. As a place of the window, Conversations is where they are listed and begun.
+_Avoid_: chat, global session, topic (a group of Cards), thread (a Request thread is meant)
+
+**Prompt bar**:
+The field in the middle of the empty well in which a Conversation, or a main session that has had no prompt yet, begins. After the first prompt it goes into the terminal.
+_Avoid_: composer, chat box, input (the agent's own line in the terminal)
 
 **Agent session**:
 One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in the window's terminal.

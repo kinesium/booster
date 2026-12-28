@@ -70,6 +70,7 @@ no separate Herdr or ttt window.
 | 47 | An update of a booster that runs | A takeover: the core becomes the new build in the same process and gives it the terminals, so no program ends and nobody waits until the agents are quiet, which with many sessions almost never comes ([stack.md](stack.md#another-build-takes-over)). Rejected: a holder process for each session, which survives a crash of the core too but adds a process and a second program to update; to wait for quiet agents; and the restart, which cuts off each turn (2026-12-28) |
 | 48 | How a release is made | By a workflow on GitHub, from the newest commit of `main` that passed its checks, for Linux and macOS together ([development.md](development.md#releases)). The app for macOS is built on a Mac of GitHub, and the checks stay on Linux. When no Mac is free GitHub cancels the job after some 15 minutes, so the workflow looks again every three hours. The build for Linux runs in Ubuntu 22.04. Rejected: a release for Linux alone, with the Mac building its source (slower there, and it needs the build tools), and one that gets its app for macOS later (nothing can be added to a release that nobody can change) (2026-12-28) |
 | 49 | How booster gets a release | By code of its own (`internal/updates`): GitHub's API names the newest release and the SHA-256 of its file, and the program that came puts itself in place. Rejected: `creativeprojects/go-selfupdate`, which takes one file out of an archive, so no app of macOS, and brings the clients of GitLab and Gitea; and the updater of Wails, which ends the application for the exchange, against 47, and does not read the SHA-256 that GitHub gives (2026-12-28) |
+| 50 | Conversations | A place for talk of no Project and no Agent, below the Board and the Overview, with a session for each subject, which takes the place of Folders ([design.md](design.md#conversations)). It begins in a prompt bar, as a main session with no words does. It gives work to an Agent as a request, for which kalfa learns the role `conversation`. Rejected: one long session for all subjects, an Agent with no repository, workers that a conversation starts in an Agent's repository, and a pause of all work as a request to a conversation, which has to work when no model answers and is a switch of booster's (2026-12-28) |
 
 ## 1. Platform spike
 
@@ -356,6 +357,39 @@ on a Mac is named.
 - [x] (e) The update by itself, with its setting, which is on since the first real update by command worked. Seen on Linux with a real window on a display of its own: the release waited while the pointer moved, took over once it rested, and the window opened again as the new version while a command in a shell ran on. The page's five minutes were ten seconds there.
 - [x] (f) What the window shows of it, picked from pictures: the number beside booster's name, two jellyfish in the island, the word after it, and the rows in Settings. Seen on Linux in a window on a hidden desktop, with builds of three numbers and a stand-in for GitHub: the update by a click, the way back, a refusal and a version that fell.
 - [x] (g) The docs for people who install booster, and the first update of the daily booster: 0.1.0 took over from a local build with 35 sessions at work in 0.9 s, and no program ended.
+
+## 14. Conversations
+
+**Done when:** the Operator talks about work of no Project in booster: a conversation
+begins in the prompt bar, gives work to an Agent and gets the result, also after it slept;
+a main session with no words begins in the same bar; Folders is gone; and the Operator says
+the part is done.
+
+`the Operator writes → a conversation starts → it works in its folder → what others must do or know leaves it → results come back → the Operator closes it`
+
+1. A conversation is one session of `[Claude Code, pi]` about one subject. The first message starts it and gives it its name.
+2. It is `[open, closed]`. An open one stays in the list until the Operator closes it. A closed one is found by the search and opened again in the same talk.
+3. An open one is `[working, waiting, idle, asleep]`. Asleep: it was idle for an hour, so its program ended. The next message wakes it.
+4. It has one folder, `[own, given]`. Its own is made by booster in the conversations folder, `~/Conversations` at first and a setting; the files that the conversation makes go there and stay after the close. A given one is a folder of no Project that the Operator names. For a folder of a Project booster offers a session of that Project.
+5. It reads `[the Personal memory, its folder, the repositories, what each Agent does now]`.
+6. It changes `[its folder, this machine]`, and asks before a sensitive command as any session does. It changes no repository that an Agent owns and starts no workers.
+7. What must go further leaves it as one of `[memory, card, request, new Agent]`: a fact about the Operator or all projects, an idea for later, work for now, or a subject that becomes a project. A request goes to the Agent that owns the work, one for each Agent, and only after the Operator's word.
+8. A request brings back `[question, result]`. Each comes into the conversation as a prompt once it is idle and nobody types, wakes one that sleeps and opens a closed one.
+9. A conversation is `[Shared, Local]`. With its own folder it is Shared: its memory goes to the Operator's other machines, and it reads no Local Project. With a given folder it is Local and sends no request to a Shared Agent; a switch beside the folder, off at first, makes it Shared. The talk stays on the machine where it began (another machine?).
+10. It begins in the prompt bar, a field in the middle of the empty screen with what runs and the folder below the words. After the first message the bar goes into the terminal. A main session with no words yet begins in the same bar, without the choice of a folder.
+11. The list is on one side and one conversation on the other. One key opens the place from anywhere, and a conversation that waits counts in the amber bead.
+
+kalfa builds its part first, asked for in a request of its own when the work begins: the
+sender with no Agent, the way back into the conversation, `KALFA_PLACE`, and what a
+conversation is told at its start.
+
+- [ ] (a) The riskiest slice, with kalfa's part: a conversation that a command starts in a folder of its own sends one request, sleeps, and gets the result back. Seen in an instance of its own with the real kalfa.
+- [ ] (b) The place in the tree, the list and the prompt bar with its way into the terminal; Folders is gone. Seen when the Operator starts two conversations and closes one.
+- [ ] (c) The prompt bar in a main session with no words yet, with Esc to the terminal. Seen by opening a quiet Agent.
+- [ ] (d) Sleep after an hour, the wake, the close, and the way back from the closed ones and the search. Seen with a short hour in an instance of its own.
+- [ ] (e) A request on the plate over the terminal and under the Agent in the tree; its question and its result wake a conversation. Seen with one request to each of two Agents.
+- [ ] (f) A folder that the Operator names, with the switch Shared, and the setting for the location, which refuses a git repository. Seen with `~/Downloads`.
+- [ ] (g) An idea for later as a card in Inbox, and the dialog New Agent filled in by a conversation. Seen with an idea that becomes an Agent.
 
 ## Later parts
 

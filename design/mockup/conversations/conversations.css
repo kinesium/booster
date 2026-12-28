@@ -1,0 +1,120 @@
+/* What the mockup of Conversations adds to the page's own styles. */
+.pmark { display: inline-grid; flex: none; place-items: center; width: 20px; height: 16px; border-radius: 4.5px; font-size: 10px; font-weight: 700; }
+.state.asleep { display: grid; place-items: center; width: 12px; height: 12px; margin: 0 -2px; color: var(--color-faint); }
+.state.asleep svg { width: 11px; height: 11px; }
+.acts.always { position: static !important; }
+.acts.always .icon-btn { opacity: 1 !important; }
+kbd { color: var(--color-faint); font: 500 11px var(--font-body); }
+
+/* A row of the list: its state, its name, when; and in the first form, where it stands. */
+.talk-list h3, .talk-col h3, .talk-place h3 { margin: 14px 8px 4px; color: var(--color-muted); font-size: 12px; font-weight: 400; }
+.talk-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; column-gap: 9px; width: 100%; padding: 5px 10px; border-radius: 10px; color: var(--color-ink-2); text-align: left; line-height: 18px; }
+.talk-row > .state { justify-self: center; }
+.talk-row .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink); }
+.talk-row .end { color: var(--color-faint); font-size: 12px; }
+.talk-row .says { grid-column: 2 / -1; overflow: hidden; color: var(--color-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.talk-row.asleep .name { color: var(--color-muted); font-weight: 450; }
+.talk-row.waiting :is(.end, .says) { color: var(--color-waiting-text); }
+.talk-row.waiting .end { font-weight: 600; }
+.talk-row[aria-current="true"] { background: color-mix(in oklab, var(--color-ink) 13%, transparent); }
+.talk-row.plain { height: 30px; }
+.closed-row, .new-row { display: flex; align-items: center; gap: 9px; width: 100%; height: 30px; margin-top: 12px; padding: 0 10px 0 9px; border-radius: 10px; color: var(--color-muted); }
+:is(.closed-row, .new-row) svg { width: 14px; height: 14px; }
+:is(.closed-row, .new-row) > :last-child { margin-left: auto; font-size: 12px; }
+.new-row { height: 34px; margin: 0; background: color-mix(in oklab, var(--color-ink) 7%, transparent); color: var(--color-ink); font-weight: 600; }
+.new-row[aria-current="true"] { background: color-mix(in oklab, var(--color-working) 20%, transparent); }
+
+/* The terminal, as Claude Code draws in it. */
+.talk-term { flex: 1; min-height: 0; overflow: hidden; padding: 8px 18px 0; color: #e9eaec; font: 14px/18px var(--font-code); }
+.talk-term p { position: relative; margin: 0; padding-left: 17px; white-space: pre-wrap; }
+.talk-term p:is(.you, .say, .tool, .came) { margin-top: 18px; }
+.talk-term p::before { position: absolute; left: 0; }
+.talk-term .say::before { content: "●"; }
+.talk-term .tool::before { content: "●"; color: #5fd08a; }
+.talk-term .item { padding-left: 34px; }
+.talk-term .out { padding-left: 51px; color: #858c96; }
+.talk-term .out::before { content: "⎿"; left: 25px; }
+.talk-term :is(.you, .came) { width: fit-content; padding-right: 8px; background: #34383d; }
+.talk-term :is(.you, .came)::before { content: "❯"; }
+.talk-term .came { background: color-mix(in oklab, var(--color-ok) 17%, transparent); }
+.talk-term .prompt { height: 38px; margin-top: 22px; border: solid #8b929b; border-width: 1px 0; padding: 9px 0; }
+.talk-term .prompt::before { content: "❯"; }
+.talk-term .prompt i { display: inline-block; width: 8px; height: 18px; margin-left: 9px; background: #7fe5d3; vertical-align: top; }
+.talk-term .foot { margin-top: 9px; color: #858c96; }
+
+/* What left the conversation. */
+.left-it { display: inline-flex; flex: none; align-items: center; gap: 7px; height: 26px; padding: 0 11px 0 6px; border-radius: 13px; background: color-mix(in oklab, var(--color-ink) 8%, transparent); color: var(--color-ink-2); font-size: 12px; }
+.left-it svg, .way > svg, .gave svg { width: 13px; height: 13px; color: var(--color-ok); stroke-width: 2.5; }
+.talk-ways { display: flex; flex: none; gap: 8px; padding: 0 14px 6px 16px; }
+.way { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; height: 36px; padding: 0 13px 0 10px; border-radius: 12px; background: color-mix(in oklab, var(--color-ink) 7%, transparent); font-size: 12.5px; }
+.way > span:not(.pmark, .state) { flex: 1; overflow: hidden; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }
+
+/* A new one: the words first, then what runs and where. */
+.begin .ask { margin: 0; color: var(--color-muted); font-size: 17px; line-height: 24px; }
+.begin .ask.typed { color: var(--color-ink); font-weight: 560; }
+.begin .ask i { display: inline-block; width: 2px; height: 20px; margin-left: 2px; background: var(--color-working); vertical-align: -4px; }
+.begin .with { display: flex; align-items: center; gap: 6px; margin-top: 20px; }
+.begin .fill { flex: 1; }
+.choice { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 13px; color: var(--color-muted); font-size: 12px; }
+.choice.on, .choice.folder { background: color-mix(in oklab, var(--color-ink) 10%, transparent); color: var(--color-ink); }
+.choice svg { width: 13px; height: 13px; color: var(--color-muted); }
+.scrim-here { position: absolute; z-index: 3; inset: 0; background: rgb(4 8 12 / 0.46); }
+.talk-island { position: absolute; z-index: 4; left: 420px; top: 9px; width: 600px; padding: 16px 22px 16px; border-radius: 28px; background: var(--black-island); color: var(--color-ink); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-working) 60%, transparent), 0 0 26px color-mix(in oklab, var(--color-working) 22%, transparent), 0 14px 40px rgb(0 0 0 / 0.5); }
+.talk-island h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 18px; color: var(--color-muted); font-size: 13px; font-weight: 600; }
+.talk-island h2 svg { width: 15px; height: 15px; color: var(--color-working); }
+.talk-island .ask { font-size: 21px; line-height: 28px; }
+
+/* B: a column of the well. */
+.atree .row .end.asks { color: var(--color-waiting-text); font-weight: 600; }
+.talk-split { display: grid; grid-template-columns: 286px minmax(0, 1fr); }
+.talk-col { min-height: 0; overflow: hidden; padding: 12px 10px; border-right: 1px solid var(--sheet-line); }
+.talk-open { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.talk-empty { width: 620px; margin: auto; padding: 0 0 120px; }
+.talk-empty .begin { padding: 18px 20px 14px; border-radius: 18px; background: var(--plate); box-shadow: var(--plate-edge), 0 0 0 1px color-mix(in oklab, var(--color-working) 55%, transparent); }
+.talk-empty > p { margin: 14px 20px; color: var(--color-muted); font-size: 12px; }
+.talk-empty > p span { margin-left: 8px; color: var(--color-ink-2); }
+
+/* C: sheets of clear glass, in the light of their state. */
+.talk-place { padding: 2px 12px 0 12px; box-sizing: border-box; }
+.talk-place .scroll { flex: 1; min-height: 0; overflow: hidden; padding: 0 2px; }
+.talk-place .dock { margin-inline: -12px; }
+.talk-write { flex: none; margin: 0 2px 12px; padding: 15px 16px 11px; border-radius: 16px; background: rgb(0 0 0 / 0.26); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.talk-write.lit { box-shadow: inset 0 0 0 1px var(--color-working), 0 0 24px color-mix(in oklab, var(--color-working) 26%, transparent); }
+.talk-write:not(.lit) .ask i { display: none; }
+.talk-sheet {
+  --light: transparent; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; column-gap: 9px; align-items: center; width: 100%; margin-bottom: 8px; padding: 10px 14px 11px 12px; border-radius: 14px; text-align: left; line-height: 18px;
+  background: radial-gradient(190px 100px at 14px 18px, color-mix(in oklab, var(--light) 24%, transparent), transparent), var(--clear-sheet); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px var(--clear-rim);
+}
+.talk-sheet.waiting { --light: var(--color-waiting); }
+.talk-sheet.working { --light: var(--color-working); }
+.talk-sheet[aria-current="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 0 0 1.5px rgb(255 255 255 / 0.55); }
+.talk-sheet > .state { justify-self: center; }
+.talk-sheet .name { font-size: 13.5px; font-weight: 640; color: var(--color-ink); }
+.talk-sheet .end { color: var(--color-faint); font-size: 12px; }
+.talk-sheet :is(.task, .says, .left) { grid-column: 2 / -1; font-size: 12.5px; }
+.talk-sheet .task { color: var(--color-muted); }
+.talk-sheet .says { color: var(--color-ink-2); }
+.talk-sheet.waiting .says { color: var(--color-waiting-text); font-weight: 600; }
+.talk-sheet .left { display: flex; align-items: center; gap: 12px; margin-top: 7px; color: var(--color-muted); font-size: 12px; }
+.gave, .made { display: inline-flex; align-items: center; gap: 6px; }
+.made svg { width: 13px; height: 13px; }
+
+/* The way of the bar. */
+.bar-way { position: relative; display: flex; flex: 1; min-height: 0; }
+.bar-way .talk-empty { position: absolute; left: 50%; top: 34%; margin: 0; padding: 0; translate: -50% 0; }
+.bar-way .talk-empty .words { display: inline-block; transform-origin: 0 0; }
+.bar-way.bar > .talk-term { visibility: hidden; }
+.bar-way.begun > .talk-empty { visibility: hidden; }
+.begin .ask i[hidden] { display: none; }
+.bar-way.goes .talk-empty .begin { background: none; box-shadow: none; }
+.bar-ground { position: absolute; background: color-mix(in oklab, #34383d 90%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-working) 55%, transparent); }
+.main-area:not(.page) { --plate: color-mix(in oklab, var(--color-ink) 7.5%, transparent); --plate-edge: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.16); }
+.talk-term .banner { padding: 0; color: #858c96; }
+.talk-term .banner b { color: #e79a6b; font-weight: 500; }
+.talk-term .think { margin-top: 18px; padding: 0; color: #e79a6b; }
+.talk-term .think span { color: #858c96; }
+.choice.here-is { padding-left: 5px; }
+.shares { display: inline-flex; align-items: center; gap: 7px; margin-left: 8px; color: var(--color-ink-2); font-size: 12px; }
+.shares i { width: 24px; height: 14px; border-radius: 7px; background: radial-gradient(circle 5px at 7px 7px, var(--color-ink-2) 94%, transparent), color-mix(in oklab, var(--color-ink) 20%, transparent); }
+.chosen-here .to-main { background: color-mix(in oklab, var(--color-ink) 13%, transparent); }
+.new-row.on-top { flex: none; width: auto; height: 40px; margin: 0 2px 12px; border-radius: 14px; }
