@@ -47,6 +47,14 @@ jobs:
       - uses: ./.github/actions/linux-go
         with:
           job: race
+      # The runner has no login session. With it the tests of the sessions' scopes
+      # find a systemd of the user, and BOOSTER_TEST_SCOPES fails them without one.
+      - name: The systemd of the user
+        run: |
+          sudo loginctl enable-linger "$USER"
+          run=/run/user/$(id -u)
+          timeout 30 sh -c "until [ -S $run/bus ]; do sleep 0.2; done"
+          { echo "XDG_RUNTIME_DIR=$run"; echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus"; echo "BOOSTER_TEST_SCOPES=1"; } >> "$GITHUB_ENV"
       # The Go cache also holds test results, and Go does not know all that a
       # test depends on (git, ripgrep, the D-Bus daemon): -count=1 runs each one.
       - run: make test-go TESTFLAGS=-count=1

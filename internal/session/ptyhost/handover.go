@@ -311,7 +311,39 @@ func (h *Host) TakeOver(g Handover, beside Beside) ([]session.Info, []error) {
 	if restart {
 		h.startRestarting()
 	}
+	go h.adopt(infos)
 	return infos, slices.DeleteFunc(errs, func(err error) bool { return err == nil })
+}
+
+// adopt gives a memory limit to the programs that an older booster started
+// without one.
+func (h *Host) adopt(infos []session.Info) {
+	for _, i := range infos {
+		if s, err := h.get(i.ID); err == nil {
+			h.opts.Scopes.Adopt(i.ID, s.running)
+		}
+	}
+}
+
+// running are the session's program and all that runs below it, the program
+// first; none once it ended.
+func (s *ptySession) running() []int {
+	if s.hasEnded() {
+		return nil
+	}
+	all, err := processes()
+	if err != nil {
+		log.Printf("session %s: its programs: %v", s.info.ID, err)
+	}
+	pids := []int{s.proc.Pid}
+	for i := 0; i < len(pids); i++ {
+		for _, p := range all {
+			if p.parent == pids[i] && !p.ended() {
+				pids = append(pids, p.pid)
+			}
+		}
+	}
+	return pids
 }
 
 // goOn makes the session whose program runs on.

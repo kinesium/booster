@@ -25,6 +25,7 @@ func TestUnitArgs(t *testing.T) {
 		"--description=booster core",
 		"--property=StandardOutput=append:/run/user/1000/booster-dev/core.log",
 		"--property=StandardError=append:/run/user/1000/booster-dev/core.log",
+		"--property=OOMPolicy=continue",
 		"--setenv=PATH=/bin", "--setenv=A=x\ny", "--setenv=B=a=b", "--setenv=C=", "--setenv=_U9=1",
 		"--", "/opt/booster", "core",
 	}

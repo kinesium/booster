@@ -5,7 +5,7 @@ import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, readSc
 const defs = readSchema(schema);
 const def = (key: string) => defs.find((d) => d.key === key)!;
 
-test("the shipped schema gives the sixteen settings in its order, with their controls", () => {
+test("the shipped schema gives the seventeen settings in its order, with their controls", () => {
   expect(defs.map((d) => [d.key, d.control])).toEqual([
     ["theme", "theme"],
     ["window.transparency", "slider"],
@@ -13,6 +13,7 @@ test("the shipped schema gives the sixteen settings in its order, with their con
     ["sessions.kind", "choice"],
     ["sessions.names", "switch"],
     ["sessions.briefs", "switch"],
+    ["sessions.memoryLimit", "number"],
     ["ask.model", "choice"],
     ["ask.effort", "choice"],
     ["inbox.sort", "switch"],
