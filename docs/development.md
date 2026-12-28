@@ -101,9 +101,11 @@ release to the next. A trial of it needs no release: a build with
 asks a stand-in for GitHub, which answers `/releases/latest`.
 
 The build for Linux runs in Ubuntu 22.04, because a program needs the C library of the
-system that built it, or a newer one. The build for macOS needs a Mac of GitHub, which
-can take hours to come; a release waits for it, since nothing can be added to one that
-is out. The checks need no Mac and run on Linux.
+system that built it, or a newer one. The build for macOS needs a Mac of GitHub, and
+there is no release without it, since nothing can be added to one that is out. When no
+Mac is free, GitHub cancels the job after some 15 minutes. The workflow looks again every
+three hours, or `gh run rerun <run> --failed` asks at once. The checks need no Mac and
+run on Linux.
 
 `booster version` says the number and the commit. A local build has no number, and one
 that was built in a linked git worktree does not say its commit either, because Go does
