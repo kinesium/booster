@@ -63,7 +63,7 @@ html:has(body.sheet) { height: auto; overflow: visible; }
     const at = { bar: "1. You write", goes: "2. It goes into the terminal", begun: "3. The talk goes on there" };
     const rows = { talk: "A conversation", main: "An Agent's main session with no words yet: the same bar" };
     document.body.className = "sheet";
-    document.body.innerHTML = `<h1>The prompt bar, and its way into the terminal</h1><p>Every session that you begin yourself starts in the same bar. The names are invented.</p><main>`
+    document.body.innerHTML = `<h1>The prompt bar, and its way into the terminal</h1><p>Every session that you begin yourself starts in the same bar. The Operator picked it with the lines beside the tree (2026-12-28). The names are invented.</p><main>`
       + Object.values(at).map((name) => `<h2>${name}</h2>`).join("")
       + Object.entries(rows).map(([k, name]) => `<h3>${name}</h3>` + Object.keys(at).map((a) => shown(`bar=${k}&at=${a}`, name)).join("")).join("")
       + `<h3>Which list goes with the bar?</h3><div><h2>Lines beside the tree (form B)</h2><p>The Agents stay in sight. The list is short lines, so many fit.</p></div><div><h2>Sheets in the tree's place (form C)</h2><p>Each conversation says what it is for, where it stands and who has work from it. The Agents are one key away.</p></div><div><h2>A folder that you name</h2><p>It is Local, with the switch Shared beside it, off at first.</p></div>`
@@ -71,7 +71,7 @@ html:has(body.sheet) { height: auto; overflow: visible; }
   } else if (one) document.body.innerHTML = `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${one.draw(asked.get("state") ?? "open")}</div>`;
   else {
     document.body.className = "sheet";
-    document.body.innerHTML = `<h1>The screen Conversations, in three forms</h1><p>The same eight conversations in each: one asks, one works, two rest and four are asleep. The open one gave work to two Agents, and one of them is done. A click shows a form at full size. The names are invented.</p><main>`
+    document.body.innerHTML = `<h1>The screen Conversations, in three forms</h1><p>The same eight conversations in each: one asks, one works, two rest and four are asleep. The open one gave work to two Agents, and one of them is done. A click shows a form at full size. The Operator picked B, first its prompt bar for every beginning and then its list (2026-12-28). The names are invented.</p><main>`
       + Object.entries(forms).map(([v, { name, says }]) => `<div><h2>${v.toUpperCase()} · ${name}</h2><p>${says}</p></div>`).join("")
       + Object.entries(states).map(([s, name]) => `<h3>${name}</h3>` + Object.keys(forms).map((v) => `<a class="shown" href="?v=${v}&state=${s}"><iframe src="?v=${v}&state=${s}" title="${v}, ${name}"></iframe></a>`).join("")).join("") + "</main>";
   }
