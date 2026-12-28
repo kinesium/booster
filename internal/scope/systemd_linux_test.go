@@ -53,14 +53,20 @@ func number(t *testing.T, text string) int {
 	return n
 }
 
-// file reads a file of the group that a process is in.
-func file(t *testing.T, pid int, name string) string {
+// group is the path of the group that a process is in.
+func group(t *testing.T, pid int) string {
 	t.Helper()
 	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/cgroup", pid))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err = os.ReadFile(filepath.Join("/sys/fs/cgroup", strings.TrimPrefix(strings.TrimSpace(string(b)), "0::"), name))
+	return strings.TrimPrefix(strings.TrimSpace(string(b)), "0::")
+}
+
+// file reads a file of that group.
+func file(t *testing.T, pid int, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("/sys/fs/cgroup", group(t, pid), name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,22 +139,23 @@ func TestAdoptTakesWhatRuns(t *testing.T) {
 	pids := func() []int {
 		return []int{cmd.Process.Pid, child, elsewhere.Process.Pid, ended.Process.Pid}
 	}
-	before, others := file(t, child, "cgroup.procs"), file(t, elsewhere.Process.Pid, "cgroup.procs")
+	before, others := group(t, child), group(t, elsewhere.Process.Pid)
 	s.Adopt("old", pids)
 	defer s.End("old")
 	// systemd moves one program after the other, and Adopt waits for the first.
-	for until := time.Now().Add(3 * time.Second); file(t, child, "cgroup.procs") == before && time.Now().Before(until); {
+	isMoved := func(pid int) bool { return group(t, pid) != before }
+	for until := time.Now().Add(3 * time.Second); !(isMoved(child) && isMoved(cmd.Process.Pid)) && time.Now().Before(until); {
 		time.Sleep(time.Millisecond)
 	}
-	group := file(t, child, "cgroup.procs")
-	if group == before || group != file(t, cmd.Process.Pid, "cgroup.procs") || file(t, child, "memory.max") == "max" {
-		t.Errorf("the program's group is %q, its child's %q", file(t, cmd.Process.Pid, "cgroup.procs"), group)
+	moved := group(t, child)
+	if program := group(t, cmd.Process.Pid); moved == before || moved != program || file(t, child, "memory.max") == "max" {
+		t.Errorf("the program is in %q, its child in %q", program, moved)
 	}
-	if got := file(t, elsewhere.Process.Pid, "cgroup.procs"); got != others {
-		t.Errorf("a program with a scope of its own was moved: %q, was %q", got, others)
+	if got := group(t, elsewhere.Process.Pid); got != others {
+		t.Errorf("a program with a scope of its own was moved: it is in %q, was in %q", got, others)
 	}
 	s.Adopt("old", pids)
-	if got := file(t, child, "cgroup.procs"); got != group {
-		t.Errorf("the second time moved it: %q, was %q", got, group)
+	if got := group(t, child); got != moved {
+		t.Errorf("the second time moved it: it is in %q, was in %q", got, moved)
 	}
 }
