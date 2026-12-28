@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CodeElsewhere, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickKey, comesNow, countWords, leadCame, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
+import { cameWords, canGoOn, clickKey, comesNow, countWords, leadCame, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
 import { codeThere, work } from "./fixtures";
 
 const now = new Date("2026-12-26T20:04:00Z");
@@ -33,6 +33,15 @@ describe("the list", () => {
     expect(countWords([])).toBe("");
     expect(countWords([work("winter", { role: "orchestrator" }), work("feat-snow", { partOf: "winter" })])).toBe("1 piece of work is on macbook");
     expect(countWords([work("a"), work("b", { from: { machine: "desk" } })])).toBe("2 pieces of work are on your other machines");
+  });
+
+  test("the sign shows it while the Operator can go on with any of it", () => {
+    const no = (reason: string) => ({ refused: { reason, message: `why ${reason}` } });
+    expect(canGoOn([])).toBe(false);
+    expect(canGoOn([work("a")])).toBe(true);
+    expect(canGoOn([work("a", no("checkout-in-use")), work("b", no("old-kalfa"))])).toBe(false);
+    expect(canGoOn([work("a", no("checkout-in-use")), work("b")])).toBe(true);
+    for (const theirs of [no("asks"), { refused: beforeIt }, { refused: withGits }]) expect(canGoOn([work("a", theirs)])).toBe(true);
   });
 
   test("a reason that lies with this machine stands once, where every work has it", () => {

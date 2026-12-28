@@ -231,13 +231,14 @@ func Listen(cfg Config) (_ *Server, err error) {
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})),
-		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{can: cfg.CanTakeOver, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
+		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), can: cfg.CanTakeOver, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
 		return nil, err
 	}
 	s.http = &http.Server{
-		Handler: s.routes(),
+		Handler:   s.routes(),
+		ConnState: s.gate.watch,
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			if c.LocalAddr().Network() == "unix" {
 				return context.WithValue(ctx, unixKey{}, true)
@@ -250,7 +251,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 
 // Serve runs until Stop.
 func (s *Server) Serve() {
-	go func() { _ = s.http.Serve(s.uds) }()
+	go s.gate.serve(s.http, s.uds)
 	go func() { _ = s.http.Serve(s.tcp) }()
 	go s.followAgents()
 	go s.followTasks()

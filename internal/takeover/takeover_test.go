@@ -93,7 +93,19 @@ func TestAProcessGoesOnAsAnotherImage(t *testing.T) {
 	}
 }
 
+// filesOfAChild counts what is open in one; the one that started the test may have
+// left files open for all.
+func filesOfAChild(t *testing.T) string {
+	t.Helper()
+	out, err := exec.Command("sh", "-c", "ls /dev/fd | wc -l").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
 func TestAnExecThatFailsChangesNothing(t *testing.T) {
+	before := filesOfAChild(t)
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -104,9 +116,8 @@ func TestAnExecThatFailsChangesNothing(t *testing.T) {
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a program that is not there: %v", err)
 	}
-	out, err := exec.Command("sh", "-c", "ls /dev/fd | wc -l").Output()
-	if n := strings.TrimSpace(string(out)); err != nil || n != "4" && n != "3" {
-		t.Errorf("a child has %s files: the pipe is open in it (%v)", n, err)
+	if n := filesOfAChild(t); n != before {
+		t.Errorf("a child has %s files and had %s: the pipe is open in it", n, before)
 	}
 	if err := Exec(Next{Program: "/bin/true", Files: map[string]*os.File{"none": nil}, Dir: t.TempDir()}); err == nil {
 		t.Error("a file that is not there is given")

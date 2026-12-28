@@ -30,7 +30,7 @@ import { Core, CoreError, readParams, type AgentChange, type AgentKind, type Ask
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
-import { clickKey, countWords, workKey, worksThere } from "./elsewhere";
+import { canGoOn, clickKey, countWords, workKey, worksThere } from "./elsewhere";
 import { EndedStrip } from "./EndedStrip";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
@@ -976,7 +976,7 @@ function WindowPage() {
   useSyncShown({ core, block: sync?.block, isOpen: looksAtSync });
   const kalfa = useKalfaUpdate(core);
   /** Without the core nothing syncs, so there is nothing to tell of. */
-  const syncSign = connected && sync ? signOf(sync) : null;
+  const syncSign = connected && sync ? signOf(sync, canGoOn(away.state.works)) : null;
   const news = useIslandNews({
     feed: ui.feed,
     block: sync?.block,

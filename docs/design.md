@@ -1921,8 +1921,14 @@ whole while they are in step, and a light goes along it while a sync runs. While
 waits or the remote does not answer it is a line of dots, and the other light is out. An
 amber knot cuts it where the sync needs the Operator. An open ring is another machine whose
 kalfa is too old, and a number in place of this machine counts the checkouts whose code
-stays here. These parts do not depend on each other. Bead and sign go along with the ends
-of the open island.
+stays here. The other light, or its ring, is blue while work of that machine [can go on
+here](#continue-here): the blue of an agent's work, as in the list that a click opens. It is
+white again when nothing there can go on, such as with a checkout that another session uses.
+These parts do not depend on each other, but for the knot, which stands with no blue: it is
+the one that needs the Operator. How many pieces of work there are is in the tip. The
+Operator picked the blue on 2026-12-28, over the sign without it and over a number at that
+light, which would stand near the count of the bead and in the place of the ring. Bead and
+sign go along with the ends of the open island.
 
 Each action has a form of its own, tied to what it does, and a light of its own,
 so that it is known before a word of it is read:
