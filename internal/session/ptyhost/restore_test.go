@@ -242,7 +242,7 @@ func TestCloseAfterRestoreDoesNotRestart(t *testing.T) {
 
 func TestRestoreDropsWhatCannotStart(t *testing.T) {
 	opts := restoreOptions(t)
-	err := jsonfile.Write(opts.StateFile, stateFile{Version: stateVersion, Sessions: []record{
+	err := jsonfile.Write(opts.StateFile, stateFile{Version: stateForm.Writes, Sessions: []record{
 		{ID: "gone", Kind: kindShell, Dir: filepath.Join(t.TempDir(), "gone"), Size: testSize},
 		{ID: "odd", Kind: "nosuch", Dir: t.TempDir(), Size: testSize},
 	}})

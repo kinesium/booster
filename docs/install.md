@@ -15,8 +15,9 @@ make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
 make demo       # the window with stand-in agents at invented work, beside the daily booster; they ask, start a worker and finish by themselves, or on a typed word, the memory sync comes to each of its states, and it all ends when the window closes
 ```
 
-An update on Linux is `git pull`, `make install` and `booster stop`: an open window then
-starts the new core ([The core](command-line.md#the-core)).
+An update is `git pull` and `make install`, at any time: the agents and the commands in
+the sessions run on, and `booster update -back` goes back to the version before
+([An update](command-line.md#an-update)).
 
 ## macOS
 
@@ -36,9 +37,8 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # once: macOS does 
 ```
 
 booster opens from Spotlight, from Finder or with `booster` in a new terminal.
-An update is `git pull`, `make install` and `booster stop`: an open window then
-starts the new core, and it shows the new page once it was closed and opened
-again.
+An update is `git pull` and `make install` here too. No takeover was seen on a
+Mac yet; where it fails, `booster stop` starts the installed version.
 
 The app is signed ad hoc, which needs no Apple Developer account and is meant for
 the Mac that built it: macOS stops such an app when it was downloaded. The

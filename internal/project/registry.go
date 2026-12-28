@@ -51,8 +51,8 @@ type Overview struct {
 	Import   *Import  `json:"import,omitempty"`
 }
 
-// fileVersion is the version of projects.json this booster reads and writes.
-const fileVersion = 1
+// form is that of projects.json.
+var form = jsonfile.Form{Reads: 1, Writes: 1}
 
 // registryFile is projects.json.
 type registryFile struct {
@@ -192,13 +192,14 @@ func (r *Registry) loadMarked() (registryFile, []*Mark, error) {
 }
 
 func (r *Registry) load() (registryFile, error) {
-	f := registryFile{Version: fileVersion}
+	f := registryFile{Version: form.Writes}
 	if ok, err := jsonfile.Read(r.path, &f); err != nil || !ok {
 		return f, err
 	}
-	if f.Version != fileVersion {
-		return f, fmt.Errorf("%s: version %d, this booster reads version %d", r.path, f.Version, fileVersion)
+	if err := form.Check(r.path, f.Version); err != nil {
+		return f, err
 	}
+	f.Version = form.Writes
 	return f, nil
 }
 
@@ -243,4 +244,12 @@ func describe(p Project, mark *Mark) Detail {
 	}
 	d.Worktrees = list
 	return d
+}
+
+// CanRead says whether this booster can read the Projects that another one keeps at
+// path, and their marks.
+func CanRead(path string) error {
+	var f registryFile
+	var m marksFile
+	return errors.Join(form.CanRead(path, &f, &f.Version), marksForm.CanRead(filepath.Join(filepath.Dir(path), marksName), &m, &m.Version))
 }

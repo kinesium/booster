@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -15,10 +16,14 @@ import (
 	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/instance"
+	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
+	"github.com/stevetosak/booster/internal/setup"
 	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/takeover"
+	"github.com/stevetosak/booster/internal/versions"
 )
 
 // The flags of `booster core` that ask a build whether it can take over; it says
@@ -26,6 +31,14 @@ import (
 const (
 	takesFlag = "takes"
 	fromFlag  = "takes-from"
+)
+
+// The files that booster keeps in a form with a number.
+const (
+	projectsFile = "projects.json" // in the config folder; the others in the state folder
+	sessionsFile = "sessions.json"
+	offersFile   = "offers.json"
+	setupFile    = "setup.json"
 )
 
 // The names of the files that go from one core to the next.
@@ -56,12 +69,14 @@ func runTakeover(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := e.client().TakeOver(self); err != nil {
+	if err := e.client().TakeOver(self, sayWait); err != nil {
 		return err
 	}
 	fmt.Println("this build of booster runs now, and the programs of all sessions run on")
 	return nil
 }
+
+func sayWait(what string) { fmt.Printf("waits for %s, for a minute at most\n", what) }
 
 // canTakeOver asks the booster at that path whether it can take the place of
 // this instance's core, which runs with args.
@@ -69,12 +84,28 @@ func canTakeOver(program string, inst instance.Instance, args []string) error {
 	return takeover.Check(program, slices.Concat([]string{"core"}, args, []string{"-" + takesFlag, strconv.Itoa(takeover.Form), "-" + fromFlag, inst.Name})...)
 }
 
-// canTake is the answer of the build that is asked.
+// canTake is the answer of the build that is asked. It reads what it would get, so
+// that no core begins with files that it does not know.
 func canTake(inst instance.Instance, form int, from string) error {
 	if from != inst.Name {
 		return fmt.Errorf("it is a build of the instance %s, and the core that runs is of the instance %s", inst.Name, from)
 	}
-	return takeover.Takes(form)
+	config, err := inst.ConfigDir()
+	if err != nil {
+		return err
+	}
+	state, err := inst.StateDir()
+	if err != nil {
+		return err
+	}
+	return errors.Join(
+		takeover.Takes(form),
+		project.CanRead(filepath.Join(config, projectsFile)),
+		ptyhost.CanRead(filepath.Join(state, sessionsFile)),
+		offers.CanRead(filepath.Join(state, offersFile)),
+		setup.CanRead(filepath.Join(state, setupFile)),
+		versions.In(state).CanRead(),
+	)
 }
 
 // takenCore is what this core got from the one whose place it takes; nil for a
@@ -102,11 +133,14 @@ func (t *takenCore) environ(own []string) []string {
 	return t.Environ
 }
 
-func (t *takenCore) doors() core.Doors {
+// doors are what makes this core the one of its instance. A core that starts by
+// itself takes the lock here: only the one that has it may begin a trial.
+func (t *takenCore) doors(p core.Paths) (core.Doors, error) {
 	if t == nil {
-		return core.Doors{}
+		lock, err := p.TakeLock()
+		return core.Doors{Lock: lock}, err
 	}
-	return core.Doors{Lock: t.files.File(lockFile), Socket: t.files.File(socketFile)}
+	return core.Doors{Lock: t.files.File(lockFile), Socket: t.files.File(socketFile)}, nil
 }
 
 // sessions are those that go on: their programs run, or the last core left them

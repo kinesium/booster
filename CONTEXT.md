@@ -122,6 +122,10 @@ _Avoid_: profile, environment
 The change of the running Core to another build of booster in the same process, while the programs of all sessions run on. A restart ends the Core and starts the sessions again in their conversations.
 _Avoid_: hot reload, live update, restart (the programs would end)
 
+**Trial**:
+The first minute of a version that was just installed. One that falls in it gives way to the version before.
+_Avoid_: canary, health check
+
 **Session host**:
 The part of the Core that owns the PTYs, keeps each screen for reattach and injects input; it implements `SessionBackend`.
 _Avoid_: multiplexer, terminal server

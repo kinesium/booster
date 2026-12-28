@@ -87,6 +87,8 @@ func commands() []command {
 		{"close", "[-idle [-finished <task>]] <id> [<text | ->]", "end a session; with -idle once its agent's turn has ended; -finished: its work is done, so its row stays in the Agents tree with the text (kalfa runs it)", runClose},
 		{"restart", "[-now | -cancel]", "start the program of every agent's session again, in its conversation, so that it runs the harness that is installed now; each once its turn has ended, unless -now; -cancel: leave those that still wait", runRestart},
 		{"takeover", "", "let this build of booster take the place of the core that runs; the programs of all sessions run on", runTakeover},
+		{"install", "<path>", "put this build in the place of the booster at the path and let it take over; the version before stays on the machine (make install runs it)", runInstall},
+		{"update", "-back", "go back to the version before; the programs of all sessions run on", runUpdate},
 		{"stop", "", "stop the core and every session", runStop},
 		{"hook", "claude", "pass an agent's event on to the core (the agents run it)", runHook},
 		{"statusline", "claude", "pass a status line's input on to the core, then run the Operator's own (Claude Code runs it)", runStatusLine},
