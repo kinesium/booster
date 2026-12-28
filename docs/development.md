@@ -1,0 +1,101 @@
+# Development
+
+`make check` runs what CI runs: gofmt, go vet, the race tests and the page's tests.
+The build is in [Install](install.md). The other pages for work on booster:
+
+- [plan.md](plan.md): the plan, its parts and what is done
+- [stack.md](stack.md): the choice of each layer
+- [design.md](design.md): the design of the window, and the reasons
+- [supervised.md](supervised.md): a way to write code with an agent beside you, of which
+  the agent's skill is there and the rest is not built yet
+- [CONTEXT.md](../CONTEXT.md): the words that booster uses
+
+## The code
+
+| Path | What it holds |
+|---|---|
+| `main.go` | Embeds the built page and hands the command line to `internal/cli` |
+| `internal/cli` | The commands |
+| `internal/core` | The core: the HTTP/WebSocket API on a Unix socket (mode 0600) and on loopback TCP with a token, the client, the detached start |
+| `internal/project` | The Project registry, the worktrees from git, the kalfa project key, the import |
+| `internal/offers` | The repositories of kalfa's Agents that no Project has, and the ones put away; what a yes would do, the add, and the clone with its stop and its clean end |
+| `internal/files` | A checkout's files for the code room: a folder's entries with git's ignored marks, a file's text with its version, a save only over that version, and the watch of the folders the window shows |
+| `internal/changes` | What changed in a checkout since its base (its merge base with the main branch, or HEAD in the main checkout), untracked files included, with each file's counts and its text at the base; the tracker that reads it again for the window that shows the checkout |
+| `internal/gitcli` | Runs git for the core, which only reads, but for a checkout made again: cut off from the core's own git variables, and without optional locks |
+| `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, the prompt that an agent gets with some of them, and what comes in from an older booster; several cards as one; what became of those of Ready; `boundary.go` says what may lie in which folder, and `disk.go` alone knows the files |
+| `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them; the folders of the cards, as kalfa names them for the Projects |
+| `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
+| `internal/headless` | A headless, read-only run of Claude Code, as Ask about code, the sort and the names of the sessions use it |
+| `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts |
+| `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
+| `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
+| `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
+| `internal/past` | Every session that ended, with its transcript's id, its Task and what came of it, in a file that only grows |
+| `internal/bringback` | Whether a past session can come back, why not, and its way back, with its checkout made again from the branch |
+| `internal/attention` | What the Operator is told, and when |
+| `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
+| `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
+| `internal/memsync` | When kalfa's memory sync runs, and how this machine stands with the others |
+| `internal/elsewhere` | The work of the Operator's other machines, as new as the last sync, and the clicks that go on with it here |
+| `internal/sleep` | Has the machine wait with its sleep until something is done: logind's inhibitor on Linux, IOKit on macOS |
+| `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
+| `internal/kalfa` | Runs kalfa and reads its JSON |
+| `internal/kalfasetup` | kalfa set up from the window: an Agent for a Project, the Modules, kalfa in the settings of the coding agents; each with its plan |
+| `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts a new one when it ended by itself with no conversation to go on with |
+| `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |
+| `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
+| `internal/brief` | What the work of a session is for and where it stands, in two sentences that a small model writes |
+| `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep; which one is that of an old session |
+| `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
+| `internal/priority` | The lower priority of what booster starts for an agent |
+| `internal/setup` | The first setup: the state of each step, the tools and how a missing one comes to this system, and what was skipped |
+| `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
+| `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
+| `internal/proctest` | What processes run, for tests |
+| `internal/bustest` | A D-Bus bus for tests, with a stand-in for logind |
+| `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
+| `internal/instance` | The instance and its runtime, state and config folders |
+| `internal/jsonfile` | Small JSON files, written whole |
+| `internal/oneline` | One printable line of a text from outside |
+| `internal/settings` | The settings file: its schema, which Settings draws, a change of one key, and the hand edits |
+| `internal/theme` | The themes: the six that ship and the files of the themes folder, each colour resolved |
+| `internal/behind` | The windows below booster's on an X11 desktop, as one small picture; it speaks X's own protocol through `jezek/xgb` |
+| `internal/glass` | The desktop's picture and the windows on it as glass: blurred, in the tone of a theme, whose words can be read on it over anything |
+| `internal/oklab` | Colours in OKLab, for the glass and the check of the themes' contrast |
+| `internal/session` | `session.Backend`, what the core needs from a session host |
+| `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |
+| `internal/window` | The Wails window, one per instance, and its frame on Linux: where it stands and what the desktop shows; its page talks to the core directly |
+| `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `start.ts` opens the window with `opening/`, the jellyfish, before it loads the page; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the desktop entry and the icon, and the macOS app with its check |
+| `design/logo` | The drawing of the logo, and what makes the rest from it: `make.mjs` the icon, the mark in the window and the layers of the opening (`frontend/src/logo`), then `packaging/macos/icon.sh` the icon for the Mac |
+| `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
+
+## Known gaps
+
+The restored screen matches xterm.js for a shell, Claude Code and pi (see
+the session spike in [docs/stack.md](stack.md)), with these gaps: on the
+alternate screen the main screen's visible lines are not restored; soft-wrapped
+lines come back as hard line ends; the pen, the character sets, the keypad
+mode and the kitty keyboard flags are not restored; and the emulator, not
+xterm.js, answers the queries a program sends before a window attaches. A
+fullscreen agent (Claude Code with `"tui": "fullscreen"`, pi) keeps its own
+history, so a search covers only its screen as it is; Search Everywhere's
+Output finds what it said before.
+
+Claude Code's title can turn to `✳` up to 0.1 s before its hook says that it
+asks something, so a session may be idle for that moment before it is waiting.
+A prompt sent as soon as a new Claude Code is idle can be lost, since its
+SessionStart hook fires before it reads its input.
+
+A background task that is stopped in Claude Code's `/tasks` panel is not
+reported. The window knows it from the processes, but `booster wait` and `booster
+close -idle` go by the report, so they wait until the agent's next turn has
+ended.
+
+The emulator takes about 0.3 MB of output a second once the scrollback is full
+(10,000 lines), so a program that prints faster than that is slowed down.
+
+A pi extension that asks with its own UI and does not mark it as blocking
+shows as working while it asks; only rpiv-ask-user-question's question is
+known.

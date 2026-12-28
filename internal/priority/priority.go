@@ -11,8 +11,8 @@ import (
 
 // Step is how much nicer than the core an agent's program is. At 10 a full CPU
 // gives a program of the desktop nine times the time of an agent's, and an
-// agent still answers beside a build of the Operator's; the README has the
-// measurements.
+// agent still answers beside a build of the Operator's; docs/command-line.md
+// has the measurements.
 const Step = 10
 
 // Lower makes cmd, not started yet, run at the lower priority, with all that it
