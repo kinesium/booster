@@ -214,6 +214,27 @@ func TestChangeStartsFromTheFileOnTheDisk(t *testing.T) {
 	}
 }
 
+// TestAKeyOfANewerBooster is no fault after a way back, and is there again for the
+// newer one.
+func TestAKeyOfANewerBooster(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	write(t, path, `{"theme": "ember", "from.tomorrow": {"a": 1}}`)
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if st := s.State(); st.Fault != "" || Get[string](s, "theme") != "ember" {
+		t.Errorf("State = %s %q; want the theme in use", st.Settings, st.Fault)
+	}
+	if err := s.Set("theme", json.RawMessage(`"plum"`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, path); !strings.Contains(got, `"from.tomorrow"`) || !strings.Contains(got, `"plum"`) {
+		t.Errorf("the file is %s", got)
+	}
+}
+
 func TestOwnWriteSendsOneState(t *testing.T) {
 	s, _ := open(t)
 	states, stop := s.Subscribe()

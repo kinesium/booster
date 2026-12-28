@@ -44,9 +44,8 @@ func asRelease() {
 	releases = updates.Source{API: os.Getenv("TEST_RELEASES")}
 	self, _ := os.Executable()
 	program, _ := os.ReadFile(self)
-	if i := bytes.LastIndex(program, []byte(releaseMark)); i > len(program)-30 && slices.Equal(os.Args[1:], []string{"version"}) {
-		fmt.Println("booster", string(program[i+len(releaseMark):]))
-		os.Exit(0)
+	if i := bytes.LastIndex(program, []byte(releaseMark)); i > len(program)-30 {
+		thisBuild.Number = string(program[i+len(releaseMark):])
 	}
 }
 
@@ -82,6 +81,7 @@ type installed struct {
 	dir     string
 	environ []string
 	at      string
+	args    []string // those of the core
 	paths   core.Paths
 	client  *core.Client
 	busy    session.Info
@@ -89,16 +89,10 @@ type installed struct {
 
 func install(t *testing.T) *installed {
 	t.Helper()
-	dir, environ := scratchHome(t)
-	at := filepath.Join(dir, "bin", "booster")
-	if err := os.Mkdir(filepath.Dir(at), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	environ = append(environ, instance.EnvName+"="+installedAs)
-	i := &installed{t: t, dir: dir, environ: environ, at: copyOf(t, at)}
+	i := putInPlace(t)
 	i.start()
 	var err error
-	if i.busy, err = i.client.Create(session.Spec{Kind: session.KindShell, Dir: dir}); err != nil {
+	if i.busy, err = i.client.Create(session.Spec{Kind: session.KindShell, Dir: i.dir}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := i.client.Prompt(i.busy.ID, session.Prompt{Text: "sleep 303", Submit: true}); err != nil {
@@ -108,9 +102,20 @@ func install(t *testing.T) *installed {
 	return i
 }
 
+// putInPlace puts the program there, and starts nothing.
+func putInPlace(t *testing.T) *installed {
+	t.Helper()
+	dir, environ := scratchHome(t)
+	at := filepath.Join(dir, "bin", "booster")
+	if err := os.Mkdir(filepath.Dir(at), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return &installed{t: t, dir: dir, environ: append(environ, instance.EnvName+"="+installedAs), at: copyOf(t, at), args: []string{"-trial", "1s"}}
+}
+
 func (i *installed) start() {
 	i.t.Helper()
-	i.paths, i.client = runningCoreOf(i.t, i.at, i.dir, installedAs, i.environ, "-trial", "1s")
+	i.paths, i.client = runningCoreOf(i.t, i.at, i.dir, installedAs, i.environ, i.args...)
 }
 
 func (i *installed) runsOn() bool { return runs(i.t, i.paths, i.busy.ID, "sleep 303") }
@@ -126,8 +131,12 @@ func (i *installed) pid() int {
 // build is another version, told apart by its last bytes.
 func (i *installed) build(mark string) string {
 	i.t.Helper()
-	path := copyOf(i.t, filepath.Join(i.t.TempDir(), "booster"))
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	return i.mark(copyOf(i.t, filepath.Join(i.t.TempDir(), "booster")), mark)
+}
+
+func (i *installed) mark(program, mark string) string {
+	i.t.Helper()
+	f, err := os.OpenFile(program, os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		i.t.Fatal(err)
 	}
@@ -135,7 +144,7 @@ func (i *installed) build(mark string) string {
 	if closed := f.Close(); err != nil || closed != nil {
 		i.t.Fatal(err, closed)
 	}
-	return path
+	return program
 }
 
 func (i *installed) run(program string, args ...string) (string, error) {
@@ -286,6 +295,28 @@ func TestAnUpdateGetsTheReleaseAndGoesBack(t *testing.T) {
 	if i.pid() != pid || !i.runsOn() {
 		t.Error("the command in the session does not run on after the way back")
 	}
+}
+
+func TestAReleaseTakesOverByItself(t *testing.T) {
+	i := putInPlace(t)
+	i.mark(i.at, releaseMark+"9.8.6")
+	const newer = releaseMark + "9.8.7"
+	i.release("9.8.7", i.build(newer))
+	settings := filepath.Join(i.dir, ".config", "booster-"+installedAs, "settings.json")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(settings), 0o700), os.WriteFile(settings, []byte(`{"updates.auto": true}`), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	i.args = append(i.args, "-updates-every", "500ms")
+	i.start()
+	before, err := core.ReadInfo(i.paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "another build runs in the same core", func() bool {
+		now, err := core.ReadInfo(i.paths)
+		return err == nil && now.PID == before.PID && now.Build != before.Build && i.client.Ping() == nil
+	})
+	i.is(newer)
 }
 
 func TestAnUpdateThatIsNotTheReleaseChangesNothing(t *testing.T) {

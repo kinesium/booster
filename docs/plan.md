@@ -353,7 +353,7 @@ on a Mac is named.
 - [x] (b) `make install` takes over; the trial, the version before and the way back; the window opens again as the new version. Seen with a version that brings a new form, falls and goes back with all sessions, and with a window on a display of its own.
 - [ ] (c) The pipeline, up to the first public release.
 - [x] (d) `booster update` from a release. Seen on Linux with two builds in a home of their own and a stand-in for GitHub: a command in a session ran on through the update and the way back.
-- [ ] (e) The update by itself, with its setting.
+- [x] (e) The update by itself, with its setting, which is off until the first real update by command has worked. Seen on Linux with a real window on a display of its own: the release waited while the pointer moved, took over once it rested, and the window opened again as the new version while a command in a shell ran on. The page's five minutes were ten seconds there.
 - [ ] (f) What the window shows of it, picked from pictures.
 - [ ] (g) The docs for people who install booster, and the first update of the daily booster.
 

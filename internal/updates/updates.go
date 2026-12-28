@@ -52,6 +52,7 @@ func GitHub() Source { return Source{API: api} }
 type Release struct {
 	Number versions.Number
 	Size   int64 // of the packed file, in bytes
+	commit string
 	url    string
 	digest string // sha256 in hexadecimal digits
 }
@@ -65,6 +66,7 @@ func (s Source) Newest(ctx context.Context) (Release, error) {
 	defer stop()
 	var doc struct {
 		Tag    string `json:"tag_name"`
+		Commit string `json:"target_commitish"` // the pipeline names the commit itself
 		Assets []struct {
 			Name   string `json:"name"`
 			Size   int64  `json:"size"`
@@ -96,7 +98,7 @@ func (s Source) Newest(ctx context.Context) (Release, error) {
 		if !ok {
 			return Release{}, fmt.Errorf("GitHub gives no sha256 of %s in the release %v", a.Name, number)
 		}
-		return Release{Number: number, Size: a.Size, url: a.URL, digest: digest}, nil
+		return Release{Number: number, Size: a.Size, commit: doc.Commit, url: a.URL, digest: digest}, nil
 	}
 	return Release{}, fmt.Errorf("the release %v has no booster for this system (%s)", number, packed())
 }

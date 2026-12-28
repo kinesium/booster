@@ -52,7 +52,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/setup` | The first setup: the state of each step, the tools and how a missing one comes to this system, and what was skipped |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
 | `internal/versions` | The version that is installed and the one before it, the trial, and a version's number and commit |
-| `internal/updates` | The newest release at GitHub: which one it is, and its file, checked and unpacked |
+| `internal/updates` | The newest release at GitHub: which one it is, and its file, checked and unpacked; the update by itself |
 | `internal/release` | The number of the next release, from the changelog and the tags; the pipeline runs it |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |

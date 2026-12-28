@@ -2304,8 +2304,8 @@ when the core does not answer, is shown as it is.
 booster's settings live in one JSON file, `~/.config/booster/settings.json`, which
 the core keeps and watches: a change in the window writes it at once, and a hand
 edit shows in the window at once. **Settings** is a place of its own: its groups
-on the left (Appearance, Layout, Agents, Ask about code, Inbox, Files, Editor,
-Terminal, and a group only once a setting of it works), a search field, and each
+on the left (Appearance, Layout, Agents, Ask about code, Inbox, Updates, Files,
+Editor, Terminal, and a group only once a setting of it works), a search field, and each
 setting with its name, a line that says what it does, its key in the file, and its
 control (a switch, a choice, a number, a slider, a path). Each group is one sheet
 with its heading over it, on which a line parts the settings, and the six themes
