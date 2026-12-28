@@ -72,6 +72,7 @@ func TestLogindWaitsForTheWork(t *testing.T) {
 		if limit := <-s.ran; limit != 4*time.Second {
 			t.Errorf("the work got %v of logind's 5 s, want 4 s", limit)
 		}
+		eventually(t, "both are let go", func() bool { return logind.Held(bustest.Sleep)+logind.Held(bustest.Lid) == 0 }) // the stand-in counts each of them by itself
 		s.news <- true
 		if logind.Held(bustest.Sleep)+logind.Held(bustest.Lid) != 0 {
 			t.Error("an inhibitor is held in the sleep")
