@@ -277,3 +277,9 @@ func copyFile(from, to string) error {
 	}
 	return errors.Join(err, out.Close())
 }
+
+// CanRead says whether this booster can read what another one keeps here.
+func (s Store) CanRead() error {
+	var k kept
+	return form.CanRead(s.file(), &k, &k.Version)
+}

@@ -68,12 +68,12 @@ const (
 	lockPoll = 50 * time.Millisecond
 )
 
-// takeLock takes the lock that makes a core the only one of its instance. It
+// TakeLock takes the lock that makes a core the only one of its instance. It
 // waits while the lock's holder does not answer, and returns ErrRunning for
 // one that does. So the core that a window starts after booster stop takes
 // over from the old one, also where no service manager tells the window that
 // the old one still runs.
-func (p Paths) takeLock() (*os.File, error) {
+func (p Paths) TakeLock() (*os.File, error) {
 	lock, err := os.OpenFile(p.Lock, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err

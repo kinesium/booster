@@ -13,7 +13,7 @@ import (
 // calls any more.
 func TestACoreWaitsForTheOneThatStops(t *testing.T) {
 	p := PathsIn(coreDir(t))
-	old, err := p.takeLock()
+	old, err := p.TakeLock()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestACoreWaitsForTheOneThatStops(t *testing.T) {
 		_ = old.Close()
 	}()
 	start := time.Now()
-	lock, err := p.takeLock()
+	lock, err := p.TakeLock()
 	if err != nil {
 		t.Fatalf("after %s: %v", time.Since(start), err)
 	}

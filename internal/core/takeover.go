@@ -39,6 +39,7 @@ type pong struct {
 
 type takeoverRequest struct {
 	Program string `json:"program"` // the path of a booster
+	Ask     bool   `json:"ask"`     // only say whether it can
 }
 
 var errNoTakeover = errors.New("this core gives its place to no other one")
@@ -70,7 +71,7 @@ func (s *Server) handleTakeover(w http.ResponseWriter, r *http.Request) {
 	}
 	err := s.mayTakeOver(req.Program)
 	s.reply(w, err, pong{PID: os.Getpid(), Image: s.image})
-	if err == nil {
+	if err == nil && !req.Ask {
 		go s.HandOver(req.Program)
 	}
 }

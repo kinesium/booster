@@ -210,6 +210,13 @@ func Take() (*Taken, error) {
 	return t, nil
 }
 
+// GiveOn is for an image that could not use what it took: with it, next gets the
+// same. It holds as long as no file of it was closed.
+func (t *Taken) GiveOn(next Next) Next {
+	next.State, next.Files, next.Bytes = t.state, t.files, t.bytes
+	return next
+}
+
 // State reads the state into v.
 func (t *Taken) State(v any) error { return json.Unmarshal(t.state, v) }
 

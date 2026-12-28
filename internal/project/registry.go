@@ -245,3 +245,11 @@ func describe(p Project, mark *Mark) Detail {
 	d.Worktrees = list
 	return d
 }
+
+// CanRead says whether this booster can read the Projects that another one keeps at
+// path, and their marks.
+func CanRead(path string) error {
+	var f registryFile
+	var m marksFile
+	return errors.Join(form.CanRead(path, &f, &f.Version), marksForm.CanRead(filepath.Join(filepath.Dir(path), marksName), &m, &m.Version))
+}

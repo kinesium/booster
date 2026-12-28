@@ -14,6 +14,16 @@ type Form struct {
 	Writes int
 }
 
+// CanRead says whether this booster can read the file at path into v, whose field
+// at form has the file's number. No file is no fault.
+func (f Form) CanRead(path string, v any, form *int) error {
+	*form = f.Writes
+	if _, err := Read(path, v); err != nil && *form <= f.Reads {
+		return err
+	}
+	return f.Check(path, *form)
+}
+
 // Check says whether this booster can read the file at path, which has that form.
 func (f Form) Check(path string, form int) error {
 	if form >= 1 && form <= f.Reads {

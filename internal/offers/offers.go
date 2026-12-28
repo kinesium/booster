@@ -286,3 +286,9 @@ func (o *Offers) homeOf(projects []project.Detail) string {
 	}
 	return project.MostHome(dirs, cmp.Or(o.opts.Home, "/"))
 }
+
+// CanRead says whether this booster can read what another one keeps in Options.File.
+func CanRead(path string) error {
+	var f file
+	return form.CanRead(path, &f, &f.Version)
+}

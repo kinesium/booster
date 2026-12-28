@@ -80,7 +80,7 @@ func TestAVersionThatFellIsKnown(t *testing.T) {
 	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
 		must(t, s.Install(build("one"), at))
 		must(t, s.Install(build("two"), at))
-		begins(t, s, build("three"), false, false) // another build is not on trial
+		begins(t, s, build("three"), false, false)     // another build is not on trial
 		must(t, begins(t, s, at, true, false).Pause()) // a stop is no fall
 		begins(t, s, at, true, false)
 		begins(t, s, at, false, true)

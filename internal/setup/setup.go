@@ -223,3 +223,9 @@ func (s *Setup) keep(change func(*file)) error {
 	s.kept = next
 	return nil
 }
+
+// CanRead says whether this booster can read what another one keeps in Options.File.
+func CanRead(path string) error {
+	var f file
+	return form.CanRead(path, &f, &f.Version)
+}

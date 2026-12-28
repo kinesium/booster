@@ -58,6 +58,7 @@ import (
 	"github.com/stevetosak/booster/internal/takeover"
 	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/transcript"
+	"github.com/stevetosak/booster/internal/versions"
 	"github.com/stevetosak/booster/internal/window"
 
 	// Its init chooses the integrated GPU before Wails reads the environment;
@@ -99,18 +100,22 @@ func runWindow(e env, args []string) error {
 // runCore runs the core until it stops, or until another build of booster takes
 // its place in this process.
 func runCore(e env, args []string) error {
-	next, err := serveCore(e, args)
+	taken, err := takeCore() // before anything starts a program
+	if err != nil {
+		return err
+	}
+	var trial trial
+	next, err := serveCore(e, args, taken, &trial)
+	if trial.failed(err) {
+		return trial.back(e, args, taken, err)
+	}
 	if err != nil || next == nil {
 		return err
 	}
 	return next.exec()
 }
 
-func serveCore(e env, args []string) (*successor, error) {
-	taken, err := takeCore() // before anything starts a program
-	if err != nil {
-		return nil, err
-	}
+func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor, error) {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
 	takes := flags.Int(takesFlag, 0, "say whether this build can take over from one that gives what it holds in that form, and end")
 	from := flags.String(fromFlag, "", "the instance that it would take over, for -takes")
@@ -120,6 +125,7 @@ func serveCore(e env, args []string) (*successor, error) {
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
+	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
 	if err := parse(flags, args); err != nil {
 		return nil, err
 	}
@@ -137,17 +143,24 @@ func serveCore(e env, args []string) (*successor, error) {
 	if err != nil {
 		return nil, err
 	}
-	resolved := taken.environ(originalEnviron())
-	environ := childEnviron(e.inst, resolved)
 	self, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
+	doors, err := taken.doors(e.paths())
+	if err != nil {
+		return nil, err
+	}
+	if err := trial.begin(state, self); err != nil {
+		return nil, err
+	}
+	resolved := taken.environ(originalEnviron())
+	environ := childEnviron(e.inst, resolved)
 	files, err := agents.Write(state, self, environ)
 	if err != nil {
 		return nil, err
 	}
-	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
+	projects := project.NewRegistry(filepath.Join(config, projectsFile))
 	var host *ptyhost.Host // the feed reads it once it runs
 	var feeds *feed.Feed
 	var sorts *sorter.Sorter
@@ -194,7 +207,7 @@ func serveCore(e env, args []string) (*successor, error) {
 		return nil, err
 	}
 	missing, err := offers.Open(offers.Options{
-		File:     filepath.Join(state, "offers.json"),
+		File:     filepath.Join(state, offersFile),
 		Agents:   func() []kalfa.Agent { return tasks.KnownAgents() },
 		Projects: projects,
 		Home:     homeDir(),
@@ -318,7 +331,7 @@ func serveCore(e env, args []string) (*successor, error) {
 		Programs:   programs(files),
 		Env:        environ,
 		Socket:     e.paths().Socket,
-		StateFile:  filepath.Join(state, "sessions.json"),
+		StateFile:  filepath.Join(state, sessionsFile),
 		OnChange: func() {
 			feeds.Changed()
 			gives.Wake()
@@ -369,7 +382,7 @@ func serveCore(e env, args []string) (*successor, error) {
 	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged, Env: environ, Updating: syncs.Updating})
 	tools := setup.NewTools(environ, renewPath)
 	steps, err := setup.Open(setup.Options{
-		File:     filepath.Join(state, "setup.json"),
+		File:     filepath.Join(state, setupFile),
 		Projects: projects,
 		Offers:   missing.List,
 		Worked:   func() bool { return anyAgent(host.List(), ended.All()) },
@@ -415,7 +428,7 @@ func serveCore(e env, args []string) (*successor, error) {
 		Syncs:       syncs,
 		Elsewhere:   away,
 		BeforeStop:  gives.Stop,
-		Before:      taken.doors(),
+		Before:      doors,
 		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
 		EndOwnWork: func() {
 			endOwnWork()
@@ -505,8 +518,12 @@ func serveCore(e env, args []string) (*successor, error) {
 		<-named  // and so do a run for a name
 		<-briefed
 	}
+	trial.passAfter(*trialTime)
 	desktop.Main(srv.Serve)
 	endOwnWork()
+	if err := trial.running.Pause(); err != nil { // to stop is no fall
+		log.Printf("the trial of this version: %v", err)
+	}
 	next := srv.Successor()
 	if next == nil {
 		log.Printf("core %d stopped", os.Getpid())

@@ -208,7 +208,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 
 	lock := cfg.Before.Lock
 	if lock == nil {
-		lock, err = p.takeLock()
+		lock, err = p.TakeLock()
 	}
 	if err != nil {
 		return nil, err

@@ -134,3 +134,10 @@ func (h *Host) NotRestored() string {
 	defer h.mu.Unlock()
 	return h.notRestored
 }
+
+// CanRead says whether this booster can read the session list that another one keeps
+// in Options.StateFile.
+func CanRead(path string) error {
+	var f stateFile
+	return stateForm.CanRead(path, &f, &f.Version)
+}
