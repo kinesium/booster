@@ -1,0 +1,179 @@
+# The Board
+
+A note is an idea of the Operator, written down while using what is being built,
+for an agent to do. Ctrl+Shift+N opens the island for one anywhere in the window:
+the words, a title that may stay empty, and the Project, at first the one on the
+screen. booster adds what the window showed. Ctrl+Enter saves it; Esc closes it
+and keeps the draft.
+
+Each note is a card on the Board, which has five columns:
+
+| Column | What stands there |
+|---|---|
+| Inbox | What was written down, in groups that open in place, one at a time: New, a row per topic, To close, Deferred, and the cards that belong to none |
+| Ready | What the Operator said yes to and an agent starts now, in the order in which the agents get it |
+| In work | What an agent works on now, one line each, with what its session does |
+| For you | A question of an agent, or a result to accept |
+| Done | What was closed in the last 14 days, and the archive at the foot |
+
+A card that moves to Ready goes to the main session of its Project's Agent at once
+([how](#the-cards-for-agents)). It says who has it or what it waits for, and in red
+that no agent has it; Give again, in its menu and on the open card, has it given
+once more.
+
+In work and For you follow from the card's kalfa Task and its session, and nobody
+sets them ([docs/design.md](design.md#in-work-and-for-you)). A card there
+leads to its session (Ctrl+Enter), or starts one where none lives; a result is
+accepted, or sent back with words that its session gets as its next prompt.
+
+The pointer on a card shows it whole; a click or Enter keeps it open, with the ways
+out of it, and Esc closes it. A card moves by drag, by its menu (a right click) and
+by keys, and Undo at the foot takes the last change back:
+
+## The keys on a card
+
+| Linux | macOS | On a card or a row |
+|---|---|---|
+| The arrows | The arrows | Go to the next card or row |
+| Enter | Enter | Keep the card open; open or close the row |
+| Alt+Shift+Right, Alt+Shift+Left | Option+Shift+Right, Option+Shift+Left | Move to Ready, on the row of a topic all of it as one Plan, or accept a result; back to Inbox |
+| Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move a card of Ready up, down |
+| T, L | T, L | Move to a topic, by its name or a new one; to Deferred and back |
+| F2 | F2 | Edit the card, rename the topic |
+| Space, Ctrl and a click | Space, Cmd and a click | Pick several cards, to move or send them together, or to make them one |
+| Ctrl+Enter | Cmd+Enter | Go to the card's session, also to the one that a card of Ready was given to |
+| Ctrl+Z | Cmd+Z | Undo the last change |
+
+## Cards together, closed and sent
+
+Picked cards of one Project become one with Merge into one card, or with Make one
+Plan where the work has steps; every note stays, and Split, in the menu and on the
+open card, makes them single cards again until the work begins. A whole topic goes
+to Ready as one Plan, by its row's menu, by a drag of the row or by the key above:
+one card that shows the steps and, once an agent works on them, how many are done.
+What stands in the topic deferred or with a mark stays in Inbox, and back in Inbox
+the Plan is the topic again ([docs/design.md](design.md#cards-that-become-one)).
+
+Done by hand closes a card without an agent, and Keep it refuses what an agent
+marked as a duplicate or as built already. Put it back opens a closed card again,
+from Done or from the archive, where the cards stand by Project and topic. Delete
+for good is in the menu of a closed card, and asks first. The field at the top
+(Ctrl+Shift+F) and the chips of the Projects narrow the Board.
+
+Send to a session, in the menu of a card and in the bar of the picked ones, types
+the cards into an agent session of their Projects as one prompt and submits it;
+New session with it starts Claude Code or pi with them as the first prompt, which
+a resume does not send again. The agent gets each card in a frame that says where
+it comes from ("The Operator's note, written in booster while the window showed
+…"), with the card's title, goal and Done when under it. Text that stands unsent
+in the session stays there (see [Prompts that wait](agents.md#prompts-that-wait)). The cards are closed
+as sent only once the prompt has arrived, all of them or none, and a shell never
+gets one, since it would run it as commands.
+
+The Cards view (Ctrl+Shift+5) lists the cards of the Project on the screen beside a
+room, and a click opens one there.
+
+## The cards for agents
+
+Agents work on the cards with `booster card`:
+
+```sh
+booster card list -column inbox      # one line per card (or ready, work, you, done, archive); -project, -topic, -json
+booster card topics                  # the topics that exist, and what each is about
+booster card show 1a2b3c4d           # one card whole, with the Operator's words and where its work stands
+booster card shape -title 'The gate stands in the mail' -goal '…' -done-when '…' -topic 'The mail' 1a2b3c4d
+booster card shape -duplicate-of 5e6f7a8b -reason 'Both ask for the gate' 1a2b3c4d
+booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3c4d
+booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
+```
+
+A card that the Operator moves to Ready goes at once to the main session of the
+Agent that owns its Project, which starts when none lives. It gets the card as a
+prompt and starts a worker for it, with no limit on the cards in work. `booster
+card list -column ready`, like the card on the Board, says of each one which
+session has it, in whose line it waits, for which other card it waits, or why no
+session could get it, for example because no Agent of kalfa's registry owns the
+Project ([docs/design.md](design.md#from-ready-to-a-session)). A card that is
+in Ready when this version of booster starts for the first time is given then too.
+
+The main session gets a merged card as one card with every note, and a topic that
+went to Ready as one Plan with its cards as the steps. It writes the Plan as a part
+of the repository's Plan page under the card's title, and the card counts the steps
+that are done there.
+
+Only the Operator's hand, in the window, writes a card, moves it to Ready, merges
+it, closes it, accepts its result or sends it back, puts it back or deletes it.
+The core refuses an agent each of these, and also a change of what the Operator
+gave a card or a topic themselves (a title, a goal, a place, a topic's name). It
+tells the two apart by the way in: the window has the core's token, and what comes
+over the Unix socket is an agent's. A card whose work has begun takes no move, no edit
+and no mark from anybody: its result is accepted or sent back. A closed card only
+gets a topic, with `booster card shape -topic`, when it has none.
+
+Five minutes after the last new note the core has Claude Code sort what is new
+in Inbox: each card gets a topic, a title, a goal and a Done when, and a mark
+when it repeats another card or is built already, which the Operator confirms.
+The run only reads, starts no work and changes nothing that a card already has.
+It uses the Claude subscription that `claude` is logged in with, never an API
+key. Settings, Inbox switches it off and sets its model and effort. Another
+instance sorts by itself only with `booster core -sort-after 5m`. When a sort
+fails, the core's log says why, with no text of a card.
+
+## The files of the cards
+
+Each card is a file of its own, `<id>.json`, and each topic one too,
+`topic-<id>.json`. They lie in the folder that kalfa names for the card's Project,
+so they travel with kalfa's memory:
+
+```sh
+kalfa notes ~/Projects/harbor        # the folder of one Project; --json for a program
+kalfa notes --all                    # each folder that holds cards now
+```
+
+A kalfa that keeps the cards as Notes has no such files: booster lists and changes them
+there with `kalfa planner note`, beside the deferred items and what else is written with
+kalfa. The Board is the same one, also while only one of kalfa's two homes has Notes.
+
+kalfa commits these files and, once its sync runs, brings those of the Shared
+Projects to the Operator's other machines. A card there shows on the Board like any
+other. One that an agent could start, or that a sort could shape, is left to the
+machine that it names, and "Start it here" and Sort now take it over. Cards of a
+Project that this machine does not have show under its kalfa key.
+
+A file in a Project's folder has no word of another Project, unless both are Shared.
+What a card cannot say there, such as what the window showed of another Project,
+stays on the machine. A card that would go from a Local Project to a Shared one is
+shown whole first, with what stays here, and goes only after the Operator's
+Ctrl+Enter ([docs/design.md](design.md#the-cards-on-more-than-one-machine)).
+
+A topic of several Local Projects goes to the other machines when the last of its
+cards does, unless its name or what it is about names a Project that stays. Until
+then the cards keep it here, and the button at the right end of the line above the
+columns names those that the other machines show without it.
+
+What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
+
+| File | What it holds |
+|---|---|
+| `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
+| `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
+| `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
+| `cards-starts.json` | Which session got which card of Ready, and which card waits for another; no word of a card but the reason of a wait |
+| `cards.json`, `cards-archive.json`, `cards-joined.json` | The cards of a booster that kept them together (such as 7fd4904), which the core reads and never writes |
+| `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |
+| `….before-files`, `notes.json.before-cards` | Each of these, byte for byte, as it was when its cards first came in |
+
+Without kalfa, with one that names no folder for the cards or while it fails, the cards
+lie in `cards/` and everything works as ever; they move when kalfa answers. A button at
+the right end of the line above the columns says so, and names a file that cannot be
+read, which stays as it is.
+
+The first start after the update makes these files from the cards or the notes that
+are there. An older booster can be installed again at any time: it finds its files as
+it left them and goes on with those, without what was written since. The next start
+of the newer one brings in the cards and the notes that are new there. What the older
+one changed on a card that had come in before stays in the older one's file.
+
+Another instance can have a trial with kalfa's folders by
+`booster core -kalfa-places`, which needs an `XDG_DATA_HOME` of its own, so that it
+cannot reach the Operator's.
