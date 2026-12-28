@@ -19,6 +19,7 @@ import (
 // ends as at Stop, but the lock and the socket stay open and the programs of the
 // sessions run on.
 type takeover struct {
+	gate               *gate
 	can                func(program string) error
 	endOwnWork, giveOn func()
 	next               *Successor
@@ -92,7 +93,7 @@ func (s *Server) mayTakeOver(program string) error {
 // still answers: from the moment it does not, an agent's hook waits for the next
 // core, and it does not wait for long.
 func (s *Server) HandOver(program string) {
-	socket, err := s.socketFile()
+	uds, socket, err := s.socketFile()
 	if err != nil {
 		log.Printf("no other core can take over: %v", err)
 		return
@@ -112,6 +113,7 @@ func (s *Server) HandOver(program string) {
 		close(s.stopping)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
+		s.gate.close(ctx, s.http, uds)
 		_ = s.http.Shutdown(ctx)
 		s.giveOn()
 		s.next = &Successor{Program: program, Doors: Doors{Lock: s.lock, Socket: socket}}
@@ -119,15 +121,16 @@ func (s *Server) HandOver(program string) {
 	})
 }
 
-// socketFile is the socket for the next core, whose path stays when the listener
-// closes.
-func (s *Server) socketFile() (*os.File, error) {
+// socketFile is the listener with its socket for the next core, whose path stays
+// when the listener closes.
+func (s *Server) socketFile() (*net.UnixListener, *os.File, error) {
 	uds, ok := s.uds.(*net.UnixListener)
 	if !ok {
-		return nil, fmt.Errorf("the listener is a %T", s.uds)
+		return nil, nil, fmt.Errorf("the listener is a %T", s.uds)
 	}
 	uds.SetUnlinkOnClose(false)
-	return uds.File()
+	f, err := uds.File()
+	return uds, f, err
 }
 
 // Successor is what takes the core's place; nil when the core just stops. It is

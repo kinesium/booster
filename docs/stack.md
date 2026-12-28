@@ -254,7 +254,9 @@ The lines above it stay text, since they are only shown again.
 
 The new build is asked first whether it can take over, by its own command line. An
 older one does not know the question, and one for another instance says no; both
-leave the core as it is. A call that comes in between waits in the socket. The gap
+leave the core as it is. A call that comes in between waits in the socket, and one
+that the old core has accepted gets its answer first: Go's `Shutdown` alone drops a
+request that it reads after it began (seen in 6 of 42 runs under load). The gap
 matters because an agent's hook gives up after 1.5 seconds and its report is then
 lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines each
 0.5 s for the first takeover and 0.15 s for the next. Claude Code 2.1.358 went on in
