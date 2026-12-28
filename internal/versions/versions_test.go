@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // each runs a test for a program and for an app of macOS, on every system.
@@ -99,11 +100,16 @@ func TestAVersionThatFellIsKnown(t *testing.T) {
 
 func TestBackAndForthAgain(t *testing.T) {
 	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
-		must(t, s.Install(build("one"), at))
+		one := build("one")
+		must(t, os.Chtimes(one.Program(), time.Time{}, time.Unix(1700000000, 0)))
+		must(t, s.Install(one, at))
 		must(t, s.Install(build("two"), at))
 		for _, want := range []string{"one", "two", "one"} {
 			must(t, s.Back(at))
 			is(t, at, want)
+		}
+		if info, err := os.Stat(at.Program()); err != nil || info.ModTime().Unix() != 1700000000 {
+			t.Errorf("the first version has another time than its build: %v, %v", info, err)
 		}
 		left, err := os.ReadDir(filepath.Dir(string(at)))
 		if err != nil || len(left) != 1 {

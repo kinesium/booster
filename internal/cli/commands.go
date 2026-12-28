@@ -72,8 +72,16 @@ func runWindow(e env, args []string) error {
 	show := flags.String("session", "", "id of the session to show")
 	x := flags.Int("x", -1, "absolute window x position")
 	y := flags.Int("y", -1, "absolute window y position")
+	stands := flags.String("stands", "", "how the window stood in whose place this one comes, as JSON; that window sets it, and this one waits for its end")
 	if err := parse(flags, args); err != nil {
 		return err
+	}
+	var before *window.Stands
+	if *stands != "" {
+		if err := json.Unmarshal([]byte(*stands), &before); err != nil {
+			return fmt.Errorf("-stands: %w", err)
+		}
+		awaitWindow()
 	}
 	if gpu := webviewgpu.Choice(); gpu != "" {
 		log.Printf("webview GL: %s", gpu)
@@ -94,7 +102,9 @@ func runWindow(e env, args []string) error {
 			return err
 		}
 	}
-	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y})
+	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y, Stands: before, Again: func(program, session string, stands window.Stands) error {
+		return openAgain(e.inst, program, session, stands)
+	}})
 }
 
 // runCore runs the core until it stops, or until another build of booster takes
@@ -614,6 +624,48 @@ func openWindow(inst instance.Instance, self, id string) {
 		return
 	}
 	go func() { _ = cmd.Wait() }()
+}
+
+// lastWindow is open as long as this process, whose end the window after it waits for.
+var lastWindow *os.File
+
+// lastWindowFD is where that window finds the other end.
+const lastWindowFD = 3
+
+// openAgain starts the window of another build, which comes in the place of this one.
+func openAgain(inst instance.Instance, program, session string, stands window.Stands) error {
+	how, err := json.Marshal(stands)
+	if err != nil {
+		return err
+	}
+	ended, open, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	defer ended.Close()
+	cmd := exec.Command(program, "window", "-session", session, "-stands", string(how))
+	cmd.Env = append(originalEnviron(), inst.ChildEnv()...)
+	cmd.ExtraFiles = []*os.File{ended}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		_ = open.Close()
+		return err
+	}
+	lastWindow = open
+	return cmd.Process.Release()
+}
+
+// awaitWindow returns once the window before has ended: an instance has one window,
+// and a second one only brings the first to the front. That one saves first.
+func awaitWindow() {
+	_ = syscall.SetNonblock(lastWindowFD, true) // else it takes no deadline
+	ended := os.NewFile(lastWindowFD, "the window before")
+	if ended == nil {
+		return
+	}
+	defer ended.Close()
+	_ = ended.SetReadDeadline(time.Now().Add(15 * time.Second))
+	_, _ = io.Copy(io.Discard, ended)
 }
 
 // openMain shows the Agent's main session, and starts that one when none runs. A

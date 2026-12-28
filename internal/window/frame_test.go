@@ -72,7 +72,7 @@ func TestThePicturesFile(t *testing.T) {
 
 func TestThePageGetsTheFrame(t *testing.T) {
 	f := newFrame(func(frameState) {})
-	h := assets(Options{Locate: func() (core.Info, error) { return core.Info{}, nil }}, f, http.NotFoundHandler())
+	h := assets(Options{Locate: func() (core.Info, error) { return core.Info{}, nil }}, f, nil, http.NotFoundHandler())
 	state := func() (s frameState) {
 		t.Helper()
 		w := get(t, h, http.MethodGet, "/frame.json")
@@ -94,7 +94,7 @@ func TestThePageGetsTheFrame(t *testing.T) {
 // picture of it.
 func TestThePageGetsTheGlassBelowIt(t *testing.T) {
 	f := newFrame(func(frameState) {})
-	h := assets(Options{Locate: func() (core.Info, error) { return core.Info{}, nil }}, f, http.NotFoundHandler())
+	h := assets(Options{Locate: func() (core.Info, error) { return core.Info{}, nil }}, f, nil, http.NotFoundHandler())
 	if w := get(t, h, http.MethodGet, "/glass.png"); w.Code != http.StatusNotFound {
 		t.Errorf("of a window that draws no glass: %d", w.Code)
 	}

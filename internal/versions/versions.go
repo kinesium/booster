@@ -253,12 +253,12 @@ func put(from, to Item) error {
 		return err
 	}
 	if !info.IsDir() {
-		if err := copyFile(string(from), fresh); err != nil {
+		if err := errors.Join(copyFile(string(from), fresh), sameTime(from, Item(fresh), "")); err != nil {
 			return err
 		}
 		return os.Rename(fresh, string(to))
 	}
-	if err := os.CopyFS(fresh, os.DirFS(string(from))); err != nil {
+	if err := errors.Join(os.CopyFS(fresh, os.DirFS(string(from))), sameTime(from, Item(fresh), inApp)); err != nil {
 		return err
 	}
 	// A folder with files in it cannot be renamed over.
@@ -269,6 +269,16 @@ func put(from, to Item) error {
 		return errors.Join(err, os.Rename(old, string(to)))
 	}
 	return nil
+}
+
+// sameTime gives the copy of a program the time of the first one: an open window
+// tells by it whether the core became another build.
+func sameTime(from, to Item, program string) error {
+	info, err := os.Stat(filepath.Join(string(from), program))
+	if err != nil {
+		return err
+	}
+	return os.Chtimes(filepath.Join(string(to), program), time.Time{}, info.ModTime())
 }
 
 func copyFile(from, to string) error {

@@ -273,6 +273,12 @@ with a number (`jsonfile.Form`): a build reads its own and every older one, and 
 only one that the version before reads too, so a new form is read one release before
 it is written.
 
+The window is a process of its own with the page inside, so it changes apart from the
+core. `core.json` names the core's program and build; when a page that lost its core
+finds one of another build, the window starts that program, which waits on a pipe for
+the end of the old window, since an instance has one window. On an X11 display the
+new one stood in the same place 0.3 s after the old one was gone (2026-12-28).
+
 A crash of the core or a reboot is no takeover and still ends the programs. A holder
 per session would survive a crash, but the holders would then need an update of
 their own. On macOS a read of a PTY has no deadline, so the core waits with `select`
