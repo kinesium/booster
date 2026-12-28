@@ -348,7 +348,7 @@ on a Mac is named.
 14. A crash of the core and a reboot are no takeover.
 
 - [x] (a) The takeover, by `booster takeover`: an agent in a turn, one with an open question and a shell with a running command go on. Seen with Claude Code in an instance of its own on Linux.
-- [ ] (b) `make install` takes over; the trial, the version before and the way back. Seen with a version that brings a new form, falls and goes back with all sessions.
+- [x] (b) `make install` takes over; the trial, the version before and the way back; the window opens again as the new version. Seen with a version that brings a new form, falls and goes back with all sessions, and with a window on a display of its own.
 - [ ] (c) The pipeline, up to the first public release.
 - [ ] (d) `booster update` from a release.
 - [ ] (e) The update by itself, with its setting.

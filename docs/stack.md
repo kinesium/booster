@@ -273,6 +273,12 @@ with a number (`jsonfile.Form`): a build reads its own and every older one, and 
 only one that the version before reads too, so a new form is read one release before
 it is written.
 
+The window is a process of its own with the page inside, so it changes apart from the
+core. `core.json` names the core's program and build; when a page that lost its core
+finds one of another build, the window starts that program, which waits on a pipe for
+the end of the old window, since an instance has one window. On an X11 display the
+new one stood in the same place 0.3 s after the old one was gone (2026-12-28).
+
 The scopes that limit a session's memory stay as they are, since their names hold the
 core's process id. A session that an older build started without one is moved into a
 scope after the takeover, with all that runs in it; the memory that it took before

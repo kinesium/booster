@@ -23,9 +23,10 @@ func get(t *testing.T, h http.Handler, method, path string) *httptest.ResponseRe
 
 func TestCoreFileTellsWhereTheCoreListens(t *testing.T) {
 	first := core.Info{Addr: "127.0.0.1:1", Token: "old", PID: 1}
-	next := core.Info{Addr: "127.0.0.1:2", Token: "new", PID: 2}
+	next := core.Info{Addr: "127.0.0.1:2", Token: "new", PID: 2, Program: "/bin/booster", Build: "2"}
+	var renewed []core.Info
 	page := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("page")) })
-	h := assets(Options{Core: first, Locate: func() (core.Info, error) { return next, nil }}, newFrame(func(frameState) {}), page)
+	h := assets(Options{Core: first, Locate: func() (core.Info, error) { return next, nil }}, newFrame(func(frameState) {}), func(i core.Info) { renewed = append(renewed, i) }, page)
 
 	w := get(t, h, http.MethodGet, "/core.json")
 	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
@@ -38,6 +39,10 @@ func TestCoreFileTellsWhereTheCoreListens(t *testing.T) {
 	if want := (address{Base: "http://127.0.0.1:2", Token: "new"}); got != want {
 		t.Errorf("core.json: %+v, want %+v", got, want)
 	}
+	get(t, h, http.MethodGet, "/core.json")
+	if len(renewed) != 1 || renewed[0] != next {
+		t.Errorf("the window hears of the new build %d times, want once: %+v", len(renewed), renewed)
+	}
 	for _, path := range []string{"/", "/index.html", "/assets/x.js"} {
 		if w := get(t, h, http.MethodGet, path); w.Body.String() != "page" {
 			t.Errorf("GET %s did not reach the page: %q", path, w.Body)
@@ -46,7 +51,7 @@ func TestCoreFileTellsWhereTheCoreListens(t *testing.T) {
 }
 
 func TestCoreFileSaysWhyThereIsNoCore(t *testing.T) {
-	h := coreFile(func() (core.Info, error) { return core.Info{}, errors.New("the core did not answer in time") }, core.Info{})
+	h := coreFile(func() (core.Info, error) { return core.Info{}, errors.New("the core did not answer in time") }, core.Info{}, nil)
 	w := get(t, h, http.MethodGet, "/core.json")
 	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "did not answer in time") {
 		t.Errorf("GET /core.json: %d %q", w.Code, w.Body)
@@ -64,7 +69,7 @@ func TestCoreFileLocatesOnceAtATime(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 		return core.Info{Addr: "127.0.0.1:2", Token: "t"}, nil
-	}, core.Info{})
+	}, core.Info{}, nil)
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() { get(t, h, http.MethodGet, "/core.json") })

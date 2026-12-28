@@ -53,8 +53,12 @@ would follow puts the core in the window's cgroup.
 the new version. It waits for no agent: turns, open questions, background tasks and
 commands in a shell run on ([how](stack.md#another-build-takes-over)). It waits only
 for short work of booster itself, as the clone of a repository or a memory sync, for
-a minute at most, and says so. A window that is open keeps its page until it is
-closed and opened again.
+a minute at most, and says so. 
+An open window saves its files, closes, and opens again as the new version: in its
+place, on its workspace, with the session that it showed, and without the keys when
+another window had them. It does so once nobody touched it for three seconds. Text
+that is typed in a field and not sent, or an open box, holds it for as long as it is
+there; a minimized window waits until it is shown.
 
 A new version is on trial for a minute. One that cannot take over, or cannot read the
 files of the version that runs, is refused and changes nothing. One that cannot begin

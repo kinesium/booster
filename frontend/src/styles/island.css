@@ -4,8 +4,9 @@
   --wails-draggable: drag;
 }
 .window-strip button { --wails-draggable: no-drag; }
-.window-strip > .start { display: flex; align-items: center; gap: var(--space-sm); padding-left: 22px; color: var(--color-ink); } /* the mark stands over the icons of the first rows below it */
-.window-strip > .end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 var(--space-sm) 0 56px; color: var(--color-ink); } /* the bead has its place before the buttons */
+/* Each side is as wide as what it holds, with the place beside the pill, so that the open island knows what is free (OpenIsland.tsx). */
+.window-strip > .start { justify-self: start; display: flex; align-items: center; gap: var(--space-sm); padding-left: 22px; color: var(--color-ink); } /* the mark stands over the icons of the first rows below it */
+.window-strip > .end { justify-self: end; display: flex; align-items: center; gap: 2px; padding: 0 var(--space-sm) 0 56px; color: var(--color-ink); } /* the bead has its place before the buttons */
 .window-strip .gap { width: 1px; height: 18px; margin-inline: 6px; background: var(--color-rule); }
 
 /* booster's mark: the jellyfish of its logo, in the colours that it has on a dark glass and on a light one (design/logo). */
@@ -63,8 +64,10 @@
 .bead {
   position: absolute; left: calc(100% + 8px); top: 0; min-width: 36px; height: 36px; padding-inline: 8px; border-radius: 18px; background: var(--color-waiting); color: var(--color-waiting-ink);
   font-size: 14px; font-weight: 700; line-height: 36px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); animation: bead-comes 520ms var(--ease-spring);
-  translate: var(--bead-shift, 0); transition: translate 520ms var(--ease-spring);
+  translate: var(--bead-shift, 0); transition: translate 520ms var(--ease-spring), opacity 160ms;
 }
+/* An end of the open island where the strip has no room for what goes along with it. */
+.island-place[data-no-bead] > .bead, .island-place[data-no-sign] > .sync-sign { opacity: 0; pointer-events: none; }
 .bead:hover { filter: brightness(1.08); }
 @keyframes bead-comes { from { transform: translateX(-26px) scale(0.2); } }
 
