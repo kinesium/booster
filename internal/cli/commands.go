@@ -49,6 +49,7 @@ import (
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
+	"github.com/stevetosak/booster/internal/scope"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
@@ -336,12 +337,14 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			go openMain(about.Agent, keep, notifications, show)
 		}
 	}, feeds.Changed)
+	scopes := scope.New(e.inst.AppName(), func() int { return settings.Get[int](prefs, "sessions.memoryLimit") })
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
 		Programs:   programs(files),
 		Env:        environ,
 		Socket:     e.paths().Socket,
 		StateFile:  filepath.Join(state, sessionsFile),
+		Scopes:     scopes,
 		OnChange: func() {
 			feeds.Changed()
 			gives.Wake()
@@ -536,6 +539,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		sorts.Changed()
 		names.Changed()
 		briefs.Changed()
+		scopes.Renew()
 	})
 	go notifications.Run(ctx)
 	sig := make(chan os.Signal, 1)

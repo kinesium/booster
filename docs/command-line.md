@@ -136,7 +136,35 @@ effect on Ubuntu 22.04, whose systemd gives a user's units no cpu controller,
 and would hold the core back with its agents. Language servers keep the normal
 priority, since the Operator waits for their answers. What a service of the
 system does for an agent, such as a Docker container, has the priority of that
-service, and memory and the disk are shared as before.
+service, and the disk is shared as before. Memory has a limit of its own:
+
+### The memory of a session
+
+On Linux all that one session runs may together take 40 % of the machine's memory,
+and an eighth of that in the swap beside it. A command that needs more is ended by
+the kernel, alone: in a shell it says `Killed` and its exit code is 137. The kernel
+takes the largest program of the session, so when an agent itself is the largest one
+it is the agent that ends, and its session keeps its place. The core, the window and
+the other sessions go on. A full `make check` of booster with an empty Go cache needs
+1.5 GB, and 40 % of a laptop with 16 GB is 6.
+
+"Memory of a session" in Settings changes the limit (`sessions.memoryLimit`, 5 to
+100 %), for the sessions that run too, and 100 takes it away. A lower limit than what
+a session uses at that moment ends its largest program.
+
+Each session runs in a systemd scope of its own for that
+(`booster-session-<core>-<session>-<program>.scope`; `systemctl --user status` shows
+what is in it). Closing a session ends all that is in its scope, also a program that
+left the terminal, and what ends the core ends every scope. A program that ends by
+itself leaves the others in its scope running until the session is closed or the core
+ends. When the whole machine runs out of memory, systemd-oomd ends one scope and not
+all of booster.
+
+The limit holds for each session, not for all of them together, and not for what the
+core runs itself, such as a language server. A program that an agent starts through
+systemd or Docker is in no session's scope. Without a systemd of the user there is no
+limit, and `core.log` says so. macOS has no groups of programs with a limit, so there
+is none there: it compresses memory and asks which app to quit.
 
 ## Instances
 

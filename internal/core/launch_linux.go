@@ -51,6 +51,8 @@ func (l Launch) unitArgs(logPath string) (args, skipped []string) {
 		"--description=booster core",
 		"--property=StandardOutput=append:" + logPath,
 		"--property=StandardError=append:" + logPath,
+		// A program of the core's that takes too much memory ends alone.
+		"--property=OOMPolicy=continue",
 	}
 	for _, kv := range l.Env {
 		name, value, ok := strings.Cut(kv, "=")

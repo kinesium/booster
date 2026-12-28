@@ -14,6 +14,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/scope"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -29,10 +30,11 @@ type ptySession struct {
 	pty      *os.File
 	out      *output
 	proc     *os.Process
-	resumed  bool        // started with its agent resumed, after a core restart
-	launched time.Time   // when this program started; Started keeps the session's first start
-	closed   atomic.Bool // Close ended it, not the program itself
-	restarts             // what a restart needs to know
+	scopes   *scope.Scopes // Options.Scopes
+	resumed  bool          // started with its agent resumed, after a core restart
+	launched time.Time     // when this program started; Started keeps the session's first start
+	closed   atomic.Bool   // Close ended it, not the program itself
+	restarts               // what a restart needs to know
 	// finished is the work that is done, from the moment the close that says so
 	// ends the program.
 	finished atomic.Pointer[session.Finish]
@@ -330,9 +332,11 @@ func (s *ptySession) closeFinished(work *session.Finish) error {
 }
 
 // close ends the program and returns once the session is off the host's list,
-// so that whoever reads the list next does not see it.
+// so that whoever reads the list next does not see it. What the program left
+// running ends too, where the system knows it (see scope).
 func (s *ptySession) close() error {
 	s.closed.Store(true)
+	defer s.scopes.End(s.info.ID)
 	return s.end()
 }
 
