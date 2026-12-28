@@ -52,6 +52,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/setup` | The first setup: the state of each step, the tools and how a missing one comes to this system, and what was skipped |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
 | `internal/versions` | The version that is installed and the one before it, the trial, and a version's number and commit |
+| `internal/updates` | The newest release at GitHub: which one it is, and its file, checked and unpacked |
 | `internal/release` | The number of the next release, from the changelog and the tags; the pipeline runs it |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
@@ -70,7 +71,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/window` | The Wails window, one per instance, and its frame on Linux: where it stands and what the desktop shows; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
 | `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `start.ts` opens the window with `opening/`, the jellyfish, before it loads the page; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
-| `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the check of a packed release, the desktop entry and the icon, and the macOS app with its check |
+| `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the check of a packed release, the desktop entry and the icon, which `booster install` puts beside the program on Linux, and the macOS app with its check |
 | `design/logo` | The drawing of the logo, and what makes the rest from it: `make.mjs` the icon, the mark in the window and the layers of the opening (`frontend/src/logo`), then `packaging/macos/icon.sh` the icon for the Mac |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |
 
@@ -91,6 +92,12 @@ no number: `booster-linux-amd64.tar.gz`, `booster-darwin-arm64.tar.gz`. An older
 that updates itself looks for exactly this, so neither the names nor the content change.
 `make release NUMBER=1.2.3` makes the one of this system, and
 `packaging/check-release.sh` proves it.
+
+`booster update` (`internal/updates`) asks GitHub's API for the newest release and then
+runs that release's own `booster install`, so what an install does can change from one
+release to the next. A trial of it needs no release: a build with
+`-ldflags '-X github.com/stevetosak/booster/internal/updates.api=http://127.0.0.1:<port>'`
+asks a stand-in for GitHub, which answers `/releases/latest`.
 
 The build for Linux runs in Ubuntu 22.04, because a program needs the C library of the
 system that built it, or a newer one. The build for macOS needs a Mac of GitHub, which

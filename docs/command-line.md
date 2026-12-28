@@ -19,7 +19,7 @@ bin/booster close <id>              # -idle ends it once its agent's turn has en
 bin/booster restart                 # starts each agent's session again on the harness that is installed now, once nothing in it would be lost; -now does not wait, -cancel leaves those that still wait (see A new harness for every session)
 bin/booster takeover                # this build takes the place of the core that runs, and the programs of all sessions run on (see An update)
 bin/booster install <path>          # puts this build in the place of the booster at the path, keeps the one from before and takes over; make install runs it
-bin/booster update -back            # goes back to the version before
+bin/booster update                  # gets the newest release from GitHub and lets it take over; -back goes back to the version before (see An update)
 bin/booster version                 # the number of the release and its commit, or a local build and its commit
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
@@ -50,11 +50,17 @@ would follow puts the core in the window's cgroup.
 
 ### An update
 
-`make install` builds booster, puts it in place and lets the core that runs become
-the new version. It waits for no agent: turns, open questions, background tasks and
+`booster update` gets the newest [release](development.md#releases) from GitHub, puts
+it in place and lets the core that runs become the new version; `make install` does the
+same with a build of the checkout. The release is unpacked only when its SHA-256 is the
+one that GitHub names, and it replaces nothing until it has run on this system and said
+its number. It also takes the place of an installed local build, but not of a build in a
+checkout. No login is needed.
+
+An update waits for no agent: turns, open questions, background tasks and
 commands in a shell run on ([how](stack.md#another-build-takes-over)). It waits only
 for short work of booster itself, as the clone of a repository or a memory sync, for
-a minute at most, and says so. 
+a minute at most, and says so.
 An open window saves its files, closes, and opens again as the new version: in its
 place, on its workspace, with the session that it showed, and without the keys when
 another window had them. It does so once nobody touched it for three seconds. Text
