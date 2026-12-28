@@ -98,3 +98,23 @@ kbd { color: var(--color-faint); font: 500 11px var(--font-body); }
 .talk-sheet .left { display: flex; align-items: center; gap: 12px; margin-top: 7px; color: var(--color-muted); font-size: 12px; }
 .gave, .made { display: inline-flex; align-items: center; gap: 6px; }
 .made svg { width: 13px; height: 13px; }
+
+/* The way of the bar. */
+.bar-way { position: relative; display: flex; flex: 1; min-height: 0; }
+.bar-way .talk-empty { position: absolute; left: 50%; top: 34%; margin: 0; padding: 0; translate: -50% 0; }
+.bar-way .talk-empty .words { display: inline-block; transform-origin: 0 0; }
+.bar-way.bar > .talk-term { visibility: hidden; }
+.bar-way.begun > .talk-empty { visibility: hidden; }
+.begin .ask i[hidden] { display: none; }
+.bar-way.goes .talk-empty .begin { background: none; box-shadow: none; }
+.bar-ground { position: absolute; background: color-mix(in oklab, #34383d 90%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-working) 55%, transparent); }
+.main-area:not(.page) { --plate: color-mix(in oklab, var(--color-ink) 7.5%, transparent); --plate-edge: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.16); }
+.talk-term .banner { padding: 0; color: #858c96; }
+.talk-term .banner b { color: #e79a6b; font-weight: 500; }
+.talk-term .think { margin-top: 18px; padding: 0; color: #e79a6b; }
+.talk-term .think span { color: #858c96; }
+.choice.here-is { padding-left: 5px; }
+.shares { display: inline-flex; align-items: center; gap: 7px; margin-left: 8px; color: var(--color-ink-2); font-size: 12px; }
+.shares i { width: 24px; height: 14px; border-radius: 7px; background: radial-gradient(circle 5px at 7px 7px, var(--color-ink-2) 94%, transparent), color-mix(in oklab, var(--color-ink) 20%, transparent); }
+.chosen-here .to-main { background: color-mix(in oklab, var(--color-ink) 13%, transparent); }
+.new-row.on-top { flex: none; width: auto; height: 40px; margin: 0 2px 12px; border-radius: 14px; }

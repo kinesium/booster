@@ -37,16 +37,16 @@
 
   /* B: the Agents tree stays, and the list is a column in the well. */
   const row = (s, name, more = "", cls = "") => `<button class="gr ${cls}"><span class="state ${s}"></span><span class="name">${name}</span>${more}</button>`;
-  const group = (agent, s, topic, rows = "", last = "") => `<section class="ag-group open"><div class="gh leads"><button class="to-main"><span class="tile lit">${mark(agent)}<span class="state ${s}"></span></span><span class="gname">${agent}</span><span class="gtopic"><span class="name">${topic}</span></span></button></div>${rows && `<div class="grows">${rows}</div>`}</section>${last}`;
+  const group = (agent, s, topic, rows = "", here = false) => `<section class="ag-group open"><div class="gh leads ${here ? "here chosen-here" : ""}"><button class="to-main"><span class="tile lit">${mark(agent)}<span class="state ${s}"></span></span><span class="gname">${agent}</span><span class="gtopic"><span class="name">${topic}</span></span></button></div>${rows && `<div class="grows">${rows}</div>`}</section>`;
   const thread = (title, inner) => `<div class="gbranch last"><button class="gsub thread">${I.MessagesSquare.replace('class="', 'class="sign ')}<span class="t"><b>You</b> ${title}</span></button>${inner}</div>`;
-  const tree = `<div class="scroll atree"><ul class="rail"><li><button class="row">${I.SquareKanban}<span class="name">Board</span><span class="end">3 for you</span></button></li><li><button class="row">${I.ChartGantt}<span class="name">Overview</span></button></li>
-    <li><button class="row" aria-current="true"><i class="plate"></i>${I.MessagesSquare}<span class="name">Conversations</span><span class="end asks">1 asks</span></button></li></ul><div class="ag-groups">
+  const tree = (place, main) => `<div class="scroll atree"><ul class="rail"><li><button class="row">${I.SquareKanban}<span class="name">Board</span><span class="end">3 for you</span></button></li><li><button class="row">${I.ChartGantt}<span class="name">Overview</span></button></li>
+    <li><button class="row" aria-current="${place === "talks"}">${place === "talks" ? `<i class="plate"></i>` : ""}${I.MessagesSquare}<span class="name">Conversations</span><span class="end asks">1 asks</span></button></li></ul><div class="ag-groups">
     ${group("harbor", "working", "What the harbor needs this week", row("waiting", "Reminders", '<span class="end held">asks</span>') + row("working", "Sign out") + row("working", "Night colours", "", "last"))}
     ${group("tide-table", "idle", "The tables of the spring", thread("The sheet at the gate", row("working", "Sheet at 7", "", "d1 last")))}
-    ${group("ledger", "idle", "The books of this year", row("working", "Year report", "", "last"))}${group("tally", "idle", "Tally, its next week", row("waiting", "Perf first second", '<span class="end held">asks</span>', "last"))}${group("lighthouse", "idle", "The lamp and its hours", row("working", "Soft dusk", "", "last"))}${group("atlas", "idle", "Tiles for the coast")}</div></div>`;
+    ${group("ledger", "idle", "The books of this year", row("working", "Year report", "", "last"))}${group("tally", "idle", "Tally, its next week", row("waiting", "Perf first second", '<span class="end held">asks</span>', "last"))}${group("lighthouse", main ?? "idle", main === "working" ? "The lamp in the winter" : main ? "No words yet" : "The lamp and its hours", main ? "" : row("working", "Soft dusk", "", "last"), place === "main")}${group("atlas", "idle", "Tiles for the coast")}</div></div>`;
   const rowB = (st) => (t) => `<button class="talk-row plain ${t.state}" aria-current="${chosen(t, st)}">${state(t.state)}<span class="name">${t.name}</span><span class="end">${t.state === "waiting" ? "asks" : t.when}</span></button>`;
   const b = (st) => `${strip(st === "open" ? open.name : "", st === "open" && open.state)}
-    <aside class="glass-side on-glass left" style="width:276px"><div class="slot-boxes"><div class="slot-box"><section class="slot-view agents-tool"><header><h2>Agents</h2><button class="map-key">${I.Maximize2}Map</button></header>${tree}</section></div></div>${dock("agents")}</aside>
+    <aside class="glass-side on-glass left" style="width:276px"><div class="slot-boxes"><div class="slot-box"><section class="slot-view agents-tool"><header><h2>Agents</h2><button class="map-key">${I.Maximize2}Map</button></header>${tree("talks")}</section></div></div>${dock("agents")}</aside>
     <div class="well"><main class="main-area page talk-split"><section class="talk-col"><button class="new-row" aria-current="${st === "new"}">${I.Plus}<span>New conversation</span><kbd>Ctrl+Shift+K</kbd></button>${byDay(rowB(st))}<button class="closed-row">${I.Archive}<span>Closed</span><span class="end">14</span></button></section>
     <section class="talk-open">${st === "open" ? bar(open) + terminal() : `<div class="talk-empty">${begins(typed)}<p>It gets a folder in ~/Conversations, or choose one that you used: <span>~/Downloads</span><span>~/Scans</span></p></div>`}</section></main></div>`;
 
@@ -58,6 +58,35 @@
     <aside class="glass-side on-glass left talk-place" style="width:404px"><div class="talk-write ${st === "new" ? "lit" : ""}">${begins(st === "new" ? typed : "")}</div>
       <div class="scroll">${awake.map(sheet("open")).join("")}<h3>Asleep</h3>${asleep.map(rowB("open")).join("")}<button class="closed-row">${I.Archive}<span>Closed</span><span class="end">14</span></button></div>${dock("own")}</aside>
     <div class="well"><main class="main-area">${bar(open, false)}<div class="talk-ways">${open.to.map((r) => `<span class="way ${r.state}">${mark(r.agent)}<b>${r.agent}</b><span>${r.says}</span>${r.state === "done" ? I.Check : state(r.state)}</span>`).join("")}</div>${terminal()}</main></div>`;
+
+  /* The prompt bar: it stands in the middle of the empty well, and after the first prompt it goes into the terminal. `at` is a state
+     of that way: bar, goes (half of it) or begun. A conversation and an Agent's main session begin in the same bar. */
+  const first = { talk: typed, main: "The lamp should shine longer in the winter. What do we need for that?", folder: "What can I delete here?" };
+  const banner = (where) => `<p class="banner"><b>✻ Claude Code</b>  Opus 5.6 · ${where}</p>`;
+  const barOf = (kind) => kind === "main"
+    ? `<div class="begin"><p class="ask typed"><span class="words">${first.main}</span><i></i></p><div class="with"><span class="choice on here-is">${mark("lighthouse")}lighthouse</span><span class="fill"></span><kbd>Enter</kbd></div></div>`
+    : kind === "folder" ? begins(`<span class="words">${first.folder}</span>`).replace("A folder of its own", "~/Downloads").replace('<span class="fill">', '<span class="shares"><i></i>Shared</span><span class="fill">')
+    : begins(`<span class="words">${first.talk}</span>`);
+  const under = (kind) => (kind === "folder" ? "Local: what it remembers stays on this machine, and it sends no requests to your Agents." : kind === "main" ? "Esc shows the terminal, for the commands of Claude Code." : "It gets a folder in ~/Conversations, or choose one that you used: <span>~/Downloads</span><span>~/Scans</span>");
+  const way = (kind, at) => `<div class="bar-way ${at}"><div class="talk-term begun">${banner(kind === "main" ? "~/code/lighthouse" : "~/Conversations/2026-12-28 …")}<p class="you"><span class="words">${first[kind]}</span></p><p class="think">✶ Thinking… <span>(2s · esc to interrupt)</span></p><div class="prompt"><i></i></div><p class="foot">? for shortcuts</p></div>
+    <div class="talk-empty">${barOf(kind)}<p class="under">${under(kind)}</p></div></div>`;
+  const side = (place, main) => `<aside class="glass-side on-glass left" style="width:276px"><div class="slot-boxes"><div class="slot-box"><section class="slot-view agents-tool"><header><h2>Agents</h2><button class="map-key">${I.Maximize2}Map</button></header>${tree(place, main)}</section></div></div>${dock("agents")}</aside>`;
+  const fresh = { id: "bread", name: "Bread that stays fresh", state: "working", when: "now", day: "Today", task: "Keep bread fresh for a week", says: "It thinks about your question", to: [] };
+  const listed = (at, rowOf, begun) => {
+    const all = at === "begun" ? [fresh, ...talks] : talks;
+    return ["Today", "Earlier"].map((d) => `<h3>${d}</h3>${all.filter((t) => t.day === d).map(rowOf).join("")}`).join("").replace(at === "begun" ? begun : /$^/, (row) => row.replace('aria-current="false"', 'aria-current="true"'));
+  };
+  const over = (at) => `<div class="session-bar">${at === "begun" ? `<span class="branch">${I.Folder}<span>~/Conversations/2026-12-28 Bread that stays fresh</span></span>` : ""}</div>`;
+  const barTalk = (at) => `${strip(at === "begun" ? fresh.name : "", at === "begun" && "working")}${side("talks")}
+    <div class="well"><main class="main-area page talk-split"><section class="talk-col"><button class="new-row" aria-current="${at !== "begun"}">${I.Plus}<span>New conversation</span><kbd>Ctrl+Shift+K</kbd></button>${listed(at, rowB("new"), /<button class="talk-row plain working" aria-current="false">/)}<button class="closed-row">${I.Archive}<span>Closed</span><span class="end">14</span></button></section>
+    <section class="talk-open">${over(at)}${way(at === "folder" ? "folder" : "talk", at === "folder" ? "bar" : at)}</section></main></div>`;
+  const barMain = (at) => `${strip("", "").replace("<strong>Conversations</strong>", `${state(at === "begun" ? "working" : "idle")}<strong>lighthouse</strong><span class="what">${at === "begun" ? "The lamp in the winter" : "No words yet"}</span>`)}${side("main", at === "begun" ? "working" : "idle")}
+    <div class="well"><main class="main-area"><div class="session-bar"><span class="branch">${I.Folder}<span>main</span></span><span class="dir">~/code/lighthouse</span></div>${way("main", at)}</main></div>`;
+  const barSheets = (at) => `${strip(at === "begun" ? fresh.name : "", at === "begun" && "working")}
+    <aside class="glass-side on-glass left talk-place" style="width:404px"><button class="new-row on-top" aria-current="${at !== "begun"}">${I.Plus}<span>New conversation</span><kbd>Ctrl+Shift+K</kbd></button>
+      <div class="scroll">${(at === "begun" ? [fresh, ...awake] : awake).map((t) => sheet("new")(t).replace(t === fresh ? 'aria-current="false"' : /$^/, 'aria-current="true"')).join("")}<h3>Asleep</h3>${asleep.map(rowB("new")).join("")}<button class="closed-row">${I.Archive}<span>Closed</span><span class="end">14</span></button></div>${dock("own")}</aside>
+    <div class="well"><main class="main-area">${over(at)}${way("talk", at)}</main></div>`;
+  window.talkBars = { talk: barTalk, main: barMain, sheets: barSheets };
 
   window.talkForms = {
     a: { name: "In the tree's place", says: "Conversations is a view at the left, as Agents and Projects are. One key changes between them. The terminal has the most room; the Agents are out of sight while you talk. A new one opens in the island.", draw: a },
