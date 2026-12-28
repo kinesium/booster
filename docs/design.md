@@ -1977,6 +1977,11 @@ so that it is known before a word of it is read:
   Below it stand what stops it and the click that repairs it, where there is one. It is
   amber while it asks, blue during an update, green after it, and pale while nothing needs
   the Operator.
+- **Another version of booster** is two jellyfish, this version and the other one, with the
+  sessions as lights on the threads between them. The lit one has the sessions: the new
+  one from the offer on, and this one again when the other did not take over or did not
+  hold. It is violet, since it is news and asks for nothing. The word after it is the
+  jellyfish with a green tick.
 
 The island stays black and the light is a thin rim, so the colour is a sign and
 no ground; blue, amber, green and red are those of the states and the same in every
@@ -1987,6 +1992,8 @@ What opens is one of two kinds. What the Operator opens is their own: it has the
 keys, the window under it goes dim, and Esc or a click beside it closes it. An
 agent's question, what blocks the memory sync and a word come by themselves, so they
 take no keys and dim nothing, and what the Operator types goes on where it went.
+A new version never opens by itself; one that did not hold does, and stays until it is
+closed.
 A question or a block stays 8 seconds and a word 3.4, longer while the pointer is on it,
 and in a window without the focus their time begins when the focus comes back. What left
 still waits: the bead counts a question, and a block keeps its knot on the sign.
@@ -2294,10 +2301,35 @@ when the core does not answer, is shown as it is.
 - **Other looks of the memory sync**: a call from the other machine in the form of an
   agent's question, and that machine with a place at the foot of the tree. Its sign was also
   drawn as a bead whose line runs into the island, and as two laptops.
+- **Other looks of an update**: a line of the versions with what each one brought, which a
+  look has to read before it knows how far behind it is, and a plain row in Settings with
+  a word at the foot of the window, which nobody finds who does not look for it.
 - **One scale for the blur and another for the smoke.** Neither alone makes a
   window more see-through.
 - **An extension of GNOME that blurs behind windows**: one more thing to install,
   which breaks when GNOME gets a new version.
+
+## An update in the window
+
+The core looks for a release each hour, also where none takes over by itself and for a
+local build, and tells each window how the versions stand (`internal/updates`, the event
+`update`). The window draws that and has three clicks for it: `POST /api/update`,
+`/api/update/back` and `/api/update/look`, for the Operator alone.
+
+- **The sign** is the number of the new version beside booster's name, until it is
+  installed. A version that was taken back or did not take over has none; Settings has it
+  still. For a local build, which has no number to compare, a release is new when it came
+  out after the build was made and is of another commit.
+- **The click answers at once** and the event says the rest. A takeover waits until each
+  accepted request is answered, so a request that waited for the takeover would wait for
+  itself.
+- **During a takeover that the Operator asked for** the core is silent for a moment. The
+  window then does not say that it is lost, unless that takes longer than ten seconds. Its
+  successor opens as soon as no field holds unsent text, without the wait for a rest.
+- **What came of it** is kept in the state folder until a window has told it: the window
+  that asked is gone by then, and the core that did it too. `versions.json` has the last
+  change, and the process of an install writes it as well; that it was told is in a file
+  that the core alone writes. The old window does not tell it, since it is about to close.
 
 ## Settings and plugins
 

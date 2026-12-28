@@ -30,3 +30,14 @@ func terminalOf(master *os.File) (string, error) {
 	}
 	return fmt.Sprintf("/dev/ttys%03d", unix.Minor(uint64(info.Sys().(*syscall.Stat_t).Rdev))), nil
 }
+
+// exiting is P_WEXIT of sys/proc.h.
+const exiting = 0x2000
+
+// isOver reports that a program has run to its end. One that leads its terminal's
+// session stays on its way out until its output is read, and is no dead process
+// before that.
+func isOver(pid int) bool {
+	info, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	return err == nil && info.Proc.P_flag&exiting != 0
+}

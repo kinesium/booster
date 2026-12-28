@@ -137,7 +137,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
-	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster to change to by itself, when the setting updates.auto is on, 0 for never (default: 1h in the main instance, never in any other)")
+	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
 	if err := parse(flags, args); err != nil {
 		return nil, err
@@ -415,6 +415,14 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	asker := ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
 		return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 	}})
+	newer, err := updaterOf(e.inst, state, self, updates.Options{
+		Every: *updatesEvery,
+		On:    func() bool { return settings.Get[bool](prefs, "updates.auto") },
+		Rest:  func() bool { return srv.HandsRest() },
+	})
+	if err != nil {
+		return nil, err
+	}
 	srv, err = core.Listen(core.Config{
 		Paths:       e.paths(),
 		Backend:     host,
@@ -444,6 +452,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Briefs:      briefs,
 		Syncs:       syncs,
 		Elsewhere:   away,
+		Updates:     newer,
 		BeforeStop:  gives.Stop,
 		Before:      doors,
 		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
@@ -542,17 +551,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		names.Changed()
 		briefs.Changed()
 		scopes.Renew()
+		newer.Changed()
 	})
 	go notifications.Run(ctx)
-	go updates.New(updates.Options{
-		Source:  releases,
-		Own:     thisBuild,
-		Store:   versions.In(state),
-		Every:   *updatesEvery,
-		On:      func() bool { return settings.Get[bool](prefs, "updates.auto") },
-		Rest:    srv.HandsRest,
-		Install: func(item versions.Item) error { return installItself(item, itemOf(self), e.inst, os.Stderr) },
-	}).Run(ctx) // after Listen: the core's lock
+	go newer.Run(ctx) // after Listen: the core's lock
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()

@@ -11,7 +11,9 @@ pill at the top, names the place and the session on the screen, with its state; 
 has the branch, the folder and how many agents work, and a click on it changes the
 Project. The amber bead beside it counts the agents that wait, and a click on it goes to
 the next one. The two lights at its other side say how this machine stands with your
-others ([The memory sync](machines.md#the-memory-sync)). The island opens when an agent asks, with
+others ([The memory sync](machines.md#the-memory-sync)). A number beside booster's name is a
+new version: a click on it says what comes and has **Update now**
+([An update](command-line.md#an-update)). The island opens when an agent asks, with
 the question and the way to it, and for a moment when a worker's work is done. What the
 Operator opens is in it too, from the search and a new note to the questions in red,
 whose yes cannot be taken back. At the top right are the buttons of the views at the
