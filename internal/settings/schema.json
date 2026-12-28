@@ -159,7 +159,7 @@
     },
     "updates.auto": {
       "title": "Update by itself",
-      "description": "booster looks for a new release each hour, gets it, and changes to it once nobody touched the window for five minutes. The agents and the commands in the sessions work on, and booster update -back goes back. A local build is never replaced by itself. Off: booster update gets the newest release.",
+      "description": "A new release takes over once nobody touched the window for five minutes. The agents and the commands in the sessions work on. A local build is never replaced by itself. Off: the window says that a release is here, and it comes at your click.",
       "type": "boolean",
       "default": false,
       "x-group": "Updates"

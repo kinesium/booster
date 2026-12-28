@@ -41,6 +41,8 @@ export interface ActionPlace {
   agents?: boolean;
   /** Another machine of the Operator's has work that can go on here. */
   elsewhere?: boolean;
+  /** A release of booster is out that is newer than this one. */
+  update?: boolean;
   /** There is another machine of the Operator's, or something that blocks the sync with it. */
   sync?: boolean;
 }
@@ -106,6 +108,7 @@ const entries: Entry[] = [
   { name: "The agent's question needs no answer", keys: "", command: { do: "noAnswer" }, when: (p) => p.question },
   { name: "Restart all Agent sessions", keys: "", command: { do: "restart" }, when: (p) => !!p.agents },
   { name: "The memory sync of your machines", keys: "", command: { do: "sync" }, when: (p) => !!p.sync },
+  { name: "Update booster", keys: "", command: { do: "update" }, when: (p) => !!p.update },
   { name: "End the session", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.session },
   { name: "Close the file", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.code && p.file },
 ];

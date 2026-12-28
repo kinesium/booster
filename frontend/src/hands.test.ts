@@ -4,10 +4,10 @@ import { Hands, tellLongRest, whenTheyRest } from "./hands";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-function follow(boxOpen = () => false) {
+function follow(boxOpen = () => false, asked = () => false) {
   const hands = new Hands();
   const act = vi.fn();
-  return { hands, act, end: whenTheyRest(hands, act, boxOpen) };
+  return { hands, act, end: whenTheyRest(hands, act, { boxOpen, asked }) };
 }
 
 test("the page changes once the hands rest, and asks again while nothing happens", () => {
@@ -46,6 +46,20 @@ test("an open box holds the page", () => {
   expect(act).not.toHaveBeenCalled();
   open = false;
   vi.advanceTimersByTime(500);
+  expect(act).toHaveBeenCalledTimes(1);
+});
+
+test("what the Operator asked for waits once for no rest and no box, but for text that is not sent", () => {
+  const { hands, act } = follow(() => true, () => true);
+  const field = { isConnected: true, value: "half a thought" };
+  hands.typed(field);
+  vi.advanceTimersByTime(60_000);
+  expect(act).not.toHaveBeenCalled();
+  field.value = "";
+  hands.touch();
+  vi.advanceTimersByTime(500);
+  expect(act).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(60_000); // the page is still there, and so is the box
   expect(act).toHaveBeenCalledTimes(1);
 });
 

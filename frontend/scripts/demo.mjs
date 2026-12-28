@@ -4,7 +4,8 @@
  *
  * It has a core and folders of its own in a new folder under /tmp, and shares nothing with another booster but the
  * desktop. It goes on without its terminal, and all of it ends when the window closes. With an empty folder as its
- * argument it runs in that one, stays in the terminal, and leaves the folder there.
+ * argument it runs in that one, stays in the terminal, and leaves the folder there. DEMO_CORE has more arguments for its
+ * core, as "-updates-every 1h"; it ends then with its own process, since an update opens another window.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -158,7 +159,7 @@ function fromBefore() {
 }
 
 let core, win;
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => (win ?? core)?.kill());
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => [win, core].map((p) => p?.kill()));
 
 async function show() {
   standIns();
@@ -166,7 +167,8 @@ async function show() {
   repositories();
   answersOfKalfa(() => "");
   fromBefore();
-  core = start(["core", "-brief-sessions", "-syncs"], "core.log"); // its small model and its kalfa are stand-ins too
+  const more = process.env.DEMO_CORE?.split(" ") ?? [];
+  core = start(["core", "-brief-sessions", "-syncs", ...more], "core.log"); // its small model and its kalfa are stand-ins too
   for (let i = 0; !existsSync(coreFile); i++) {
     if (i > 100) throw new Error(`the core did not start:\n${readFileSync(at("core.log"), "utf8")}`);
     await wait(100);
@@ -177,6 +179,7 @@ async function show() {
   win = start(["window"], "window.log", ofTheDesktop());
   writeFileSync(at("opened"), "");
   await over(win);
+  if (!win.exitCode && process.env.DEMO_CORE) await over(core);
   if (win.exitCode) throw new Error(`the window failed:\n${readFileSync(at("window.log"), "utf8")}`);
 }
 

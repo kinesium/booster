@@ -584,6 +584,58 @@ export interface SyncBlock {
   shown: boolean;
 }
 
+/** The versions of booster: the one that runs, a newer release, and the one before. */
+export interface UpdateView {
+  /** The number of the one that runs; none for a local build. */
+  number?: string;
+  commit?: string;
+  /** What is new in it, on the web. */
+  page?: string;
+  /** It looks for releases; a build of a checkout does not. */
+  looks: boolean;
+  new?: NewVersion;
+  /** When it looked for a release last; none for never. */
+  looked?: string;
+  looking: boolean;
+  /** Why the last look found nothing out; new is then what was known before. */
+  fault?: string;
+  /** Another version takes over now. */
+  goes?: UpdateWay;
+  /** The last try that did not come to its end. */
+  refused?: UpdateRefusal;
+  /** The version before, which this machine keeps; with no number when it does not say one. */
+  before?: { number?: string };
+  /** The last change of the version, until a window told of it. */
+  news?: VersionNews;
+}
+
+/** Where a change of the version goes: to the new release, or to the version before. */
+export type UpdateWay = "new" | "back";
+
+export interface NewVersion {
+  number: string;
+  page?: string;
+  /** This machine took it back, or it did not take over: the window does not tell of it on its own. */
+  left: boolean;
+  /** It takes over once the Operator's hands rest for long. */
+  byItself: boolean;
+}
+
+export interface UpdateRefusal {
+  way: UpdateWay;
+  why: string;
+  at: string;
+}
+
+export interface VersionNews {
+  is: "came" | "back" | "fell";
+  /** The release that fell; none for a local build. */
+  number?: string;
+  /** Why it fell. */
+  why?: string;
+  at: string;
+}
+
 export interface AgentChange {
   written: boolean;
   agent: { name: string; store?: string; systems: string[] | null };
@@ -1816,6 +1868,21 @@ export class Core {
   /** Gets the newest kalfa and builds it, in some seconds to minutes, and a sync starts after it; a CoreError says why that is refused. */
   updateKalfa(): Promise<KalfaState> {
     return this.call("POST", "/api/kalfa/update");
+  }
+
+  /** Lets the new release, or the version before, take over now. The answer comes at once, and the events say the rest. */
+  changeVersion(way: UpdateWay): Promise<void> {
+    return this.call("POST", way === "new" ? "/api/update" : "/api/update/back");
+  }
+
+  /** Looks for a new release of booster now. */
+  lookForUpdate(): Promise<void> {
+    return this.call("POST", "/api/update/look");
+  }
+
+  /** Says that a window told of the last change of the version. */
+  updateShown({ at }: VersionNews): Promise<void> {
+    return this.call("POST", "/api/update/shown", { at });
   }
 
   endSetup(how: "finished" | "away"): Promise<void> {

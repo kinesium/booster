@@ -70,10 +70,16 @@ export function tellLongRest(hands: Hands, tell: (rests: boolean) => void, boxOp
   return () => clearInterval(timer);
 }
 
-/** Runs act once the hands rest and no box is open, and again after each rest while the page is still there; it returns the end of it. */
-export function whenTheyRest(hands: Hands, act: () => void, boxOpen = boxOnPage): () => void {
+/**
+ * Runs act once the hands rest and no box is open, and again after each rest while
+ * the page is still there; it returns the end of it. Where the Operator asked for it
+ * nothing waits the first time, but a field with text that is not sent.
+ */
+export function whenTheyRest(hands: Hands, act: () => void, { boxOpen = boxOnPage, asked = () => false }: { boxOpen?(): boolean; asked?(): boolean } = {}): () => void {
+  let first = true;
   const timer = setInterval(() => {
-    if (!hands.rest() || boxOpen()) return;
+    if (first && asked() ? !hands.rest(0) : !hands.rest() || boxOpen()) return;
+    first = false;
     hands.touch();
     act();
   }, look);
