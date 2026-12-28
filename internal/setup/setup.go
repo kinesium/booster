@@ -115,16 +115,17 @@ type file struct {
 	Ended   Ending   `json:"ended,omitempty"`
 }
 
-const fileVersion = 1
+var form = jsonfile.Form{Reads: 1, Writes: 1}
 
 func Open(opts Options) (*Setup, error) {
-	kept := file{Version: fileVersion}
+	kept := file{Version: form.Writes}
 	if _, err := jsonfile.Read(opts.File, &kept); err != nil {
 		return nil, err
 	}
-	if kept.Version != fileVersion {
-		return nil, fmt.Errorf("%s: version %d, this booster reads version %d", opts.File, kept.Version, fileVersion)
+	if err := form.Check(opts.File, kept.Version); err != nil {
+		return nil, err
 	}
+	kept.Version = form.Writes
 	return &Setup{opts: opts, kept: kept}, nil
 }
 

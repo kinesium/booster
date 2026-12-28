@@ -13,9 +13,8 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// stateVersion is the version of the session list this booster reads and
-// writes.
-const stateVersion = 1
+// stateForm is the form of the session list.
+var stateForm = jsonfile.Form{Reads: 1, Writes: 1}
 
 // stateFile is the session list the host keeps for the next core.
 type stateFile struct {
@@ -82,7 +81,7 @@ func (h *Host) save() {
 		list = append(list, s.record())
 	}
 	slices.SortFunc(list, func(a, b record) int { return a.Started.Compare(b.Started) })
-	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateVersion, Sessions: list, Limits: h.limits.At(time.Now())}); err != nil {
+	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateForm.Writes, Sessions: list, Limits: h.limits.At(time.Now())}); err != nil {
 		log.Printf("save the session list: %v", err)
 	}
 }
@@ -95,13 +94,17 @@ func (h *Host) load() (stateFile, error) {
 	}
 	var f stateFile
 	ok, err := jsonfile.Read(h.opts.StateFile, &f)
-	if err == nil && (!ok || f.Version == stateVersion) {
+	if err == nil && !ok {
+		return f, nil
+	}
+	form := stateForm.Check(h.opts.StateFile, f.Version)
+	if err == nil && form == nil {
 		return f, nil
 	}
 	// A newer list can have a field of a type that does not fit here; its version
 	// then says more than that fault.
-	if err == nil || f.Version > stateVersion {
-		err = fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
+	if err == nil || f.Version > stateForm.Reads {
+		err = form
 	}
 	return stateFile{}, h.setAside(err)
 }
