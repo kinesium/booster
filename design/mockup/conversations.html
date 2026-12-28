@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: the screen Conversations</title>
+<meta name="description" content="Three forms of the screen for conversations that belong to no Project and no Agent, side by side: in the tree's place, beside the tree, and a place of its own. ?v=a&amp;state=open shows one of them at full size.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/glass.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tree.css">
+<link rel="stylesheet" href="../../frontend/src/styles/map.css">
+<link rel="stylesheet" href="../../frontend/src/styles/room.css">
+<link rel="stylesheet" href="../../frontend/src/styles/island.css">
+<link rel="stylesheet" href="conversations/conversations.css">
+<style>
+body.sheet { height: auto; overflow: visible; padding: 26px 30px 34px; background: #15171b; color: #e8eaee; user-select: text; }
+html:has(body.sheet) { height: auto; overflow: visible; }
+.sheet h1 { font-size: 22px; } .sheet h1 + p { max-width: 120ch; margin: 6px 0 24px; color: #a4abb5; font-size: 14px; }
+.sheet main { display: grid; grid-template-columns: repeat(3, 864px); gap: 14px 22px; }
+.sheet h2 { font-size: 18px; } .sheet h2 + p { min-height: 60px; margin: 4px 0 0; color: #b4bbc5; font-size: 14px; line-height: 20px; }
+.sheet h3 { grid-column: 1 / -1; margin-top: 10px; color: #96cdf0; font-size: 14px; }
+.shown { position: relative; display: block; width: 864px; height: 540px; border-radius: 12px; overflow: hidden; }
+.shown iframe { width: 1440px; height: 900px; border: 0; transform: scale(0.6); transform-origin: 0 0; pointer-events: none; }
+* { animation: none !important; }
+</style>
+</head>
+<body>
+<script src="conversations/icons.js"></script>
+<script src="conversations/world.js"></script>
+<script src="conversations/forms.js"></script>
+<script>
+  const forms = window.talkForms, asked = new URLSearchParams(location.search), one = forms[asked.get("v")];
+  const states = { open: "A conversation is open", new: "You start a new one" };
+  document.documentElement.dataset.ground = "dark";
+  if (one) document.body.innerHTML = `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${one.draw(asked.get("state") ?? "open")}</div>`;
+  else {
+    document.body.className = "sheet";
+    document.body.innerHTML = `<h1>The screen Conversations, in three forms</h1><p>The same eight conversations in each: one asks, one works, two rest and four are asleep. The open one gave work to two Agents, and one of them is done. A click shows a form at full size. The names are invented.</p><main>`
+      + Object.entries(forms).map(([v, { name, says }]) => `<div><h2>${v.toUpperCase()} · ${name}</h2><p>${says}</p></div>`).join("")
+      + Object.entries(states).map(([s, name]) => `<h3>${name}</h3>` + Object.keys(forms).map((v) => `<a class="shown" href="?v=${v}&state=${s}"><iframe src="?v=${v}&state=${s}" title="${v}, ${name}"></iframe></a>`).join("")).join("") + "</main>";
+  }
+</script>
+</body>
+</html>
