@@ -74,6 +74,16 @@
       "default": true,
       "x-group": "Agents"
     },
+    "sessions.memoryLimit": {
+      "title": "Memory of a session",
+      "description": "On Linux: how much of the machine's memory all that one session runs may take together. A command that needs more is ended, alone; the session and the others go on. Running sessions take a change too. At 100 there is no limit, and on macOS there is none.",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 100,
+      "default": 40,
+      "x-unit": "%",
+      "x-group": "Agents"
+    },
     "ask.model": {
       "title": "Model",
       "description": "The model of Ask about code's read-only run, as Claude Code's --model names it.",
