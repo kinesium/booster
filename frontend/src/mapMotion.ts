@@ -79,6 +79,16 @@ function namesOf(ground: HTMLElement, scene: MapScene): Name[] {
   });
 }
 
+/**
+ * Takes the parts of rows out of sight, and gives them back. They are cut away
+ * and not made invisible: WebKitGTK 2.50 does not draw words that end in dots
+ * again when their visibility comes back, so a row stayed empty until something
+ * else drew it. An opacity would leave the marks that breathe, whose movement has
+ * one of its own.
+ */
+export const cutAway = (parts: readonly HTMLElement[]) => parts.forEach((el) => (el.style.clipPath = "inset(50%)"));
+export const giveBack = (parts: readonly HTMLElement[]) => parts.forEach((el) => (el.style.clipPath = ""));
+
 /** The flights between the tree and the map, over the ground that the names of the map stand on. */
 export class Unfolding {
   /** The parts of rows whose names are on their way: they are not drawn twice. */
@@ -121,7 +131,7 @@ export class Unfolding {
   }
 
   private showRows(): void {
-    for (const el of this.hidden) el.style.visibility = "";
+    giveBack(this.hidden);
     this.hidden = [];
   }
 
@@ -130,7 +140,7 @@ export class Unfolding {
     const o = this.ground.getBoundingClientRect();
     const names = namesOf(this.ground, scene).map((n) => ({ ...n, row: list && rowOf(list, scene, n.node) }));
     this.hidden = names.flatMap(({ row }) => row?.parts ?? []);
-    for (const el of this.hidden) el.style.visibility = "hidden";
+    cutAway(this.hidden);
     return names.map(({ row, ...n }) => {
       const [dx, dy] = row ? [row.x - o.x - n.middle.x, row.y - o.y - n.middle.y] : [beside, 0];
       return { ...n, way: { transform: `translate(${dx}px, ${dy}px)`, opacity: row?.seen ? 1 : 0 } };

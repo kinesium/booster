@@ -4,7 +4,7 @@
 /* At rest: two lights on a thread, this machine and the other one. It goes along with the island's end, as the bead does. */
 .sync-sign {
   position: absolute; right: calc(100% + 8px); top: 0; display: grid; place-items: center; height: 36px; padding-inline: 14px; border-radius: 18px; background: var(--black-island);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38); translate: calc(-1 * var(--sign-shift, 0px)); transition: translate 520ms var(--ease-spring);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 10px 34px rgb(0 0 0 / 0.38); translate: calc(-1 * var(--sign-shift, 0px)); transition: translate 520ms var(--ease-spring), opacity 160ms;
   animation: sign-comes 520ms var(--ease-spring);
 }
 @keyframes sign-comes { from { transform: translateX(26px) scale(0.2); } }

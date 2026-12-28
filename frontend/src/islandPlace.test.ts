@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { lightPath, openShape, pillShape } from "./islandPlace";
+import { goAlong, lightPath, openShape, pillShape } from "./islandPlace";
 
 const pill = { x: 600, y: 9, width: 200, height: 36 };
 
@@ -44,5 +44,20 @@ describe("the light of a question", () => {
     expect(lightPath({ ...row, y: 900 }, list, well, pill)).toBeNull();
     expect(lightPath({ ...row, height: 0 }, list, well, pill)).toBeNull();
     expect(lightPath({ ...row, x: 400 }, { ...list, x: 390 }, well, pill)).toBeNull();
+  });
+});
+
+describe("what stands beside the pill", () => {
+  test("goes along with the end of the open island, as far as the strip is free", () => {
+    expect(goAlong(140, 151)).toEqual({ shift: 140, seen: true });
+    expect(goAlong(140, 140)).toEqual({ shift: 140, seen: true });
+  });
+
+  test("is not seen where it would lie over a button", () => expect(goAlong(140, 89)).toEqual({ shift: 0, seen: false }));
+
+  test("stays in its place beside an island that is no wider than the pill", () => {
+    expect(goAlong(0, 0)).toEqual({ shift: 0, seen: true });
+    expect(goAlong(-30, 12)).toEqual({ shift: 0, seen: true });
+    expect(goAlong(0, -0.4)).toEqual({ shift: 0, seen: true }); // the pill ends between two pixels
   });
 });
