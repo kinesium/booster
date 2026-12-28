@@ -18,6 +18,18 @@ void frame_reveal(void *window);
 // page in the middle of its screen when x is negative.
 void frame_place(void *window, int x, int y);
 
+// frame_page gives the size of the page, and where its corner is. It answers 0 on a
+// desktop that tells no window its place.
+int frame_page(void *window, int *x, int *y, int *width, int *height);
+
+// frame_behind keeps a window that is not shown yet from taking the keys.
+void frame_behind(void *window);
+
+// frame_desktop is the window's workspace on an X11 desktop, counted from 1, and 0 on
+// another one. frame_to_desktop moves a window that shows there; 0 leaves it.
+int frame_desktop(void *window);
+void frame_to_desktop(void *window, int desktop);
+
 // frame_id is the window's number on an X11 desktop, 0 on another one.
 unsigned long frame_id(void *window);
 

@@ -30,6 +30,24 @@ type Info struct {
 	Addr  string `json:"addr"`
 	Token string `json:"token"`
 	PID   int    `json:"pid"`
+	// Program is the path of the core's booster, and Build tells it apart from
+	// another one at the same path.
+	Program string `json:"program,omitempty"`
+	Build   string `json:"build,omitempty"`
+}
+
+// ownProgram is the path and the build of this process: when its file was written
+// and how long it is. Read it at the start, before another build takes the path.
+func ownProgram() (path, build string) {
+	path, err := os.Executable()
+	if err != nil {
+		return "", ""
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return path, ""
+	}
+	return path, fmt.Sprintf("%x-%x", info.ModTime().UnixNano(), info.Size())
 }
 
 // PathsIn lays the core's files out in dir.

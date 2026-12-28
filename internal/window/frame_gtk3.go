@@ -51,7 +51,7 @@ const (
 // ownFrame has the page draw the window's frame with round corners, puts glass
 // below it, and leaves the shadow and the edges to GTK. The window stays unseen
 // until the page has drawn its first picture: before that it is bare glass.
-func ownFrame(app *application.App, f *frame, options *application.WebviewWindowOptions, at *point) func(*application.WebviewWindow) {
+func ownFrame(app *application.App, f *frame, options *application.WebviewWindowOptions, at *point, stands *Stands) func(*application.WebviewWindow) {
 	options.Hidden = true // the title bar can go only before the window has a surface
 	options.BackgroundType = application.BackgroundTypeTransparent
 	options.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
@@ -81,6 +81,9 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 			application.InvokeSync(func() {
 				own = C.frame_dress(win.NativeWindow(), C.int(through)) != 0
 				C.frame_hide(win.NativeWindow())
+				if stands != nil && stands.Behind {
+					C.frame_behind(win.NativeWindow())
+				}
 			})
 			f.change(func(s *frameState) { s.Own, s.Glass = own, own && through != 0 })
 			win.Show()
@@ -96,10 +99,35 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 				go d.follow(app.Context(), windows)
 			}
 			to := cmp.Or(at, &point{X: -1})
-			application.InvokeSync(func() { C.frame_place(win.NativeWindow(), C.int(to.X), C.int(to.Y)) })
+			application.InvokeSync(func() {
+				if stands != nil {
+					C.frame_to_desktop(win.NativeWindow(), C.int(stands.Desktop))
+				}
+				if stands == nil || !stands.Maximized {
+					C.frame_place(win.NativeWindow(), C.int(to.X), C.int(to.Y))
+				}
+			})
 			time.AfterFunc(drawLimit, reveal)
 		})
 	}
+}
+
+// howItStands is standing for a page that has a shadow round it. On Wayland a
+// window knows neither its place nor its workspace.
+func howItStands(win *application.WebviewWindow) (Stands, bool) {
+	s, seen := standing(win)
+	application.InvokeSync(func() {
+		var x, y, width, height C.int
+		s.Desktop = int(C.frame_desktop(win.NativeWindow()))
+		s.At = nil
+		if C.frame_page(win.NativeWindow(), &x, &y, &width, &height) != 0 {
+			s.At = &point{X: int(x), Y: int(y)}
+		}
+		if width > 0 && height > 0 {
+			s.Width, s.Height = int(width), int(height)
+		}
+	})
+	return s, seen
 }
 
 // seeThrough is 0 where WebKit's DMA-BUF renderer is off: its other one paints

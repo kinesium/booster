@@ -23,6 +23,10 @@ export interface Platform {
   onMenu(run: (command: MenuCommand) => void): () => void;
   /** Runs save before the window closes; the window waits for its end, a few seconds at most. */
   onClosing(save: () => Promise<void>): () => void;
+  /** Says that the core is of another build than this window; it returns the end of it. */
+  onNewBuild(heard: () => void): () => void;
+  /** Opens the window of that build in the place of this one, with a session, "" for none. */
+  openAgain(session: string): void;
   /** Hands on the window's frame as it is now, and then each change of it. It resolves with the first one, or when no window answers. */
   onFrame(take: (state: FrameState) => void): Promise<void>;
   /** Tells the window the tone of its glass. */
@@ -48,6 +52,9 @@ export const menuEvent = "booster:menu";
 /** The window asks for the saves before it closes, and the page answers when they end (internal/window). */
 export const closingEvent = "booster:closing";
 export const savedEvent = "booster:saved";
+/** The core is of another build now, and the page's wish for the window of that build (internal/window). */
+export const newBuildEvent = "booster:new-build";
+export const openAgainEvent = "booster:open-again";
 /** A change of the window's frame, the tone of its glass, the page's first picture, and the wish for the window manager's menu (internal/window). */
 export const frameEvent = "booster:frame";
 export const toneEvent = "booster:tone";
@@ -85,6 +92,8 @@ export const wails: Platform = {
       if (ev.data === "settings") run(ev.data);
     }),
   onClosing: (save) => Events.On(closingEvent, () => void save().finally(() => void Events.Emit(savedEvent))),
+  onNewBuild: (heard) => Events.On(newBuildEvent, heard),
+  openAgain: (session) => void Events.Emit(openAgainEvent, session).catch(noWindow),
   onFrame: (take) => {
     Events.On(frameEvent, (ev) => take(ev.data as FrameState));
     return fetch("/frame.json", { cache: "no-store" })

@@ -121,6 +121,32 @@ void frame_reveal(void *window) {
 	if (on_reveal(window)) g_timeout_add_full(G_PRIORITY_HIGH, 8, on_reveal, g_object_ref(window), g_object_unref);
 }
 
+int frame_page(void *window, int *x, int *y, int *width, int *height) {
+	GdkWindow *surface = gtk_widget_get_window(GTK_WIDGET(window));
+	GdkRectangle page;
+	if (surface == NULL || !page_in(GTK_WIDGET(window), &page)) return 0;
+	*width = page.width;
+	*height = page.height;
+	if (!GDK_IS_X11_WINDOW(surface)) return 0;
+	gdk_window_get_origin(surface, x, y);
+	*x += page.x;
+	*y += page.y;
+	return 1;
+}
+
+void frame_behind(void *window) { gtk_window_set_focus_on_map(GTK_WINDOW(window), FALSE); }
+
+int frame_desktop(void *window) {
+	GdkWindow *surface = gtk_widget_get_window(GTK_WIDGET(window));
+	if (surface == NULL || !GDK_IS_X11_WINDOW(surface)) return 0;
+	return (int)gdk_x11_window_get_desktop(surface) + 1;
+}
+
+void frame_to_desktop(void *window, int desktop) {
+	GdkWindow *surface = gtk_widget_get_window(GTK_WIDGET(window));
+	if (desktop > 0 && surface != NULL && GDK_IS_X11_WINDOW(surface)) gdk_x11_window_move_to_desktop(surface, desktop - 1);
+}
+
 void frame_place(void *window, int x, int y) {
 	GdkWindow *surface = gtk_widget_get_window(GTK_WIDGET(window));
 	GdkRectangle page, room;

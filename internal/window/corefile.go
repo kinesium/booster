@@ -21,8 +21,9 @@ func addressOf(info core.Info) address {
 
 // coreFile serves core.json to a page that lost its core: where the core
 // listens now. locate may start a core, so one request runs at a time, and
-// the others then find the core it started.
-func coreFile(locate func() (core.Info, error), first core.Info) http.Handler {
+// the others then find the core it started. renewed hears of each core that is of
+// another build than the one before it.
+func coreFile(locate func() (core.Info, error), first core.Info, renewed func(core.Info)) http.Handler {
 	var mu sync.Mutex
 	last := first
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -30,6 +31,9 @@ func coreFile(locate func() (core.Info, error), first core.Info) http.Handler {
 		info, err := locate()
 		if err == nil && info != last {
 			log.Printf("the page follows core %d at %s", info.PID, info.Addr)
+			if info.Build != last.Build && info.Program != "" {
+				renewed(info)
+			}
 			last = info
 		}
 		mu.Unlock()
@@ -45,9 +49,9 @@ func coreFile(locate func() (core.Info, error), first core.Info) http.Handler {
 
 // assets serves the page, and beside it core.json and what the page needs to
 // draw the window's frame.
-func assets(opts Options, f *frame, page http.Handler) http.Handler {
+func assets(opts Options, f *frame, renewed func(core.Info), page http.Handler) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /core.json", coreFile(opts.Locate, opts.Core))
+	mux.Handle("GET /core.json", coreFile(opts.Locate, opts.Core, renewed))
 	mux.HandleFunc("GET /frame.json", f.serveState)
 	mux.HandleFunc("GET /glass.png", f.serveGlass)
 	mux.Handle("/", page)

@@ -44,6 +44,11 @@ type Options struct {
 	// X and Y place the window; a negative value leaves it to the window
 	// manager.
 	X, Y int
+	// Stands is how the window stood in whose place this one comes; nil for none.
+	Stands *Stands
+	// Again starts the window of another build, which waits for the end of this
+	// process.
+	Again func(program, session string, stands Stands) error
 }
 
 // Run opens the window and returns when it closes.
@@ -51,9 +56,14 @@ func Run(opts Options) error {
 	var current atomic.Pointer[application.WebviewWindow]
 	gate := newCloseGate(func() { current.Load().EmitEvent(closingEvent) }, func() { current.Load().Close() }, closeLimit)
 	frame := newFrame(func(s frameState) { current.Load().EmitEvent(frameEvent, s) })
+	next := &again{open: opts.Again, close: func() { current.Load().Close() }, stands: func() (Stands, bool) { return howItStands(current.Load()) }}
+	renewed := func(info core.Info) {
+		next.core.Store(&info)
+		current.Load().EmitEvent(newBuildEvent)
+	}
 	app := application.New(application.Options{
 		Name:   "booster",
-		Assets: application.AssetOptions{Handler: assets(opts, frame, application.AssetFileServerFS(opts.Page))},
+		Assets: application.AssetOptions{Handler: assets(opts, frame, renewed, application.AssetFileServerFS(opts.Page))},
 		Linux:  application.LinuxOptions{ProgramName: opts.App},
 		// As on Linux: a closed window ends the app, and the next start makes a
 		// new one. An app with no window would only come to the front.
@@ -83,13 +93,25 @@ func Run(opts Options) error {
 	if opts.X >= 0 && opts.Y >= 0 {
 		at = &point{X: opts.X, Y: opts.Y}
 	}
-	dress := ownFrame(app, frame, &options, at)
+	if s := opts.Stands; s != nil {
+		at = s.At
+		if s.Maximized {
+			options.StartState = application.WindowStateMaximised
+		} else if s.Width > 0 && s.Height > 0 {
+			options.Width, options.Height = s.Width, s.Height
+		}
+	}
+	dress := ownFrame(app, frame, &options, at, opts.Stands)
 	win := app.Window.NewWithOptions(options)
 	current.Store(win)
 	dress(win)
 	fit(app, win)
 	win.RegisterHook(events.Common.WindowClosing, gate.closing)
 	app.Event.On(savedEvent, func(*application.CustomEvent) { gate.saved() })
+	app.Event.On(openAgainEvent, func(e *application.CustomEvent) {
+		session, _ := e.Data.(string)
+		go next.ask(session) // it asks the main thread how the window stands
+	})
 	return app.Run()
 }
 
