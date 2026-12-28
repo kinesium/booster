@@ -157,6 +157,13 @@
       "default": "medium",
       "x-group": "Inbox"
     },
+    "updates.auto": {
+      "title": "Update by itself",
+      "description": "booster looks for a new release each hour, gets it, and changes to it once nobody touched the window for five minutes. The agents and the commands in the sessions work on, and booster update -back goes back. A local build is never replaced by itself. Off: booster update gets the newest release.",
+      "type": "boolean",
+      "default": false,
+      "x-group": "Updates"
+    },
     "files.writtenOrder": {
       "title": "Written order at the start",
       "description": "Files and Changes open with the order of the writes shown: the files that a session wrote have numbers, 1 for the first, and the others are dimmed. The switch in their headers changes it for the window.",

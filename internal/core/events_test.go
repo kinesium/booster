@@ -323,3 +323,29 @@ func TestAWindowIsOpen(t *testing.T) {
 		}
 	}
 }
+
+// TestTheHandsRest while every open window says so: only then booster updates itself.
+func TestTheHandsRest(t *testing.T) {
+	_, srv, info := startCore(t)
+	is := func(want bool, why string) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); srv.HandsRest() != want; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("the hands rest is not %v: %s", want, why)
+			}
+		}
+	}
+	is(true, "no window is open")
+	one, two := listen(t, info), listen(t, info)
+	for _, l := range []*listener{one, two} {
+		l.until("how the sync stands", func(e event) bool { return e.Type == "sync" })
+	}
+	is(false, "no window said it")
+	one.send(`{"type": "rest", "rests": true}`)
+	two.send(`{"type": "rest", "rests": true}`)
+	is(true, "both said it")
+	two.send(`{"type": "rest", "rests": false}`)
+	is(false, "one is touched again")
+	_ = two.conn.CloseNow()
+	is(true, "that one is gone")
+}

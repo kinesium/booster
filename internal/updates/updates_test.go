@@ -66,11 +66,13 @@ func atGitHub(t *testing.T, status int, answer string, file []byte) Source {
 
 // answer is GitHub's for a release with that file.
 func answer(tag string, file []byte) string {
-	return fmt.Sprintf(`{"tag_name": %q, "assets": [
+	return fmt.Sprintf(`{"tag_name": %q, "target_commitish": %q, "assets": [
 		{"name": "booster-plan9-mips.tar.gz", "size": 1, "digest": "sha256:00", "browser_download_url": "http://nowhere.invalid"},
 		{"name": %q, "size": %d, "digest": "sha256:%x", "browser_download_url": "FILE"}]}`,
-		tag, packed(), len(file), sha256.Sum256(file))
+		tag, commitOf(tag), packed(), len(file), sha256.Sum256(file))
 }
+
+func commitOf(tag string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(tag)))[:40] }
 
 func TestAReleaseIsFoundAndCame(t *testing.T) {
 	const commit = " of commit 60022a6d0c5b"
@@ -85,7 +87,7 @@ func TestAReleaseIsFoundAndCame(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			file := pack(t, headers...)
 			r, err := atGitHub(t, http.StatusOK, answer("v1.2.3", file), file).Newest(t.Context())
-			if err != nil || r.Number != (versions.Number{Major: 1, Minor: 2, Patch: 3}) || r.Size != int64(len(file)) {
+			if err != nil || r.Number != (versions.Number{Major: 1, Minor: 2, Patch: 3}) || r.commit != commitOf("v1.2.3") || r.Size != int64(len(file)) {
 				t.Fatalf("the newest is %+v, %v", r, err)
 			}
 			dir := t.TempDir()

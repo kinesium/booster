@@ -18,13 +18,21 @@ var schemaJSON []byte
 var checker = schema.MustCompile("settings.schema.json", schemaJSON)
 
 // read parses settings and checks them against the schema. Its error says
-// where each fault is, in words the Operator can act on.
+// where each fault is, in words the Operator can act on. A key that the schema does
+// not name is no fault: a newer booster wrote it, before the Operator went back to
+// this one, and it stays in the file.
 func read(b []byte) (object, error) {
 	o, err := parse(b)
 	if err != nil {
 		return object{}, errors.New(where(b, err))
 	}
-	if err := checker.Check(o.file()); err != nil {
+	known := o
+	for _, key := range o.keys {
+		if !names(key) {
+			known = known.without(key)
+		}
+	}
+	if err := checker.Check(known.file()); err != nil {
 		return object{}, err
 	}
 	return o, nil
@@ -47,23 +55,25 @@ func where(b []byte, err error) string {
 	return fmt.Sprintf("line %d, column %d: %v", line, col, err)
 }
 
-// defaults are the values that the schema gives the settings it names.
-var defaults = defaultsOf(schemaJSON)
+// property is what the schema says of a setting, as far as the core reads it.
+type property struct {
+	Default json.RawMessage `json:"default"` // nil for none
+}
 
-func defaultsOf(doc []byte) map[string]json.RawMessage {
+var properties = propertiesOf(schemaJSON)
+
+func propertiesOf(doc []byte) map[string]property {
 	var s struct {
-		Properties map[string]struct {
-			Default json.RawMessage `json:"default"`
-		} `json:"properties"`
+		Properties map[string]property `json:"properties"`
 	}
 	if err := json.Unmarshal(doc, &s); err != nil {
 		panic(fmt.Sprintf("settings: the schema: %v", err))
 	}
-	out := map[string]json.RawMessage{}
-	for key, p := range s.Properties {
-		if p.Default != nil {
-			out[key] = p.Default
-		}
-	}
-	return out
+	return s.Properties
+}
+
+// names says whether the schema has that key.
+func names(key string) bool {
+	_, ok := properties[key]
+	return ok
 }

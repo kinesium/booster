@@ -47,8 +47,10 @@ func runInstall(e env, args []string) error {
 	})
 }
 
-// releases is where an update comes from.
-var releases = updates.GitHub()
+var (
+	thisBuild = versions.Self()
+	releases  = updates.GitHub() // where an update comes from
+)
 
 func runUpdate(e env, args []string) error {
 	flags := flag.NewFlagSet("update", flag.ContinueOnError)
@@ -90,9 +92,8 @@ func update(e env, store versions.Store, at versions.Item) error {
 	if err != nil {
 		return err
 	}
-	own := versions.Self()
-	fmt.Printf("this version: %v\nnewest release: %v, %d MB\n", own, newest.Number, newest.Size/1e6)
-	if !own.Before(newest.Number) {
+	fmt.Printf("this version: %v\nnewest release: %v, %d MB\n", thisBuild, newest.Number, newest.Size/1e6)
+	if !thisBuild.Before(newest.Number) {
 		fmt.Println("there is nothing newer to get")
 		return nil
 	}
@@ -105,19 +106,27 @@ func update(e env, store versions.Store, at versions.Item) error {
 	if err != nil {
 		return fmt.Errorf("nothing is changed: %w", err)
 	}
-	install := exec.Command(item.Program(), "install", string(at))
-	install.Stdin, install.Stdout, install.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := install.Run(); err != nil {
+	if err := installItself(item, at, e.inst, os.Stdout); err != nil {
 		return fmt.Errorf("the install of booster %v: %w", newest.Number, err)
 	}
 	return nil
+}
+
+// installItself has a version that came put itself in the place of the one at the
+// path, as its own install does it. Named, the instance's own core is the one that it
+// reaches, also from a session of another one.
+func installItself(item, at versions.Item, inst instance.Instance, out *os.File) error {
+	install := exec.Command(item.Program(), "install", string(at))
+	install.Env = append(os.Environ(), instance.EnvName+"="+inst.Name)
+	install.Stdout, install.Stderr = out, os.Stderr
+	return install.Run()
 }
 
 func runVersion(_ env, args []string) error {
 	if len(args) != 0 {
 		return usageError("usage: booster version")
 	}
-	fmt.Println("booster", versions.Self())
+	fmt.Println("booster", thisBuild)
 	return nil
 }
 

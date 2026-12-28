@@ -90,7 +90,7 @@ func (s *Store) Value(key string) json.RawMessage {
 	if v, ok := s.good.values[key]; ok {
 		return v
 	}
-	return defaults[key]
+	return properties[key].Default
 }
 
 // Get decodes a setting in use, or its default. A value that does not decode
@@ -100,7 +100,7 @@ func Get[T any](s *Store, key string) T {
 	var v T
 	if err := json.Unmarshal(s.Value(key), &v); err != nil {
 		var d T
-		if json.Unmarshal(defaults[key], &d) == nil {
+		if json.Unmarshal(properties[key].Default, &d) == nil {
 			return d
 		}
 	}
@@ -126,6 +126,9 @@ func (s *Store) Subscribe() (states <-chan State, stop func()) {
 func (s *Store) Set(key string, value json.RawMessage) error {
 	if !json.Valid(value) {
 		return fmt.Errorf("%w: %s is not JSON", ErrInvalid, key)
+	}
+	if !names(key) {
+		return fmt.Errorf("%w: %v", ErrInvalid, checker.Check(object{}.with(key, value).file()))
 	}
 	return s.change(func(o object) object { return o.with(key, value) })
 }

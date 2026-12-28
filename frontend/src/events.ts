@@ -58,6 +58,7 @@ export class Events {
   private focused = "";
   /** The core knows what is focused; one that connects again has it as a look from before, not a new one. */
   private focusTold = false;
+  private rests = false;
   private watched: Watched = { project: "", dir: "", folders: [] };
   private changesOf: Checkout = { project: "", dir: "" };
   private closed = false;
@@ -80,6 +81,12 @@ export class Events {
     if (session === this.focused) return;
     this.focused = session;
     this.focusTold = this.send({ type: "focus", session });
+  }
+
+  /** Says whether the Operator's hands are off the window for long, so that booster may update itself. */
+  rest(rests: boolean): void {
+    this.rests = rests;
+    this.send({ type: "rest", rests });
   }
 
   /** Says which folders of a checkout the code room shows, so that the core reports their changes; no dir for none. */
@@ -129,6 +136,7 @@ export class Events {
         this.send({ type: "focus", session: this.focused, ...(this.focusTold && { again: true }) });
         this.focusTold = true;
       }
+      if (this.rests) this.send({ type: "rest", rests: true });
       // A new core watches nothing, and the window may have missed changes meanwhile.
       if (this.watched.dir) {
         this.send({ type: "watch", ...this.watched });

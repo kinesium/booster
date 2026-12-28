@@ -141,6 +141,18 @@ func TestACommitThatWasTakenBack(t *testing.T) {
 	}
 }
 
+func TestTheFolderForTheNextVersionIsEmpty(t *testing.T) {
+	s := In(t.TempDir())
+	for range 2 {
+		dir, err := s.Next()
+		must(t, err)
+		if there, err := os.ReadDir(dir); err != nil || len(there) != 0 {
+			t.Errorf("it holds %v, %v", there, err)
+		}
+		must(t, os.WriteFile(filepath.Join(dir, "booster"), nil, 0o700))
+	}
+}
+
 func TestItemOf(t *testing.T) {
 	for program, item := range map[string]Item{
 		"/home/op/.local/bin/booster":                               "/home/op/.local/bin/booster",

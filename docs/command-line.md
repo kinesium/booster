@@ -8,7 +8,7 @@ An instance has one window: a second start brings it to the front.
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
+bin/booster core                    # the core in the foreground; -updates-every sets how often it looks for a release (1h in the main instance, 0 for never in any other; see An update); -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions
 bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
@@ -66,6 +66,14 @@ place, on its workspace, with the session that it showed, and without the keys w
 another window had them. It does so once nobody touched it for three seconds. Text
 that is typed in a field and not sent, or an open box, holds it for as long as it is
 there; a minimized window waits until it is shown.
+
+With the setting **Update by itself** (`updates.auto`, off at first) the core of an
+installed release looks for a newer one each hour and gets it. It takes over once nobody
+touched a window for five minutes and no window holds text that is not sent or an open
+box; with no window open it waits for nothing. A local build is never replaced by itself,
+and neither does a version come again that was taken back, by a fall or by `-back`. One
+that did not take over is left until the next start of the core or the next release.
+`core.log` says each step.
 
 A new version is on trial for a minute. One that cannot take over, or cannot read the
 files of the version that runs, is refused and changes nothing. One that cannot begin

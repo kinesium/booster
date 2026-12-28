@@ -266,7 +266,9 @@ Settings (Ctrl+, or the gear at the top right) lists each setting with what it
 does and its control, and writes it at once to
 `~/.config/booster/settings.json`, which names only the settings that were
 set. A hand edit of that file shows in the window at once, too; a faulty
-one changes nothing, and the window names its place. Open the file edits it in
+one changes nothing, and the window names its place. A key that this version does not
+know, as one that a newer booster wrote before a way back, stays in the file and is no
+fault. Open the file edits it in
 Settings, with completion and checks from its schema. Six themes ship,
 each for the window, the editor and the terminals: Deep water, which is on at
 first; Agent light, whose glass has the colour of the Agent on the screen; Smoke;
