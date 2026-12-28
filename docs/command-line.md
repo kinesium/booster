@@ -17,6 +17,9 @@ bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work w
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself; -finished <task> with it keeps its row in the Agents tree (see Finished sessions)
 bin/booster restart                 # starts each agent's session again on the harness that is installed now, once nothing in it would be lost; -now does not wait, -cancel leaves those that still wait (see A new harness for every session)
+bin/booster takeover                # this build takes the place of the core that runs, and the programs of all sessions run on (see An update)
+bin/booster install <path>          # puts this build in the place of the booster at the path, keeps the one from before and takes over; make install runs it
+bin/booster update -back            # goes back to the version before
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
@@ -39,11 +42,29 @@ through `core.json`, which the window serves beside the page, and keeps its
 tabs: the window finds the core that answers, or starts one, and each socket
 attaches to it, since the core starts the sessions again with the same ids.
 So with a window open, `booster stop` restarts the core from the binary as it
-is now, and an update is `make install` and `booster stop`; to end the core
-and every session, close the window first. The window does not start a core
+is now; to end the core and every session, close the window first. The window does not start a core
 while the old one's unit still runs (a core that stops keeps it until its
 process ends): systemd-run refuses a unit name in use, and the fork that
 would follow puts the core in the window's cgroup.
+
+### An update
+
+`make install` builds booster, puts it in place and lets the core that runs become
+the new version. It waits for no agent: turns, open questions, background tasks and
+commands in a shell run on ([how](stack.md#another-build-takes-over)). It waits only
+for short work of booster itself, as the clone of a repository or a memory sync, for
+a minute at most, and says so. A window that is open keeps its page until it is
+closed and opened again.
+
+A new version is on trial for a minute. One that cannot take over, or cannot read the
+files of the version that runs, is refused and changes nothing. One that cannot begin
+gives way at once to the version before, and no program ends. When its core falls
+later in that minute the programs end with it, and the next start brings the version
+before, with the sessions in their conversations. `core.log` has the reason.
+
+`booster update -back` exchanges the installed version and the one before, in the same
+way. A core from before the takeover cannot give its place: `make install` then says
+that `booster stop` starts the new version.
 
 On Linux the core runs as its own systemd user service, `booster-core` (another
 instance's is `booster-<instance>-core`), started with `systemd-run --user` and
