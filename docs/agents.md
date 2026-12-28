@@ -1,0 +1,475 @@
+# Agents and sessions
+
+An agent runs in a session: its program in a terminal that the core keeps, with a
+place in the Agents tree. This page tells how sessions start, what booster knows of
+them, and what happens at their end.
+
+## Main sessions
+
+The main session of a kalfa Agent is a Claude Code session with the Agent and
+the role `main`, in the main checkout of the Agent's store (`kalfa agents list`)
+from the Project list. It lives from when the Operator opens the Agent until
+they close it, and an Agent that nobody opened has none, so an Agent new in the
+registry starts nothing. The Operator opens an Agent with a click on its header
+in the Agents tree or on its Project's mark in Switch Project. Both ask `POST
+/api/agents/<name>/main`, which answers the main session that lives and starts
+one only when none does, so two clicks or two windows get the same one. When
+none can start, the window says why, for example that the Project list has no
+checkout of the store.
+
+A main session whose program ends by itself (a crash or `/exit`) comes back at once
+in its conversation. One that ended within a minute of its start keeps its place
+and waits for the Operator, and one with no conversation yet starts as a new one, at
+the latest with the next round, which comes every five minutes. A core restart brings back the main
+sessions that were open and no other: one the Operator closed stays closed until
+they open the Agent again. Which ones are open stands only in the saved session
+list above, which keeps a main session also while its program is down.
+`core.log` says of each start why it came: the Operator opened the Agent, the
+last one is down and was not closed, or it was open when the last core stopped.
+Every instance keeps the ones that were opened in it.
+
+## A new Agent
+
+New Agent (the + in the view's header, or Search Everywhere) makes an Agent from a new
+folder or from one that is there. It asks for the folder, the name and what the Agent is
+for, and lists what it will do before you say yes: make the folder and the git
+repository where they are missing, set up kalfa in it, commit that setup and nothing
+else, add the Project, make a private repository on GitHub and push to it, add the Agent
+to kalfa's list, and open its main session with what you wrote as its first prompt. A
+step that fails says why; what was done stays, and Try again goes on from there.
+
+The repository on GitHub needs `gh` with a login (`gh auth login`), and belongs to the
+login that gh has for that folder. A switch turns it off, and it is off at first where the
+history holds a file that can be a secret by its name. Without it, the Agent is on this
+machine only. From GitHub, in the same dialog, clones a repository that is there and
+makes its Agent; its commit of kalfa's setup is not pushed.
+
+## Agents and Modules from the window
+
+A Project becomes an Agent from its header in the Agents tree, from Search Everywhere
+and from the setup. The dialog runs `kalfa agents add --dry-run` and shows the name,
+which can be changed, whether the entry goes to the Operator's other machines, and
+kalfa's notes; the yes runs the command. Add a Project and Import Projects have the same
+as a switch for the chosen repository, never on at first, and the repository becomes a
+Project also when kalfa refuses the Agent. The way back is in the menu of the Agent's
+header or main session, and in the setup. kalfa refuses it while the Agent has live
+threads.
+
+The setup's step for the Modules has a switch for each, which shows what `kalfa setup
+enable` or `disable` would write before it runs. When `kalfa setup doctor` names
+changes for the settings of the coding agents, the page says in plain words what they
+do, has kalfa's own lines folded below, and a yes of its own runs `kalfa setup
+install`. The request carries the changes that were shown, and the core answers 409 when kalfa would now make others. A Module that needs a setup of
+its own, such as sync, shows kalfa's command to copy.
+
+| Route | What it does |
+|---|---|
+| `GET /api/kalfa` | How kalfa is set up here; `?renew=1` reads it again |
+| `GET`, `POST /api/projects/{name}/agent` | Plan, then make the Agent |
+| `GET /api/folders/agent?dir=&name=`, `POST /api/agents` | The steps from a folder to an Agent, then take them |
+| `GET /api/agents/{name}/removal`, `DELETE /api/agents/{name}` | Plan, then remove it |
+| `GET`, `POST /api/kalfa/modules/{name}/switch` | Plan, then turn a Module on or off |
+| `POST /api/kalfa/install` | Make the changes that were shown |
+
+kalfa refuses these changes in an agent's shell, so each route here that writes answers
+403 on the core's Unix socket, where the agents are. A new one must do the same
+(`operatorOnly`, and a line in the test of `internal/core/kalfa_test.go`).
+
+With a kalfa from before these commands the window says that it needs an update, with
+the command for it, and the rest works as before.
+
+`node frontend/scripts/setup-run.mjs <empty folder> <kalfa.mjs> [<older kalfa.mjs>]`
+runs the whole way in headless Chrome after `make build`, in a home of its own in that
+folder, and leaves pictures there. The folder needs a short path, since the core's
+socket lies in it. `node frontend/scripts/new-agent-run.mjs <empty folder> <kalfa.mjs>`
+does the same for New Agent, and `new-agent-github-run.mjs` for its part on GitHub, with a
+stand-in for gh and for the host (`internal/github/testdata`). They share
+`scratch-kalfa.mjs`.
+`BOOSTER_TEST_KALFA=<kalfa.mjs> go test ./internal/newagent` checks the words of kalfa
+that booster reads there.
+
+## What the agents report
+
+Each agent reports its state to the core: starting, working, waiting for the
+Operator (with what it asks) or idle (with the number of background tasks that
+run on). The reporting is added on the agent's command line, so nothing goes into the
+user's own settings, and an agent started elsewhere does not report. Claude
+Code gets `--settings` with hooks that run `booster hook claude`, beside the
+user's own hooks; pi gets an `--extension` and `PI_PROGRAM_STATUS=1`. The core
+writes both files, `claude-settings.json` and `pi-agent-state.ts`, into its
+state folder at each start. A hook prints nothing, never fails and ends within two seconds, also
+when no core runs.
+
+`booster list`, the tree, the Overview and the Board show two things on top of
+that. An agent whose turn ended with something that the Operator has to answer
+waits for them: a question anywhere in its last text, or a request near its end
+such as "Tell me when it is installed". The mark goes with the Operator's next
+prompt, or with Needs no answer in the bar over the session, which is also an
+action of Search Everywhere; a prompt that a program typed leaves it, and so does
+a restart. A question or a permission that Claude Code has open in a dialog when
+its program ends becomes such a mark too, since the resumed agent does not ask
+again by itself. An agent whose turn ended while background tasks run on works, with a
+mark and words of its own, until the last one ended; a server that it left
+running shows as work for days. [docs/design.md](design.md) has the rule, how
+well it does, and the reasons.
+
+`booster list -json` has both: `status` is what the program does, and prompts,
+`booster close -idle` and `booster wait` go by it; `shown` is what the Operator is
+shown, with `question`, the question's text, and `background`, how many tasks
+run.
+
+A Claude Code session also reports its work, which `booster list -json` and
+the feed show beside its state: `usage` (model, effort and context),
+`subagents` (the running ones and the last twenty that ended),
+`filesWritten`, the count of the files at `GET /api/sessions/<id>/files`,
+`lastWrite`, when it wrote one last, and `tool`, what the agent runs now or
+asks about, with its command, file or question. These come from the hooks. The hooks around a tool run in the
+background, so no tool call waits for them, and only for the tools that can
+take a while or write a file: a Read or a Grep ends before its report would
+say anything. A file that a
+shell command wrote counts only when Claude Code names it in the command's
+result, which 2.1.346 does with Opus 5.5 and not with Sonnet 5.5. pi's
+extension reports the files that its write and edit tools changed.
+`GET /api/projects/<name>/written?dir=` joins the files of every live session
+in one checkout: the one written last, and each session's own in the order of
+their first writes.
+
+`GET /api/output?text=&session=` (one `session` for each) gives the turns that
+hold a text, at most 200, the last said first, and
+`GET /api/sessions/<id>/transcript` a whole conversation. The core finds a
+transcript by the agent's own session id in the folders of Claude Code and pi,
+so a request names a session and never a path, and one that the core does not
+have is refused. It reads the file at each request, keeps no copy or index,
+and logs none of the text. Claude Code's format is not documented: a line the
+core does not know is skipped, and a session that said nothing yet has no
+transcript.
+
+The model, the effort, the context and the account's 5-hour and 7-day limits
+reach only the status line command. When the user's Claude Code settings have
+one, the session's `--settings` name `booster statusline claude` in its place:
+it hands the input to the core, for 300 ms at most, and then becomes the
+user's own command with the same input, environment and output, so that line
+shows as before. The command is looked up at each run, in the project's
+settings files too. Without a status line of the user's own there is no tap
+and none of these numbers, since any status line takes a row of the terminal.
+The limits belong to the account, so the feed has them once (`limits`), and a
+window past its reset is left out. The work and the limits are kept across a
+core restart.
+
+A session started from inside another one, by `booster new` or by kalfa, keeps
+which one it was (`startedBy`, from `BOOSTER_SESSION_ID`). `GET /api/agents`
+joins that with kalfa's registry, threads and Tasks into the Agents tree: for
+each Agent its main session, its workers, its orchestrators with their workers
+and the ids of the live threads they sent, each live thread it received with
+the session on it and that session's workers, the sessions the Operator
+started themselves, and its repositories; last, the sessions no Agent owns.
+Each session is in one place, by its id, with the sessions it started under
+it; shells are left out. The tree uses the Overview's reads of kalfa, and
+`?refresh=1` reads again; a window that shows it asks each minute while an
+agent works and every ten minutes at rest, since a read runs kalfa three times
+per Project. `GET /api/projects/<name>/changes?dir=` reads the
+changes of one checkout once, for a session's card.
+
+The same answer has `activity`, what the sessions of each Agent did, so the
+Activity view costs no read of its own. The core joins the starts it saw with
+the closed Sections and Tasks and the moves of the request threads, at most a
+hundred for an Agent from the last fourteen days. kalfa gives only a thread's
+last move, and the session list forgets a session that ended, so the core keeps
+both for that time in `activity.json` in its state folder. An event whose time kalfa does not
+know has only its day, or neither. The sessions whose row stays after their end
+are in that file too.
+
+Claude Code fires no hook on Esc or when a permission is answered with No, so
+its terminal title says whether it works (a spinner glyph, `✳` otherwise), and
+a single Esc ends a question. After a No the session stays waiting until the
+next prompt. A Claude Code that reported nothing for ten seconds is waiting at
+its start, most likely at the question whether it may trust the folder.
+
+pi says its state with the program status escape (OSC 7501), which the core
+takes out of its output. pi's own prompt events for extensions cannot say it:
+a panel that stays open, such as pi-status's sidebar, counts as a prompt there
+and hides every real one. The question of rpiv-ask-user-question is not in the
+status, so the extension reports it.
+
+## The name of a session
+
+The core names each agent's session by the work that it does now, so a main
+session that turns to another subject gets another name by itself. The name that
+the Operator gave it stands before that, until they empty it.
+
+| A session | Its name |
+| --- | --- |
+| with a kalfa Task: a worker, an orchestrator, one on the branch of a Task | The title of the card that is tied to the Task, else the Task's own name |
+| on a request thread | What the thread asks, its first 60 characters |
+| a main one, or one that the Operator opened with no Task | What the Operator's last prompts ask for, in 2 to 5 words |
+| with none of these yet, and each shell | What its program calls itself |
+
+For the third, each prompt of four words or more that the Operator typed starts
+one run of Claude Code's `haiku` with no tool, which keeps the present name while
+it fits. It uses the Claude subscription as [the sort](board.md#the-cards-for-agents)
+does, some 1,500 tokens a run, and none starts while the 5-hour or the 7-day
+limit of the account stands at 95 % or more. "Name sessions by your prompts" in
+Settings turns it off, and such a session has its program's title again. An
+instance other than the main one names them only with `booster core
+-name-sessions`. The core's log has a line for each run, with its time and
+tokens and without the name.
+
+The name is the same after a restart of the core. `booster list` shows it, and
+`booster list -json` has it as `workName`, beside the Operator's `name` and the
+program's `title`.
+
+## What a session is about
+
+The card on a session, in the Agents tree and on the map, has two short sentences: what
+its work is for, and where that stands, in the colour of its state and with how
+long it has been so. Claude Code's `haiku` writes them, in a run with no tool, when
+a turn ends, when the agent asks something, and once in the first turn, a minute
+after it began. When the card opens on words that are older than the agent's state,
+or older than two minutes while it works, new ones come while you look, in some 4
+seconds.
+
+A run gets what kalfa says of the work, the end of the conversation and the present
+sentence on the task, which stays the same while it fits. It takes some 3,000 tokens
+of the Claude subscription, and none starts while the 5-hour or the 7-day limit of
+the account stands at 95 % or more. "Say what each session is about" in Settings
+turns it off (`sessions.briefs`). The card then has the first sentence of the Task's
+goal, or the session's name, and what the agent does at the moment. An instance other
+than the main one writes the sentences only with `booster core -brief-sessions`. The
+core's log has a line for each run, with its time and tokens and without the
+sentences. `booster list -json` has them as `brief`, and a finished and a past session
+keep the last ones.
+
+## Prompts that wait
+
+A prompt that `booster prompt` sends becomes the agent's next turn. Typed
+while the agent works, it would land inside the turn; while the agent asks, its
+Enter could answer the question; and while the Operator writes, it would join
+their text and send it. So it waits in the session until the agent is idle, its
+input is empty and it has been quiet for a second (no report, no change of
+state, no key from the Operator), and the command says it was queued. Each
+prompt that waits follows only once the agent took the one before: it began a
+turn or a conversation (`/clear` keeps it idle, but reports a start), or it is
+busy, or 15 seconds passed. At most 32 wait in one session. A program that is
+no agent gets its prompt at once.
+
+`booster prompt -if-ready` is for a prompt that is wrong a moment later, such as
+a `/clear`: it is typed only where it would not have to wait. Otherwise nothing
+is typed or kept, and the command exits with status 3 and says `not ready:`
+with the reason on stderr: `turn`, `question`, `draft`, `panel` (a menu),
+`quiet`, or `queue` when other prompts wait before it.
+
+Whether text stands in the input is read where it is certain: for Claude Code
+from its input box on the core's own screen of the session, where a hint is
+faint and typed text is not, and for pi from booster's extension, which reports
+it. Keys alone cannot say that a text was deleted by hand, so they count only
+until the screen or the extension has spoken, and any doubt holds the prompt.
+Text that booster typed without Enter counts as the Operator's. Focus, mouse
+and scroll reports and the answer to a question are no text. An open menu, such
+as `/model`, holds a prompt too.
+
+The bar over the session says how many prompts wait and why, and Deliver now
+(Ctrl+Shift+D) types the first one at once. The text in the input stays: the agent
+sets it aside, the prompt goes in alone, and the text is back in the input after
+it. With Claude Code this is its own Ctrl+S, which keeps one text only and drops
+an earlier one, so booster does not use it after the Operator did, until the next
+prompt has given their text back. Then, and where only the keys tell of a text,
+the prompt waits on and the window says why. `booster prompt -now` and Send to a
+session on the Board do the same with a text in the input, or fail and type
+nothing. `booster close -idle` waits for unsent text as well, also for one that
+was set aside. The first prompt of a new session is an argument of its program, so
+nothing can stand before it.
+
+The prompts that wait are kept with the sessions and go on waiting after a core
+restart; a close that waits is not kept. When the program ends before they were
+delivered, a notification says how many there were and how the first one
+starts.
+
+A `UserPromptSubmit` hook must not block a prompt that booster typed
+(`"decision": "block"`): Claude Code (2.1.346) puts the text of a blocked prompt
+back into the input, where it stands as text that the Operator has not sent and
+holds every prompt after it until someone clears it. A hook that does not want
+the prompt stops it with `"continue": false`. No turn begins then, the input
+stays empty, and the next prompt follows.
+
+## Results that wait
+
+The result of an Agent's work (a worker's, an orchestrator's, the end of a
+request) comes as a prompt of its own: kalfa sends it with `booster prompt` to
+the session that started the work, else to the Agent's main session, and it
+waits its turn there as any other prompt does. Only a result that no session
+took, since none lived or the prompt was refused, waits in kalfa and comes with
+the Operator's next prompt. kalfa tells the core of such a one, so that the
+Operator learns that it waits:
+
+```sh
+booster result -agent shop -session 1a2b3c4d 'Task fix-cart closed by its worker'
+```
+
+`-agent` (required) is the kalfa Agent whose work ended, and `-session` the
+`BOOSTER_SESSION_ID` of the session that started the work. The text says what
+ended; `-` reads it from stdin. It is kept as one line of at most 300
+characters: each run of blank space becomes one space, and a longer text is cut.
+The result waits for that session while an agent lives in it, else for the
+Agent's main session, the live one or the next one that starts. So a session
+that has ended is no fault, and neither is a call without one. Who gets it is
+worked out anew each time, as kalfa does it. Like `booster prompt`, the command
+reaches the core that runs the calling session. It prints nothing when the core
+took the result.
+
+| Status | Meaning |
+|---|---|
+| 0 | The core keeps the result |
+| 1 | It does not, and stderr says why: no core runs, or the core refused the Agent's name or an empty text |
+| 2 | The command line is wrong; a booster older than the command answers 2 as well (`unknown command`) |
+
+The notification names the text and comes also with no window open. There is one
+for each session that results wait for, with their number and the last text, and
+it stands beside that session's own notifications. It stays until the Operator
+looks at the session, and a click opens it; for an Agent with no main session,
+the click starts one. The Agents tree marks the Agent's header, and the row of a
+session that is not the main one, until the same moment. In the session, the bar
+over it says that a result waits until the next prompt begins a turn. `/clear`
+and a turn that the end of a background task begins leave it there, since kalfa
+gives no result with them.
+
+The core keeps what waits in `results.json` in its state folder, with the
+session in which the Operator saw it. After a core restart the notifications of
+those not seen come again. When a session ends, its results wait for the Agent's
+main session and count as not seen. One that no prompt brought in 30 days is
+dropped, as in kalfa. The feed has them as `results`, `POST /api/results` takes
+one (`agent`, `session`, `text`), and the core's log has none of the text.
+
+## Finished sessions
+
+A worker that did its Task has its session ended by kalfa, and the tree lists
+the sessions that live. So that the Operator learns that it finished, the close
+can say so, and the row stays:
+
+```sh
+booster close -idle -finished fix-cart 1a2b3c4d 'the cart adds up, merged as PR #12'
+```
+
+`-finished` names the kalfa Task that the session's agent did; it needs `-idle`.
+After the session's id comes one line on what came of it, or `-` for stdin, kept
+as a result's line is. The session ends as with `-idle` alone, and only this
+close makes it a finished one: a session that the Operator closes, whose program
+ends by itself, or that goes on after a core restart while the close waited is
+like any other. A close without the option keeps no row.
+
+| Status | Meaning |
+|---|---|
+| 0 | The session ended, or stdout says `queued:` and it ends with its agent's turn |
+| 1 | It does not end, and stderr says why: no core runs, no such session, an empty text, or a program that is no agent |
+| 2 | The command line is wrong; a booster older than the option answers 2 as well, and ends nothing |
+
+The row stands where the session stood, as high as before, with a grey check,
+the session's name, the line and the time of its end; the card beside it has the
+whole line, and which session has the result. A click, or Enter, opens that
+session and takes the row away; where none lives it starts the Agent's main
+session. A right click offers both, and Delete takes the row away.
+
+The row goes by itself once the Operator looks at the session that got the
+result: the one that started the work while it lives, else the Agent's main
+session. Only a look that begins after the end counts, not one in the first
+second, when a window that showed the session goes on to another one by itself,
+nor one while prompts wait in that session, since the result may be among them.
+Whoever sits in that session all the time keeps the row until they come back to
+it. The Operator may never open a request session or an orchestrator: the row of
+a worker whose result went there goes when that session ends, if not before.
+After seven days a row goes in any case.
+
+The feed has the rows as `finished`, each a session with its `finished` (`task`,
+`text`), `ended` and `for`, the session that has the result. `DELETE
+/api/sessions/{id}?whenIdle` takes `finished` in its body, and `DELETE
+/api/finished/{id}` takes a row away.
+
+## Past sessions
+
+booster keeps every agent session that ended, with no limit in time. The clock in
+the header of the Agents tree, or P with the keys in the tree, shows the recent
+ones: at most five workers, orchestrators and request sessions of each Agent, of
+the last three days, under what started them or under Past at the foot of their
+Agent's group. The tree is without them until then, and the window remembers the
+choice.
+
+All past sessions, a row at the top of the tree while they show and a command of
+Search Everywhere, lists every one by the day it ended: with its Agent, its Task
+and what came of it, when it ended and how long it ran, also the main sessions
+and the Operator's own. Words in the filter narrow the list (a name, a Task, a
+result, a branch), and so does an Agent beside it; Past in an Agent's group opens
+the list with that Agent. Down goes from the filter to the rows, and Enter or a
+click opens one: its result, its Task, when it ran and who started it, then its
+transcript, read-only. Esc leads back. The folder of the session may be gone.
+
+**Bring it back** on that page starts the session again in its conversation, with
+its Agent, its Task and its place in the tree. When its checkout is gone, booster
+makes it again from the branch. Without the button the page says why: Claude Code
+deleted the transcript, the branch is gone too, or the conversation goes on in
+another session.
+
+Claude Code deletes a transcript after some time (`cleanupPeriodDays` in its
+settings); such a session says so and still shows its Task and its result. One
+that ended before booster kept past sessions says so too, where it is not certain
+which transcript is its own.
+
+`past-sessions.jsonl` in the core's state folder holds them, a line for each
+thing that became known, and no words of a transcript. A booster from before the
+file leaves it alone, and the next start takes over what ended meanwhile. `GET
+/api/past?text=&agent=&limit=` gives the list, where `agent=-` asks for those of
+no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GET
+/api/sessions/<id>/transcript` its transcript.
+
+## A session whose program ended
+
+When the program of an agent's session ends before its work does (Ctrl+C twice, a
+crash, or `/exit` in a worker with an open Task), the session keeps its place, with
+its last screen and a strip that says when it ended. Enter in its terminal, or
+**Bring it back**, starts it again in its conversation; **Close it** ends it as any
+close does. `/exit` in a session of your own, or in one whose Task is closed, closes
+it at once, and so does an end before the first prompt, since there is no
+conversation to go on with. `GET /api/sessions` gives such a session as
+`stopped`, with the time and, after a start that failed, the reason.
+
+A session that was closed comes back from its page under
+[Past sessions](#past-sessions).
+
+`node frontend/scripts/bring-back-run.mjs <empty folder>` shows all of this in
+headless Chrome after `make build`, with a stand-in for Claude Code. The folder
+needs a short path, as for the setup's run.
+
+## A new harness for every session
+
+An agent's session keeps the version of Claude Code or pi that it started with.
+After an update, "Restart all Agent sessions" in Search Everywhere, or `booster
+restart`, brings every session back in its conversation on the version that is
+installed now. Shells run no harness and stay as they are, and booster installs no
+update itself.
+
+The question names the versions and gives each session a row: those that restart at
+once, and beside them those that something holds, with what they wait for. A
+session restarts once nothing in it would be lost: its turn has ended, it asks
+nothing, no text stands unsent in its input, no menu is open, no background task
+runs and it planned no wakeup of its own. The others wait, and a button at the
+foot of the left side counts them; a click on it says what holds each, and can restart them now or leave
+them as they are. "Restart all now" and `-now` do not wait: a turn is cut off where
+it is and does not go on by itself, background tasks and planned wakeups end, and
+unsent text is lost. Prompts that wait for delivery are kept in both cases and go
+to the new program.
+
+What Claude Code does not restore when it resumes is gone after any restart: the
+approvals given for one session and the folders added with `/add-dir`.
+
+Before anything ends, the core reads the login shell's `PATH` again and asks each
+harness for its version; when one does not run, no session restarts. Then one
+session of each kind goes first. Only when it is back do the others follow. When it
+does not come back, the restart of the others of its kind is called off and they
+run on as they were. The session itself stays in the list as one that waits for the
+Operator, with what its program said last and its prompts kept, and Enter in its
+terminal tries again.
+
+A restart that still waits is not kept when the core ends, since the next core
+starts every session on the installed version anyway.
+
+`node frontend/scripts/restart-run.mjs <empty folder>` shows all of this in headless
+Chrome after `make build`, with a stand-in harness that changes its version between
+the start and the restart. The folder needs a short path, as for the setup's run.

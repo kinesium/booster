@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 import menu from "../../internal/window/system_darwin.go?raw";
-import readme from "../../README.md?raw";
+import boardPage from "../../docs/board.md?raw";
+import keysPage from "../../docs/keys.md?raw";
 import { chordOf, commandFor, commandOf, hasClickModifier, isKey, keyOf, keyTables, leaves, windowKey, type KeyName, type KeyPlace, type WindowKey } from "./keys";
 import type { System } from "./system";
 
@@ -169,7 +170,7 @@ describe("the keys of one place", () => {
   });
 });
 
-describe("the README", () => {
+describe("the pages on the keys", () => {
   /** "Alt+2 to 9, Ctrl+Tab" as each of its keys. */
   const keysIn = (cell: string) =>
     cell.split(", ").flatMap((part) => {
@@ -177,7 +178,7 @@ describe("the README", () => {
       return range ? digitsFrom(Number(range[2]), Number(range[3])).map((d) => range[1] + d) : [part];
     });
   const digitsFrom = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const tables = readme.split("\n\n").filter((block) => block.startsWith("| Linux | macOS |"));
+  const tables = `${keysPage}\n${boardPage}`.split("\n\n").filter((block) => block.startsWith("| Linux | macOS |"));
   const pairs = tables.flatMap((table) =>
     table.split("\n").slice(2).filter((row) => row !== "").flatMap((row) => {
       const [, linux, macos] = row.split("|").map((cell) => cell.trim());
