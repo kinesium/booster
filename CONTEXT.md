@@ -118,6 +118,10 @@ _Avoid_: frontend, shell, editor
 One booster core with its own folders and sessions: the main instance is the daily booster, the dev instance is any other build.
 _Avoid_: profile, environment
 
+**Version**:
+One build of booster: the window, the Core and the command together. A release has a number and comes from the pipeline; a local version is built on the machine and has none.
+_Avoid_: package, distribution
+
 **Takeover**:
 The change of the running Core to another build of booster in the same process, while the programs of all sessions run on. A restart ends the Core and starts the sessions again in their conversations.
 _Avoid_: hot reload, live update, restart (the programs would end)

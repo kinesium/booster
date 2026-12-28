@@ -64,6 +64,14 @@ func runUpdate(e env, args []string) error {
 	return replace(e, before, at, func(s versions.Store) error { return s.Back(at) })
 }
 
+func runVersion(_ env, args []string) error {
+	if len(args) != 0 {
+		return usageError("usage: booster version")
+	}
+	fmt.Println("booster", versions.Self())
+	return nil
+}
+
 // itemOf is the item of a program or an app by its real folder, since a program
 // that runs knows itself by that. The file itself can be missing yet.
 func itemOf(path string) versions.Item {

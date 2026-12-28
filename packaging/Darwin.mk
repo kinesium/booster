@@ -21,10 +21,17 @@ app: page
 	rm -rf $(STAGED)
 	mkdir -p $(STAGED)/Contents/MacOS $(STAGED)/Contents/Resources
 	cp packaging/macos/Info.plist $(STAGED)/Contents/Info.plist
+	$(if $(NUMBER),plutil -replace CFBundleShortVersionString -string $(NUMBER) $(STAGED)/Contents/Info.plist)
+	$(if $(NUMBER),plutil -replace CFBundleVersion -string $(NUMBER) $(STAGED)/Contents/Info.plist)
 	cp packaging/macos/booster.icns $(STAGED)/Contents/Resources/booster.icns
 	go build -tags '$(TAGS),production' -trimpath $(STAMP_MAIN) -o $(STAGED)/Contents/MacOS/booster .
 	codesign --force --sign - $(STAGED)
 	codesign --verify --strict $(STAGED)
+
+# Without the variable, tar adds a second file for each one that has attributes.
+release: number app
+	mkdir -p $(dir $(PACKED))
+	COPYFILE_DISABLE=1 tar -C $(dir $(STAGED)) -czf $(PACKED) $(notdir $(STAGED))
 
 # The new app puts itself in the old one's place as a whole, and lets a core that
 # runs become it. A window that runs keeps the files it has open; the system ends a

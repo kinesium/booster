@@ -1,0 +1,12 @@
+# What is new in booster
+
+An entry for each major and minor number of the [releases](docs/development.md#releases),
+the newest on top. The change that completes a new feature adds the entry; faults and
+small improvements need none, since they raise only the patch.
+
+## 0.1
+
+The first release: the window with the agents of all Projects, their questions and their
+results in one place, the cards, the code room, the Overview, and the work of your other
+machines. A new version takes over while the agents work on, and `booster update -back`
+goes back to the one before.
