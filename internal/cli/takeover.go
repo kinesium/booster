@@ -69,12 +69,14 @@ func runTakeover(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := e.client().TakeOver(self); err != nil {
+	if err := e.client().TakeOver(self, sayWait); err != nil {
 		return err
 	}
 	fmt.Println("this build of booster runs now, and the programs of all sessions run on")
 	return nil
 }
+
+func sayWait(what string) { fmt.Printf("waits for %s, for a minute at most\n", what) }
 
 // canTakeOver asks the booster at that path whether it can take the place of
 // this instance's core, which runs with args.

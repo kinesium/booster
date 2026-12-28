@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/takeover"
 	"github.com/stevetosak/booster/internal/versions"
 )
@@ -29,7 +30,7 @@ func runInstall(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	from, to := versions.ItemOf(self), versions.Item(at)
+	from, to := itemOf(self), itemOf(at)
 	if from == to {
 		return fmt.Errorf("this is the booster at %s already", at)
 	}
@@ -55,12 +56,19 @@ func runUpdate(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	at := versions.ItemOf(self)
+	at := itemOf(self)
 	before, err := versions.In(state).Before(at)
 	if err != nil {
 		return err
 	}
 	return replace(e, before, at, func(s versions.Store) error { return s.Back(at) })
+}
+
+// itemOf is the item of a program or an app by its real folder, since a program
+// that runs knows itself by that. The file itself can be missing yet.
+func itemOf(path string) versions.Item {
+	item := string(versions.ItemOf(path))
+	return versions.Item(filepath.Join(realpath.Or(filepath.Dir(item)), filepath.Base(item)))
 }
 
 // replace changes the installed booster at the place to into the one at from, and
@@ -87,7 +95,7 @@ func replace(e env, from, to versions.Item, change func(versions.Store) error) e
 		fmt.Printf("%v: `booster stop` starts the new one, and it ends the programs of all sessions\n", asked)
 		return nil
 	}
-	if err := client.TakeOver(to.Program()); err != nil {
+	if err := client.TakeOver(to.Program(), sayWait); err != nil {
 		return err
 	}
 	if fell, err := store.Fell(); err != nil || fell {
@@ -109,7 +117,7 @@ var errFell = errors.New("this version fell in its trial")
 
 // begin is for the one core of the instance.
 func (t *trial) begin(state, self string) error {
-	t.store, t.item = versions.In(state), versions.ItemOf(self)
+	t.store, t.item = versions.In(state), itemOf(self)
 	var err error
 	t.running, t.fell, err = t.store.Begin(t.item)
 	if t.fell {

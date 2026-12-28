@@ -396,33 +396,35 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	var endOwnWork func() // set before Serve
 	var given handover
 	var beside ptyhost.Beside
+	maker := newagent.New(newagent.Options{Projects: projects, Kalfa: kalfaCLI, GitHub: &github.Client{Env: environ}, Offers: missing, MakeAgent: kalfas.MakeAgent, Open: keep.OpenNew, Lives: keep.Lives, Env: environ})
+	asker := ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
+		return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
+	}})
 	srv, err = core.Listen(core.Config{
-		Paths:      e.paths(),
-		Backend:    host,
-		Projects:   projects,
-		Offers:     missing,
-		Setup:      steps,
-		Kalfa:      kalfas,
-		NewAgent:   newagent.New(newagent.Options{Projects: projects, Kalfa: kalfaCLI, GitHub: &github.Client{Env: environ}, Offers: missing, MakeAgent: kalfas.MakeAgent, Open: keep.OpenNew, Lives: keep.Lives, Env: environ}),
-		Overview:   tasks,
-		Keeper:     keep,
-		Feed:       feeds,
-		Cards:      deck,
-		Sorter:     sorts,
-		Results:    waiting,
-		Activity:   did,
-		Past:       ended,
-		Returns:    bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
-		Recent:     recents,
-		Settings:   prefs,
-		Themes:     themes,
-		ConfigDir:  config,
-		Focus:      watcher.Focus,
-		PageOrigin: window.PageOrigin,
-		Servers:    lsp.NewPool(lsp.Languages(), environ),
-		Asker: ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
-			return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
-		}}),
+		Paths:       e.paths(),
+		Backend:     host,
+		Projects:    projects,
+		Offers:      missing,
+		Setup:       steps,
+		Kalfa:       kalfas,
+		NewAgent:    maker,
+		Overview:    tasks,
+		Keeper:      keep,
+		Feed:        feeds,
+		Cards:       deck,
+		Sorter:      sorts,
+		Results:     waiting,
+		Activity:    did,
+		Past:        ended,
+		Returns:     bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
+		Recent:      recents,
+		Settings:    prefs,
+		Themes:      themes,
+		ConfigDir:   config,
+		Focus:       watcher.Focus,
+		PageOrigin:  window.PageOrigin,
+		Servers:     lsp.NewPool(lsp.Languages(), environ),
+		Asker:       asker,
 		Transcripts: transcripts,
 		Briefs:      briefs,
 		Syncs:       syncs,
@@ -430,6 +432,24 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		BeforeStop:  gives.Stop,
 		Before:      doors,
 		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
+		OwnWork: func() string {
+			sync := syncs.View()
+			switch {
+			case missing.Cloning():
+				return "the clone of a repository"
+			case maker.Running().Step != "":
+				return "a new Agent that is being made"
+			case sync.Updating:
+				return "the update of kalfa"
+			case sync.Sync != nil && sync.Sync.Busy:
+				return "the memory sync"
+			case sorts.State().Running:
+				return "the sort of Inbox"
+			case asker.Asking():
+				return "the answer to a question about code"
+			}
+			return ""
+		},
 		EndOwnWork: func() {
 			endOwnWork()
 			given.Silent = time.Now()

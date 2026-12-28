@@ -26,17 +26,16 @@ app: page
 	codesign --force --sign - $(STAGED)
 	codesign --verify --strict $(STAGED)
 
-# The new app takes the old one's place as a whole. A core or a window that runs
-# keeps the files it has open; the system ends a program whose signed binary is
-# written over.
+# The new app puts itself in the old one's place as a whole, and lets a core that
+# runs become it. A window that runs keeps the files it has open; the system ends a
+# program whose signed binary is written over.
 #
 # The command is a script and no link: started through a link, the program would
 # not find that it is in an app.
 install: app
-	mkdir -p $(APPDIR) $(PREFIX)/bin
-	rm -rf $(APP)
-	mv $(STAGED) $(APP)
+	mkdir -p $(PREFIX)/bin
 	rm -f $(PREFIX)/bin/booster
 	printf '#!/bin/sh\nexec "%s" "$$@"\n' '$(APP)/Contents/MacOS/booster' > $(PREFIX)/bin/booster
 	chmod 755 $(PREFIX)/bin/booster
+	$(STAGED)/Contents/MacOS/booster install $(APP)
 	@case ":$$PATH:" in *":$(PREFIX)/bin:"*) ;; *) echo "$(PREFIX)/bin is not on your PATH: add it in ~/.zprofile" ;; esac

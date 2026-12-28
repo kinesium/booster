@@ -107,7 +107,7 @@ func TestAnotherBuildTakesOver(t *testing.T) {
 	}()
 	for _, name := range []string{"second", "third", "fourth"} {
 		program := copyOf(t, filepath.Join(dir, "booster-"+name))
-		if err := client.TakeOver(program); err != nil {
+		if err := client.TakeOver(program, nil); err != nil {
 			t.Fatal(err)
 		}
 		if now, err := core.ReadInfo(paths); err != nil || now.PID != info.PID || now.Token == info.Token {
@@ -150,7 +150,7 @@ func TestNoOtherBuildTakesOver(t *testing.T) {
 		filepath.Join(dir, "nothing there"): "no such file",
 		"booster":                           "no whole path",
 	} {
-		if err := client.TakeOver(program); err == nil || !strings.Contains(err.Error(), want) {
+		if err := client.TakeOver(program, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s takes over: %v, want %q", program, err, want)
 		}
 	}
