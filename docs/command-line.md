@@ -20,6 +20,7 @@ bin/booster restart                 # starts each agent's session again on the h
 bin/booster takeover                # this build takes the place of the core that runs, and the programs of all sessions run on (see An update)
 bin/booster install <path>          # puts this build in the place of the booster at the path, keeps the one from before and takes over; make install runs it
 bin/booster update -back            # goes back to the version before
+bin/booster version                 # the number of the release and its commit, or a local build and its commit
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
 bin/booster project list            # each Project's worktrees, branches and kalfa project keys; -json
