@@ -97,6 +97,22 @@ const page = 100
 // drawn on a sheet and laid there: to scroll each of them through the screen
 // takes seven times as long, and the program waits.
 func (s *screen) take(d drawing) {
+	// What the emulator answers to it was answered before.
+	drained := make(chan struct{})
+	go func() {
+		defer close(drained)
+		buf := make([]byte, 4096)
+		for {
+			if n, err := s.emu.Read(buf); err != nil || string(buf[:n]) == lastAnswer {
+				return
+			}
+		}
+	}()
+	defer func() {
+		_, _ = s.emu.InputPipe().Write([]byte(lastAnswer))
+		<-drained
+	}()
+
 	sheet := vt.NewEmulator(max(d.Wide, 1), page)
 	for lines := range slices.Chunk(d.Above, page) {
 		_, _ = sheet.WriteString("\x1b[H\x1b[J")

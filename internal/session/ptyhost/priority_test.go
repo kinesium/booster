@@ -37,7 +37,7 @@ func TestPriority(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for who, pid := range map[string]int{"program": s.cmd.Process.Pid, "child": child} {
+		for who, pid := range map[string]int{"program": s.proc.Pid, "child": child} {
 			if got := proctest.Nice(t, pid); got != want {
 				t.Errorf("the %s's %s has nice %d, want %d", s.info.Kind, who, got, want)
 			}

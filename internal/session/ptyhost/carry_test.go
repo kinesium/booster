@@ -13,7 +13,8 @@ import (
 
 // drawnFrom is a screen that got the output, whose answers go nowhere.
 func drawnFrom(output []byte) *screen {
-	s := emptyScreen()
+	s := newScreen(20, 6, 100)
+	go drain(s)
 	s.write(output)
 	return s
 }
@@ -22,16 +23,13 @@ func drawnFrom(output []byte) *screen {
 func carriedFrom(output []byte) *screen {
 	before := drawnFrom(output)
 	defer quit(before)
-	s := emptyScreen()
+	s := newScreen(20, 6, 100)
 	s.take(before.carry())
+	go drain(s)
 	return s
 }
 
-func emptyScreen() *screen {
-	s := newScreen(20, 6, 100)
-	go func() { _, _ = io.Copy(io.Discard, s.emu) }()
-	return s
-}
+func drain(s *screen) { _, _ = io.Copy(io.Discard, s.emu) }
 
 // quit ends what reads the screen's answers. Without it each screen of a test
 // stays, with the 4 MB that the emulator's parser holds.
@@ -54,9 +52,9 @@ func tells(s *screen) string {
 	return b.String()
 }
 
-// output has all that a takeover can fall into: characters of several bytes,
+// sample has all that a takeover can fall into: characters of several bytes,
 // colours, links, a line that is full, margins, titles, strings and frames.
-const output = "plain \x1b[1;31mred ✳ wörld\x1b[0m\r\n" +
+const sample = "plain \x1b[1;31mred ✳ wörld\x1b[0m\r\n" +
 	"\x1b]0;✳ a title; with more\x07" +
 	strings20 + "x\r\n" +
 	"\x1b]8;;https://example.com/a\x1b\\a link\x1b]8;;\x1b\\ \x1b[48;2;10;20;30m on\r\n" +
@@ -70,8 +68,8 @@ const strings20 = "12345678901234567890"
 // TestCarryAtEachByte gives the screen on after each byte of the output; the
 // next one must do with the rest what the first one would have done.
 func TestCarryAtEachByte(t *testing.T) {
-	for cut := range len(output) + 1 {
-		before, rest := []byte(output[:cut]), []byte(output[cut:])
+	for cut := range len(sample) + 1 {
+		before, rest := []byte(sample[:cut]), []byte(sample[cut:])
 		stays := drawnFrom(before)
 		next := carriedFrom(before)
 		if a, b := string(stays.snapshot()), string(next.snapshot()); a != b {

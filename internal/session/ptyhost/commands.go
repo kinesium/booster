@@ -41,7 +41,7 @@ func (s *ptySession) commands() ([]session.Command, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobs, err := jobsOf(s.cmd.Process.Pid, all)
+	jobs, err := jobsOf(s.proc.Pid, all)
 	if err != nil {
 		return nil, err
 	}

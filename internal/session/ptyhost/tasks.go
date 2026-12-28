@@ -43,12 +43,24 @@ func (s *ptySession) report(r agentstate.Report) (own bool) {
 		t.count, t.leaders = 0, nil
 	case agentstate.Finished:
 		t.count, t.leaders = r.Programs, nil
-		if t.count > 0 && !t.polling {
-			t.polling = true
-			go s.followTasks()
-		}
+		s.follow()
 	}
 	return own
+}
+
+func (s *ptySession) startFollowingTasks() {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+	s.follow()
+}
+
+// follow starts followTasks where there is something to follow; the lock of the
+// tasks is held.
+func (s *ptySession) follow() {
+	if t := &s.tasks; t.count > 0 && !t.polling {
+		t.polling = true
+		go s.followTasks()
+	}
 }
 
 // followTasks looks at the programs until none runs, the next turn begins or
@@ -74,6 +86,9 @@ func (s *ptySession) lookAtTasks() bool {
 	t := &s.tasks
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if s.held.Load() {
+		return false // the next core follows them
+	}
 	if t.count > 0 && t.leaders == nil {
 		// The first look is one poll after the report, so the agent's hooks,
 		// which lead sessions too, are gone for the most part.
@@ -102,7 +117,7 @@ func (s *ptySession) leaders() []int {
 	}
 	var out []int
 	for _, p := range all {
-		if p.parent == s.cmd.Process.Pid && p.session == p.pid && !p.ended() {
+		if p.parent == s.proc.Pid && p.session == p.pid && !p.ended() {
 			out = append(out, p.pid)
 		}
 	}
