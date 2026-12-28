@@ -1,0 +1,142 @@
+package versions
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// each runs a test for a program and for an app of macOS, on every system.
+func each(t *testing.T, f func(t *testing.T, s Store, at Item, build func(text string) Item)) {
+	for _, name := range []string{"booster", "booster.app"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			build := func(text string) Item {
+				item := Item(filepath.Join(dir, "built", text, name))
+				if err := os.MkdirAll(filepath.Dir(item.Program()), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(item.Program(), []byte(text), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				return item
+			}
+			f(t, In(filepath.Join(dir, "state")), Item(filepath.Join(dir, "bin", name)), build)
+		})
+	}
+}
+
+func is(t *testing.T, item Item, want string) {
+	t.Helper()
+	b, err := os.ReadFile(item.Program())
+	if err != nil || string(b) != want {
+		t.Errorf("%s is %q (%v), want %q", item, b, err, want)
+	}
+	if info, err := os.Stat(item.Program()); err == nil && info.Mode().Perm()&0o100 == 0 {
+		t.Errorf("%s is no program: %v", item, info.Mode())
+	}
+}
+
+func begins(t *testing.T, s Store, at Item, onTrial, fell bool) *Trial {
+	t.Helper()
+	trial, gotFell, err := s.Begin(at)
+	if err != nil || (trial != nil) != onTrial || gotFell != fell {
+		t.Errorf("a core begins: on trial %v, fell %v, %v; want %v, %v", trial != nil, gotFell, err, onTrial, fell)
+	}
+	return trial
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheFirstVersionHasNoTrial(t *testing.T) {
+	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
+		must(t, s.Install(build("one"), at))
+		is(t, at, "one")
+		begins(t, s, at, false, false)
+		if err := s.Back(at); !errors.Is(err, ErrNoneBefore) {
+			t.Errorf("back to nothing: %v", err)
+		}
+		is(t, at, "one")
+	})
+}
+
+func TestAVersionThatHoldsStays(t *testing.T) {
+	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
+		must(t, s.Install(build("one"), at))
+		must(t, s.Install(build("two"), at))
+		must(t, begins(t, s, at, true, false).Pass())
+		begins(t, s, at, false, false)
+		is(t, at, "two")
+	})
+}
+
+func TestAVersionThatFellIsKnown(t *testing.T) {
+	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
+		must(t, s.Install(build("one"), at))
+		must(t, s.Install(build("two"), at))
+		begins(t, s, build("three"), false, false) // another build is not on trial
+		must(t, begins(t, s, at, true, false).Pause()) // a stop is no fall
+		begins(t, s, at, true, false)
+		begins(t, s, at, false, true)
+		must(t, s.Back(at))
+		is(t, at, "one")
+		begins(t, s, at, false, false)
+	})
+}
+
+func TestBackAndForthAgain(t *testing.T) {
+	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
+		must(t, s.Install(build("one"), at))
+		must(t, s.Install(build("two"), at))
+		for _, want := range []string{"one", "two", "one"} {
+			must(t, s.Back(at))
+			is(t, at, want)
+		}
+		left, err := os.ReadDir(filepath.Dir(string(at)))
+		if err != nil || len(left) != 1 {
+			t.Errorf("beside the item: %v (%v)", left, err)
+		}
+	})
+}
+
+func TestAVersionOnTrialIsNothingToGoBackTo(t *testing.T) {
+	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
+		must(t, s.Install(build("one"), at))
+		must(t, s.Install(build("two"), at))
+		two := begins(t, s, at, true, false)
+		must(t, s.Install(build("three"), at))
+		must(t, two.Pass()) // its minute ends when another version is there already
+		if on, err := s.OnTrial(at); err != nil || !on {
+			t.Errorf("the third version is on trial: %v, %v", on, err)
+		}
+		must(t, s.Back(at))
+		is(t, at, "one")
+	})
+}
+
+func TestACommitThatWasTakenBack(t *testing.T) {
+	s := In(t.TempDir())
+	must(t, s.change(func(k *kept) { k.TakenBack = []string{"abc"} }))
+	for commit, want := range map[string]bool{"abc": true, "abd": false, "": false} {
+		if got, err := s.TakenBack(commit); err != nil || got != want {
+			t.Errorf("%q was taken back: %v, %v", commit, got, err)
+		}
+	}
+}
+
+func TestItemOf(t *testing.T) {
+	for program, item := range map[string]Item{
+		"/home/op/.local/bin/booster":                               "/home/op/.local/bin/booster",
+		"/Users/op/Applications/booster.app/Contents/MacOS/booster": "/Users/op/Applications/booster.app",
+	} {
+		if got := ItemOf(program); got != item || got.Program() != program {
+			t.Errorf("%s belongs to %s with the program %s", program, got, got.Program())
+		}
+	}
+}
