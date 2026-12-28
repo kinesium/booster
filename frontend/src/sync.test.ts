@@ -14,9 +14,9 @@ const held = (...branches: string[]) => branches.map((branch) => ({ project: "gi
 const says = (v: SyncView, update: KalfaUpdate | null = null) => syncWords(v, update, now, home);
 
 describe("the sign", () => {
-  const sign = (v: SyncView) => {
-    const s = signOf(v);
-    return s && [s.there, s.thread, s.held].join(" ");
+  const sign = (v: SyncView, work = false) => {
+    const s = signOf(v, work);
+    return s && [s.there, s.thread, s.held, ...(s.work ? ["work"] : [])].join(" ");
   };
 
   test("is not there without another machine, and where nothing syncs", () => {
@@ -53,6 +53,16 @@ describe("the sign", () => {
   test("counts the code that stays here beside each state", () => {
     expect(sign(view({ codeHeld: held("a", "b") }))).toBe("lit whole 2");
     expect(sign(view({ state: "offline", codeHeld: held("a") }))).toBe("dark dots 1");
+  });
+
+  test("says that work of the other machine can go on here beside each state, but not beside what blocks", () => {
+    expect(sign(view(), true)).toBe("lit whole 0 work");
+    expect(sign(view({ busy: true }), true)).toBe("lit light 0 work");
+    expect(sign(view({ state: "offline" }), true)).toBe("dark dots 0 work");
+    expect(sign(view({ oldKalfaOn: ["macbook"], codeHeld: held("a", "b") }), true)).toBe("old whole 2 work");
+    expect(sign(blocked("merge"), true)).toBe("dim cut 0");
+    expect(sign(blocked("old-kalfa", {}, { updating: true }), true)).toBe("dim light 0");
+    expect(sign(view({}, { machines: [] }), true)).toBeNull();
   });
 
   test("has the time of the last sync in its tip, and the code that stays here once", () => {

@@ -71,7 +71,7 @@ describe("the sync in the island", () => {
 });
 
 describe("the sign beside the island", () => {
-  const sign = (s: Partial<SyncAtRest["sign"]>) => renderToStaticMarkup(<SyncSign sign={{ there: "lit", thread: "whole", held: 0, ...s }} tip="In step with macbook" onOpen={nothing} />);
+  const sign = (s: Partial<SyncAtRest["sign"]>) => renderToStaticMarkup(<SyncSign sign={{ there: "lit", thread: "whole", held: 0, work: false, ...s }} tip="In step with macbook" onOpen={nothing} />);
 
   test("is two lights on a thread, and says the rest on the pointer", () => {
     expect(sign({})).toContain('title="In step with macbook"');
@@ -84,6 +84,14 @@ describe("the sign beside the island", () => {
     expect(sign({ thread: "dots", there: "dark" })).toMatch(/class="arm dots".*class="ring dark"/);
     expect(sign({ thread: "cut", there: "dim" })).toContain('class="knot"');
     expect(sign({ there: "old" })).toContain('class="ring old"');
+  });
+
+  test("has the other light in blue while work there can go on here, and its ring too", () => {
+    expect(sign({})).not.toContain('class="work"');
+    expect(sign({ work: true })).toMatch(/class="work"[^>]*><\/circle><circle class="pearl"/);
+    expect(sign({ work: true }).match(/class="pearl"/g)).toHaveLength(2);
+    expect(sign({ work: true, there: "old" })).toMatch(/class="work"[^>]*><\/circle><circle class="ring old"/);
+    expect(sign({ work: true, there: "dark", thread: "dots" })).toMatch(/class="work"[^>]*><\/circle><circle class="ring dark"/);
   });
 
   test("has a number in place of this machine's light", () => {
