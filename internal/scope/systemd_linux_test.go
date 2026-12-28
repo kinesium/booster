@@ -136,6 +136,10 @@ func TestAdoptTakesWhatRuns(t *testing.T) {
 	before, others := file(t, child, "cgroup.procs"), file(t, elsewhere.Process.Pid, "cgroup.procs")
 	s.Adopt("old", pids)
 	defer s.End("old")
+	// systemd moves one program after the other, and Adopt waits for the first.
+	for until := time.Now().Add(3 * time.Second); file(t, child, "cgroup.procs") == before && time.Now().Before(until); {
+		time.Sleep(time.Millisecond)
+	}
 	group := file(t, child, "cgroup.procs")
 	if group == before || group != file(t, cmd.Process.Pid, "cgroup.procs") || file(t, child, "memory.max") == "max" {
 		t.Errorf("the program's group is %q, its child's %q", file(t, cmd.Process.Pid, "cgroup.procs"), group)
