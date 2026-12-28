@@ -355,3 +355,40 @@ func (s *ptySession) exit() error {
 	}
 	return &exec.ExitError{ProcessState: state}
 }
+
+// Children are the processes that this one started and nobody waited for, also
+// those of the image before it.
+func Children() []int {
+	all, err := processes()
+	if err != nil {
+		log.Printf("the children of the core: %v", err)
+	}
+	var out []int
+	for _, p := range all {
+		if p.parent == os.Getpid() {
+			out = append(out, p.pid)
+		}
+	}
+	return out
+}
+
+// WaitForOthers waits for the children that are no program of the Host's, so
+// that none stays as a dead process: the image that started them is gone.
+func (h *Host) WaitForOthers(children []int) {
+	own := map[int]bool{}
+	for _, s := range h.all() {
+		if !s.down.Load() {
+			own[s.proc.Pid] = true
+		}
+	}
+	for _, pid := range children {
+		if own[pid] {
+			continue
+		}
+		go func() {
+			if p, err := os.FindProcess(pid); err == nil {
+				_, _ = p.Wait()
+			}
+		}()
+	}
+}

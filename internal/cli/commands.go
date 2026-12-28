@@ -95,8 +95,24 @@ func runWindow(e env, args []string) error {
 	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y})
 }
 
+// runCore runs the core until it stops, or until another build of booster takes
+// its place in this process.
 func runCore(e env, args []string) error {
+	next, err := serveCore(e, args)
+	if err != nil || next == nil {
+		return err
+	}
+	return next.exec()
+}
+
+func serveCore(e env, args []string) (*successor, error) {
+	taken, err := takeCore() // before anything starts a program
+	if err != nil {
+		return nil, err
+	}
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
+	takes := flags.Int(takesFlag, 0, "say whether this build can take over from one that gives what it holds in that form, and end")
+	from := flags.String(fromFlag, "", "the instance that it would take over, for -takes")
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
 	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
@@ -104,27 +120,31 @@ func runCore(e env, args []string) error {
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
 	if err := parse(flags, args); err != nil {
-		return err
+		return nil, err
+	}
+	if *takes != 0 {
+		return nil, canTake(e.inst, *takes, *from)
 	}
 	if (*cardPlaces || *startSyncs) && !e.inst.OwnsData() {
-		return fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places and -syncs need an XDG_DATA_HOME beside the Operator's", e.inst.Name)
+		return nil, fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places and -syncs need an XDG_DATA_HOME beside the Operator's", e.inst.Name)
 	}
 	config, err := e.inst.ConfigDir()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	state, err := e.inst.StateDir()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	environ := childEnviron(e.inst, webviewgpu.OriginalEnviron())
+	resolved := taken.environ(webviewgpu.OriginalEnviron())
+	environ := childEnviron(e.inst, resolved)
 	self, err := os.Executable()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	files, err := agents.Write(state, self, environ)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
 	var host *ptyhost.Host // the feed reads it once it runs
@@ -170,7 +190,7 @@ func runCore(e env, args []string) error {
 	kept.OnShared(func() { syncs.Say(memsync.Card) })
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	missing, err := offers.Open(offers.Options{
 		File:     filepath.Join(state, "offers.json"),
@@ -186,20 +206,20 @@ func runCore(e env, args []string) error {
 		},
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	waiting, err := results.Open(filepath.Join(state, "results.json"), func() { feeds.Changed() })
 	if err != nil {
-		return err
+		return nil, err
 	}
 	prefs, err := settings.Open(filepath.Join(config, "settings.json"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer prefs.Close()
 	themes, err := theme.Open(filepath.Join(config, "themes"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer themes.Close()
 	sorts = sorter.New(sorter.Options{
@@ -216,7 +236,7 @@ func runCore(e env, args []string) error {
 	})
 	did, err := activity.Open(filepath.Join(state, "activity.json"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	did.OnChange = func() { feeds.Changed() }
 	ended := past.Open(filepath.Join(state, "past-sessions.jsonl"))
@@ -357,8 +377,11 @@ func runCore(e env, args []string) error {
 		Agents:   tasks.Agents,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var endOwnWork func() // set before Serve
+	var given handover
+	var ptys map[string]*os.File
 	srv, err = core.Listen(core.Config{
 		Paths:      e.paths(),
 		Backend:    host,
@@ -391,15 +414,25 @@ func runCore(e env, args []string) error {
 		Syncs:       syncs,
 		Elsewhere:   away,
 		BeforeStop:  gives.Stop,
-		Harnesses:   tools.Harnesses,
+		Before:      taken.doors(),
+		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
+		EndOwnWork: func() {
+			endOwnWork()
+			given.Silent = time.Now()
+		},
+		GiveOn: func() {
+			given.Host, ptys = host.HandOver()
+			given.Told = watcher.Told()
+		},
+		Harnesses: tools.Harnesses,
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// After Listen: the core's lock makes this core the only one that writes the
 	// cards.
 	if err := deck.Load(); err != nil {
-		return err
+		return nil, err
 	}
 	// After Listen too, and before a session can end.
 	if added, known := ended.TakeOver(did.Sessions(), func(s past.Session) string {
@@ -411,7 +444,7 @@ func runCore(e env, args []string) error {
 	outliveTerminal()
 	// Restore after Listen: the core's lock makes this core the only one
 	// that starts the saved sessions again.
-	started, errs := host.Restore()
+	started, errs := taken.sessions(host, watcher)
 	for _, err := range errs {
 		log.Printf("restore: %v", err)
 	}
@@ -465,13 +498,21 @@ func runCore(e env, args []string) error {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
+	endOwnWork = func() {
+		stop()
+		<-sorted // a sort that runs ends with the core
+		<-named  // and so do a run for a name
+		<-briefed
+	}
 	desktop.Main(srv.Serve)
-	stop()
-	<-sorted // a sort that runs ends with the core
-	<-named  // and so do a run for a name
-	<-briefed
-	log.Printf("core %d stopped", os.Getpid())
-	return nil
+	endOwnWork()
+	next := srv.Successor()
+	if next == nil {
+		log.Printf("core %d stopped", os.Getpid())
+		return nil, nil
+	}
+	given.Environ = shellenv.Current(resolved)
+	return &successor{Successor: next, args: args, given: given, ptys: ptys, dir: e.paths().Dir}, nil
 }
 
 // holdsSleep says whether the machine's sleep waits for the instance's core. A trial of
@@ -550,16 +591,17 @@ func openMain(agent string, keep *keeper.Keeper, notifier attention.Notifier, sh
 }
 
 // childEnviron is the environment of the core's children (the sessions, the
-// Ask runs, the language servers, kalfa): the Operator's, and on top of it what
-// the instance adds, whatever the login shell says. git and ripgrep get the
+// Ask runs, the language servers, kalfa): the Operator's, as operatorEnviron
+// gives it, and on top of it what the instance adds, whatever the login shell
+// says. git and ripgrep get the
 // core's own environment, so the addition goes there too.
-func childEnviron(inst instance.Instance, environ []string) []string {
+func childEnviron(inst instance.Instance, resolved []string) []string {
 	added := inst.ChildEnv()
 	for _, kv := range added {
 		name, value, _ := strings.Cut(kv, "=")
 		_ = os.Setenv(name, value)
 	}
-	return append(operatorEnviron(environ), added...)
+	return append(slices.Clone(resolved), added...)
 }
 
 // operatorEnviron is environ, the environment the core got, or the login

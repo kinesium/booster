@@ -1,0 +1,158 @@
+package cli
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/stevetosak/booster/internal/attention"
+	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/instance"
+	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/session/ptyhost"
+	"github.com/stevetosak/booster/internal/shellenv"
+	"github.com/stevetosak/booster/internal/takeover"
+	"github.com/stevetosak/booster/internal/webviewgpu"
+)
+
+// The flags of `booster core` that ask a build whether it can take over; it says
+// so and ends.
+const (
+	takesFlag = "takes"
+	fromFlag  = "takes-from"
+)
+
+// The names of the files that go from one core to the next.
+const (
+	lockFile   = "lock"
+	socketFile = "socket"
+	ptyFile    = "pty/" // and the session's id
+)
+
+// handover is what a core gives the next one beside the files.
+type handover struct {
+	Host ptyhost.Handover `json:"host"`
+	// Environ is the Operator's environment. The login shell that gives it can
+	// take seconds, and the agents' hooks do not wait that long.
+	Environ []string `json:"environ"`
+	// Told is what the Operator was told of the sessions.
+	Told attention.Told `json:"told,omitzero"`
+	// Silent is when the core stopped to answer.
+	Silent time.Time `json:"silent"`
+}
+
+func runTakeover(e env, args []string) error {
+	if len(args) != 0 {
+		return usageError("usage: booster takeover")
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if err := e.client().TakeOver(self); err != nil {
+		return err
+	}
+	fmt.Println("this build of booster runs now, and the programs of all sessions run on")
+	return nil
+}
+
+// canTakeOver asks the booster at that path whether it can take the place of
+// this instance's core, which runs with args.
+func canTakeOver(program string, inst instance.Instance, args []string) error {
+	return takeover.Check(program, slices.Concat([]string{"core"}, args, []string{"-" + takesFlag, strconv.Itoa(takeover.Form), "-" + fromFlag, inst.Name})...)
+}
+
+// canTake is the answer of the build that is asked.
+func canTake(inst instance.Instance, form int, from string) error {
+	if from != inst.Name {
+		return fmt.Errorf("it is a build of the instance %s, and the core that runs is of the instance %s", inst.Name, from)
+	}
+	return takeover.Takes(form)
+}
+
+// takenCore is what this core got from the one whose place it takes; nil for a
+// core that starts by itself.
+type takenCore struct {
+	handover
+	files    *takeover.Taken
+	children []int // of the image before, and perhaps no program of a session
+}
+
+func takeCore() (*takenCore, error) {
+	files, err := takeover.Take()
+	if err != nil || files == nil {
+		return nil, err
+	}
+	t := &takenCore{files: files, children: ptyhost.Children()}
+	return t, files.State(&t.handover)
+}
+
+func (t *takenCore) environ(own []string) []string {
+	if t == nil {
+		return operatorEnviron(own)
+	}
+	_ = os.Setenv("PATH", shellenv.Get(t.Environ, "PATH"))
+	return t.Environ
+}
+
+func (t *takenCore) doors() core.Doors {
+	if t == nil {
+		return core.Doors{}
+	}
+	return core.Doors{Lock: t.files.File(lockFile), Socket: t.files.File(socketFile)}
+}
+
+// sessions are those that go on: their programs run, or the last core left them
+// to start again.
+func (t *takenCore) sessions(host *ptyhost.Host, watcher *attention.Watcher) ([]session.Info, []error) {
+	if t == nil {
+		return host.Restore()
+	}
+	ptys := map[string]*os.File{}
+	for _, s := range t.Host.Sessions {
+		ptys[s.ID] = t.files.File(ptyFile + s.ID)
+	}
+	started, errs := host.TakeOver(t.Host, ptys)
+	host.WaitForOthers(t.children)
+	watcher.GoOn(t.Told)
+	log.Printf("core %d took over %d sessions; it answers %v after the one before", os.Getpid(), len(started), time.Since(t.Silent).Round(time.Millisecond))
+	return started, errs
+}
+
+// successor is the core that takes this one's place.
+type successor struct {
+	*core.Successor
+	args  []string // those of this core
+	given handover
+	ptys  map[string]*os.File
+	dir   string // for the file with what it is given
+}
+
+// exec makes this process the next core; it returns only when nothing could.
+func (s *successor) exec() error {
+	files := map[string]*os.File{lockFile: s.Doors.Lock, socketFile: s.Doors.Socket}
+	for id, pty := range s.ptys {
+		files[ptyFile+id] = pty
+	}
+	next := takeover.Next{Program: s.Program, Args: append([]string{"core"}, s.args...), Env: webviewgpu.OriginalEnviron(), State: s.given, Files: files, Dir: s.dir}
+	err := takeover.Exec(next)
+	log.Printf("%v; this build goes on", err)
+	next.Program = ownProgram()
+	return errors.Join(err, takeover.Exec(next))
+}
+
+// ownProgram is the program of this process, also where another one took its path.
+func ownProgram() string {
+	if runtime.GOOS == "linux" {
+		return "/proc/self/exe"
+	}
+	self, _ := os.Executable()
+	return cmp.Or(self, strings.TrimSpace(os.Args[0]))
+}
