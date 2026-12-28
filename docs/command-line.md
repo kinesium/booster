@@ -73,10 +73,10 @@ another window had them. It does so once nobody touched it for three seconds. Te
 that is typed in a field and not sent, or an open box, holds it for as long as it is
 there; a minimized window waits until it is shown.
 
-With the setting **Update by itself** (`updates.auto`, off at first) the core of an
-installed release also gets it by itself. It takes over once nobody
-touched a window for five minutes and no window holds text that is not sent or an open
-box; with no window open it waits for nothing. A local build is never replaced by itself,
+The core of an installed release also gets it by itself, unless the setting **Update by
+itself** (`updates.auto`) is turned off. It takes over once nobody touched a window for
+five minutes and no window holds text that is not sent or an open box; with no window
+open it waits for nothing. A local build is never replaced by itself,
 and neither does a version come again that was taken back, by a fall or by `-back`. One
 that did not take over is left until the next start of the core or the next release.
 `core.log` says each step.

@@ -309,10 +309,6 @@ func TestAReleaseTakesOverByItself(t *testing.T) {
 	i.mark(i.at, releaseMark+"9.8.6")
 	const newer = releaseMark + "9.8.7"
 	i.release("9.8.7", i.build(newer))
-	settings := filepath.Join(i.dir, ".config", "booster-"+installedAs, "settings.json")
-	if err := errors.Join(os.MkdirAll(filepath.Dir(settings), 0o700), os.WriteFile(settings, []byte(`{"updates.auto": true}`), 0o600)); err != nil {
-		t.Fatal(err)
-	}
 	i.args = append(i.args, "-updates-every", "500ms")
 	i.start()
 	before, err := core.ReadInfo(i.paths)
@@ -371,6 +367,10 @@ func TestAClickInTheWindowChangesTheVersion(t *testing.T) {
 	i.mark(i.at, releaseMark+"9.8.6")
 	const newer = releaseMark + "9.8.7"
 	i.release("9.8.7", i.build(newer))
+	settings := filepath.Join(i.dir, ".config", "booster-"+installedAs, "settings.json")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(settings), 0o700), os.WriteFile(settings, []byte(`{"updates.auto": false}`), 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	i.args = append(i.args, "-updates-every", "1h")
 	i.start()
 	i.works()

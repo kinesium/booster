@@ -353,9 +353,9 @@ on a Mac is named.
 - [x] (b) `make install` takes over; the trial, the version before and the way back; the window opens again as the new version. Seen with a version that brings a new form, falls and goes back with all sessions, and with a window on a display of its own.
 - [x] (c) The pipeline, up to the first public release, 0.1.0. Seen on Linux in a closed box with the file from GitHub: the install in an empty home, `booster update` from an older number, and the way back, while a command in a shell ran on. The file for macOS was built and checked on a Mac of GitHub and not opened by anybody yet.
 - [x] (d) `booster update` from a release. Seen on Linux with two builds in a home of their own and a stand-in for GitHub: a command in a session ran on through the update and the way back.
-- [x] (e) The update by itself, with its setting, which is off until the first real update by command has worked. Seen on Linux with a real window on a display of its own: the release waited while the pointer moved, took over once it rested, and the window opened again as the new version while a command in a shell ran on. The page's five minutes were ten seconds there.
+- [x] (e) The update by itself, with its setting, which is on since the first real update by command worked. Seen on Linux with a real window on a display of its own: the release waited while the pointer moved, took over once it rested, and the window opened again as the new version while a command in a shell ran on. The page's five minutes were ten seconds there.
 - [x] (f) What the window shows of it, picked from pictures: the number beside booster's name, two jellyfish in the island, the word after it, and the rows in Settings. Seen on Linux in a window on a hidden desktop, with builds of three numbers and a stand-in for GitHub: the update by a click, the way back, a refusal and a version that fell.
-- [ ] (g) The docs for people who install booster, and the first update of the daily booster.
+- [x] (g) The docs for people who install booster, and the first update of the daily booster: 0.1.0 took over from a local build with 35 sessions at work in 0.9 s, and no program ended.
 
 ## Later parts
 
