@@ -260,6 +260,18 @@ func (a *Asker) Watch(dir string) (<-chan Event, func()) {
 	}
 }
 
+// Asking says whether a question waits for its answer.
+func (a *Asker) Asking() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, th := range a.threads {
+		if th.asking() {
+			return true
+		}
+	}
+	return false
+}
+
 // Close ends every run and every watch, and asks nothing more.
 func (a *Asker) Close() {
 	a.mu.Lock()

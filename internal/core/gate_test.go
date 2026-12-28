@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -105,5 +106,38 @@ func TestNoCallIsLostAtTheGate(t *testing.T) {
 	go func() { _ = second.Serve(next) }()
 	if got := answered(t, late); got != "second" {
 		t.Errorf("a later call is answered by %q", got)
+	}
+}
+
+// TestATakeoverWaitsForOwnWork: it says what it waits for, goes on once nothing is
+// left, and does not wait longer than the limit.
+func TestATakeoverWaitsForOwnWork(t *testing.T) {
+	var work atomic.Pointer[string]
+	clone, none := "a clone", ""
+	work.Store(&clone)
+	s := &Server{stopping: make(chan struct{}), takeover: takeover{ownWork: func() string { return *work.Load() }}}
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		s.awaitOwnWork(time.Minute)
+	}()
+	for deadline := time.Now().Add(5 * time.Second); s.pong().Waits != clone; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("a ping does not say what the takeover waits for")
+		}
+	}
+	work.Store(&none)
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the takeover waits for nothing")
+	}
+	if w := s.pong().Waits; w != "" {
+		t.Errorf("a ping still says that it waits for %q", w)
+	}
+	work.Store(&clone)
+	from := time.Now()
+	if s.awaitOwnWork(200 * time.Millisecond); time.Since(from) > 5*time.Second {
+		t.Errorf("the limit of 200 ms took %v", time.Since(from))
 	}
 }

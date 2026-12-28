@@ -263,6 +263,16 @@ lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines eac
 the middle of a command and with an open question. The window attaches again by
 itself.
 
+An install and the way back are takeovers with files around them
+(`internal/versions`). The version before lies in the state folder, and the mark of a
+trial is written before the new version is in place, so none runs without a way back.
+Only the core that holds the instance's lock begins a trial, and one that finds its
+trial begun by a core that neither passed nor stopped knows that it fell. A version
+that is still on trial never becomes the version before. Each stored file has a form
+with a number (`jsonfile.Form`): a build reads its own and every older one, and writes
+only one that the version before reads too, so a new form is read one release before
+it is written.
+
 A crash of the core or a reboot is no takeover and still ends the programs. A holder
 per session would survive a crash, but the holders would then need an update of
 their own. On macOS a read of a PTY has no deadline, so the core waits with `select`

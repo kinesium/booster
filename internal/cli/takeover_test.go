@@ -37,6 +37,13 @@ func copyOf(t *testing.T, path string) string {
 
 func scratchCore(t *testing.T) (dir string, paths core.Paths, client *core.Client) {
 	t.Helper()
+	dir, environ := scratchHome(t)
+	paths, client = runningCore(t, dir, instance.Dev, environ)
+	return dir, paths, client
+}
+
+func scratchHome(t *testing.T) (dir string, environ []string) {
+	t.Helper()
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Fatal(err)
@@ -46,9 +53,7 @@ func scratchCore(t *testing.T) (dir string, paths core.Paths, client *core.Clien
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	environ := []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "SHELL=" + bash, "TERM=xterm", "XDG_RUNTIME_DIR=" + dir, "GORACE=atexit_sleep_ms=0", "TEST_RUN_BOOSTER=1"}
-	paths, client = runningCore(t, dir, instance.Dev, environ)
-	return dir, paths, client
+	return dir, []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "SHELL=" + bash, "TERM=xterm", "XDG_RUNTIME_DIR=" + dir, "GORACE=atexit_sleep_ms=0", "TEST_RUN_BOOSTER=1"}
 }
 
 // TestAnotherBuildTakesOver: the core becomes another program and stays the same
@@ -102,7 +107,7 @@ func TestAnotherBuildTakesOver(t *testing.T) {
 	}()
 	for _, name := range []string{"second", "third", "fourth"} {
 		program := copyOf(t, filepath.Join(dir, "booster-"+name))
-		if err := client.TakeOver(program); err != nil {
+		if err := client.TakeOver(program, nil); err != nil {
 			t.Fatal(err)
 		}
 		if now, err := core.ReadInfo(paths); err != nil || now.PID != info.PID || now.Token == info.Token {
@@ -145,7 +150,7 @@ func TestNoOtherBuildTakesOver(t *testing.T) {
 		filepath.Join(dir, "nothing there"): "no such file",
 		"booster":                           "no whole path",
 	} {
-		if err := client.TakeOver(program); err == nil || !strings.Contains(err.Error(), want) {
+		if err := client.TakeOver(program, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s takes over: %v, want %q", program, err, want)
 		}
 	}

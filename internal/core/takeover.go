@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/stevetosak/booster/internal/session"
@@ -21,9 +22,17 @@ import (
 type takeover struct {
 	gate               *gate
 	can                func(program string) error
+	ownWork            func() string
 	endOwnWork, giveOn func()
 	next               *Successor
+
+	leaving atomic.Bool            // a takeover is on the way
+	waits   atomic.Pointer[string] // the own work that it waits for
 }
+
+// ownWorkWait is how long a takeover waits for the core's own work, which is ended
+// then as at Stop.
+const ownWorkWait = time.Minute
 
 // Successor is the program that takes the core's place, with what stays open.
 type Successor struct {
@@ -36,13 +45,27 @@ type Successor struct {
 type pong struct {
 	PID   int    `json:"pid"`
 	Image string `json:"image"`
+	// Waits is the work of the core that a takeover waits for.
+	Waits string `json:"waits,omitempty"`
+}
+
+func (s *Server) pong() pong {
+	p := pong{PID: os.Getpid(), Image: s.image}
+	if what := s.waits.Load(); what != nil {
+		p.Waits = *what
+	}
+	return p
 }
 
 type takeoverRequest struct {
 	Program string `json:"program"` // the path of a booster
+	Ask     bool   `json:"ask"`     // only say whether it can
 }
 
-var errNoTakeover = errors.New("this core gives its place to no other one")
+var (
+	errNoTakeover = errors.New("this core gives its place to no other one")
+	errLeaving    = errors.New("another build takes over already")
+)
 
 // listen gives the socket that programs reach the core by.
 func (d Doors) listen(p Paths) (net.Listener, error) {
@@ -70,8 +93,11 @@ func (s *Server) handleTakeover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := s.mayTakeOver(req.Program)
-	s.reply(w, err, pong{PID: os.Getpid(), Image: s.image})
-	if err == nil {
+	if err == nil && !req.Ask && !s.leaving.CompareAndSwap(false, true) {
+		err = errLeaving
+	}
+	s.reply(w, err, s.pong())
+	if err == nil && !req.Ask {
 		go s.HandOver(req.Program)
 	}
 }
@@ -96,8 +122,10 @@ func (s *Server) HandOver(program string) {
 	uds, socket, err := s.socketFile()
 	if err != nil {
 		log.Printf("no other core can take over: %v", err)
+		s.leaving.Store(false)
 		return
 	}
+	s.awaitOwnWork(ownWorkWait)
 	s.stopOnce.Do(func() {
 		log.Printf("%s takes over", program)
 		if s.beforeStop != nil {
@@ -119,6 +147,28 @@ func (s *Server) HandOver(program string) {
 		s.next = &Successor{Program: program, Doors: Doors{Lock: s.lock, Socket: socket}}
 		close(s.stopped)
 	})
+}
+
+// awaitOwnWork returns when the core has no work of its own, or after the limit. The
+// sessions and every call go on meanwhile.
+func (s *Server) awaitOwnWork(limit time.Duration) {
+	if s.ownWork == nil {
+		return
+	}
+	defer s.waits.Store(nil)
+	last := ""
+	for deadline := time.Now().Add(limit); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		what := s.ownWork()
+		if what == "" || s.isStopping() {
+			return
+		}
+		if what != last {
+			log.Printf("the takeover waits for %s", what)
+			last = what
+			s.waits.Store(&what)
+		}
+	}
+	log.Printf("%s did not end in %v and is ended now", last, limit)
 }
 
 // socketFile is the listener with its socket for the next core, whose path stays
