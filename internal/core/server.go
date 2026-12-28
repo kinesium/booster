@@ -48,6 +48,8 @@ import (
 	"github.com/stevetosak/booster/internal/sorter"
 	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/transcript"
+	"github.com/stevetosak/booster/internal/updates"
+	"github.com/stevetosak/booster/internal/versions"
 )
 
 // ErrRunning means another core holds the lock.
@@ -111,6 +113,9 @@ type Config struct {
 	Syncs *memsync.Runner
 	// Elsewhere has the work of the Operator's other machines; nil for none.
 	Elsewhere *elsewhere.Elsewhere
+	// Updates looks for a new release of booster; nil for a booster that does not
+	// update itself.
+	Updates *updates.Updater
 	// Before has what the core gave that this one took the place of.
 	Before Doors
 	// CanTakeOver says why the booster program at that path cannot take the place
@@ -168,6 +173,7 @@ type Server struct {
 	syncs       *memsync.Runner
 	joins       joiner
 	elsewhere   *elsewhere.Elsewhere
+	updates     *updates.Updater
 	// busyEvery is how often the changes of a checkout in which an agent
 	// works are read again.
 	busyEvery time.Duration
@@ -233,7 +239,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
-		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})),
+		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	program, build := ownProgram()
@@ -331,6 +337,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.syncRoutes(mux)
 	s.elsewhereRoutes(mux)
+	s.updateRoutes(mux)
 	s.restartRoutes(mux)
 	s.projectRoutes(mux)
 	s.offerRoutes(mux)

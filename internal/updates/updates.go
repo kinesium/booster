@@ -33,6 +33,9 @@ const (
 	maxSize = 256 << 20
 )
 
+// releasePage and a number are the page of a release for a person.
+const releasePage = "https://github.com/stevetosak/booster/releases/tag/v"
+
 // ErrNone says that no release is out.
 var ErrNone = errors.New("booster has no release yet")
 
@@ -53,6 +56,8 @@ type Release struct {
 	Number versions.Number
 	Size   int64 // of the packed file, in bytes
 	commit string
+	out    time.Time // when it came out
+	page   string    // what is new in it, at GitHub; "" when GitHub does not say
 	url    string
 	digest string // sha256 in hexadecimal digits
 }
@@ -65,8 +70,10 @@ func (s Source) Newest(ctx context.Context) (Release, error) {
 	ctx, stop := context.WithTimeout(ctx, askTime)
 	defer stop()
 	var doc struct {
-		Tag    string `json:"tag_name"`
-		Commit string `json:"target_commitish"` // the pipeline names the commit itself
+		Tag    string    `json:"tag_name"`
+		Commit string    `json:"target_commitish"` // the pipeline names the commit itself
+		Out    time.Time `json:"published_at"`
+		Page   string    `json:"html_url"`
 		Assets []struct {
 			Name   string `json:"name"`
 			Size   int64  `json:"size"`
@@ -90,6 +97,9 @@ func (s Source) Newest(ctx context.Context) (Release, error) {
 	if err != nil {
 		return Release{}, fmt.Errorf("the newest release at GitHub: %w", err)
 	}
+	if !strings.HasPrefix(doc.Page, "https://github.com/") {
+		doc.Page = "" // the window opens it in the browser
+	}
 	for _, a := range doc.Assets {
 		if a.Name != packed() {
 			continue
@@ -98,7 +108,7 @@ func (s Source) Newest(ctx context.Context) (Release, error) {
 		if !ok {
 			return Release{}, fmt.Errorf("GitHub gives no sha256 of %s in the release %v", a.Name, number)
 		}
-		return Release{Number: number, Size: a.Size, commit: doc.Commit, url: a.URL, digest: digest}, nil
+		return Release{Number: number, Size: a.Size, commit: doc.Commit, out: doc.Out, page: doc.Page, url: a.URL, digest: digest}, nil
 	}
 	return Release{}, fmt.Errorf("the release %v has no booster for this system (%s)", number, packed())
 }
@@ -139,10 +149,7 @@ func (r Release) get(ctx context.Context, dir string) (versions.Item, error) {
 // runs starts the program that came. One that needs a newer system fails here, and
 // not in the place of the booster that is installed.
 func (r Release) runs(ctx context.Context, item versions.Item) error {
-	ctx, stop := context.WithTimeout(ctx, runTime)
-	defer stop()
-	out, err := exec.CommandContext(ctx, item.Program(), "version").CombinedOutput()
-	said := strings.TrimSpace(string(out))
+	said, err := versionOf(ctx, item)
 	if err != nil {
 		return fmt.Errorf("it does not run on this system: %w: %s", err, said)
 	}
@@ -150,6 +157,14 @@ func (r Release) runs(ctx context.Context, item versions.Item) error {
 		return fmt.Errorf("it says that it is %q", said)
 	}
 	return nil
+}
+
+// versionOf is what the program says of its version.
+func versionOf(ctx context.Context, item versions.Item) (string, error) {
+	ctx, stop := context.WithTimeout(ctx, runTime)
+	defer stop()
+	out, err := exec.CommandContext(ctx, item.Program(), "version").CombinedOutput()
+	return strings.TrimSpace(string(out)), err
 }
 
 // get reads what is at an address, and refuses more than most bytes.
