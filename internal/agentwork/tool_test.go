@@ -60,3 +60,34 @@ func TestAToolReportIsChecked(t *testing.T) {
 		}
 	}
 }
+
+func TestGoOnKeepsWhatRuns(t *testing.T) {
+	before := NewLog(nil)
+	for _, r := range []Report{
+		{Usage: &Usage{Model: "A model"}},
+		{Tool: &ToolReport{Event: Started, ID: "t1", Name: "Bash", Detail: "make check"}},
+		{Tool: &ToolReport{Event: Ended, ID: "t2"}},
+		{Subagent: &SubagentReport{Event: Started, ID: "a1", Type: "Explore"}},
+		{Files: []string{"/work/a.go"}},
+	} {
+		before.Report(r)
+	}
+	after := GoOn(before.Save(), before.Tools())
+	if got := after.Subagents(); len(got) != 1 || !got[0].running() {
+		t.Errorf("the subagents: %+v", got)
+	}
+	if after.Usage() == nil || after.FileCount() != 1 {
+		t.Errorf("the usage %+v and %d files", after.Usage(), after.FileCount())
+	}
+	if tool := after.Tool(); tool == nil || tool.Detail != "make check" {
+		t.Fatalf("the tool: %+v", tool)
+	}
+	after.Report(Report{Tool: &ToolReport{Event: Started, ID: "t2", Name: "Read"}})
+	if tool := after.Tool(); tool.Name != "Bash" {
+		t.Errorf("the start of a tool that ended already shows %+v", tool)
+	}
+	after.Report(Report{Tool: &ToolReport{Event: Ended, ID: "t1"}})
+	if tool := after.Tool(); tool != nil {
+		t.Errorf("a tool that ended still shows: %+v", tool)
+	}
+}

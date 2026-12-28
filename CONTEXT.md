@@ -118,6 +118,10 @@ _Avoid_: frontend, shell, editor
 One booster core with its own folders and sessions: the main instance is the daily booster, the dev instance is any other build.
 _Avoid_: profile, environment
 
+**Takeover**:
+The change of the running Core to another build of booster in the same process, while the programs of all sessions run on. A restart ends the Core and starts the sessions again in their conversations.
+_Avoid_: hot reload, live update, restart (the programs would end)
+
 **Session host**:
 The part of the Core that owns the PTYs, keeps each screen for reattach and injects input; it implements `SessionBackend`.
 _Avoid_: multiplexer, terminal server

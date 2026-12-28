@@ -46,6 +46,26 @@ func NewClient(p Paths) *Client {
 // Ping reports whether a core answers.
 func (c *Client) Ping() error { return c.do(http.MethodGet, "/api/ping", nil, nil) }
 
+// TakeOver lets the booster at that path take the core's place, and returns once
+// it answers. The programs of the sessions run on.
+func (c *Client) TakeOver(program string) error {
+	var before pong
+	if err := c.do(http.MethodPost, "/api/takeover", takeoverRequest{Program: program}, &before); err != nil {
+		return err
+	}
+	for deadline := time.Now().Add(takeoverWait); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		var now pong
+		if err := c.do(http.MethodGet, "/api/ping", nil, &now); err == nil && now.Image != before.Image {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s began to take over and does not answer yet", program)
+}
+
+// takeoverWait is how long a core may take to give its place and the next one to
+// answer.
+const takeoverWait = time.Minute
+
 func (c *Client) List() ([]session.Info, error) {
 	var out []session.Info
 	return out, c.do(http.MethodGet, "/api/sessions", nil, &out)

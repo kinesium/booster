@@ -6,7 +6,6 @@ import (
 	"io"
 	"log"
 	"os"
-	"os/exec"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,7 +27,8 @@ const outputQueue = 1024
 type ptySession struct {
 	info     session.Info
 	pty      *os.File
-	cmd      *exec.Cmd
+	out      *output
+	proc     *os.Process
 	resumed  bool        // started with its agent resumed, after a core restart
 	launched time.Time   // when this program started; Started keeps the session's first start
 	closed   atomic.Bool // Close ended it, not the program itself
@@ -54,6 +54,13 @@ type ptySession struct {
 	attached atomic.Int32  // len(clients), read without the lock
 	left     chan struct{} // closed once the host took the ended session off its list
 	done     chan struct{}
+
+	// What a core needs that gives the session on (see hold).
+	held     atomic.Bool   // this core does nothing with it any more
+	leaving  bool          // its end goes on here; mu guards it
+	quiet    chan struct{} // closed once no output is read any more
+	answered chan struct{} // closed once the last answer of the emulator is typed
+	writes   sync.RWMutex  // held for reading by each write into the program
 }
 
 func (s *ptySession) snapshotInfo() session.Info {
@@ -144,12 +151,14 @@ func (s *ptySession) setBrief(b *session.Brief) {
 }
 
 // readOutput copies the program's output into the emulator and to the
-// clients until the program ends, then calls onEnd with its exit error.
+// clients until the program ends, then calls onEnd with its exit error. It
+// leaves the program alone once the session is held.
 func (s *ptySession) readOutput(onEnd func(error)) {
 	buf := make([]byte, 64*1024)
-	for {
-		n, err := s.pty.Read(buf)
-		if n > 0 {
+	var err error
+	for err == nil { // EIO once the program and its children closed the PTY
+		var n int
+		if n, err = s.out.read(buf); n > 0 {
 			chunk := append([]byte(nil), buf[:n]...)
 			s.mu.Lock()
 			s.scr.write(chunk)
@@ -162,11 +171,15 @@ func (s *ptySession) readOutput(onEnd func(error)) {
 			s.attached.Store(int32(len(s.clients)))
 			s.mu.Unlock()
 		}
-		if err != nil {
-			break // EIO once the program and its children closed the PTY
-		}
 	}
-	exitErr := s.cmd.Wait()
+	close(s.quiet)
+	if errors.Is(err, errStopped) {
+		return
+	}
+	exitErr := s.exit()
+	if !s.leaves() {
+		return
+	}
 	s.mu.Lock()
 	s.ended = true
 	s.mu.Unlock()
@@ -177,6 +190,7 @@ func (s *ptySession) readOutput(onEnd func(error)) {
 		_ = pw.CloseWithError(io.EOF)
 	}
 	_ = s.pty.Close()
+	s.out.close()
 	close(s.done)
 	onEnd(exitErr)
 	close(s.left)
@@ -197,19 +211,24 @@ func (s *ptySession) release() {
 // position, device attributes) to the program while no client is attached.
 // An attached client's terminal answers on its own, so the emulator's reply is
 // dropped then. The emulator writes its replies into a pipe that blocks until
-// read, so this loop must run for the whole session.
+// read, so this loop must run for the whole session, up to lastAnswer.
 func (s *ptySession) answerQueries() {
+	defer close(s.answered)
 	buf := make([]byte, 4096)
 	for {
 		n, err := s.scr.emu.Read(buf)
-		if n > 0 && s.attached.Load() == 0 {
-			_, _ = s.pty.Write(buf[:n])
-		}
-		if err != nil {
+		if err != nil || string(buf[:n]) == lastAnswer {
 			return
+		}
+		if s.attached.Load() == 0 {
+			_ = s.write(buf[:n])
 		}
 	}
 }
+
+// lastAnswer, written into the emulator's pipe, says that no answer comes after
+// it. A read gives what one write put in, and no answer is a NUL.
+const lastAnswer = "\x00"
 
 func (s *ptySession) attach() (*attachment, error) {
 	s.mu.Lock()
@@ -237,6 +256,8 @@ func (s *ptySession) attach() (*attachment, error) {
 }
 
 func (s *ptySession) write(p []byte) error {
+	s.writes.RLock()
+	defer s.writes.RUnlock()
 	_, err := s.pty.Write(p)
 	return err
 }
@@ -316,18 +337,18 @@ func (s *ptySession) close() error {
 }
 
 func (s *ptySession) end() error {
-	if s.cmd.Process == nil {
+	if s.proc == nil {
 		return nil
 	}
 	// SIGHUP, as a terminal that closes sends it; the read loop sees the end.
-	if err := s.cmd.Process.Signal(hangup); err != nil && !errors.Is(err, os.ErrProcessDone) {
+	if err := s.proc.Signal(hangup); err != nil && !errors.Is(err, os.ErrProcessDone) {
 		return err
 	}
 	select {
 	case <-s.left:
 	case <-time.After(3 * time.Second):
 		log.Printf("session %s: no exit 3 s after SIGHUP, killing it", s.info.ID)
-		_ = s.cmd.Process.Kill()
+		_ = s.proc.Kill()
 	}
 	return nil
 }

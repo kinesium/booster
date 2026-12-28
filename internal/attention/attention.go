@@ -19,12 +19,12 @@ import (
 
 // Subject is what a notice is about, and what a click on it opens.
 type Subject struct {
-	Session string
+	Session string `json:"session,omitempty"`
 	// Agent is set when the notice is about the results of that kalfa Agent
 	// which wait for the session, or with no Session for its main session.
-	Agent string
+	Agent string `json:"agent,omitempty"`
 	// Sync is set when the notice is about what blocks the memory sync.
-	Sync bool
+	Sync bool `json:"sync,omitempty"`
 }
 
 // Notice is one thing to tell. A subject has at most one, so a new one takes

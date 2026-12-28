@@ -96,6 +96,9 @@ type Host struct {
 	// notRestored is what NotRestored gives.
 	notRestored string
 
+	starts sync.RWMutex // held for reading while a program starts
+	given  bool         // HandOver has given every session on; starts guards it
+
 	returns sync.Mutex // held while BringBack looks for a session and starts it
 
 	rounds          sync.Mutex // held during a round of restarts, and taken before every other lock
@@ -225,6 +228,11 @@ type launch struct {
 
 // start runs the program of a session.
 func (h *Host) start(r record, how launch) (session.Info, error) {
+	h.starts.RLock()
+	defer h.starts.RUnlock()
+	if h.given {
+		return session.Info{}, session.ErrStopping
+	}
 	prog, ok := h.opts.Programs[r.Kind]
 	if !ok || len(prog.Argv) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %q", session.ErrUnknownKind, r.Kind)
@@ -251,40 +259,59 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
 	}
 
-	info := r.info()
-	s := &ptySession{
-		info:     info,
-		pty:      f,
-		cmd:      cmd,
-		resumed:  how.resume,
-		restarts: restarts{restarted: how.restarted},
-		launched: time.Now(),
-		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
-		clients:  map[*attachment]struct{}{},
-		done:     make(chan struct{}),
-		left:     make(chan struct{}),
-		input:    input{source: prog.Input},
-		aside:    prog.Aside,
-		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
-		tasks:    tasks{poll: h.opts.tasksPoll},
+	s := h.newSession(r, prog, prog.hasSession())
+	if err := s.runs(cmd.Process, f); err != nil {
+		_ = f.Close() // the program ends with its terminal
+		return session.Info{}, err
 	}
-	if h.opts.OnTyped != nil {
-		s.delivery.told = func(key string) { h.opts.OnTyped(info.ID, key) }
-	}
+	s.resumed, s.launched, s.restarted = how.resume, time.Now(), how.restarted
 	s.talks.Store(how.talks || how.prompt != "" || how.resume && !how.restarted)
 	s.delivery.restore(r.Prompts)
 	s.delivery.waiting = append(s.delivery.waiting, how.line...)
 	if how.resume && !prog.hasSession() {
 		s.scr.write(restartNotice(time.Now()))
 	}
-	if prog.hasSession() {
-		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
+	if s.agent != nil {
 		s.agent.SetQuestion(r.Question)
 		if how.prompt != "" {
 			s.agent.Typed()
 		}
-		s.scr.osc.onProgram = s.agent.Program
 		s.work = agentwork.NewLog(r.Work)
+	}
+	h.serve(s)
+	h.opts.OnChange()
+	return s.snapshotInfo(), nil
+}
+
+// newSession makes a session that has no program yet.
+func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
+	s := &ptySession{
+		info:     r.info(),
+		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
+		clients:  map[*attachment]struct{}{},
+		done:     make(chan struct{}),
+		left:     make(chan struct{}),
+		quiet:    make(chan struct{}),
+		answered: make(chan struct{}),
+		input:    input{source: prog.Input},
+		aside:    prog.Aside,
+		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
+		tasks:    tasks{poll: h.opts.tasksPoll},
+	}
+	if h.opts.OnTyped != nil {
+		s.delivery.told = func(key string) { h.opts.OnTyped(r.ID, key) }
+	}
+	if isAgent {
+		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
+	}
+	return s
+}
+
+// serve puts the session on the list and begins to read its program and to type
+// what waits.
+func (h *Host) serve(s *ptySession) {
+	if s.agent != nil {
+		s.scr.osc.onProgram = s.agent.Program
 	}
 	s.scr.onTitle = func(title string) {
 		s.called = cmp.Or(agentstate.Label(title), s.called) // under the session's lock, as each write to the screen
@@ -298,17 +325,18 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 		h.opts.OnChange()
 	}
 	h.mu.Lock()
-	h.sessions[info.ID] = s
-	if isMain(info) {
-		delete(h.due, info.KalfaAgent)
+	h.sessions[s.info.ID] = s
+	if isMain(s.info) {
+		delete(h.due, s.info.KalfaAgent)
 	}
 	h.mu.Unlock()
-	h.opts.OnChange()
-
+	if s.down.Load() {
+		return
+	}
 	s.startDelivering()
+	s.startFollowingTasks()
 	go s.answerQueries()
 	go s.readOutput(func(exitErr error) { h.ended(s, exitErr) })
-	return s.snapshotInfo(), nil
 }
 
 // queueChanged tells of a change in the prompts that wait in a session. The
@@ -679,8 +707,14 @@ func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (d session.Del
 
 // Shutdown ends every session and keeps the saved list for the next core. The
 // lines of prompts stop first: one that was typed after the save would be typed
-// again by the next core.
+// again by the next core. After HandOver there is none left to end.
 func (h *Host) Shutdown() {
+	h.starts.RLock()
+	given := h.given
+	h.starts.RUnlock()
+	if given {
+		return
+	}
 	h.stopRestarting()
 	for _, s := range h.all() {
 		s.delivery.halt()

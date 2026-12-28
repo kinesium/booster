@@ -111,7 +111,21 @@ type Config struct {
 	Syncs *memsync.Runner
 	// Elsewhere has the work of the Operator's other machines; nil for none.
 	Elsewhere *elsewhere.Elsewhere
+	// Before has what the core gave that this one took the place of.
+	Before Doors
+	// CanTakeOver says why the booster program at that path cannot take the place
+	// of this core; nil for a core that nothing takes the place of.
+	CanTakeOver func(program string) error
+	// EndOwnWork ends what the core does beside this server, while the server still
+	// answers, and GiveOn then takes the sessions for the next core: both run where
+	// another program takes over, in place of Backend.Shutdown.
+	EndOwnWork, GiveOn func()
 }
+
+// Doors are what makes a core the one of its instance: the lock, and the socket
+// that programs reach it by. They stay open from one core to the next, so no
+// other core starts between them and a call that comes then waits for the answer.
+type Doors struct{ Lock, Socket *os.File }
 
 // looked is the answer to a look at what a session is about.
 type looked struct {
@@ -167,8 +181,10 @@ type Server struct {
 	http       *http.Server
 	beforeStop func()
 	stopOnce   sync.Once
-	stopping   chan struct{} // closed first: the windows are let go
-	stopped    chan struct{} // closed last
+	image      string // names this core among those of one process
+	takeover
+	stopping chan struct{} // closed first: the windows are let go
+	stopped  chan struct{} // closed last
 }
 
 type unixKey struct{}
@@ -190,39 +206,39 @@ func Listen(cfg Config) (_ *Server, err error) {
 		}
 	}()
 
-	lock, err := p.takeLock()
+	lock := cfg.Before.Lock
+	if lock == nil {
+		lock, err = p.takeLock()
+	}
 	if err != nil {
 		return nil, err
 	}
 	undo = append(undo, func() { _ = lock.Close() })
-	_ = os.Remove(p.Socket) // left by a core that did not stop cleanly; the lock proves it is gone
-	uds, err := net.Listen("unix", p.Socket)
+	uds, err := cfg.Before.listen(p)
 	if err != nil {
 		return nil, err
 	}
 	undo = append(undo, func() { _ = uds.Close() })
-	if err := os.Chmod(p.Socket, 0o600); err != nil {
-		return nil, err
-	}
 	tcp, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
 	}
 	undo = append(undo, func() { _ = tcp.Close() })
-	tok := make([]byte, 32)
+	tok := make([]byte, 32+8)
 	if _, err := rand.Read(tok); err != nil {
 		return nil, err
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})),
-		token: hex.EncodeToString(tok), lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
+		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), can: cfg.CanTakeOver, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	if err := writeInfo(p, Info{Addr: tcp.Addr().String(), Token: s.token, PID: os.Getpid()}); err != nil {
 		return nil, err
 	}
 	s.http = &http.Server{
-		Handler: s.routes(),
+		Handler:   s.routes(),
+		ConnState: s.gate.watch,
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			if c.LocalAddr().Network() == "unix" {
 				return context.WithValue(ctx, unixKey{}, true)
@@ -235,7 +251,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 
 // Serve runs until Stop.
 func (s *Server) Serve() {
-	go func() { _ = s.http.Serve(s.uds) }()
+	go s.gate.serve(s.http, s.uds)
 	go func() { _ = s.http.Serve(s.tcp) }()
 	go s.followAgents()
 	go s.followTasks()
@@ -267,7 +283,7 @@ func (s *Server) Stop() {
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, map[string]int{"pid": os.Getpid()}) })
+	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, pong{PID: os.Getpid(), Image: s.image}) })
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.backend.List()) })
 	mux.HandleFunc("POST /api/sessions", s.handleCreate)
 	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -306,6 +322,7 @@ func (s *Server) routes() http.Handler {
 		writeJSON(w, map[string]bool{"stopping": true})
 		go s.Stop()
 	})
+	mux.HandleFunc("POST /api/takeover", s.handleTakeover)
 	mux.HandleFunc("POST /api/sessions/{id}/show", s.handleShow)
 	mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.syncRoutes(mux)
@@ -546,6 +563,8 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-s.stopping:
+			return // no end is said: the client attaches again, to the next core
 		case chunk, ok := <-a.Output():
 			if !ok {
 				reason := "ended"

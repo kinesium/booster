@@ -67,3 +67,41 @@ func (t *tools) last() *Tool {
 	tool := t.running[len(t.running)-1].Tool
 	return &tool
 }
+
+// HeldTools are the tools that run now, for the core that takes the place of
+// this one while the agent's program runs on.
+type HeldTools struct {
+	Running []HeldTool `json:"running,omitempty"`
+	Ended   []string   `json:"ended,omitempty"` // the ids whose end came and whose start did not
+}
+
+// HeldTool is a tool that runs, with the id that its end will name.
+type HeldTool struct {
+	ID string `json:"id"`
+	Tool
+}
+
+// Tools gives the tools that run now.
+func (l *Log) Tools() HeldTools {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	held := HeldTools{Ended: slices.Clone(l.tools.ended)}
+	for _, t := range l.tools.running {
+		held.Running = append(held.Running, HeldTool{t.id, t.Tool})
+	}
+	return held
+}
+
+// GoOn is the Log of a session whose program runs on under another core: what
+// ran before still runs.
+func GoOn(saved *Saved, held HeldTools) *Log {
+	l := newLog(nil, time.Now)
+	if saved != nil {
+		l.usage, l.subagents, l.files = saved.Usage, slices.Clone(saved.Subagents), slices.Clone(saved.Files)
+	}
+	l.tools.ended = slices.Clone(held.Ended)
+	for _, t := range held.Running {
+		l.tools.running = append(l.tools.running, runningTool{t.ID, t.Tool})
+	}
+	return l
+}
