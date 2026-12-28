@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { keepFocus } from "./input";
-import { openShape, pillShape, type Shape } from "./islandPlace";
+import { goAlong, openShape, pillShape, type Shape } from "./islandPlace";
 import { fadeOut } from "./motion";
 
 /** What the island opens for. Each has a light and a form of its own (styles/faces.css), so that it is known before a word of it is read. */
@@ -72,13 +72,20 @@ export function OpenIsland({ pill, lights, open }: Props) {
   useLayoutEffect(() => {
     const el = shape.current!;
     const from = () => pill.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, 9, 0, 36);
-    /** The bead and the sign of the sync go along with the island's ends. */
+    /** The two sides of the strip. Each keeps a place free beside the pill, at the right for the bead and at the left for the sign of the sync. */
+    const [start, end] = [".start", ".end"].map((side) => pill.current?.closest(".window-strip")?.querySelector(side));
+    const beside = (name: "bead" | "sign", out: number, free: number) => {
+      const { shift, seen } = goAlong(out, free);
+      const el = pill.current?.parentElement;
+      el?.style.setProperty(`--${name}-shift`, `${shift}px`);
+      el?.toggleAttribute(`data-no-${name}`, !seen);
+    };
     const place = (s: Shape) => {
       Object.assign(el.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.width}px`, height: `${s.height}px` });
       el.style.setProperty("--round", `${s.radius}px`);
-      const [rest, ends] = [from(), pill.current?.parentElement?.style];
-      ends?.setProperty("--bead-shift", `${Math.max(0, s.x + s.width - rest.right)}px`);
-      ends?.setProperty("--sign-shift", `${Math.max(0, rest.left - s.x)}px`);
+      const rest = from();
+      beside("bead", s.x + s.width - rest.right, (end?.getBoundingClientRect().left ?? innerWidth) - rest.right);
+      beside("sign", rest.left - s.x, rest.left - (start?.getBoundingClientRect().right ?? 0));
     };
     if (key === null) {
       if (!atRest.current) place(pillShape(from()));
@@ -97,8 +104,7 @@ export function OpenIsland({ pill, lights, open }: Props) {
     const fit = () => place(openShape(from(), { width: box.offsetWidth, height: box.offsetHeight }, innerWidth));
     fit();
     const sizes = new ResizeObserver(fit);
-    sizes.observe(box);
-    sizes.observe(document.documentElement);
+    for (const el of [box, document.documentElement, pill.current, start, end]) if (el) sizes.observe(el);
     return () => sizes.disconnect();
   }, [key, pill]);
 

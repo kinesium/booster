@@ -27,6 +27,16 @@ export function openShape(pill: Box, face: Size, room: number): Shape {
   return { x, y: pill.y, width: face.width, height: face.height, radius: Math.min(roundest, face.height / 2) };
 }
 
+/**
+ * What stands beside the pill goes along with the end of the open island, which
+ * lies so far out from the end of the pill. Where less than that is free in the
+ * strip it stays beside the pill and is not seen, so it never lies over a button.
+ */
+export function goAlong(out: number, free: number): { shift: number; seen: boolean } {
+  const seen = out <= Math.max(0, free);
+  return { shift: seen ? Math.max(0, out) : 0, seen };
+}
+
 /** How far the line runs from the corner that it takes. */
 const bend = 10;
 
