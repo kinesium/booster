@@ -39,7 +39,11 @@ func runFaults() {
 		_ = os.RemoveAll(themes)
 		_ = os.WriteFile(themes, nil, 0o600)
 	case strings.HasSuffix(string(program), fallsLater):
-		time.AfterFunc(700*time.Millisecond, func() { os.Exit(3) })
+		// Once: the next start puts the version before in its place, and that takes
+		// longer on a busy machine.
+		if os.Mkdir(filepath.Join(os.Getenv("HOME"), "fell"), 0o700) == nil {
+			time.AfterFunc(700*time.Millisecond, func() { os.Exit(3) })
+		}
 	}
 }
 

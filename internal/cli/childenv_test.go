@@ -221,9 +221,9 @@ func runningCoreOf(t *testing.T, program, dir, inst string, environ []string, ar
 		if client.Shutdown() != nil {
 			_ = cmd.Process.Kill()
 		}
-		_ = cmd.Wait()
+		err := cmd.Wait()
 		if t.Failed() {
-			t.Logf("the core said:\n%s", out.String())
+			t.Logf("the core ended with %v and said:\n%s", err, out.String())
 		}
 	})
 	eventually(t, "the core answers", func() bool { return client.Ping() == nil })
