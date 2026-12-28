@@ -37,6 +37,13 @@ func copyOf(t *testing.T, path string) string {
 
 func scratchCore(t *testing.T) (dir string, paths core.Paths, client *core.Client) {
 	t.Helper()
+	dir, environ := scratchHome(t)
+	paths, client = runningCore(t, dir, instance.Dev, environ)
+	return dir, paths, client
+}
+
+func scratchHome(t *testing.T) (dir string, environ []string) {
+	t.Helper()
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Fatal(err)
@@ -46,9 +53,7 @@ func scratchCore(t *testing.T) (dir string, paths core.Paths, client *core.Clien
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	environ := []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "SHELL=" + bash, "TERM=xterm", "XDG_RUNTIME_DIR=" + dir, "GORACE=atexit_sleep_ms=0", "TEST_RUN_BOOSTER=1"}
-	paths, client = runningCore(t, dir, instance.Dev, environ)
-	return dir, paths, client
+	return dir, []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "SHELL=" + bash, "TERM=xterm", "XDG_RUNTIME_DIR=" + dir, "GORACE=atexit_sleep_ms=0", "TEST_RUN_BOOSTER=1"}
 }
 
 // TestAnotherBuildTakesOver: the core becomes another program and stays the same

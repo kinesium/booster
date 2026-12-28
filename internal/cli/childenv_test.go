@@ -201,8 +201,13 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 // runningCore starts a core of an instance, whose runtime folder is in dir.
 func runningCore(t *testing.T, dir, inst string, environ []string, args ...string) (core.Paths, *core.Client) {
 	t.Helper()
+	return runningCoreOf(t, os.Args[0], dir, inst, environ, args...)
+}
+
+func runningCoreOf(t *testing.T, program, dir, inst string, environ []string, args ...string) (core.Paths, *core.Client) {
+	t.Helper()
 	var out strings.Builder
-	cmd := exec.Command(os.Args[0], append([]string{"core"}, args...)...)
+	cmd := exec.Command(program, append([]string{"core"}, args...)...)
 	cmd.Env, cmd.Stdout, cmd.Stderr = environ, &out, &out
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)

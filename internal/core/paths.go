@@ -74,6 +74,9 @@ const (
 // over from the old one, also where no service manager tells the window that
 // the old one still runs.
 func (p Paths) TakeLock() (*os.File, error) {
+	if err := p.ensureDir(); err != nil {
+		return nil, err
+	}
 	lock, err := os.OpenFile(p.Lock, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err

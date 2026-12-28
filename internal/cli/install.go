@@ -87,14 +87,10 @@ func replace(e env, from, to versions.Item, change func(versions.Store) error) e
 		fmt.Printf("%v: `booster stop` starts the new one, and it ends the programs of all sessions\n", asked)
 		return nil
 	}
-	onTrial, err := store.OnTrial(to)
-	if err != nil {
-		return err
-	}
 	if err := client.TakeOver(to.Program()); err != nil {
 		return err
 	}
-	if still, err := store.OnTrial(to); err != nil || onTrial && !still {
+	if fell, err := store.Fell(); err != nil || fell {
 		return errors.Join(errors.New("the new version fell, and the version before runs again; the reason is in "+e.paths().Log), err)
 	}
 	fmt.Println("it runs, and the programs of all sessions run on")
@@ -144,7 +140,7 @@ func (t *trial) failed(err error) bool { return t.fell || err != nil && t.runnin
 // their conversations come back.
 func (t *trial) back(e env, args []string, taken *takenCore, why error) error {
 	log.Printf("%v; the version before takes its place", why)
-	if err := t.store.Back(t.item); err != nil {
+	if err := t.store.Fall(t.item); err != nil {
 		return errors.Join(why, err)
 	}
 	next := takeover.Next{Program: t.item.Program(), Args: append([]string{"core"}, args...), Env: originalEnviron(), Dir: e.paths().Dir}

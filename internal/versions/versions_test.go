@@ -84,9 +84,16 @@ func TestAVersionThatFellIsKnown(t *testing.T) {
 		must(t, begins(t, s, at, true, false).Pause()) // a stop is no fall
 		begins(t, s, at, true, false)
 		begins(t, s, at, false, true)
-		must(t, s.Back(at))
+		must(t, s.Fall(at))
 		is(t, at, "one")
 		begins(t, s, at, false, false)
+		if fell, err := s.Fell(); err != nil || !fell {
+			t.Errorf("the version fell: %v, %v", fell, err)
+		}
+		must(t, s.Install(build("four"), at))
+		if fell, err := s.Fell(); err != nil || fell {
+			t.Errorf("the next one fell too: %v, %v", fell, err)
+		}
 	})
 }
 
@@ -112,9 +119,7 @@ func TestAVersionOnTrialIsNothingToGoBackTo(t *testing.T) {
 		two := begins(t, s, at, true, false)
 		must(t, s.Install(build("three"), at))
 		must(t, two.Pass()) // its minute ends when another version is there already
-		if on, err := s.OnTrial(at); err != nil || !on {
-			t.Errorf("the third version is on trial: %v, %v", on, err)
-		}
+		begins(t, s, at, true, false)
 		must(t, s.Back(at))
 		is(t, at, "one")
 	})

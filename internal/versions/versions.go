@@ -72,6 +72,8 @@ func In(state string) Store { return Store{filepath.Join(state, "versions")} }
 type kept struct {
 	Version int    `json:"version"`
 	Trial   *trial `json:"trial,omitempty"`
+	// Fell says that the last version that was installed fell in its trial.
+	Fell bool `json:"fell,omitempty"`
 	// TakenBack are the commits that were left for the version before; none of
 	// them comes again by itself.
 	TakenBack []string `json:"takenBack,omitempty"`
@@ -137,10 +139,24 @@ func (s Store) Install(from, at Item) error {
 		}
 	}
 	// The mark comes first: a new version with no mark would have no way back.
-	if err := s.change(func(k *kept) { k.Trial = &trial{Item: at} }); err != nil {
+	if err := s.change(func(k *kept) { k.Trial, k.Fell = &trial{Item: at}, false }); err != nil {
 		return err
 	}
 	return put(from, at)
+}
+
+// Fall is Back for a version that did not hold.
+func (s Store) Fall(at Item) error {
+	if err := s.Back(at); err != nil {
+		return err
+	}
+	return s.change(func(k *kept) { k.Fell = true })
+}
+
+// Fell says whether the last version that was installed fell in its trial.
+func (s Store) Fell() (bool, error) {
+	k, err := s.read()
+	return k.Fell, err
 }
 
 // Back exchanges the item and the version before, which needs no trial.
@@ -162,7 +178,7 @@ func (s Store) Back(at Item) error {
 		return err
 	}
 	return s.change(func(k *kept) {
-		k.Trial = nil
+		k.Trial, k.Fell = nil, false
 		if left != "" && !slices.Contains(k.TakenBack, left) {
 			k.TakenBack = append(k.TakenBack, left)
 		}
@@ -210,12 +226,6 @@ func (t *Trial) change(f func(*kept)) error {
 			f(k)
 		}
 	})
-}
-
-// OnTrial says whether the item is on trial, begun or not.
-func (s Store) OnTrial(item Item) (bool, error) {
-	k, err := s.read()
-	return k.Trial != nil && k.Trial.Item == item, err
 }
 
 // TakenBack says whether the Operator, or a fall, left that commit for the version
