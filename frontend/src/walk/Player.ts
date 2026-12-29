@@ -192,11 +192,11 @@ export class Player {
     const now = performance.now();
     const passed = Math.min(now - this.lastTick, 250);
     this.lastTick = now;
-    if (!this.view.playing || this.view.ended || document.hidden) return;
+    if (!this.view.playing || this.view.ended) return;
     const sound = this.view.voice ? this.known.get(this.key(this.spot.part)) : undefined;
     const said = sound ? this.teller.at(sound) : null;
     if (sound && said !== null) this.clock = said - sound.begins[this.spot.beat];
-    else if (!this.view.voice || sound) this.clock += passed * this.view.rate;
+    else if (!document.hidden && (!this.view.voice || sound)) this.clock += passed * this.view.rate;
     this.tell();
     // The voice does not wait for what moves, but the end of a part does.
     const inside = said !== null && this.spot.beat + 1 < this.part.beats.length;
