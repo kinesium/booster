@@ -67,14 +67,39 @@ func TestTheTimesOfATask(t *testing.T) {
 	}
 }
 
+func TestAnAutonomousTask(t *testing.T) {
+	list := prints(t, "planner task list --json", `{"schema":2,"tasks":[
+		{"id":"open","status":"open","mode":"autonomous"},
+		{"id":"done","status":"closed","mode":"autonomous"},
+		{"id":"drawn","status":"closed","mode":"autonomous","end":{"is":"design","page":"docs/plan-x.md"}},
+		{"id":"stuck","status":"closed","mode":"autonomous","end":{"is":"stopped","for":"secret"}},
+		{"id":"guided","status":"closed"}]}`)
+	tasks, err := list.Tasks(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]*End{"open": nil, "done": {Is: EndDone}, "drawn": {Is: EndDesign, Page: "docs/plan-x.md"}, "stuck": {Is: EndStopped, For: "secret"}, "guided": nil}
+	for _, task := range tasks {
+		if got := task.HowItEnded(); !reflect.DeepEqual(got, want[task.ID]) {
+			t.Errorf("the end of %s: %+v", task.ID, got)
+		}
+	}
+	shown := prints(t, "planner task show --task done --json", `{"schema":2,"task":{"id":"done","close":[{"name":"Done","text":"The gate."}],
+		"brief":{"changed":"The gate.","decisions":[{"text":"It is blue.","alternative":"red"}],"see":"open it","proof":"PR #4","undo":"revert #4"}}}`)
+	got, err := shown.Closing(ctx, t.TempDir(), "done")
+	if err != nil || got.Brief == nil || got.Brief.Undo != "revert #4" || !slices.Equal(got.Brief.Decisions, []Decision{{"It is blue.", "red"}}) {
+		t.Errorf("the brief: %+v, %v", got.Brief, err)
+	}
+}
+
 func TestClosing(t *testing.T) {
 	c := prints(t, "planner task show --task feat-gate --json", `{"schema":2,"task":{"id":"feat-gate","goal":"g","status":"closed","sections":[],"close":[{"name":"Done when","text":"holds — PR #4"},{"name":"Done","text":"The gate."}]}}`)
 	got, err := c.Closing(ctx, t.TempDir(), "feat-gate")
-	if want := []Part{{PartDoneWhen, "holds — PR #4"}, {PartDone, "The gate."}}; err != nil || !slices.Equal(got, want) {
+	if want := []Part{{PartDoneWhen, "holds — PR #4"}, {PartDone, "The gate."}}; err != nil || !slices.Equal(got.Parts, want) || got.Brief != nil {
 		t.Errorf("Closing: %+v, %v, want %+v", got, err, want)
 	}
 	open := prints(t, "planner task show --task feat-gate --json", `{"schema":2,"task":{"id":"feat-gate","goal":"g","status":"open","sections":[]}}`)
-	if got, err := open.Closing(ctx, t.TempDir(), "feat-gate"); err != nil || len(got) != 0 {
+	if got, err := open.Closing(ctx, t.TempDir(), "feat-gate"); err != nil || len(got.Parts) != 0 {
 		t.Errorf("of an open Task: %+v, %v", got, err)
 	}
 }

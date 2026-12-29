@@ -496,7 +496,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadFinish), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours):
+	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours), errors.Is(err, cards.ErrMode):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrWaits), errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrPart), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
 		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput), errors.Is(err, session.ErrAwake), errors.Is(err, bringback.ErrNoWay):

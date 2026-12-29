@@ -45,6 +45,7 @@ type Found struct {
 	Title    string
 	Goal     string
 	DoneWhen string
+	Kind     string // of a marked card
 	Topic    string // its name
 	Mark     *Mark
 }
@@ -246,6 +247,9 @@ func (s *state) sortCard(f Found) error {
 		return err
 	}
 	sh := Shape{Title: ifEmpty(c.Title, f.Title), Goal: ifEmpty(c.Goal, f.Goal), DoneWhen: ifEmpty(c.DoneWhen, f.DoneWhen)}
+	if c.Mode != nil {
+		sh.Kind = ifEmpty(c.Kind, f.Kind)
+	}
 	if c.Alone() {
 		sh.TopicName = ifEmpty("", f.Topic)
 	}

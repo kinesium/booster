@@ -11,6 +11,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/gittest"
+	"github.com/stevetosak/booster/internal/kalfa"
 )
 
 // TestProof: only a commit of the finished work proves that a card is built,
@@ -101,6 +102,36 @@ func TestSorting(t *testing.T) {
 	r.Kind = cards.Kind{Shared: true, ByHand: true} // these lie together on every machine
 	if got, unproven := a.sorting(r, []place{placeOf("app", dir)}); unproven != 2 || got.Kind != r.Kind || got.Cards[4].Mark == nil {
 		t.Errorf("of the cards that go to the other machines: %d unproven, %+v", unproven, got)
+	}
+}
+
+func TestASortOfGuidedCardsAlone(t *testing.T) {
+	guided := cards.Reading{Fresh: []cards.Card{{ID: "a", Kind: "small", Notes: []cards.Note{{Text: "raw"}}}}}
+	if q := string(question(guided, nil)); strings.Contains(q, "kind") || strings.Contains(q, "autonomous") || hasMarked(guided.Fresh) {
+		t.Errorf("the question of a guided card: %s", q)
+	}
+	told := strings.Join(runArgs(Default, nil, false), " ")
+	if strings.Contains(told, "autonomous") || strings.Contains(told, `"kind"`) {
+		t.Errorf("a run with no marked card is told of them: %s", told)
+	}
+
+	marked := cards.Reading{Fresh: []cards.Card{{ID: "b", Mode: &cards.Mode{}}}}
+	var q asked
+	if err := json.Unmarshal(question(marked, nil), &q); err != nil || !q.Fresh[0].Autonomous {
+		t.Errorf("the question of a marked card: %+v, %v", q.Fresh, err)
+	}
+	told = strings.Join(runArgs(Default, nil, hasMarked(marked.Fresh)), " ")
+	for _, want := range append([]string{"# Cards that start by themselves", `"kind":{"enum":["small"`}, kalfa.WorkKinds...) {
+		if !strings.Contains(told, want) {
+			t.Errorf("a run with a marked card is not told of %s", want)
+		}
+	}
+	var a answer
+	if err := json.Unmarshal([]byte(`{"cards":[{"id":"b","goal":"G","doneWhen":"D","kind":"small"}],"topics":[]}`), &a); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := a.sorting(marked, nil); got.Cards[0].Kind != "small" {
+		t.Errorf("the sorting: %+v", got)
 	}
 }
 

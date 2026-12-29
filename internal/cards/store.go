@@ -232,6 +232,11 @@ func (s *Store) Add(d Draft) (Card, error) {
 	return s.make(func(st *state) (string, error) {
 		// Here, where no sort reads the cards: one that does so later finds it.
 		c.ID, c.Notes[0].Written = st.newID(), s.clock()
+		if d.Autonomous {
+			if err := st.mark(&c, s.clock()); err != nil {
+				return "", err
+			}
+		}
 		st.add(c.clone())
 		return c.ID, nil
 	}, "")
@@ -267,6 +272,7 @@ func (s *state) moveTo(c *Card, project string) error {
 	})
 	delete(s.at, c.ID)
 	if !strings.EqualFold(project, was) {
+		c.Mode = nil
 		c.Unasked = !s.where.asked // nobody knows yet whether the other machines get it
 	}
 	return nil
@@ -288,6 +294,9 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 			}
 		}
 		before := p.Before
+		if p.Column != nil && *p.Column == Inbox {
+			c.Mode = nil
+		}
 		if p.Column != nil && *p.Column != c.Column {
 			if err := c.putIn(*p.Column, s.clock(), st.machine); err != nil {
 				return err
@@ -322,7 +331,7 @@ func (s *state) group(c *Card, p Place) error {
 		c.Topic, c.Later = *p.Topic, false
 	}
 	if p.Later != nil {
-		c.Later = *p.Later
+		c.putOff(*p.Later)
 	}
 	give(&c.Yours, PartPlace, true)
 	return nil
@@ -338,7 +347,7 @@ func (c *Card) putIn(to Column, now time.Time, machine string) error {
 		if c.Mark != nil {
 			return fmt.Errorf("%w: an agent marked it: confirm the mark or refuse it first", ErrInvalid)
 		}
-		c.Approved, c.ReadyOn, c.Later = &now, machine, false
+		c.Approved, c.ReadyOn, c.Later, c.Mode = &now, machine, false, nil
 	case Done:
 		return fmt.Errorf("%w: a card comes to Done when it is closed", ErrInvalid)
 	default:
@@ -460,6 +469,12 @@ func (s *state) shape(c *Card, sh Shape) error {
 	if err := c.setWords(Agent, sh.Title, sh.Goal, sh.DoneWhen); err != nil {
 		return err
 	}
+	if err := c.shapeKind(sh.Kind); err != nil {
+		return err
+	}
+	if err := c.shapeMode(sh.Mode); err != nil {
+		return err
+	}
 	if err := s.shapePlace(c, sh); err != nil {
 		return err
 	}
@@ -500,7 +515,8 @@ func (s *state) shapePlace(c *Card, sh Shape) error {
 	if (topic != c.Topic || later != c.Later) && slices.Contains(c.Yours, PartPlace) {
 		return fmt.Errorf("%w: %s", ErrYours, PartPlace)
 	}
-	c.Topic, c.Later = topic, later
+	c.Topic = topic
+	c.putOff(later)
 	return nil
 }
 
@@ -547,7 +563,7 @@ func (s *Store) Link(id string, l Links) (Card, error) {
 			}
 			c.Task = &t
 			if t.ID == "" {
-				c.Task = nil
+				c.Task, c.Mode = nil, nil
 			}
 			if g, ok := st.starts.Given[id]; ok {
 				g.Begun = c.Task != nil

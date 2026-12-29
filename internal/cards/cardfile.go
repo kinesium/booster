@@ -40,6 +40,8 @@ type (
 		DoneWhen    string       `json:"doneWhen,omitempty"`
 		Body        string       `json:"body,omitempty"`
 		Condition   string       `json:"condition,omitempty"`
+		Kind        string       `json:"kind,omitempty"`
+		Mode        *modeDoc     `json:"mode,omitempty"`
 		Topic       string       `json:"topic,omitempty"` // its id
 		Later       bool         `json:"later,omitempty"`
 		Mark        *markDoc     `json:"mark,omitempty"`
@@ -63,6 +65,11 @@ type (
 		Of     string `json:"of,omitempty"`
 		Reason string `json:"reason,omitempty"`
 		Proof  string `json:"proof,omitempty"`
+	}
+	modeDoc struct {
+		At      time.Time `json:"at,omitzero"`
+		Changed time.Time `json:"changed,omitzero"`
+		Machine string    `json:"machine,omitempty"`
 	}
 	taskDoc struct {
 		Key     string `json:"key,omitempty"` // none for the card's own Project
@@ -169,7 +176,7 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 	out := aside{Unasked: c.Unasked}
 	doc := cardDoc{
 		ID: c.ID, Machine: c.Machine, Column: c.Column, Rank: c.Rank, Approved: c.Approved, ReadyOn: c.ReadyOn,
-		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen,
+		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen, Kind: c.Kind,
 		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local, Body: c.Body, Condition: c.Condition, Made: c.Added, MadeDay: c.AddedDay,
 	}
 	for i, n := range c.Notes {
@@ -178,6 +185,9 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 			doc.Notes[i].Context = ""
 			put(&out.Contexts, writtenKey(n.Written), said{n.Context, n.Of})
 		}
+	}
+	if c.Mode != nil {
+		doc.Mode = &modeDoc{At: c.Mode.At, Changed: c.Mode.Changed, Machine: c.Mode.Machine}
 	}
 	if c.Mark != nil {
 		doc.Mark = new(markDoc(*c.Mark))
@@ -294,7 +304,7 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 	own := left[doc.ID]
 	c := Card{
 		ID: doc.ID, Project: project, Machine: doc.Machine, Column: doc.Column, Rank: doc.Rank, Approved: doc.Approved, ReadyOn: doc.ReadyOn,
-		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen,
+		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen, Kind: doc.Kind,
 		Topic: doc.Topic, Later: doc.Later, Yours: slices.Clone(doc.Yours), PullRequest: doc.PullRequest, Unasked: own.Unasked, Local: doc.Local,
 		Body: doc.Body, Condition: doc.Condition, Added: doc.Made, AddedDay: doc.MadeDay,
 	}
@@ -305,6 +315,9 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 		} else if s, ok := own.Contexts[writtenKey(n.Written)]; ok {
 			c.Notes[i].Context, c.Notes[i].Of = s.Text, s.Project
 		}
+	}
+	if doc.Mode != nil {
+		c.Mode = &Mode{At: doc.Mode.At, Changed: doc.Mode.Changed, Machine: doc.Mode.Machine}
 	}
 	if doc.Mark != nil {
 		c.Mark = new(Mark(*doc.Mark))

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -17,13 +18,22 @@ import (
 //go:embed system.md
 var system string
 
+//go:embed autonomous.md
+var systemForMarked string
+
 //go:embed answer.schema.json
 var answerJSON []byte
 
 var (
 	answerChecker = schema.MustCompile("answer.schema.json", answerJSON)
-	answerSchema  = oneLine(answerJSON)
+	answerSchema  = withoutKind(answerJSON)
+	answerMarked  = oneLine(answerJSON)
 )
+
+func withoutKind(doc []byte) string {
+	kind := regexp.MustCompile(`(?m)^ *"kind": .*\n`)
+	return oneLine(kind.ReplaceAll(doc, nil))
+}
 
 func oneLine(doc []byte) string {
 	var b bytes.Buffer
@@ -60,6 +70,9 @@ type (
 		Alone    bool         `json:"alone,omitempty"`
 		Column   cards.Column `json:"column"`
 		Theirs   []cards.Part `json:"theirs,omitempty"`
+
+		Autonomous bool   `json:"autonomous,omitempty"`
+		Kind       string `json:"kind,omitempty"`
 	}
 )
 
@@ -75,6 +88,9 @@ func question(r cards.Reading, places []place) []byte {
 			out[i] = askedCard{
 				ID: c.ID, Project: c.Project, Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen,
 				Topic: names[c.Topic], Later: c.Later, Alone: c.Alone() && r.Takes(c), Column: c.Column, Theirs: c.Yours,
+			}
+			if c.Mode != nil {
+				out[i].Autonomous, out[i].Kind = true, c.Kind
 			}
 			for j, n := range c.Notes {
 				if j == 0 { // the newest
@@ -100,6 +116,7 @@ type answer struct {
 		Title     string `json:"title"`
 		Goal      string `json:"goal"`
 		DoneWhen  string `json:"doneWhen"`
+		Kind      string `json:"kind"`
 		Topic     string `json:"topic"`
 		Duplicate *struct {
 			Of     string `json:"of"`
@@ -143,7 +160,7 @@ func (a answer) sorting(r cards.Reading, places []place) (out cards.Sorting, unp
 			out.Cards = append(out.Cards, f)
 			continue
 		}
-		f.Title, f.Goal, f.DoneWhen = c.Title, c.Goal, c.DoneWhen
+		f.Title, f.Goal, f.DoneWhen, f.Kind = c.Title, c.Goal, c.DoneWhen, c.Kind
 		switch {
 		case c.Built != nil:
 			// What stays here has its proof from its own Project alone: one day that

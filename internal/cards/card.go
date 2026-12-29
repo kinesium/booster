@@ -23,6 +23,7 @@ var (
 	ErrInvalid  = errors.New("invalid card")
 	ErrClosed   = errors.New("the card is closed")
 	ErrYours    = errors.New("the Operator gave it, so no agent changes it")
+	ErrMode     = errors.New("only the Operator marks a card autonomous, in booster's window")
 	// ErrWaits refuses an agent's change of a card that has one of the Operator's on
 	// its way to kalfa.
 	ErrWaits = errors.New("a change of the Operator's waits for kalfa: try again in a moment")
@@ -54,6 +55,8 @@ type Card struct {
 	// idea for later is due. The Board shows them and changes neither.
 	Body      string `json:"body,omitempty"`
 	Condition string `json:"condition,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+	Mode      *Mode  `json:"mode,omitempty"`
 	// Topic is the id of the topic that the card belongs to.
 	Topic string `json:"topic,omitempty"`
 	// Later says that the card is an idea, not for now.
@@ -120,6 +123,7 @@ const (
 	PartTitle    Part = "title"
 	PartGoal     Part = "goal"
 	PartDoneWhen Part = "doneWhen"
+	PartKind     Part = "kind"
 	PartPlace    Part = "place" // its topic, or Later
 	PartMark     Part = "mark"  // a mark that the Operator refused
 	PartName     Part = "name"  // a topic's
@@ -246,6 +250,8 @@ type Draft struct {
 	Text    string
 	Context string // what the window shows
 	Of      string // the Project that the window shows; "" for none or several
+
+	Autonomous bool
 }
 
 // Edit is what the Operator changes on a card; nil leaves a field as it is.
@@ -276,6 +282,8 @@ type Shape struct {
 	Title    *string `json:"title,omitempty"`
 	Goal     *string `json:"goal,omitempty"`
 	DoneWhen *string `json:"doneWhen,omitempty"`
+	Kind     *string `json:"kind,omitempty"`
+	Mode     *string `json:"mode,omitempty"`
 	// TopicName puts the card in the topic of that name, and makes one when
 	// there is none; "" takes the card out of its topic.
 	TopicName  *string `json:"topicName,omitempty"`
@@ -302,6 +310,7 @@ type Closing struct {
 func (c Card) clone() Card {
 	c.Notes, c.Yours = slices.Clone(c.Notes), slices.Clone(c.Yours)
 	c.Mark, c.Approved, c.Task, c.Closed, c.Archived = copied(c.Mark), copied(c.Approved), copied(c.Task), copied(c.Closed), copied(c.Archived)
+	c.Mode = copied(c.Mode)
 	c.SentBack, c.Joined = copied(c.SentBack), c.Joined.clone()
 	return c
 }
@@ -352,7 +361,7 @@ type Back struct {
 // putBack makes a closed card an open one of Inbox: what the Operator puts back
 // is theirs to say yes to again.
 func (c *Card) putBack(b Back) {
-	c.Column, c.Closed, c.Archived, c.Approved, c.ReadyOn = Inbox, nil, nil, nil, ""
+	c.Column, c.Closed, c.Archived, c.Approved, c.ReadyOn, c.Mode = Inbox, nil, nil, nil, "", nil
 	if c.Mark != nil && !b.Mark {
 		c.refuseMark()
 	}
