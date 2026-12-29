@@ -25,6 +25,7 @@ type takeover struct {
 	ownWork            func() string
 	endOwnWork, giveOn func()
 	next               *Successor
+	stayed             string
 
 	leaving atomic.Bool            // a takeover is on the way
 	waits   atomic.Pointer[string] // the own work that it waits for
@@ -47,10 +48,12 @@ type pong struct {
 	Image string `json:"image"`
 	// Waits is the work of the core that a takeover waits for.
 	Waits string `json:"waits,omitempty"`
+	// Stayed is why the version before runs on in this image.
+	Stayed string `json:"stayed,omitempty"`
 }
 
 func (s *Server) pong() pong {
-	p := pong{PID: os.Getpid(), Image: s.image}
+	p := pong{PID: os.Getpid(), Image: s.image, Stayed: s.stayed}
 	if what := s.waits.Load(); what != nil {
 		p.Waits = *what
 	}
@@ -128,13 +131,7 @@ func (s *Server) HandOver(program string) {
 	s.awaitOwnWork(ownWorkWait)
 	s.stopOnce.Do(func() {
 		log.Printf("%s takes over", program)
-		if s.beforeStop != nil {
-			s.beforeStop()
-		}
-		s.newAgent.Close()
-		s.offers.Close()
-		s.servers.Close()
-		s.asker.Close()
+		s.endHelpers()
 		if s.endOwnWork != nil {
 			s.endOwnWork()
 		}
@@ -147,6 +144,29 @@ func (s *Server) HandOver(program string) {
 		s.next = &Successor{Program: program, Doors: Doors{Lock: s.lock, Socket: socket}}
 		close(s.stopped)
 	})
+}
+
+// helpersEnd is how long what helps the core may take to end. What is left then ends
+// with this image.
+const helpersEnd = 10 * time.Second
+
+func (s *Server) endHelpers() {
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		if s.beforeStop != nil {
+			s.beforeStop()
+		}
+		s.newAgent.Close()
+		s.offers.Close()
+		s.servers.Close()
+		s.asker.Close()
+	}()
+	select {
+	case <-ended:
+	case <-time.After(helpersEnd):
+		log.Printf("the takeover goes on, though not all that helps the core ended in %v", helpersEnd)
+	}
 }
 
 // awaitOwnWork returns when the core has no work of its own, or after the limit. The

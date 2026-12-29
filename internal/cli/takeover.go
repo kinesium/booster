@@ -59,6 +59,8 @@ type handover struct {
 	Told attention.Told `json:"told,omitzero"`
 	// Silent is when the core stopped to answer.
 	Silent time.Time `json:"silent"`
+	// Stayed is why another version did not take over, for the one that runs on.
+	Stayed string `json:"stayed,omitempty"`
 }
 
 func runTakeover(e env, args []string) error {
@@ -160,6 +162,13 @@ func (t *takenCore) sessions(host *ptyhost.Host, watcher *attention.Watcher) ([]
 	return started, errs
 }
 
+func (t *takenCore) stayed() string {
+	if t == nil {
+		return ""
+	}
+	return t.Stayed
+}
+
 // successor is the core that takes this one's place.
 type successor struct {
 	*core.Successor
@@ -167,6 +176,8 @@ type successor struct {
 	given  handover
 	beside ptyhost.Beside
 	dir    string // for the file with what it is given
+	store  versions.Store
+	self   string // the path that this core started from
 }
 
 // exec makes this process the next core; it returns only when nothing could.
@@ -181,9 +192,24 @@ func (s *successor) exec() error {
 	}
 	next := takeover.Next{Program: s.Program, Args: append([]string{"core"}, s.args...), Env: originalEnviron(), State: s.given, Files: files, Bytes: above, Dir: s.dir}
 	err := takeover.Exec(next)
-	log.Printf("%v; this build goes on", err)
-	next.Program = ownProgram()
+	log.Printf("%v; the version before goes on", err)
+	s.given.Stayed = err.Error()
+	next.State, next.Program = s.given, s.before(err)
 	return errors.Join(err, takeover.Exec(next))
+}
+
+// before is the program of the version that runs now. An install or the way back
+// put the other one in its place, so the two change places again.
+func (s *successor) before(why error) string {
+	item := itemOf(s.self)
+	if itemOf(s.Program) != item {
+		return ownProgram()
+	}
+	if err := s.store.Fall(item, "", why); err != nil {
+		log.Printf("put the version before in its place: %v", err)
+		return ownProgram()
+	}
+	return item.Program()
 }
 
 // ownProgram is the program of this process, also where another one took its path.

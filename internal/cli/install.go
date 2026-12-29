@@ -257,5 +257,5 @@ func (t *trial) back(e env, args []string, taken *takenCore, why error) error {
 	if taken != nil {
 		log.Print(takeover.Exec(taken.files.GiveOn(next)))
 	}
-	return errors.Join(why, syscall.Exec(next.Program, append([]string{next.Program}, next.Args...), next.Env))
+	return errors.Join(why, takeover.Become(next.Program, append([]string{next.Program}, next.Args...), next.Env))
 }

@@ -20,6 +20,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/instance"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/updates"
 	"github.com/stevetosak/booster/internal/versions"
@@ -30,9 +31,15 @@ import (
 const (
 	fallsAtOnce = "\nfalls at once"
 	fallsLater  = "\nfalls later"
+	// startsNever can take over when it is asked, and then the system does not start it.
+	startsNever = "\nstarts never"
+	losesSignal = "\nloses a signal"
 )
 
 const fallNowFile = "fall-now"
+
+// loseASignal is set where a lost signal can stop an exec.
+var loseASignal func()
 
 // installedAs is an instance as the main one, and not that of a checkout's builds.
 const installedAs = "installed"
@@ -54,11 +61,20 @@ func asRelease() {
 // runFaults gives the core of a build with a fault what makes it fall: at once is
 // before it has the sessions, and later is while it runs them.
 func runFaults() {
-	if len(os.Args) < 2 || os.Args[1] != "core" || slices.Contains(os.Args, "-"+takesFlag) {
+	if len(os.Args) < 2 || os.Args[1] != "core" {
 		return
 	}
 	self, _ := os.Executable()
 	program, _ := os.ReadFile(self)
+	if slices.Contains(os.Args, "-"+takesFlag) {
+		if strings.HasSuffix(string(program), startsNever) && filepath.Dir(self) == filepath.Join(realpath.Or(os.Getenv("HOME")), "bin") {
+			_ = os.Chmod(self, 0o600)
+		}
+		return
+	}
+	if strings.HasSuffix(string(program), losesSignal) && loseASignal != nil {
+		loseASignal()
+	}
 	themes := filepath.Join(os.Getenv("HOME"), ".config", "booster-"+installedAs, "themes")
 	if info, err := os.Stat(themes); err == nil && !info.IsDir() {
 		_ = os.Remove(themes) // from a build that fell at once
@@ -216,6 +232,30 @@ func TestAVersionThatFallsAtOnceEndsNothing(t *testing.T) {
 	}
 	if i.pid() != pid || !i.runsOn() {
 		t.Error("the command in the session does not run on in the version before")
+	}
+}
+
+func TestAVersionThatDoesNotStartLeavesTheOneBefore(t *testing.T) {
+	i := install(t)
+	pid := i.pid()
+	out, err := i.run(i.build(startsNever), "install", i.at)
+	if err == nil || !strings.Contains(out, "the version before runs on") || !strings.Contains(out, "permission denied") {
+		t.Errorf("the install says %q, %v", out, err)
+	}
+	if b, err := os.ReadFile(i.at); err != nil || strings.HasSuffix(string(b), startsNever) {
+		t.Errorf("the version that does not start is still there (%v)", err)
+	}
+	if i.pid() != pid || !i.runsOn() || i.client.Ping() != nil {
+		t.Error("the command in the session does not run on in a core that answers")
+	}
+	if news, err := i.state().News(); err != nil || news == nil || news.Is != versions.Fell || !strings.Contains(news.Why, "permission denied") {
+		t.Errorf("the Operator is told %+v, %v", news, err)
+	}
+	if out, err := i.run(i.build("\nthe next"), "install", i.at); err != nil {
+		t.Errorf("the next version does not take over: %v: %s", err, out)
+	}
+	if i.pid() != pid || !i.runsOn() {
+		t.Error("the command in the session does not run on in the next version")
 	}
 }
 

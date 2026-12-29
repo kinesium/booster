@@ -84,10 +84,11 @@ that did not take over is left until the next start of the core or the next rele
 `core.log` says each step.
 
 A new version is on trial for a minute. One that cannot take over, or cannot read the
-files of the version that runs, is refused and changes nothing. One that cannot begin
-gives way at once to the version before, and no program ends. When its core falls
-later in that minute the programs end with it, and the next start brings the version
-before, with the sessions in their conversations. `core.log` has the reason.
+files of the version that runs, is refused and changes nothing. One that the system does
+not start, or that cannot begin, gives way at once to the version before, and no program
+ends. When its core falls later in that minute the programs end with it, and the next
+start brings the version before, with the sessions in their conversations. `core.log`
+has the reason.
 
 `booster update -back` exchanges the installed version and the one before, in the same
 way. A core from before the takeover cannot give its place: `make install` then says

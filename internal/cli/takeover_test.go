@@ -159,6 +159,21 @@ func TestNoOtherBuildTakesOver(t *testing.T) {
 	}
 }
 
+func TestABuildThatIsGoneLeavesTheOneThatRuns(t *testing.T) {
+	dir, paths, client := scratchCore(t)
+	before, err := core.ReadInfo(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := script(t, filepath.Join(dir, "gone"), "rm \"$0\"\n")
+	if err := client.TakeOver(gone, nil); err == nil || !strings.Contains(err.Error(), "the version before runs on") {
+		t.Errorf("the takeover says %v", err)
+	}
+	if now, err := core.ReadInfo(paths); err != nil || now.PID != before.PID || client.Ping() != nil {
+		t.Errorf("the core is %+v, %v, want one in the process %d", now, err, before.PID)
+	}
+}
+
 func TestWhatABuildTakes(t *testing.T) {
 	main := instance.Instance{Name: instance.Main}
 	if err := canTake(main, takeover.Form, instance.Main); err != nil {
