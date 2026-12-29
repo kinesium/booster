@@ -26,10 +26,10 @@ booster hosts [Claude Code](https://code.claude.com/docs) and [pi](https://www.n
 
 ## Try it
 
-On Linux (x86-64; built and used on Ubuntu 22.04), the newest [release](https://github.com/tosaknet/booster/releases/latest) is two lines away:
+On Linux (x86-64; built and used on Ubuntu 22.04), the newest [release](https://github.com/kinesium/booster/releases/latest) is two lines away:
 
 ```sh
-curl -fL https://github.com/tosaknet/booster/releases/latest/download/booster-linux-amd64.tar.gz | tar -xz
+curl -fL https://github.com/kinesium/booster/releases/latest/download/booster-linux-amd64.tar.gz | tar -xz
 ./booster install ~/.local/bin/booster
 ```
 
@@ -37,7 +37,7 @@ It needs `libwebkit2gtk-4.1-0` and `ripgrep`. A Mac (Apple silicon) has [its own
 
 To look at it first, `make demo` in a clone opens the window with stand-in agents; it needs no agent and no account, but [the tools of the build](docs/install.md#from-the-source).
 
-**With and without kalfa.** Sessions, shells, the code room, the review and the notes work on their own. Agents that start workers, the cards that go to them, the Overview and the work on two machines come from [kalfa](https://github.com/tosaknet/kalfa), a toolset for work with agents across many projects.
+**With and without kalfa.** Sessions, shells, the code room, the review and the notes work on their own. Agents that start workers, the cards that go to them, the Overview and the work on two machines come from [kalfa](https://github.com/kinesium/kalfa), a toolset for work with agents across many projects.
 
 ## Documentation
 
