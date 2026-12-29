@@ -20,6 +20,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/conversations"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/github"
 	"github.com/stevetosak/booster/internal/jsonfile"
@@ -95,8 +96,11 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 		},
 		Env:      os.Environ(),
 		OnChange: func() { changed() },
-		OnTyped:  func(id, key string) { gives.Typed(id, key) },
-		OnEnd:    func(info session.Info, _ bool) { tasks.Ended(info, did.Ended(info).Ended) },
+		ConversationFolder: func(prompt string) (string, error) {
+			return conversations.Place{Dir: filepath.Join(dir, "conversations")}.Make(prompt, time.Now())
+		},
+		OnTyped: func(id, key string) { gives.Typed(id, key) },
+		OnEnd:   func(info session.Info, _ bool) { tasks.Ended(info, did.Ended(info).Ended) },
 		OnPrompt: func(id string) {
 			if err := waiting.Given(id, host.List()); err != nil {
 				t.Error(err)

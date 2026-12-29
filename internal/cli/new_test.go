@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/agents"
@@ -77,5 +78,49 @@ func TestNewNamesTheSessionThatRunsIt(t *testing.T) {
 		default:
 			t.Errorf("%s: the start went to the other core", c.name)
 		}
+	}
+}
+
+func TestAConversationIsStartedWithNoFolder(t *testing.T) {
+	socket, bodies := promptCore(t, &session.Delivery{})
+	if status, _, stderr := booster(t, socket, "new", "-kind", "claude", "-role", "conversation", "-prompt", "x"); status != 0 {
+		t.Fatalf("status %d: %s", status, stderr)
+	}
+	var spec session.Spec
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(<-bodies, "/api/sessions ")), &spec); err != nil {
+		t.Fatal(err)
+	}
+	if spec.Dir != "" || spec.KalfaAgent != "" || spec.KalfaRole != "conversation" || spec.Prompt != "x" {
+		t.Errorf("the core got %+v", spec)
+	}
+	status, _, stderr := booster(t, socket, "new", "-kind", "claude", "-role", "conversation", "-dir", t.TempDir(), "-prompt", "x")
+	if status != 2 || !strings.Contains(stderr, "a folder of its own") || len(bodies) != 0 {
+		t.Errorf("with a folder: status %d, %q, %d calls", status, stderr, len(bodies))
+	}
+}
+
+func TestSleep(t *testing.T) {
+	socket, bodies := promptCore(t, &session.Delivery{})
+	if status, stdout, stderr := booster(t, socket, "sleep", "s1"); status != 0 || stdout != "" || stderr != "" {
+		t.Errorf("status %d, %q, %q", status, stdout, stderr)
+	}
+	if got := <-bodies; got != "/api/sessions/s1/sleep null" {
+		t.Errorf("the core got %s", got)
+	}
+	refused, _ := promptCore(t, nil)
+	if status, _, stderr := booster(t, refused, "sleep", "s1"); status != 1 || !strings.Contains(stderr, session.ErrNoSession.Error()) {
+		t.Errorf("refused: status %d, %q", status, stderr)
+	}
+	if status, _, _ := booster(t, socket, "sleep"); status != 2 {
+		t.Errorf("with no id: status %d", status)
+	}
+}
+
+func TestConversationsStayOutOfTheHomeFolderInATrial(t *testing.T) {
+	if at := conversationsIn(instance.Instance{Name: instance.Main}); at != filepath.Join(homeDir(), "Conversations") {
+		t.Errorf("the main instance has them in %q", at)
+	}
+	if at := conversationsIn(instance.Instance{Name: instance.Dev}); at != "" {
+		t.Errorf("another instance has them in %q", at)
 	}
 }

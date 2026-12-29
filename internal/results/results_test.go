@@ -181,3 +181,20 @@ func TestABadFile(t *testing.T) {
 		t.Errorf("the log: %s", out.String())
 	}
 }
+
+func TestAResultWaitsForItsConversationAlone(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "results.json"), nil)
+	add(t, s, kalfa.RoleConversation, "c", "the answer")
+	talk := session.Info{ID: "c", Kind: session.KindClaude, KalfaRole: kalfa.RoleConversation}
+	other := session.Info{ID: "d", Kind: session.KindClaude, KalfaRole: kalfa.RoleConversation}
+	expect(t, "closed", lines(s, shopMain, other), "the answer@")
+	expect(t, "open", lines(s, shopMain, other, talk), "the answer@c")
+	if err := s.Given("d", []session.Info{other}); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "after a prompt in another one", lines(s, talk), "the answer@c")
+	if err := s.Given("c", []session.Info{talk}); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "after its prompt", lines(s, talk))
+}

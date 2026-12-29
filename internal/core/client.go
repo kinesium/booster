@@ -106,7 +106,7 @@ func (c *Client) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 }
 
 // Result says that the result of an Agent's work waits for the session, or with
-// none for the Agent's main session.
+// none for the Agent's main session. With no Agent the session is a conversation.
 func (c *Client) Result(agent, session, text string) error {
 	return c.do(http.MethodPost, "/api/results", resultRequest{Agent: agent, Session: session, Text: text}, nil)
 }
@@ -127,6 +127,11 @@ func (c *Client) Show(id string) error {
 
 func (c *Client) Close(id string) error {
 	return c.do(http.MethodDelete, "/api/sessions/"+id, nil, nil)
+}
+
+// Sleep ends the program of a conversation until its next prompt.
+func (c *Client) Sleep(id string) error {
+	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/sleep", nil, nil)
 }
 
 // CloseWhenIdle ends the session once its agent's turn has ended; Queued

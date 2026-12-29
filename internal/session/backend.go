@@ -14,6 +14,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/oneline"
 )
 
@@ -29,15 +30,16 @@ const (
 
 // Spec is what a client asks for when it creates a session.
 type Spec struct {
-	Kind Kind   `json:"kind"`
+	Kind Kind `json:"kind"`
+	// Dir is none for a conversation, which gets a folder of its own.
 	Dir  string `json:"dir"`
 	Size Size   `json:"size"`
 	// Prompt is the first prompt of a new agent. The host does not keep it,
 	// so an agent resumed after a core restart does not get it again.
 	Prompt string `json:"prompt,omitempty"`
 	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
-	// its role (main or worker); the program gets both in its environment,
-	// also after a core restart. Only an agent takes them.
+	// its role; the program gets both in its environment, also after a core
+	// restart. Only an agent takes them. A conversation has the role alone.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
 	// StartedBy is the id of the session whose program asks for this one;
@@ -77,6 +79,7 @@ type Info struct {
 	// started with (see Spec); `agent` already holds the agent's session id.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
+	KalfaPlace string `json:"kalfaPlace,omitempty"`
 	// StartedBy is the session that started this one (see Spec), which may
 	// have ended since; none for one the Operator started.
 	StartedBy string `json:"startedBy,omitempty"`
@@ -129,8 +132,13 @@ type Brief struct {
 type Stop struct {
 	At time.Time `json:"at"`
 	// Why is why it did not start again; none where it only ended.
-	Why string `json:"why,omitempty"`
+	Why    string `json:"why,omitempty"`
+	Asleep bool   `json:"asleep,omitempty"`
 }
+
+func (i Info) IsConversation() bool { return i.KalfaRole == kalfa.RoleConversation }
+
+func (i Info) IsAsleep() bool { return i.Stopped != nil && i.Stopped.Asleep }
 
 // Called is the name of a session: the Operator's, else that of its work, else
 // the program's title; "" where it has none.
@@ -188,6 +196,8 @@ const (
 	// WaitQueue is only why a Prompt that is IfReady was refused: other prompts,
 	// or a close, wait before it.
 	WaitQueue WaitReason = "queue"
+	// WaitAsleep is only why a Prompt that is IfReady was refused.
+	WaitAsleep WaitReason = "asleep"
 
 	// These hold only a restart, which would end what they name.
 	WaitBackground WaitReason = "background" // background tasks run on after the turn
@@ -271,6 +281,9 @@ type Backend interface {
 	// that left the list, by what is known of it. A session that runs stays as it
 	// is.
 	BringBack(was Info) (Info, error)
+	// Sleep ends the program of a conversation, which keeps its place until the
+	// next prompt starts it again; ErrAwake while something would be lost.
+	Sleep(id string) error
 	// CloseWhenIdle ends the session's program once its agent's turn has
 	// ended, no background task runs and no unsent text stands in its input,
 	// after the prompts that wait in it (see Prompt's WhenIdle); at once for a
@@ -388,7 +401,9 @@ var (
 	ErrNoInput = errors.New("the session shows a question or a menu and no input: answer it or close it first")
 	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
 	// for a program that is no agent.
-	ErrBadAgent = errors.New("bad kalfa Agent")
+	ErrBadAgent        = errors.New("bad kalfa Agent")
+	ErrBadConversation = errors.New("bad conversation")
+	ErrAwake           = errors.New("the conversation cannot sleep now")
 	// ErrBadFinish refuses a Finish that says nothing, or one of a program that
 	// is no agent.
 	ErrBadFinish = errors.New("bad finish")

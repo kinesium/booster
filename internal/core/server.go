@@ -305,6 +305,9 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
+	mux.HandleFunc("POST /api/sessions/{id}/sleep", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.backend.Sleep(r.PathValue("id")), nil)
+	})
 	mux.HandleFunc("POST /api/sessions/{id}/deliver", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.backend.DeliverNow(r.PathValue("id")), nil)
 	})
@@ -410,7 +413,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info, err := s.backend.Create(req.Spec)
-	if err == nil {
+	if err == nil && !info.IsConversation() {
 		if err := s.recent.Folder(info.Dir); err != nil {
 			log.Printf("recent: %v", err)
 		}
@@ -488,13 +491,13 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		_ = json.NewEncoder(w).Encode(shareReply{Error: err.Error(), Share: share.Share})
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadFinish), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, errNoShell),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadFinish), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrWaits), errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrPart), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
-		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput), errors.Is(err, bringback.ErrNoWay):
+		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput), errors.Is(err, session.ErrAwake), errors.Is(err, bringback.ErrNoWay):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

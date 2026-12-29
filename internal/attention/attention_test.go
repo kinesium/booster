@@ -334,6 +334,8 @@ func TestResultsNotice(t *testing.T) {
 			Notice{Subject{Agent: "shop"}, "shop · main session", "A result waits: Task fix-cart closed", false}},
 		{Subject{Session: "a", Agent: "shop"}, []results.Waiting{one, {Agent: "shop", Text: "Task add-tax closed"}},
 			Notice{Subject{Session: "a", Agent: "shop"}, "app · the shop's orders", "2 results wait, the last: Task add-tax closed", false}},
+		{Subject{Agent: "conversation"}, []results.Waiting{{Agent: "conversation", Text: "the answer"}},
+			Notice{Subject{Agent: "conversation"}, "A closed conversation", "A result waits: the answer", false}},
 	} {
 		if got := resultsNotice(c.about, c.waiting, sessions); got != c.want {
 			t.Errorf("got %+v, want %+v", got, c.want)

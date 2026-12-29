@@ -238,7 +238,7 @@ func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, st
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, command, args...)
-	cmd.Dir, cmd.Env = dir, shellenv.Current(c.Env)
+	cmd.Dir, cmd.Env = dir, withoutAgentEnv(shellenv.Current(c.Env))
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

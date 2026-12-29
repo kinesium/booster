@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -28,6 +29,7 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/closings"
+	"github.com/stevetosak/booster/internal/conversations"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/elsewhere"
@@ -138,6 +140,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
+	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each conversation gets a folder of its own (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
 	if err := parse(flags, args); err != nil {
@@ -154,6 +157,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		return nil, err
 	}
 	state, err := e.inst.StateDir()
+	if err != nil {
+		return nil, err
+	}
+	conversationsAt, err := filepath.Abs(cmp.Or(*conversationsDir, filepath.Join(state, "conversations")))
 	if err != nil {
 		return nil, err
 	}
@@ -339,8 +346,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		switch {
 		case about.Session != "":
 			show(about.Session)
-		case about.Sync:
-			openWindow(e.inst, self, "") // its island opens for the block by itself
+		case about.Sync, about.Agent == kalfa.RoleConversation:
+			openWindow(e.inst, self, "") // for the sync its island opens by itself
 		default:
 			go openMain(about.Agent, keep, notifications, show)
 		}
@@ -353,6 +360,9 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Socket:     e.paths().Socket,
 		StateFile:  filepath.Join(state, sessionsFile),
 		Scopes:     scopes,
+		ConversationFolder: func(prompt string) (string, error) {
+			return conversations.Place{Dir: conversationsAt}.Make(prompt, time.Now())
+		},
 		OnChange: func() {
 			feeds.Changed()
 			gives.Wake()
@@ -603,6 +613,13 @@ func sortAfter(inst instance.Instance) time.Duration {
 	return sorter.After
 }
 
+func conversationsIn(inst instance.Instance) string {
+	if inst.Name != instance.Main {
+		return ""
+	}
+	return filepath.Join(homeDir(), "Conversations")
+}
+
 // updatesEvery is how often an instance looks for a release. Another one than the main
 // one is a build of a checkout, or for a test.
 func updatesEvery(inst instance.Instance) time.Duration {
@@ -815,6 +832,12 @@ func printSessions(w io.Writer, list []session.Info, now time.Time) {
 				fmt.Fprintf(w, " (%s)", s.KalfaRole)
 			}
 		}
+		if s.IsConversation() {
+			fmt.Fprint(w, "  conversation")
+		}
+		if s.IsAsleep() {
+			fmt.Fprint(w, ", asleep")
+		}
 		if s.StartedBy != "" {
 			fmt.Fprintf(w, "  started by %s", s.StartedBy)
 		}
@@ -825,9 +848,9 @@ func printSessions(w io.Writer, list []session.Info, now time.Time) {
 func runNew(e env, args []string) error {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	kind := flags.String("kind", string(session.KindShell), "claude, pi or shell")
-	dir := flags.String("dir", homeDir(), "working folder")
+	dir := flags.String("dir", homeDir(), "working folder; a conversation gets one of its own")
 	agent := flags.String("agent", "", "the kalfa Agent the session works for")
-	role := flags.String("role", "", "the session's role for its Agent: "+kalfa.RoleNames())
+	role := flags.String("role", "", "the session's role for its Agent: "+kalfa.RoleNames()+"; or, with no Agent, "+kalfa.RoleConversation)
 	prompt := flags.String("prompt", "", "the agent's first prompt")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -836,12 +859,30 @@ func runNew(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	if *role == kalfa.RoleConversation {
+		if isGiven(flags, "dir") {
+			return usageError("a conversation gets a folder of its own: leave -dir out")
+		}
+		abs = ""
+	}
 	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, StartedBy: e.callingSession(), Prompt: *prompt})
 	if err != nil {
 		return err
 	}
 	fmt.Println(info.ID)
 	return nil
+}
+
+func isGiven(flags *flag.FlagSet, name string) (given bool) {
+	flags.Visit(func(f *flag.Flag) { given = given || f.Name == name })
+	return given
+}
+
+func runSleep(e env, args []string) error {
+	if len(args) != 1 {
+		return usageError("usage: booster sleep <id>")
+	}
+	return e.client().Sleep(args[0])
 }
 
 func runPrompt(e env, args []string) error {
@@ -887,12 +928,12 @@ func textOf(arg string) (string, error) {
 func runResult(e env, args []string) error {
 	flags := flag.NewFlagSet("result", flag.ContinueOnError)
 	agent := flags.String("agent", "", "the kalfa Agent whose work ended")
-	id := flags.String("session", "", "id of the session that started the work; without it, or when it does not live, the result waits for the Agent's main session")
+	id := flags.String("session", "", "id of the session that started the work, or, with no -agent, of the conversation that sent the request; without it, or when it does not live, the result waits for the Agent's main session")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if flags.NArg() != 1 || *agent == "" {
-		return usageError("usage: booster result -agent <name> [-session <id>] <text | ->")
+	if flags.NArg() != 1 || *agent == "" && *id == "" {
+		return usageError("usage: booster result -agent <name> [-session <id>] <text | ->, or for a conversation booster result -session <id> <text | ->")
 	}
 	text, err := textOf(flags.Arg(0))
 	if err != nil {

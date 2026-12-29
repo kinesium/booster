@@ -222,7 +222,7 @@ func (n *Namer) next(sessions []session.Info, names map[string]string, projects 
 // byPrompts says that a session is one that the Operator leads, so that their
 // prompts say what it works on.
 func byPrompts(s session.Info) bool {
-	return s.Kind != session.KindShell && (s.KalfaRole == "" || s.KalfaRole == kalfa.RoleMain)
+	return s.Kind != session.KindShell && (s.KalfaRole == "" || s.KalfaRole == kalfa.RoleMain || s.IsConversation())
 }
 
 // name runs the model for a session and gives it the name that it found. A run

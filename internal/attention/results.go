@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/results"
 )
 
@@ -88,6 +89,9 @@ func subjectOf(r results.Waiting) Subject {
 
 func resultsNotice(about Subject, waiting []results.Waiting, sessions []feed.Session) Notice {
 	n := Notice{About: about, Title: about.Agent + " · main session"}
+	if about.Agent == kalfa.RoleConversation {
+		n.Title = "A closed conversation"
+	}
 	if i := slices.IndexFunc(sessions, func(s feed.Session) bool { return s.ID == about.Session }); i >= 0 {
 		n.Title = titleOf(sessions[i])
 	}

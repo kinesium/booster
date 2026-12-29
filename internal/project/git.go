@@ -51,7 +51,7 @@ func MainCheckout(dir string) (string, error) {
 // branch and HEAD, and without its kalfa key. It refuses what MainCheckout
 // refuses.
 func MainWorktree(dir string) (Worktree, error) {
-	if repoRoot(dir) == "" {
+	if RepoRoot(dir) == "" {
 		return Worktree{}, fmt.Errorf("%w: %s", ErrNotRepo, dir)
 	}
 	list, err := listWorktrees(dir)
@@ -79,10 +79,10 @@ func MainLine(dir string) string {
 	return ""
 }
 
-// repoRoot returns the nearest folder at or above dir that holds a .git
+// RepoRoot returns the nearest folder at or above dir that holds a .git
 // entry (a folder, or a file in a linked worktree), as kalfa's repoRootOf
 // finds a project's root; "" when there is none.
-func repoRoot(dir string) string {
+func RepoRoot(dir string) string {
 	for at := filepath.Clean(dir); ; at = filepath.Dir(at) {
 		if _, err := os.Stat(filepath.Join(at, ".git")); err == nil {
 			return at

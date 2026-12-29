@@ -21,6 +21,9 @@ func TestCheckAgent(t *testing.T) {
 		{"Infra", "", false},
 		{"2nd", "", false},
 		{"infra", "boss", false},
+		{"", "boss", false},
+		{"", RoleConversation, true},
+		{"infra", RoleConversation, false},
 	} {
 		if err := CheckAgent(c.name, c.role); (err == nil) != c.ok {
 			t.Errorf("CheckAgent(%q, %q) = %v, want ok %v", c.name, c.role, err, c.ok)
@@ -50,13 +53,16 @@ func TestRoleRank(t *testing.T) {
 }
 
 func TestAgentEnv(t *testing.T) {
-	if env := AgentEnv("", ""); env != nil {
+	if env := AgentEnv("", "", ""); env != nil {
 		t.Errorf("no Agent: %v", env)
 	}
-	if env := AgentEnv("infra", ""); !reflect.DeepEqual(env, []string{"KALFA_AGENT=infra"}) {
+	if env := AgentEnv("infra", "", ""); !reflect.DeepEqual(env, []string{"KALFA_AGENT=infra"}) {
 		t.Errorf("no role: %v", env)
 	}
-	if env := AgentEnv("infra", RoleMain); !reflect.DeepEqual(env, []string{"KALFA_AGENT=infra", "KALFA_AGENT_ROLE=main"}) {
+	if env := AgentEnv("infra", RoleMain, ""); !reflect.DeepEqual(env, []string{"KALFA_AGENT=infra", "KALFA_AGENT_ROLE=main"}) {
 		t.Errorf("with a role: %v", env)
+	}
+	if env := AgentEnv("", RoleConversation, PlaceShared); !reflect.DeepEqual(env, []string{"KALFA_AGENT_ROLE=conversation", "KALFA_PLACE=shared"}) {
+		t.Errorf("a conversation: %v", env)
 	}
 }

@@ -9,7 +9,7 @@ import (
 
 // TestResult: what booster result says to the core, and its status.
 func TestResult(t *testing.T) {
-	const usage = "booster: usage: booster result -agent <name> [-session <id>] <text | ->\n"
+	const usage = "booster: usage: booster result -agent <name> [-session <id>] <text | ->, or for a conversation booster result -session <id> <text | ->\n"
 	for name, c := range map[string]struct {
 		args   []string
 		answer *session.Delivery // nil when the core refuses it
@@ -17,13 +17,14 @@ func TestResult(t *testing.T) {
 		status int
 		stderr string // a fault (status 1) has the time before it
 	}{
-		"for a session":    {[]string{"-agent", "shop", "-session", "s1", "Task x closed"}, &session.Delivery{}, `{"agent":"shop","session":"s1","text":"Task x closed"}`, 0, ""},
-		"for the Agent":    {[]string{"-agent", "shop", "x"}, &session.Delivery{}, `{"agent":"shop","text":"x"}`, 0, ""},
-		"an empty session": {[]string{"-agent", "shop", "-session", "", "x"}, &session.Delivery{}, `{"agent":"shop","text":"x"}`, 0, ""},
-		"refused":          {[]string{"-agent", "shop", "x"}, nil, `{"agent":"shop","text":"x"}`, 1, session.ErrNoSession.Error() + "\n"},
-		"no Agent":         {[]string{"x"}, nil, "", 2, usage},
-		"no text":          {[]string{"-agent", "shop"}, nil, "", 2, usage},
-		"a text in words":  {[]string{"-agent", "shop", "Task", "x"}, nil, "", 2, usage},
+		"for a session":      {[]string{"-agent", "shop", "-session", "s1", "Task x closed"}, &session.Delivery{}, `{"agent":"shop","session":"s1","text":"Task x closed"}`, 0, ""},
+		"for the Agent":      {[]string{"-agent", "shop", "x"}, &session.Delivery{}, `{"agent":"shop","text":"x"}`, 0, ""},
+		"an empty session":   {[]string{"-agent", "shop", "-session", "", "x"}, &session.Delivery{}, `{"agent":"shop","text":"x"}`, 0, ""},
+		"refused":            {[]string{"-agent", "shop", "x"}, nil, `{"agent":"shop","text":"x"}`, 1, session.ErrNoSession.Error() + "\n"},
+		"no Agent":           {[]string{"x"}, nil, "", 2, usage},
+		"for a conversation": {[]string{"-session", "s1", "x"}, &session.Delivery{}, `{"agent":"","session":"s1","text":"x"}`, 0, ""},
+		"no text":            {[]string{"-agent", "shop"}, nil, "", 2, usage},
+		"a text in words":    {[]string{"-agent", "shop", "Task", "x"}, nil, "", 2, usage},
 	} {
 		t.Run(name, func(t *testing.T) {
 			socket, bodies := promptCore(t, c.answer)

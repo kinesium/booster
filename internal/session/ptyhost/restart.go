@@ -19,6 +19,7 @@ var errMoved = errors.New("another program took the place of this one")
 type restarts struct {
 	restarted bool
 	talks     atomic.Bool
+	sleeps    atomic.Bool
 	again     atomic.Bool
 	down      atomic.Bool
 	stopped   atomic.Pointer[session.Stop]
@@ -77,13 +78,17 @@ func (h *Host) agentSessions() []*ptySession {
 	return all
 }
 
+func (h *Host) wakefulAgents() []*ptySession {
+	return slices.DeleteFunc(h.agentSessions(), (*ptySession).isAsleep)
+}
+
 func (h *Host) dueRestarts() []*ptySession {
 	return slices.DeleteFunc(h.agentSessions(), func(s *ptySession) bool { return s.wanted.Load() == nil })
 }
 
 func (h *Host) RestartSteps() []session.RestartStep {
 	now, steps := time.Now(), []session.RestartStep{}
-	for _, s := range h.agentSessions() {
+	for _, s := range h.wakefulAgents() {
 		steps = append(steps, session.RestartStep{Session: s.info.ID, Kind: s.info.Kind, Holds: s.holdsRestart(now)})
 	}
 	return steps
@@ -92,7 +97,7 @@ func (h *Host) RestartSteps() []session.RestartStep {
 func (h *Host) RestartAgents(now bool) {
 	due := h.dueRestarts()
 	if len(due) == 0 {
-		due = h.agentSessions()
+		due = h.wakefulAgents()
 		h.mu.Lock()
 		clear(h.trials)
 		h.mu.Unlock()
@@ -276,15 +281,15 @@ func (h *Host) restart(s *ptySession) (begun bool) {
 }
 
 func (h *Host) startAgain(s *ptySession) {
-	if err := h.replace(s, true); err != nil {
+	if err := h.replace(s, true, s.delivery.line()); err != nil {
 		h.standDown(s, err.Error())
 	}
 }
 
-func (h *Host) replace(s *ptySession, resume bool) error {
+func (h *Host) replace(s *ptySession, resume bool, line []waitingPrompt) error {
 	r := s.record()
 	r.Prompts = nil
-	_, err := h.start(r, launch{resume: resume, restarted: s.restarted || s.again.Load(), talks: resume && s.talks.Load(), line: s.delivery.line()})
+	_, err := h.start(r, launch{resume: resume, restarted: s.restarted || s.again.Load(), talks: resume && s.talks.Load(), line: line})
 	if err != nil {
 		return err
 	}
@@ -298,6 +303,10 @@ func (h *Host) cameBack(s *ptySession, exitErr error) bool {
 	if s.agent == nil || s.closed.Load() {
 		return false
 	}
+	if s.sleeps.Load() {
+		h.fallAsleep(s)
+		return true
+	}
 	if s.again.Load() {
 		h.startAgain(s)
 		return true
@@ -308,7 +317,7 @@ func (h *Host) cameBack(s *ptySession, exitErr error) bool {
 	if s.resumed && !(s.restarted && s.talks.Load()) {
 		log.Printf("session %s: the agent did not resume (%v); starting it new", s.info.ID, exitErr)
 		s.delivery.typing.Lock()
-		err := h.replace(s, false)
+		err := h.replace(s, false, s.delivery.line())
 		s.delivery.typing.Unlock()
 		if err == nil {
 			return true
