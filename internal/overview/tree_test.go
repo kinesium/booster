@@ -601,7 +601,7 @@ func TestEachSessionIsInTheTreeOnce(t *testing.T) {
 func TestTheTreeSaysWhichProjectsAreOpenToAutonomousWork(t *testing.T) {
 	for list, want := range map[string]string{
 		`{"schema":2,"agents":[{"name":"harbor","systems":[],"autonomous":true},{"name":"ledger","systems":[],"autonomous":false}]}`: `true false`,
-		`{"schema":2,"agents":[{"name":"harbor","systems":[]},{"name":"ledger","systems":[]}]}`:                                    `none none`,
+		`{"schema":2,"agents":[{"name":"harbor","systems":[]},{"name":"ledger","systems":[]}]}`:                                      `none none`,
 	} {
 		w := treeWorld()
 		w.kalfa.agents = printed(t, list)

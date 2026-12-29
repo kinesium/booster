@@ -1276,8 +1276,10 @@ its read-only tools.
 
 ### Autonomous cards
 
-This is a design with the Operator's yes (2026-12-29), and nothing of it is built
-yet. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
+This is a design with the Operator's yes (2026-12-29), and the first of its steps is
+built: the switch in the note box, the fifteen minutes, the start and the brief ([what
+is there](#what-is-there-of-the-autonomous-cards)). The rest of this section says how it
+is to be. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
 here are the form in the window and the reasons.
 
 Cards pile up in Inbox because each one needs the Operator's hand to start and their
@@ -1351,6 +1353,41 @@ branch that collects the repairs of a day, since what goes out would not be what
 tested; a start past the main session, which knows what else changes the same files; and
 the word supervised for the guided mode, which means that the Operator
 [writes the code](supervised.md).
+
+#### What is there of the autonomous cards
+
+booster reads from kalfa's list of Agents which Projects are open. With a kalfa that does
+not say it, or while every Project is closed, the note box has no switch and everything
+is as it was before. Once one is open, the switch is there, and for a closed Project it
+cannot be chosen. A Project is opened with kalfa only
+(`kalfa agents change <name> --autonomous open`, by the Operator).
+
+A marked card stands in Ready by booster's own reading: it has the mark, a goal, a Done
+when and a kind, and no Task. Nothing is written for it, so a booster without the mode
+sees a card of Inbox and starts nothing. In Inbox it names what it still needs. The sort
+writes the kind for a marked card too; the question it gets for guided cards alone is the
+one of before, word for word. The marked cards stand first in Ready, by their time, and
+have no turn that a drag could change.
+
+The time counts from the last change of the card's words, which kalfa writes beside the
+mark, and not from a clock in the core. So a core that stops within the wait goes on with
+the same time, and one that was away longer starts the card at once. The start itself goes
+the way of every card of Ready, with the session written down before the prompt leaves:
+that is what keeps it from a second start. The prompt names the card alone, and kalfa
+takes the goal, the Done when and the kind from it. When kalfa refuses, the session puts
+kalfa's words on the card and starts nothing in another way. The card then waits for the
+Operator, who can have it given again.
+
+Back to Inbox takes the mark away as well as the card. An Undo of that move brings neither
+back, since a mark is a yes and only the Operator's own click gives one.
+
+The end and the brief come from the Task's close and are kept with the other results,
+since kalfa does not name a Task once it is archived. The brief takes the place of the goal
+and the Done when in the open card. Until the next step of the Plan it has the two answers
+of every result, Accept and Send back; Change, Undo and an answer to a stopped card are not
+there yet. Neither are the limits, the pause and Start now, the switch on an open card, a
+way to open a Project from the window, and a release that waits: a merge of an autonomous
+card makes one, as every merge does.
 
 ### The cards on more than one machine
 

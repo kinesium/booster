@@ -159,7 +159,7 @@ A group of Cards about one thing, with a name, across Projects: all of them Shar
 _Avoid_: label, tag, epic, category
 
 **Guided, autonomous**:
-The two modes of a Card. A guided one starts with the move to Ready, and its agent asks the Operator on the way; an autonomous one starts by itself on the Operator's mark, its agent decides alone, and it comes back with a Brief. Designed and not built yet.
+The two modes of a Card. A guided one starts with the move to Ready, and its agent asks the Operator on the way; an autonomous one starts by itself on the Operator's mark, its agent decides alone, and it comes back with a Brief.
 _Avoid_: supervised (work whose code the Operator writes), automatic, manual
 
 **Brief**:
