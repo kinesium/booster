@@ -24,6 +24,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/gitcli` | Runs git for the core, which only reads, but for a checkout made again: cut off from the core's own git variables, and without optional locks |
 | `internal/cards` | The cards: what an agent and the Operator may change on one, the archive, the prompt that an agent gets with some of them, and what comes in from an older booster; several cards as one; what became of those of Ready; `boundary.go` says what may lie in which folder, and `disk.go` alone knows the files |
 | `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, and what it says to them; the folders of the cards, as kalfa names them for the Projects |
+| `internal/closings` | How the Tasks of the cards were closed, kept for the time after kalfa has archived them |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code, the sort and the names of the sessions use it |
 | `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts |

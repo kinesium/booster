@@ -1082,6 +1082,19 @@ work does. With the link taken away it stands in its stored column again. A Task
 that kalfa does not know holds no card; the card stands in its stored column and
 says so. While kalfa fails, a card stays as the last good read had it.
 
+kalfa archives the record of a closed Task after a few days in which the
+repository was worked on, and names that Task no more, while a result may wait for
+weeks. So the core keeps the Task and how it was closed as soon as it has read
+them (`internal/closings`, `card-results.json`), and the card stays in For you
+with its result, over a restart too, until the Operator accepts it or sends it
+back. The results of the last hundred closed cards of a Project stay as well, for
+an Undo. A Task that was never there is in no such file, so its card still says
+that kalfa does not know it. The file belongs to the machine: in the card's own
+file both machines would write the same result, and two that change one card stop
+the sync. A machine that did not run between the close and the archive has no
+result to show, and says that kalfa does not know the Task; the card starts on no
+machine again, since one that is tied to a Task is never given.
+
 An open Task that a session works on and that no open card is tied to shows as a
 card too, so that nothing is in work beside the Board. The core makes it for each
 answer and keeps it nowhere: it takes no change, and it goes away with the Task

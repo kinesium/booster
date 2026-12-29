@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
@@ -81,9 +83,28 @@ func newWorld(t *testing.T) *world {
 	}
 	projects := func() (project.Overview, error) { return project.Overview{Projects: w.projects}, nil }
 	sessions := func() []session.Info { return w.sessions }
-	w.overview = overview.New(overview.Sources{Kalfa: w.kalfa, Projects: projects, Sessions: sessions, Linked: store.Linked, OnTasks: func() { w.read <- struct{}{} }})
-	w.Deck = New(store, Sources{Sessions: sessions, Projects: projects, Tasks: w.overview.Tasks})
+	w.Deck = New(store, Sources{Sessions: sessions, Projects: projects, Tasks: func(s []session.Info, p []project.Detail) overview.Tasks { return w.overview.Tasks(s, p) }})
+	w.overviewAnew()
 	return w
+}
+
+// overviewAnew is the Overview of the next core, which has read nothing yet.
+func (w *world) overviewAnew() {
+	w.t.Helper()
+	closed, err := closings.Open(filepath.Join(w.dir, "card-results.json"))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.overview = overview.New(overview.Sources{
+		Closed: closed,
+		Kalfa:  w.kalfa, Projects: w.src.Projects, Sessions: w.src.Sessions, Linked: func(p string) []string { return w.Linked(p) },
+		OnTasks: func() { w.read <- struct{}{} },
+	})
+}
+
+func (w *world) startsOf() cards.Starts {
+	_, starts := w.Board()
+	return starts
 }
 
 // reread reads the Tasks of both Projects.
@@ -382,6 +403,82 @@ func TestSendBack(t *testing.T) {
 	w.reread()
 	if c = w.get(id); c.Column != ForYou || c.SentBack != nil || c.Work.Result == nil || c.Work.Result.Verdict != "not met" || c.Work.Result.Proof != "it still squeaks" {
 		t.Errorf("with its result: %s, %+v", c.Column, c.Work)
+	}
+}
+
+// TestAFinishedCardOutlivesItsTaskRecord: kalfa archives the record of a closed
+// Task and lists the Task no more, and the card waits for the Operator all the same.
+func TestAFinishedCardOutlivesItsTaskRecord(t *testing.T) {
+	d := newDesk(t)
+	d.start("m", "pilot")
+	id := d.ready("harbor", "The gate")
+	d.look()
+	d.take("m", true)
+	d.link(id, "feat-gate")
+	never := d.card("The bell", "feat-bell")
+	next := d.ready("harbor", "The road")
+	if _, err := d.Wait(next, id, "it needs the gate"); err != nil {
+		t.Fatal(err)
+	}
+	d.closeGate()
+	d.kalfa.tasks = nil
+
+	check := func(when string) {
+		t.Helper()
+		d.reread()
+		c := d.get(id)
+		if c.Column != ForYou || c.Work.Result == nil || c.Work.Result.Verdict != "holds" || c.Work.Result.Proof != "PR #4" || c.Work.Result.Done != "The gate opens." || !c.Work.Result.At.Equal(*at(60)) || c.Work.Problem != "" || c.Work.Name != "Gate" || c.Work.Record != "" {
+			t.Fatalf("%s: %s, %+v", when, c.Column, c.Work)
+		}
+		if err := second(d.GiveAgain(id)); !errors.Is(err, cards.ErrNotReady) {
+			t.Errorf("%s, given again: %v", when, err)
+		}
+		if err := second(d.Place(id, cards.Place{Column: new(cards.Inbox)})); !errors.Is(err, ErrBegun) {
+			t.Errorf("%s, moved: %v", when, err)
+		}
+		if err := second(d.Send([]string{id}, nil)); !errors.Is(err, ErrBegun) {
+			t.Errorf("%s, sent by hand: %v", when, err)
+		}
+		if c := d.get(never); c.Column != cards.Ready || !strings.Contains(c.Work.Problem, "no Task feat-bell") {
+			t.Errorf("%s, a card whose Task never was: %s, %+v", when, c.Column, c.Work)
+		}
+		d.look()
+		for _, p := range d.lines["m"] {
+			if strings.HasPrefix(p.Key, keyStart+id) {
+				t.Errorf("%s, the finished card goes to a session again:\n%s", when, p.Text)
+			}
+		}
+		if _, waits := d.startsOf().WaitsOn(next); waits {
+			t.Errorf("%s, the card that waited for it still waits", when)
+		}
+	}
+	check("archived")
+	d.restart()
+	d.overviewAnew()
+	check("after a restart")
+
+	var prompt string
+	c, err := d.SendBack(id, "it squeaks", func(c Card, p string) (cards.Session, error) {
+		prompt = p
+		return cards.Session{ID: "m"}, nil
+	})
+	if err != nil || c.Column != InWork || c.SentBack == nil {
+		t.Fatalf("sent back: %+v, %v", c, err)
+	}
+	if strings.Contains(prompt, "planner task show") || !strings.Contains(prompt, "kalfa has archived its Task Record") {
+		t.Errorf("the prompt names a record that kalfa does not show:\n%s", prompt)
+	}
+}
+
+func TestAnArchivedResultIsAccepted(t *testing.T) {
+	w := newWorld(t)
+	id := w.card("The gate", "feat-gate")
+	w.closeGate()
+	w.kalfa.tasks = nil
+	w.reread()
+	c, err := w.Close(id, cards.Closing{How: cards.Accepted})
+	if err != nil || c.Column != cards.Done || c.Closed.Result != "PR #4" || c.Closed.Verdict != "holds" || c.Closed.Done != "The gate opens." {
+		t.Errorf("%+v, %+v, %v", c, c.Closed, err)
 	}
 }
 
