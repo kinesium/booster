@@ -182,8 +182,10 @@ island): the agents' room with its sessions, and the code room with the files
 of a checkout, at first the one of the session last chosen in the agents' room,
 else the main checkout. The button before the file tabs names that checkout and
 lists every checkout of the Agent's repository: the one picked there gives
-the files, the changes and the shell, also with no session in it, until the
-room switch goes back to the session. The code room's tool window is Files
+the files, the changes and the shell, also with no session in it. The room
+switch goes to the session and comes back to the picked checkout with the file
+that was open there, until another session is chosen or a file of the session's
+own checkout is opened. The code room's tool window is Files
 (Ctrl+Shift+2): every file on disk, folders first, the ones git ignores dimmed.
 A file opens as a tab in Monaco, with VS Code's grammars and the window's theme, and its path
 stands under the code, where a click on a folder shows it in Files; each checkout

@@ -297,9 +297,12 @@ The selected Agent fills the window with one of two rooms, one key apart:
   whole name. The path of the file is at the foot, and each of its folders shows
   itself in Files. The Operator chose this over a second line with the path
   (2026-12-24). The repository's mark or name in the tree opens its main
-  checkout here. Files, Changes and the shell are of the picked checkout, until
-  the room switch goes back to the session, which a pick leaves as it is. Files
-  and Changes are its views. Changes runs from where the checkout's branch left
+  checkout here. In this room Files, Changes and the shell are of the picked
+  checkout. The room switch goes back to the session, which a pick leaves as it
+  is, and then to the picked checkout again, so the file that was open last is
+  there. Another session brings its own checkout. Until 2026-12-29 the room came
+  back with the session's checkout, whose tabs are others, and the file seemed
+  lost. Files and Changes are its views. Changes runs from where the checkout's branch left
   main to the disk, untracked files included (the main checkout: what is not
   committed), and names the agent sessions of the checkout ("since main, by the
   session …"), not one per file: the core cannot tell which agent wrote a line.

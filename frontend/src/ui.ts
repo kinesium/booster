@@ -89,6 +89,12 @@ export interface PickedCheckout {
   back?: string;
 }
 
+interface LastPicked {
+  at: PickedCheckout;
+  group: string;
+  session?: string;
+}
+
 export interface UI {
   /** What is open; its sessions are the agents', the shells are apart. */
   feed: Feed | null;
@@ -109,6 +115,8 @@ export interface UI {
   room: Room;
   /** The checkout the code room shows, and not the chosen session's, until the room or the group changes. */
   at: PickedCheckout | null;
+  /** The picked checkout that the code room showed last, and the session that the agents' room had beside it; null when it showed the session's own. */
+  lastPicked: LastPicked | null;
   /** What is open, filtered and picked on the Board, and the card that is open over the window. */
   board: BoardState;
   search: boolean;
@@ -142,7 +150,7 @@ export type Action =
   | { type: "settings"; open?: boolean; setting?: string }
   /** Opens the first setup, or goes from it to the Board. With first the window opens it by itself, which it does only while the Operator went nowhere yet. */
   | { type: "setup"; open: boolean; first?: boolean }
-  /** Goes to a room of the Project; without room, to the other one. */
+  /** Goes to a room of the Project; without room, to the other one. The code room comes back with the checkout that it showed last beside this session. */
   | { type: "room"; room?: Room }
   /** Shows a Project's code room: with a session, at that session's checkout; with dir, at that checkout; else as it was. With pick, the room switch goes back to the session on the screen before. */
   | { type: "code"; group: string; session?: string; dir?: string; pick?: boolean }
@@ -165,7 +173,7 @@ export type Action =
 
 /** The window's state before the first feed: the Board, or the wanted session. */
 export function initial(group: string, wanted: string): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, board: firstBoard, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "" };
+  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: firstBoard, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "" };
 }
 
 export function groups(ui: UI): Group[] {
@@ -272,12 +280,28 @@ const toPlace: readonly Action["type"][] = ["group", "view", "card", "settings",
 export function reduce(ui: UI, a: Action): UI {
   const went = change(ui, a);
   const changed = withoutCard(ui, a, went !== ui && toPlace.includes(a.type) ? { ...went, past: null, map: false } : went);
-  const next = changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed;
+  const next = withLastPicked(changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed);
   // The Board, the Overview and Settings cover the code room, which stays as it was.
   const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
   if (!left) return next;
   const back = a.type === "room" && groups(next).some((g) => g.key === next.at!.back) ? next.at!.back! : next.group;
   return { ...next, at: null, group: back };
+}
+
+function withLastPicked(ui: UI): UI {
+  if (roomOf(ui) !== "code") return ui;
+  if (!ui.at) return ui.lastPicked ? { ...ui, lastPicked: null } : ui;
+  if (ui.lastPicked?.at === ui.at) return ui;
+  const group = ui.at.back ?? ui.at.group;
+  return { ...ui, lastPicked: { at: ui.at, group, session: ui.chosen[group] } };
+}
+
+function pickedBefore(ui: UI): Pick<UI, "at" | "group"> | null {
+  const last = ui.lastPicked;
+  if (!last || last.group !== ui.group || last.session !== ui.chosen[ui.group]) return null;
+  const project = groups(ui).find((g) => g.key === last.at.group)?.project;
+  if (!project || !hasCheckout(project, last.at.dir)) return null;
+  return { at: { ...last.at, back: ui.group }, group: last.at.group };
 }
 
 /** An open card belongs to what is on the screen beside it, so it closes when another place, room or session shows. */
@@ -328,7 +352,9 @@ function change(ui: UI, a: Action): UI {
       if (roomOf(ui) === null || !currentGroup(ui)?.project) return ui;
       // The rename and the menu are of the room that the Operator leaves.
       const dialog = ui.dialog && inTheTree.includes(ui.dialog.kind) ? null : ui.dialog;
-      return { ...ui, room: a.room ?? (ui.room === "code" ? "agents" : "code"), search: false, dialog };
+      const room = a.room ?? (ui.room === "code" ? "agents" : "code");
+      const comesBack = room === "code" && ui.room !== "code";
+      return { ...ui, ...(comesBack && pickedBefore(ui)), room, search: false, dialog };
     }
     case "code": {
       const group = groups(ui).find((g) => g.key === a.group);
