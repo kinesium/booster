@@ -41,6 +41,7 @@ type heldSession struct {
 	Called string  `json:"called,omitempty"`
 
 	DrawnAt   time.Time       `json:"drawnAt,omitzero"`
+	Quiet     time.Time       `json:"quiet,omitzero"` // since when a temporary shell runs no command
 	Launched  time.Time       `json:"launched,omitzero"`
 	Resumed   bool            `json:"resumed,omitempty"`
 	Restarted bool            `json:"restarted,omitempty"`
@@ -237,6 +238,9 @@ func (s *ptySession) given() heldSession {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	g.Called, g.DrawnAt, g.Screen = s.called, s.drawnAt, s.scr.carry()
+	if s.expiry != nil {
+		g.Quiet = s.expiry.give()
+	}
 	return g
 }
 
@@ -383,7 +387,13 @@ func (h *Host) goOn(g heldSession, pty *os.File) (*ptySession, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s, s.runs(proc, pty)
+	if err := s.runs(proc, pty); err != nil {
+		return nil, err
+	}
+	if s.expiry != nil {
+		s.expiry.goOn(g.Quiet)
+	}
+	return s, nil
 }
 
 // runs gives the session its program.

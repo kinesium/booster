@@ -346,8 +346,8 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 		s.delivery.told = func(key string) { h.opts.OnTyped(r.ID, key) }
 	}
 	if r.Temporary {
-		e := newExpiry(quietTime, func() { _ = s.close() })
-		s.scr.osc.onCommand = e.heard
+		s.expiry = newExpiry(quietTime, func() { _ = s.close() })
+		s.scr.osc.onCommand = s.expiry.heard
 	}
 	if isAgent {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)

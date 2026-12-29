@@ -1,6 +1,7 @@
 package ptyhost
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,4 +132,52 @@ func TestTemporaryAfterRestart(t *testing.T) {
 		left := next.List()
 		return len(left) == 1 && !made[left[0].ID]
 	})
+}
+
+// TestTemporaryUnderTheNextHost: the quiet time of a shell goes on where it was
+// when another build takes over, and does not begin with a command that runs.
+func TestTemporaryUnderTheNextHost(t *testing.T) {
+	quiet := quietTime
+	quietTime = 1500 * time.Millisecond
+	t.Cleanup(func() { quietTime = quiet })
+	for name, c := range map[string]struct {
+		script string
+		ends   bool
+	}{
+		"quiet":        {`printf '\033]133;D;0\007ready'; sleep 60`, true},
+		"in a command": {`printf '\033]133;D;0\007\033]133;C\007ready'; sleep 60`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := New(Options{
+				Programs: map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", c.script}}},
+				Env:      os.Environ(),
+			})
+			t.Cleanup(h.Shutdown)
+			info, err := h.Create(session.Spec{Kind: session.KindShell, Dir: t.TempDir(), Temporary: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitSnapshot(t, h, info.ID, "ready").Detach()
+			next := movedTo(t, h, h.opts)
+			if c.ends {
+				eventually(t, "the shell ends under the next host", func() bool { return len(next.List()) == 0 })
+				return
+			}
+			time.Sleep(quietTime + 500*time.Millisecond)
+			if left := next.List(); len(left) != 1 || !left[0].Temporary {
+				t.Errorf("the shell whose command runs: %+v, want it there and temporary", left)
+			}
+		})
+	}
+}
+
+func TestOnlyAShellIsTemporary(t *testing.T) {
+	h := New(restoreOptions(t))
+	t.Cleanup(h.Shutdown)
+	if _, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Temporary: true}); !errors.Is(err, session.ErrNotTemporary) {
+		t.Errorf("a temporary agent: %v, want %v", err, session.ErrNotTemporary)
+	}
+	if left := h.List(); len(left) != 0 {
+		t.Errorf("the refused agent runs: %+v", left)
+	}
 }
