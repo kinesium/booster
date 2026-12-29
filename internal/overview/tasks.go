@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -312,10 +315,19 @@ func (o *Overview) keep(p project.Detail, r *projectReads, t taskList) {
 	had := r.last
 	o.mu.Unlock()
 	next := lastTasks{list: &t}
+	var linked []string
+	if o.src.Linked != nil {
+		linked = o.src.Linked(p.Name)
+	}
 	if next.fault = strings.Join(t.Errors, "; "); next.fault != "" {
 		next.list, next.closings, next.plans = had.list, had.closings, had.plans
 	} else {
-		next.closings, next.plans = o.closingsOf(p, t.all, had.closings), o.plansOf(p, t.all, had.plans)
+		kept := o.src.Closed.Of(p.Name)
+		t.addArchived(kept, linked)
+		next.closings, next.plans = o.closingsOf(p, t.all, linked, withKept(had.closings, kept)), o.plansOf(p, t.all, had.plans)
+		if err := o.src.Closed.Keep(p.Name, toKeep(t.all, next.closings), linked); err != nil {
+			log.Printf("overview: how the Tasks of cards were closed is not kept: %v", err)
+		}
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -324,14 +336,49 @@ func (o *Overview) keep(p project.Detail, r *projectReads, t taskList) {
 	}
 }
 
+// addArchived adds the linked Tasks that kalfa closed and names no more, so that a
+// card keeps its result. The Overview does not show them.
+func (t *taskList) addArchived(kept map[string]closings.Closed, linked []string) {
+	var archived []kalfa.Task
+	for id, c := range kept {
+		if slices.Contains(linked, id) && !slices.ContainsFunc(t.all, func(k kalfa.Task) bool { return k.ID == id }) {
+			archived = append(archived, c.Task)
+		}
+	}
+	archived = inOrder(archived)
+	t.all, t.old = slices.Concat(t.all, archived), slices.Concat(t.old, archived)
+}
+
+func withKept(had map[string]Closing, kept map[string]closings.Closed) map[string]Closing {
+	out := maps.Clone(had)
+	if out == nil {
+		out = map[string]Closing{}
+	}
+	for id, c := range kept {
+		if read, ok := out[id]; !ok || read.Err != "" {
+			out[id] = Closing{At: c.Task.ClosedMoment(), Parts: c.Parts}
+		}
+	}
+	return out
+}
+
+// toKeep gives the closed Tasks whose close was read. They go without the path of the
+// record, which is another one once kalfa has archived it.
+func toKeep(tasks []kalfa.Task, read map[string]Closing) []closings.Closed {
+	var out []closings.Closed
+	for _, t := range tasks {
+		if c, ok := read[t.ID]; ok && c.Err == "" {
+			t.Record = ""
+			out = append(out, closings.Closed{Task: t, Parts: c.Parts})
+		}
+	}
+	return out
+}
+
 // closingsOf reads how the linked Tasks were closed. A Task is closed once, so
 // each is read once, and again only where kalfa failed.
-func (o *Overview) closingsOf(p project.Detail, tasks []kalfa.Task, had map[string]Closing) map[string]Closing {
+func (o *Overview) closingsOf(p project.Detail, tasks []kalfa.Task, linked []string, had map[string]Closing) map[string]Closing {
 	out := map[string]Closing{}
-	if o.src.Linked == nil {
-		return out
-	}
-	linked := o.src.Linked(p.Name)
 	var mu sync.Mutex // of out
 	var reads []func()
 	for _, t := range tasks {

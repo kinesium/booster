@@ -18,6 +18,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
@@ -53,6 +54,9 @@ type Sources struct {
 	// Linked are the ids of the Tasks of a Project that a card waits for, so
 	// that how they were closed is read too; none without it.
 	Linked func(project string) []string
+	// Closed keeps how those were closed after kalfa names them no more; nil for one
+	// that ends with the Overview.
+	Closed *closings.Store
 	// Plans are the Tasks of a Project whose card is a Plan, by their ids, with
 	// the card's title; none without it.
 	Plans func(project string) map[string]string
@@ -196,6 +200,9 @@ func (r *read[T]) running() bool {
 func New(src Sources) *Overview {
 	if src.Activity == nil {
 		src.Activity = &activity.Log{}
+	}
+	if src.Closed == nil {
+		src.Closed = &closings.Store{}
 	}
 	return &Overview{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), settle: settle, gap: gap, projects: map[string]*projectReads{}, asked: map[string]*asking{}}
 }

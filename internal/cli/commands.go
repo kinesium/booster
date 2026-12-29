@@ -27,6 +27,7 @@ import (
 	"github.com/stevetosak/booster/internal/bringback"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/desktop"
 	"github.com/stevetosak/booster/internal/elsewhere"
@@ -266,6 +267,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		return nil, err
 	}
 	did.OnChange = func() { feeds.Changed() }
+	closed, err := closings.Open(filepath.Join(state, "card-results.json"))
+	if err != nil {
+		return nil, err
+	}
 	ended := past.Open(filepath.Join(state, "past-sessions.jsonl"))
 	transcripts := transcript.New(environ)
 	live := func() []session.Info { return host.List() }
@@ -274,6 +279,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Projects: projects.Overview,
 		Sessions: live,
 		Linked:   kept.Linked,
+		Closed:   closed,
 		Plans:    kept.Plans,
 		OnTasks: func() {
 			feeds.Changed()
