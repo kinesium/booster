@@ -9,6 +9,8 @@ import { excerpt, widthTo, wordIn, type CodePane, type Lit } from "../walk/codeP
 import type { WalkLines } from "../walk/walk";
 
 const scheme = "booster-walk";
+/** The least that lies beside a few lines under the picture: the pane's edge and what stays free of the stage. */
+const aroundLines = 102;
 /** How far a line without the light still counts as near it. */
 const near = 7;
 
@@ -83,7 +85,8 @@ export class WalkCode implements CodePane {
   private fit(): void {
     const count = this.model!.getLineCount();
     const longest = Math.max(...Array.from({ length: count }, (_, i) => this.columns(i + 1, this.textOf(i + 1).length + 1)));
-    this.host.style.width = `${Math.ceil((longest + 2) * this.charWidth)}px`;
+    const room = (this.host.closest(".walk")?.clientWidth ?? Infinity) - aroundLines;
+    this.host.style.width = `${Math.min(room, Math.ceil((longest + 2) * this.charWidth))}px`;
     this.host.style.height = `${count * this.lineHeight}px`;
     this.editor.layout();
   }
@@ -107,7 +110,9 @@ export class WalkCode implements CodePane {
     this.marks.set(marks);
     const last = word ? word.line : to;
     const end = this.columns(last, word ? word.column + word.length : this.textOf(last).trimEnd().length + 1) * this.charWidth;
-    return this.kind === "file" ? this.scroll(from, to, word?.line ?? null, end, quick) : null;
+    if (this.kind === "file") return this.scroll(from, to, word?.line ?? null, end, quick);
+    this.editor.setScrollLeft(word ? Math.max(0, end + 2 * this.charWidth - this.editor.getLayoutInfo().contentWidth) : 0);
+    return null;
   }
 
   private scroll(from: number, to: number, wordLine: number | null, end: number, quick: boolean): Lit {
