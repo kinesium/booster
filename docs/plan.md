@@ -383,7 +383,7 @@ kalfa builds its part first, asked for in a request of its own when the work beg
 sender with no Agent, the way back into the conversation, `KALFA_PLACE`, and what a
 conversation is told at its start.
 
-- [ ] (a) The riskiest slice, with kalfa's part: a conversation that a command starts in a folder of its own sends one request, sleeps, and gets the result back. Seen in an instance of its own with the real kalfa.
+- [x] (a) The riskiest slice, with kalfa's part: a conversation that a command starts in a folder of its own sends one request, sleeps, and gets the result back ([agents.md](agents.md#conversations)). Seen in an instance of its own with a real core and the real kalfa, and a stand-in for Claude Code: a question and an answer each woke the conversation and came once, over a takeover and over a restart of the core, and the answer for a closed one stayed in kalfa (2026-12-29).
 - [ ] (b) The place in the tree, the list and the prompt bar with its way into the terminal; Folders is gone. Seen when the Operator starts two conversations and closes one.
 - [ ] (c) The prompt bar in a main session with no words yet, with Esc to the terminal. Seen by opening a quiet Agent.
 - [ ] (d) Sleep after an hour, the wake, the close, and the way back from the closed ones and the search. Seen with a short hour in an instance of its own.

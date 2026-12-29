@@ -22,10 +22,14 @@ how=$1 talk=$2 first=$3
 [ "$how" = --session-id ] && [ -e "$HOME/talk-$talk" ] && { echo "already in use"; exit 1; }
 note() { printf '%s\n' "$1" >> "$HOME/log"; }
 says() { printf '{"hook_event_name":"%s","session_id":"%s"}' "$1" "$talk" | "$BOOSTER" hook claude; }
-answers() { : >> "$HOME/talk-$talk"; note "got $1"; says UserPromptSubmit; says Stop; }
+begins() { :; }
+acts() { :; }
+[ -f "$HOME/acts" ] && . "$HOME/acts"
+answers() { : >> "$HOME/talk-$talk"; note "got $1"; says UserPromptSubmit; acts "$1"; says Stop; }
 printf '\033[?2004h'
 note "start $how $talk agent=${KALFA_AGENT-none} role=$KALFA_AGENT_ROLE place=$KALFA_PLACE id=$BOOSTER_SESSION_ID in $PWD"
-note "pid $$"
+note "pid $BOOSTER_SESSION_ID $$"
+begins
 says SessionStart
 [ -n "$first" ] && answers "$first"
 while IFS= read -r line; do
@@ -44,7 +48,7 @@ type conversationRun struct {
 	builds  int
 }
 
-func newConversationRun(t *testing.T) *conversationRun {
+func newConversationRun(t *testing.T, kalfa string) *conversationRun {
 	t.Helper()
 	dir, environ := scratchHome(t)
 	bin := filepath.Join(dir, "bin")
@@ -54,7 +58,7 @@ func newConversationRun(t *testing.T) *conversationRun {
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(standInClaude), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	script(t, filepath.Join(bin, "kalfa"), `env | grep '^KALFA_AGENT\|^KALFA_PLACE' >> "$HOME/kalfa-env"; echo ran >> "$HOME/kalfa-ran"; echo '{"schema":1}'`+"\n")
+	script(t, filepath.Join(bin, "kalfa"), kalfa)
 	self, err := filepath.Abs(os.Args[0])
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +66,6 @@ func newConversationRun(t *testing.T) *conversationRun {
 	r := &conversationRun{t: t, dir: dir}
 	r.environ = append(slices.DeleteFunc(environ, func(kv string) bool { return strings.HasPrefix(kv, "PATH=") }),
 		"PATH="+bin+":"+os.Getenv("PATH"), "BOOSTER="+self, "KALFA_AGENT=other", "KALFA_AGENT_ROLE=conversation", "KALFA_PLACE=shared")
-	r.starts()
 	return r
 }
 
@@ -119,12 +122,24 @@ func (r *conversationRun) session(id string) session.Info {
 	return info
 }
 
+func (r *conversationRun) program(id string) int {
+	r.t.Helper()
+	pids := r.log("pid " + id + " ")
+	if len(pids) == 0 {
+		r.t.Fatalf("no program of %s has started: %q", id, r.log(""))
+	}
+	pid, err := strconv.Atoi(strings.TrimPrefix(pids[len(pids)-1], "pid "+id+" "))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return pid
+}
+
 func (r *conversationRun) fallsAsleep(id string) {
 	r.t.Helper()
-	pids := r.log("pid ")
-	pid, err := strconv.Atoi(strings.TrimPrefix(pids[len(pids)-1], "pid "))
-	if err != nil || !proctest.Running(r.t, pid) {
-		r.t.Fatalf("its program does not run: %q, %v", pids, err)
+	pid := r.program(id)
+	if !proctest.Running(r.t, pid) {
+		r.t.Fatalf("its program does not run: %q", r.log("pid "))
 	}
 	eventually(r.t, "it falls asleep", func() bool {
 		status, _, _ := booster(r.t, r.paths.Socket, "sleep", id)
@@ -136,7 +151,8 @@ func (r *conversationRun) fallsAsleep(id string) {
 }
 
 func TestAConversationFromItsStartToItsClose(t *testing.T) {
-	r := newConversationRun(t)
+	r := newConversationRun(t, `env | grep '^KALFA_AGENT\|^KALFA_PLACE' >> "$HOME/kalfa-env"; echo ran >> "$HOME/kalfa-ran"; echo '{"schema":1}'`+"\n")
+	r.starts()
 	id, _ := r.runs(0, "new", "-kind", "claude", "-role", "conversation", "-prompt", "Why does the fan run at night?")
 	eventually(t, "the first prompt comes", func() bool { return len(r.log("got Why does the fan")) == 1 })
 	info := r.session(id)
