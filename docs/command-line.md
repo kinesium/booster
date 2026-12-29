@@ -219,7 +219,7 @@ without the file, every Project gets a new mark.
 
 ## What comes from kalfa
 
-The Overview comes from [kalfa](https://github.com/stevetosak/kalfa)'s `--json`
+The Overview comes from [kalfa](https://github.com/tosaknet/kalfa)'s `--json`
 output (schema 1 or 2). The core keeps what it read of each Project and runs
 kalfa again only when a client asks and the answer is older than 60 seconds, or
 with `-refresh`. What kalfa cannot read is named on the Overview and hides

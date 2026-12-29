@@ -7,14 +7,14 @@ rest works.
 
 ## A release
 
-A [release](https://github.com/stevetosak/booster/releases/latest) has booster for Linux
+A [release](https://github.com/tosaknet/booster/releases/latest) has booster for Linux
 on x86-64 and for macOS on Apple silicon.
 
 On Linux it needs glibc 2.35 or newer, as in Ubuntu 22.04, and GTK3 and WebKitGTK 4.1
 (on Ubuntu `sudo apt install libwebkit2gtk-4.1-0 ripgrep`):
 
 ```sh
-curl -fL https://github.com/stevetosak/booster/releases/latest/download/booster-linux-amd64.tar.gz | tar -xz
+curl -fL https://github.com/tosaknet/booster/releases/latest/download/booster-linux-amd64.tar.gz | tar -xz
 ./booster install ~/.local/bin/booster && rm booster
 ```
 
@@ -26,7 +26,7 @@ On a Mac the app goes into `~/Applications`, and the command is a script that st
 program inside it:
 
 ```sh
-curl -fL https://github.com/stevetosak/booster/releases/latest/download/booster-darwin-arm64.tar.gz | tar -xz
+curl -fL https://github.com/tosaknet/booster/releases/latest/download/booster-darwin-arm64.tar.gz | tar -xz
 ./booster.app/Contents/MacOS/booster install ~/Applications/booster.app && rm -r booster.app
 mkdir -p ~/.local/bin
 printf '#!/bin/sh\nexec "%s" "$@"\n' ~/Applications/booster.app/Contents/MacOS/booster > ~/.local/bin/booster
