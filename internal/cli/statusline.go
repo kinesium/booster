@@ -7,10 +7,9 @@ import (
 	"os"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/takeover"
 	"github.com/stevetosak/booster/internal/webviewgpu"
 )
 
@@ -44,7 +43,7 @@ func runStatusLine(_ env, args []string) error {
 		return fmt.Errorf("the status line's input: %w", err)
 	}
 	// As Claude Code itself runs it.
-	return unix.Exec("/bin/sh", []string{"/bin/sh", "-c", command}, environ)
+	return takeover.Become("/bin/sh", []string{"/bin/sh", "-c", command}, environ)
 }
 
 func reportStatus(status agents.ClaudeStatus, socket, id string) {

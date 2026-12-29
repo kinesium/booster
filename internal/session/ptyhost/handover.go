@@ -169,7 +169,11 @@ func (s *ptySession) hold() {
 		return
 	}
 	s.out.stop()
-	<-s.quiet
+	if !within(holdWait, func() { <-s.quiet }) {
+		log.Printf("session %s: its program reads no answer of its terminal, so the answers are left out", s.info.ID)
+		s.endAnswers()
+		<-s.quiet
+	}
 	s.mu.Lock()
 	leaving := s.leaving
 	s.held.Store(!leaving)
