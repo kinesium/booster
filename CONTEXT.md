@@ -178,6 +178,18 @@ _Avoid_: Overview (it had this name before), Notes (the place before it), kanban
 The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.
 _Avoid_: Board (its old name), dashboard
 
+**Walkthrough, Walk**:
+The way an agent shows the Operator code that agents wrote; one telling of it is a walk. It plays by itself, a voice tells it as one story, and only a question or a pause of the Operator's stops it. Designed and not built yet.
+_Avoid_: tour, tutorial, presentation, review (which judges the code), explanation
+
+**Stage**:
+Where a Walk plays: a drawing whose boxes come and move, with the code beside it. Later perhaps the running app itself.
+_Avoid_: Board (the place of the Cards), canvas, diagram
+
+**Beat**:
+The words of a Walk during which one thing moves on the Stage or lights up in the code.
+_Avoid_: step (of a Plan), slide, line
+
 **Supervised work**:
 Work whose code the Operator writes themselves, with an Agent session that helps, because they do not know its topic yet; a topic that they know goes to the autonomous way, where an agent does the work alone.
 _Avoid_: pair programming, learning mode, tutorial

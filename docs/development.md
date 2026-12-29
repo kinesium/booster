@@ -8,6 +8,8 @@ The build is in [Install](install.md). The other pages for work on booster:
 - [design.md](design.md): the design of the window, and the reasons
 - [supervised.md](supervised.md): a way to write code with an agent beside you, of which
   the agent's skill is there and the rest is not built yet
+- [walkthrough.md](walkthrough.md): how an agent shows the Operator the code that agents
+  wrote; not built yet
 - [CONTEXT.md](../CONTEXT.md): the words that booster uses
 
 ## The code
