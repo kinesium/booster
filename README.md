@@ -19,6 +19,7 @@ booster hosts [Claude Code](https://code.claude.com/docs) and [pi](https://www.n
 - **One picture of all agents.** [The tree and the map](docs/window.md#the-agents-tree) show who started whom, what each one does now, and what one agent asked of another.
 - **You know who needs you.** The island at the top opens with the question, a notification comes when you are elsewhere, and Ctrl+Shift+J goes from one waiting agent to the next.
 - **The code beside the agents.** One key turns to [the code room](docs/window.md#the-code-room): the files of that checkout in an editor with language servers, and a review of each change since the branch left main.
+- **What was merged is shown to you.** An agent makes [a walk](docs/window.md#a-walk-through-the-last-merged-work) through the last merged work that plays like a video: a drawing that moves, the code beside it, and on a Mac a voice that tells it, with no network.
 - **Agents live on.** The sessions run in a [core](docs/command-line.md#the-core) of their own: the window closes and they work on, and after a restart each comes back in its conversation.
 - **Everything can be found.** Shift twice searches Projects, sessions, cards, files, settings, and what the agents said.
 - **Two machines, one desk.** Work that a session on the [other machine](docs/machines.md) holds goes on here with one click.

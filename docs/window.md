@@ -227,6 +227,26 @@ session, at first the one on the screen, and a click on the name picks another
 that wrote there. Without the mouse, Search Everywhere has both as actions:
 Written order, and Number another session's writes.
 
+### A walk through the last merged work
+
+At the foot of Changes stands the work that was merged last into the main line, its title
+and when. Prepare a walk has an agent read that change and write a
+[walk](walkthrough.md) through it, in about three minutes; it changes nothing, and the row
+says what it does and can stop it. Then Walk me through it plays the walk in the place of
+the editor, as a video plays: a voice tells it, boxes come and move on a stage, and where
+the walk is inside a part, the code stands beside the stage with the light on the words
+that the voice is at.
+
+Space stops it, and the sentence stands there until Space lets it go on. The left and the
+right arrow go to the sentence before and the next one, and a click in the bar at the foot
+goes to that moment. The bar has the speed and the voice too, and it goes away while the
+mouse rests. With the voice off, or on a machine that has none, the sentences stand on the
+stage for as long as one needs to read them. Esc leaves the walk, as a file that opens does.
+It keeps its place until the window closes, and it stops by itself when another room shows.
+
+`node frontend/scripts/walk-run.mjs <empty folder>` shows all of this in headless Chrome
+after `make build`, with a stand-in agent and, on a Mac, a stand-in voice.
+
 ## Search
 
 Search Everywhere (Shift twice, or the magnifier at the top right) finds the Projects, the

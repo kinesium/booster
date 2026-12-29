@@ -463,7 +463,7 @@ part is done.
 The reasons and what the trial showed are in [walkthrough.md](walkthrough.md). The Operator
 said yes to the statements on 2026-12-29, and expects them to change with use.
 
-- [ ] (a) One walk, on the Mac: a button beside the changes of the last merged work; a run writes it, and it plays beside the real editor, with the voice from a folder there. Seen on a merge of that week.
+- [x] (a) One walk, on the Mac: a button beside the changes of the last merged work; a run writes it, and it plays beside the real editor, with the voice from a folder there. Seen on a merge of that week. (PR #PRNUM)
 - [ ] (b) The question: typing or a click stops the walk, the answer comes on the same stage, and it goes on from the sentence. Seen with three real questions.
 - [ ] (c) The idea: its verdict and its price, and one key that makes the card. Seen with an idea in Inbox. Then it is [measured](walkthrough.md#how-to-tell-that-it-is-used) before the next steps.
 - [ ] (d) The voice on each machine: fetched after a click, its checksum compared, run without network, and the times of the words on Linux. Seen on both machines.

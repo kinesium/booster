@@ -11,9 +11,11 @@ could be better. A diff does not give that: it shows what changed, file by file,
 neither where to begin nor what the agent had in mind. A person who wrote the code
 would sit down beside them and show it. The walkthrough is that person.
 
-This is a design with the Operator's yes (2026-12-29), and nothing of it is built yet.
-Its statements stand on top of [its part of the Plan](plan.md#16-the-walkthrough). It
-is drawn in [`design/mockup/walkthrough.html`](../design/mockup/walkthrough.html), a
+This is a design with the Operator's yes (2026-12-29). Its statements stand on top of
+[its part of the Plan](plan.md#16-the-walkthrough), and its first step is built: a walk
+[through the last merged work](window.md#a-walk-through-the-last-merged-work), which plays
+in the code room. The questions, the ideas and the voice on every machine are not. It is
+drawn in [`design/mockup/walkthrough.html`](../design/mockup/walkthrough.html), a
 walk through booster's own core that plays in a browser, there with written sentences
 in place of the voice and without answers.
 
@@ -50,22 +52,47 @@ all the same.
 
 A run of an agent writes such a walk in about three minutes. It hears its own text once
 as a stranger and corrects it, and a program checks what can be checked: that the lines
-and the words in them exist, that what moves fits into the time of its words, that no
-arrow runs behind a box, and that the sound has every word. The last one matters for the
-sense too: a voice made "does it come back" into "doesn't come back".
+and the words in them exist, that what moves fits into the time of its words, and that no
+arrow runs behind a box. The trial also compared the words that the recogniser heard with
+the text, since a voice made "does it come back" into "doesn't come back"; booster does
+not do that yet.
+
+## How a walk is made
+
+The last merged work is the newest commit on the main line of the repository that
+changes code; one that changes only docs or drawings is passed over. A click has a
+headless run of Claude Code write its walk, Opus at medium effort. The run does not work
+in the checkout. It gets a folder of its own with the code before the merge and after it,
+the diff, and the record of the work where kalfa has one, and it has only Read, Grep and
+Glob there. So a walk is about the code as it was merged, whatever the checkout holds by
+then, and nobody's work is in the way.
+
+What it writes is a line of JSON for each beat, so the window can count them as they
+come. The walk is kept as one file per merge, with the code that it shows in it, in the
+folder `walks` of the state folder. It is written once and plays again at once, also
+when the branch is long gone.
 
 ## The voice
 
 It runs on the Operator's machine with no network, so no word about the code goes to a
-speech service. The trial used Pocket TTS of Kyutai, a model of 100 million parameters
-that makes the sound of a walk of four minutes in about half a minute on an M4. With its
-voices it takes 250 MB, too much for booster's own download, so it is fetched only when the
-Operator wants it. The program is under MIT, the model and most of its voices under
-CC BY 4.0, which asks for the names of their makers in the window.
+speech service. It is Pocket TTS of Kyutai, a model of 100 million parameters that makes
+the sound of a walk of four minutes in about half a minute on an M4. With its voices it
+takes 250 MB, too much for booster's own download, so it is fetched only when the Operator
+wants it. The program is under MIT, the model and most of its voices under CC BY 4.0,
+which asks for the names of their makers in the window.
 
 The picture can follow the voice only when the time of each word is known. On macOS 26
-the system's own recogniser gives it, offline. What gives it on Linux is not known yet.
+the system's own recogniser gives it, offline. Without one the light is up to three and a
+half seconds away from its words, so Linux needs one too, and which is not known yet.
 Without a voice, or with it off, the same walk shows its sentences.
+
+For now the voice is a folder that is put there by hand, on a Mac:
+`~/.local/share/booster/voice`, or `booster/voice` in `XDG_DATA_HOME`. It holds the program
+`pocket-tts`, the model as `model.safetensors`, `english.yaml`, `tokenizer.json`, a file
+for each voice in `voices/`, and `hear`, the recogniser, built from
+[its source](../internal/voice/hear/hear.swift) with `swiftc`. The core offers a voice only
+when all of the model is there, and runs both programs through `sandbox-exec`, which denies
+them the network. The sound of each part is made once and kept beside the walks.
 
 ## How to tell that it is used
 

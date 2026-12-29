@@ -185,7 +185,7 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
             {view?.rate ?? 1}×
           </button>
           {voices.length > 0 && (
-            <button className="btn sm voice" type="button" title="Who tells it" onClick={nextVoice}>
+            <button className="btn sm voice" type="button" title="Who tells it: Pocket TTS by Kyutai, with voices of Alba MacKenna and VCTK (CC BY 4.0)" onClick={nextVoice}>
               {view?.voice ? <Volume2 /> : <VolumeOff />}
               <span>{view?.voice ? view.voice.replace(/^./, (c) => c.toUpperCase()) : "No voice"}</span>
             </button>
