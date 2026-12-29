@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import type { Core, Kind, Session, TranscriptTurn } from "./core";
 import { keepFocus } from "./input";
 import { tabTitle } from "./model";
+import { ShortId } from "./ShortId";
 import { Marked } from "./popup";
 import { queryMarks, speaker, type TranscriptAt } from "./transcriptText";
 
@@ -44,6 +45,7 @@ export function Transcript({ core, session, at, list, onBack }: Props) {
       <div className="bar" onMouseDown={keepFocus}>
         <ScrollText />
         <strong>{tabTitle(session)}</strong>
+        <ShortId of={session} />
         <span className="about">its transcript, read-only, at “{at.query}”</span>
         <button className="btn" type="button" onClick={onBack}>
           <ArrowLeft />

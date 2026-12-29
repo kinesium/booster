@@ -9,6 +9,7 @@ import type { MapPlaces } from "./mapPlaces";
 import { arrowPath, branchPath, threadWays } from "./mapWays";
 import { tabTitle } from "./model";
 import { fadeOut, isCalm } from "./motion";
+import { ShortId } from "./ShortId";
 import { StateMark } from "./StateMark";
 import { Tile } from "./Tile";
 import { projectOfAgent } from "./tree";
@@ -211,7 +212,10 @@ function NameOf({ node: n, none }: { node: MapNode; none?: string }) {
   return (
     <>
       <span className="map-mark">{n.kind === "thread" ? <CornerDownRight className="sign" /> : n.state === "finished" ? <FinishedMark /> : <StateMark state={n.state} bare />}</span>
-      <span className="map-text">{n.kind === "thread" ? <Asks thread={n} /> : tabTitle(n.row.session)}</span>
+      <span className="map-text named">
+        <span className="name">{n.kind === "thread" ? <Asks thread={n} /> : tabTitle(n.row.session)}</span>
+        <ShortId of={n.kind === "thread" ? n.line.session : n.row.session} />
+      </span>
     </>
   );
 }

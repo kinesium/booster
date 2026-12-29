@@ -280,12 +280,22 @@ const agesOf = ({ sections = [], minutes, closed }) => sections.map((_, i) => (i
 /** The name of a Task: its branch's, or its title's. */
 export const nameOf = ({ branch, title }) => (branch ?? title.toLowerCase()).replace(/[/ ]/g, "-");
 
+/** Kalfa's short id of a piece of work: a letter, a digit, a letter and a digit, always the same for the same words. */
+export function shortIdOf(work) {
+  let n = [...work].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return ["abcdefghjkmnpqrstuvwxyz", "23456789", "abcdefghjkmnpqrstuvwxyz", "23456789"].map((signs) => {
+    const sign = signs[n % signs.length];
+    n = Math.floor(n / signs.length);
+    return sign;
+  }).join("");
+}
+
 /** The Task of a session as kalfa tells it; hostOf names a session as kalfa does. */
 export function taskOf(session, hostOf) {
   const { id, title, branch, parent, minutes, thread, closed, moved, sections = [], next = "A test, then the pull request" } = session;
   const name = nameOf(session);
   return {
-    id: name, goal: title, doneWhen: "it works, and a test shows it", next, record: `/none/${name}.md`,
+    id: name, shortId: shortIdOf(name), goal: title, doneWhen: "it works, and a test shows it", next, record: `/none/${name}.md`,
     status: "open", started: today(), startedAt: ago(minutes), updated: ago(3), sectionTitles: sections, sectionTimes: agesOf(session).map(ago), ...(planOfTask[name] && { plan: planOfTask[name] }),
     ...(branch ? { branch } : { session: hostOf(id) }), ...(parent && { starter: hostOf(parent) }), ...(thread && { thread }),
     ...(closed && closedFor(24)), ...(moved && { moved: { to: "macbook", since: ago(moved), session: hostOf(id) } }),
@@ -293,7 +303,7 @@ export function taskOf(session, hostOf) {
 }
 
 const requestOf = ({ minutes, by, taker, ...request }, hostOf) => ({
-  hops: 1, created: ago(minutes), ...request, from: { agent: request.from, session: hostOf(by) }, ...(taker && { taker: hostOf(taker) }),
+  hops: 1, created: ago(minutes), ...request, shortIds: { asker: shortIdOf(`${request.id} asker`), receiver: shortIdOf(`${request.id} receiver`) }, from: { agent: request.from, session: hostOf(by) }, ...(taker && { taker: hostOf(taker) }),
   last: { verb: taker ? "take" : "request", by: taker ? request.to : request.from, at: ago(minutes / 2) },
 });
 

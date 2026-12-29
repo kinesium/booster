@@ -7,6 +7,8 @@ import type { View } from "./ui";
 export interface PlaceText {
   name: string;
   what: string;
+  /** The short id of the session's work; none for a session without one. */
+  shortId?: string;
   /** The state of the session; none for a place without one. */
   state?: string;
   /** Another Project can take the place of this one. */
@@ -27,5 +29,5 @@ export function placeText(place: Group | keyof typeof names, at: { agent?: strin
     return { name: names[place], what, switches: false };
   }
   const { agent, session, code } = at;
-  return { name: agent ?? place.name, what: session ? tabTitle(session) : (code ?? "no session"), state: session ? sessionState(session) : undefined, switches: true };
+  return { name: agent ?? place.name, what: session ? tabTitle(session) : (code ?? "no session"), shortId: session?.shortId, state: session ? sessionState(session) : undefined, switches: true };
 }

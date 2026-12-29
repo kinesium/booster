@@ -1,5 +1,6 @@
 import { CodeXml, Terminal, Unplug } from "lucide-react";
 import type { RefObject } from "react";
+import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import { StateMark } from "./StateMark";
 import { SyncSign, type SyncAtRest } from "./SyncSign";
@@ -18,6 +19,10 @@ interface Props {
   name: string;
   /** What shows there: the session's name, or what the place holds. */
   what: string;
+  /** The short id of the session's work; none for a session without one. */
+  shortId?: string;
+  /** Puts it on the clipboard. */
+  onCopy(text: string): void;
   /** The state of the session on the screen; none for a place without one. */
   state?: string;
   /** What more there is to know of the place: its branch, its folder, how many agents work. */
@@ -44,7 +49,7 @@ interface Props {
  * The sign before it is that of the memory sync.
  * What opens in the island lies over it (OpenIsland.tsx).
  */
-export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNextWaiting, sync, lost, pill }: Props) {
+export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, rooms, waiting, onNextWaiting, sync, lost, pill }: Props) {
   const says = (
     <>
       {lost ? <Unplug className="lost" /> : state && <StateMark state={state} />}
@@ -64,6 +69,11 @@ export function Island({ name, what, state, tip, onSwitch, rooms, waiting, onNex
           <span className="who" title={tip || undefined}>
             {says}
           </span>
+        )}
+        {shortId && !lost && (
+          <button className="short-id" type="button" title={`Copy ${shortId}. Any agent finds this work by it`} onMouseDown={keepFocus} onClick={() => onCopy(shortId)}>
+            {shortId}
+          </button>
         )}
         {rooms && <RoomSwitch {...rooms} />}
       </div>

@@ -769,6 +769,8 @@ function WindowPage() {
     switch (c) {
       case "bringBack":
         return attempt(bringBack(s.id));
+      case "copyId":
+        return void wails.copy(s.shortId!);
       case "rename":
         if (s.kind !== "shell" && !inTree(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
         dispatch({ type: "map", open: false });
@@ -1964,6 +1966,7 @@ function WindowPage() {
             island={
               <Island
                 {...said}
+                onCopy={(text) => void wails.copy(text)}
                 tip={placeTip}
                 onSwitch={said.switches ? () => dispatch({ type: "dialog", dialog: { kind: "switch" } }) : undefined}
                 rooms={
@@ -2278,6 +2281,7 @@ function WindowPage() {
               run: () => {
                 dismiss();
                 if (command === "open") openFinished(aboutFinished);
+                else if (command === "copyId") void wails.copy(aboutFinished.shortId!);
                 else takeAway(aboutFinished.id);
               },
             }))}
