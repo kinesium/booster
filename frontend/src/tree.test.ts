@@ -30,7 +30,7 @@ describe("treeView", () => {
     const live = ["a@infra:idle", "b@doma:idle", "c:idle"].map(session);
     const rows = [node("a"), node("b"), node("c")];
     expect(ids(treeView(tree([agent("infra", { yours: rows })]), live).groups[0].branches[0].rows)).toEqual(["a", "b doma", "c x"]);
-    expect(ids(treeView(tree([], rows), live).folders.rows)).toEqual(["a infra", "b doma", "c x"]);
+    expect(ids(treeView(tree([], rows), live).loose)).toEqual(["a infra", "b doma", "c x"]);
   });
 
   test("a session that ended since the answer is left out, and what it started stays", () => {
@@ -183,16 +183,12 @@ describe("a session that finished its work", () => {
     expect(of("o", "w")).toEqual(["o: o: result of o, w: result of w", "r1: "]);
   });
 
-  test("in Folders counts for nothing", () => {
-    const { folders } = treeView(tree([], [node("w")]), live, [finished("w")]);
-    expect([marks(folders.rows), folders.count]).toEqual([["w: result of w"], null]);
-  });
 });
 
 describe("a Project that no Agent owns", () => {
   const live = ["a@pier:idle", "b@quay:working", "f:idle", "g@gone:idle"].map(session);
   const split = (agents = [agent("quay")], projects = [project("quay"), project("pier")]) => treeView(tree(agents, [node("a", { started: [node("b"), node("f")] }), node("g")]), live, [], projects);
-  const ids = (v: ReturnType<typeof split>) => [v.projects.map((g) => `${g.project.name}: ${g.rows.map((r) => r.session.id + r.end)}`), v.folders.rows.map((r) => r.session.id)];
+  const ids = (v: ReturnType<typeof split>) => [v.projects.map((g) => `${g.project.name}: ${g.rows.map((r) => r.session.id + r.end)}`), v.loose.map((r) => r.session.id)];
 
   test("takes each session in it, whoever started it", () => {
     expect(ids(split([]))).toEqual([["quay: b", "pier: a"], ["f", "g"]]);

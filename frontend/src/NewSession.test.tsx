@@ -3,11 +3,11 @@ import { expect, test } from "vitest";
 import type { AgentKind, Core, TreeAgent } from "./core";
 import { startPlaces } from "./crew";
 import { agent, project, session } from "./fixtures";
-import { folders, groupsOf } from "./model";
+import { conversations, groupsOf } from "./model";
 import { NewSession, sessionsHere } from "./NewSession";
 
 const core = { folders: () => Promise.resolve([]), recent: () => Promise.resolve({ sessions: [], files: [], folders: [] }), addProject: () => Promise.resolve() } as unknown as Pick<Core, "folders" | "recent" | "addProject">;
-/** The menu in a group ("" for Folders) with these sessions; of an Agent, when it owns the Project. */
+/** The menu in a group ("" for no Project) with these sessions; of an Agent, when it owns the Project. */
 const draw = (key: string, running: string[], more: { owner?: TreeAgent; cards?: number; preferred?: string; firstKind?: AgentKind } = {}) => {
   const { owner, ...props } = more;
   const projects = [project("p", "parser"), project("q")];
@@ -21,7 +21,7 @@ const checkouts = (html: string) =>
 /** Whose they are, as the head says it. */
 const whose = (html: string) => /<h2>.*?<span class="name">([^<]*)</.exec(html)?.[1];
 
-test("a session counts where it runs: a checkout in a Project, a folder in Folders", () => {
+test("a session counts where it runs: a checkout in a Project, a folder in no Project", () => {
   const sessions = [session("a@p:idle"), { ...session("b@p"), kind: "pi" as const }, { ...session("c@p:idle"), worktree: "/p/p-parser" }, { ...session("x"), kind: "pi" as const }];
   expect(sessionsHere(sessions, "claude", "/p/p", true)).toBe(1);
   expect(sessionsHere(sessions, "pi", "/p/p", true)).toBe(1);
@@ -77,8 +77,8 @@ test("for cards it says that they are the first prompt", () => {
   expect(given(1)).not.toContain("What should it do?");
 });
 
-test("in Folders a folder field takes the checkouts' place, and the digits are the field's", () => {
-  const html = draw(folders, ["x"]);
+test("in no Project a folder field takes the checkouts' place, and the digits are the field's", () => {
+  const html = draw(conversations, ["x"]);
   expect(html).toContain('placeholder="A folder, as ~/Projects/app"');
   expect(checkouts(html)).toEqual([]);
   expect(html).not.toContain("<kbd>1</kbd>");

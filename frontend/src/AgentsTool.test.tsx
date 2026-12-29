@@ -5,7 +5,7 @@ import type { AgentsTree, Core, FinishedSession, Offer, Project, Session, Waitin
 import { agent, finished, overviewTask, past, project, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
-import { foldersGroup, treeView } from "./tree";
+import { treeView } from "./tree";
 
 const frame: FrameOf = { side: "left", onFold() {}, onMove() {} } as unknown as FrameOf;
 const core = {} as Core;
@@ -29,11 +29,11 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string };
+type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; asks?: number };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} asks={more.asks ?? 0} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
@@ -53,8 +53,16 @@ describe("the Agents tree", () => {
   test("a group: its header with its main session, the workers, the threads, Yours, the repositories", () => {
     const text = says(html(tree));
     expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "Mail reports", "DMARC reports", "asks", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
-    expect(text.slice(text.indexOf("finki"), text.indexOf("Folders"))).toEqual(["finki", "no store"]);
-    expect(text.slice(text.indexOf("Folders"))).toEqual(["Folders", "Draft", "x", "a thread file is bad", "Read again"]);
+    expect(text.slice(text.indexOf("finki"))).toEqual(["finki", "no store", "a thread file is bad", "Read again"]);
+  });
+
+  test("a session of no Project and no Agent stands in Conversations, whose row says how many ask", () => {
+    const text = says(html(tree));
+    expect(text).not.toContain("Draft");
+    expect(text.slice(0, 5)).toEqual(["Agents", "Map", "Board", "2 for you", "Overview"]);
+    expect(html(tree)).toMatch(/title="Conversations, for talk of no Project \([^)]*\+K begins one\)"/);
+    expect(says(html(tree, [], null, "", { asks: 1 })).join(" ")).toContain("Conversations 1 asks");
+    expect(says(html(tree, [], null, "", { asks: 2 })).join(" ")).toContain("Conversations 2 ask ");
   });
 
   test("a worker, an orchestrator, a request session and a finished one have the short id of their work beside the name; a main one and an older kalfa's have none", () => {
@@ -86,9 +94,8 @@ describe("the Agents tree", () => {
   });
 
   test("a group counts its sessions once it is folded, since its rows say it before", () => {
-    const text = says(html(tree, ["infra", foldersGroup]));
+    const text = says(html(tree, ["infra"]));
     expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "1 waits", "Mail reports"]);
-    expect(text.slice(text.indexOf("Folders"), text.indexOf("Folders") + 2)).toEqual(["Folders", "1 idle"]);
   });
 
   test("a question in a last text and a background task: the mark, the count, and a word where there is no mark", () => {
@@ -208,7 +215,7 @@ describe("the Agents tree", () => {
   });
 
   test("a folded group keeps its header and what it counts", () => {
-    const text = says(html(tree, ["infra", foldersGroup]));
+    const text = says(html(tree, ["infra"]));
     expect(text).toContain("1 waits");
     expect(text).not.toContain("DMARC reports");
     expect(text).not.toContain("Draft");
@@ -332,15 +339,15 @@ describe("the Agents tree", () => {
     const withPier = (more: More = {}, folded: string[] = [], t = tree) => html({ ...t, folders: [...t.folders, { id: "p", started: [] }] }, folded, null, "", { live: [...live, start], projects: lone, ...more });
     const section = (h: string, name: string) => new RegExp(`<section[^>]*aria-label="The Project ${name},[^]*?</section>`).exec(h)?.[0] ?? "";
 
-    test("has a group of its own after the Agents and before Folders, also with no session", () => {
+    test("has a group of its own after the Agents, also with no session", () => {
       const text = says(html(tree, [], null, "", { projects: lone }));
-      expect(text.slice(text.indexOf("Projects with no Agent"))).toEqual(["Projects with no Agent", "pier", "crane", "Folders", "Draft", "x", "a thread file is bad", "Read again"]);
+      expect(text.slice(text.indexOf("Projects with no Agent"))).toEqual(["Projects with no Agent", "pier", "crane", "a thread file is bad", "Read again"]);
       expect(text.indexOf("Projects with no Agent")).toBeGreaterThan(text.indexOf("finki"));
     });
 
-    test("holds its sessions, and Folders only those in no Project", () => {
+    test("holds its sessions, and not those in no Project", () => {
       const text = says(withPier());
-      expect(text.slice(text.indexOf("pier"), text.indexOf("x"))).toEqual(["pier", "Paint the pier", "crane", "Folders", "Draft"]);
+      expect(text.slice(text.indexOf("pier"), text.indexOf("a thread file is bad"))).toEqual(["pier", "Paint the pier", "crane"]);
     });
 
     test("has the way to an Agent before the one to a session, and an Agent has none", () => {
@@ -390,7 +397,7 @@ describe("the Agents tree", () => {
     const text = says(html({ ...tree, agents: [], problems: [] }));
     expect(text).toContain("No Agents and no Projects yet.");
     expect(text).toContain("Open Projects");
-    expect(text).toContain("Folders");
+    expect(text).toContain("Conversations");
   });
 
   test("a running shell has no row: it is in the Shells view", () => {
@@ -410,9 +417,8 @@ describe("the Agents tree", () => {
     const all = [...live, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
     const t: AgentsTree = { ...tree, agents: [{ ...tree.agents[0], threads: [{ ...tree.agents[0].threads[0], session: "q" }] }] };
     const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), new Set(folded), s.id)).map((s) => s.id).join("");
-    expect(rows([])).toBe("mwyf");
-    expect(rows(["infra"])).toBe("mf");
-    expect(rows([foldersGroup])).toBe("mwy");
+    expect(rows([])).toBe("mwy");
+    expect(rows(["infra"])).toBe("m");
     expect(hasRow(null, new Set(), "m")).toBe(false);
   });
 

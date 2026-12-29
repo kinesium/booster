@@ -26,7 +26,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, noAgent, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -46,7 +46,7 @@ import { Kept, keptElement } from "./Kept";
 import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
 import { colourOf, marksOf } from "./marks";
-import { checkoutName, folders, hasCheckout, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle, workingText } from "./model";
+import { checkoutName, conversations, hasCheckout, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle, workingText } from "./model";
 import { NewAgent } from "./NewAgent";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
@@ -93,7 +93,11 @@ import { MakeAgent, RemoveAgent } from "./AgentDialogs";
 import { DeleteCard } from "./DeleteCard";
 import { Paper } from "./CardWays";
 import { Bringing, type BringingDone } from "./bringing";
+import { ConversationList } from "./ConversationList";
+import { askingIn } from "./conversations";
 import { EmptyRoom } from "./EmptyRoom";
+import { PromptBar } from "./PromptBar";
+import { useConversations } from "./useConversations";
 import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
 import { followHands, Hands, tellLongRest, whenTheyRest } from "./hands";
@@ -107,7 +111,7 @@ import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState,
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
-import { foldersGroup, liveIn, ownerOf, projectOfAgent, rowOfSession, treeView } from "./tree";
+import { ownerOf, projectOfAgent, rowOfSession, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useBoard, type NewNote } from "./useBoard";
@@ -150,7 +154,7 @@ const noResults: WaitingResult[] = [];
 const noOffers: Offer[] = [];
 const noFinished: FinishedSession[] = [];
 
-/** The folded groups of the Agents tree: Folders alone before the Operator folds one. */
+/** The folded groups of the Agents tree. */
 function storedFolded(): ReadonlySet<string> {
   try {
     const groups: unknown = JSON.parse(stored(foldedKey));
@@ -158,7 +162,7 @@ function storedFolded(): ReadonlySet<string> {
   } catch {
     // nothing kept yet
   }
-  return new Set([foldersGroup]);
+  return new Set();
 }
 
 /** The cards have the keys, on the Board, in the Cards view or in the open card, and no field in them has. */
@@ -325,8 +329,11 @@ function WindowPage() {
   const members = useMemo(() => membersOf(crew), [crew]);
   /** The Project whose room it is, when no Agent owns it. */
   const ownProject = crew.agent ? undefined : agentsGroup(ui)?.project?.name;
-  /** Whose questions stand on top of the Activity feed: the sessions of the Agent or the Project, or those of Folders. */
-  const followed = useMemo(() => (crew.agent || ownProject !== undefined || !tree ? members : liveIn(tree.folders.rows)), [crew, ownProject, tree, members]);
+  /** Conversations is on the screen: a session of an Agent is not one, also in no Project. */
+  const talking = room === "agents" && !past && !!group && !group.project && !crew.agent;
+  const showSession = useCallback((id: string) => dispatch({ type: "session", id }), []);
+  const giveKeysBack = useRef(() => {});
+  const talk = useConversations({ core, sessions, tree, open: talking, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onKeys: () => giveKeysBack.current() });
   const mainId = crew.main?.id ?? "";
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
@@ -602,13 +609,15 @@ function WindowPage() {
     else if (onSetup) setupFocus.current?.();
     else if (editingConfig) config.room.focus();
     else if (transcript) transcriptList.current?.focus();
+    else if (talk.bar.current) talk.bar.current.focus();
     else pool.current?.shown()?.focus();
-  }, [ui.map, pastShown, inCode, code, onBoard, board.focus, onSetup, editingConfig, config.room, transcript]);
+  }, [talk.bar, ui.map, pastShown, inCode, code, onBoard, board.focus, onSetup, editingConfig, config.room, transcript]);
   /** Gives the keys back to what had them: the open card, the shell, or the room. */
   const keysBack = useCallback(() => {
     if (board.sheet.current) board.focus();
     else if (ui.map || !inShells.current || !shellTerminals.focus()) keysToRoom();
   }, [ui.map, shellTerminals, keysToRoom, board.sheet, board.focus]);
+  giveKeysBack.current = keysBack;
 
   // A dialog, the search, the map or a transcript that closes gives the keys back, and a map or a transcript that opens takes them.
   useEffect(() => {
@@ -750,7 +759,9 @@ function WindowPage() {
   const inTree = useCallback((id: string) => isOpen(layout, slotPlace, "agents", false) && hasRow(tree, folded, id), [layout, slotPlace, tree, folded]);
   const renamedInTree = renaming !== null && inTree(renaming);
   const renamedInShells = shellsOpen && ui.shells.some((s) => s.id === renaming);
-  const renameNowhere = renaming !== null && !renamedInTree && !renamedInShells && renaming !== shown?.id;
+  const inTalks = useCallback((id: string | null) => talking && talk.list.some((s) => s.id === id), [talking, talk.list]);
+  const renamedInTalks = inTalks(renaming);
+  const renameNowhere = renaming !== null && !renamedInTree && !renamedInTalks && !renamedInShells && renaming !== shown?.id;
   useEffect(() => {
     if (renameNowhere) dispatch({ type: "dialog", dialog: null, only: "rename" });
   }, [renameNowhere]);
@@ -772,7 +783,7 @@ function WindowPage() {
       case "copyId":
         return void wails.copy(s.shortId!);
       case "rename":
-        if (s.kind !== "shell" && !inTree(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
+        if (s.kind !== "shell" && !inTree(s.id) && !inTalks(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
         dispatch({ type: "map", open: false });
         return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
       case "close":
@@ -1027,6 +1038,12 @@ function WindowPage() {
     asking: mapAsks.current,
   });
   const askedNow = news.ask?.session;
+  /** Opens Conversations at its prompt bar, which takes the keys. */
+  const newTalk = useCallback(() => {
+    inShells.current = false;
+    dispatch({ type: "begin" });
+    talk.bar.current?.focus();
+  }, [talk.bar]);
   /** Goes to the next agent that waits; to the one whose question stands in the island first. */
   const nextWaiting = useCallback(() => dispatch(askedNow ? { type: "session", id: askedNow } : { type: "nextWaiting" }), [askedNow]);
 
@@ -1048,7 +1065,12 @@ function WindowPage() {
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
+          if (ui.group === conversations && !(room && crew.agent)) return newTalk();
           return openNew(ui.group, projectPlace(ui)?.dir);
+        case "newInFolder":
+          return openNew(conversations);
+        case "conversations":
+          return newTalk();
         case "rename": {
           const named = shell === undefined ? seen : shell;
           return named && dispatch({ type: "dialog", dialog: { kind: "rename", session: named.id } });
@@ -1153,7 +1175,7 @@ function WindowPage() {
           return seen && questionIn(seen) && dropQuestion(seen.id);
       }
     },
-    [ui, seen, shown, crew, members, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
+    [ui, seen, shown, room, crew, members, newTalk, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
   );
 
   useEffect(() => {
@@ -1235,9 +1257,10 @@ function WindowPage() {
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
   /** The rows of the places of every Project, in the Agents and the Projects views. */
   const placeRows: PlaceRowsProps = {
-    place: past ? (past.session ? null : "past") : onBoard ? "board" : onOverview ? "overview" : null,
+    place: past ? (past.session ? null : "past") : onBoard ? "board" : onOverview ? "overview" : talking ? "conversations" : null,
     forYou: forYou(cardSource.cards),
-    onPlace: (to) => dispatch(to === "past" ? { type: "past" } : { type: "view", view: to, open: true }),
+    asks: askingIn(talk.list),
+    onPlace: (to) => dispatch(to === "past" ? { type: "past" } : to === "conversations" ? { type: "group", key: conversations } : { type: "view", view: to, open: true }),
   };
   const now = new Date();
   /** The session on the screen, while another machine has its work, and that work while it is in the list. */
@@ -1451,7 +1474,7 @@ function WindowPage() {
               error={agents.error}
               agent={crew.agent?.name}
               project={ownProject}
-              members={followed}
+              members={members}
               live={sessions}
               home={params.home}
               onSession={(id) => dispatch({ type: "session", id })}
@@ -1987,7 +2010,7 @@ function WindowPage() {
             <i className="gap" />
             <GlassKey title="Search Everywhere" keys="Shift Shift" icon={<Search />} onClick={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })} />
             <GlassKey title="Write a note" keys={keyOf("note")} icon={<NotebookPen />} onClick={openNote} />
-            {room && group && !past && <GlassKey title="New session" keys={keyOf("new")} icon={<Plus />} onClick={() => run({ do: "new" })} />}
+            {room && group && !past && <GlassKey title={talking ? "New conversation" : "New session"} keys={keyOf(talking ? "conversations" : "new")} icon={<Plus />} onClick={() => run({ do: "new" })} />}
             <GlassKey title="Settings" keys={keyOf("settings")} icon={<SettingsIcon />} pressed={onSettings} onClick={() => dispatch({ type: "settings" })} />
           </Strip>
         </Region>
@@ -2009,7 +2032,7 @@ function WindowPage() {
           }
         />
         <div {...under(ui.map)} className="well">
-          <main className={onPage ? "main-area page" : "main-area"}>
+          <main className={onPage ? "main-area page" : talking ? "main-area talks" : "main-area"}>
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
               {lost && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
               {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
@@ -2070,7 +2093,7 @@ function WindowPage() {
                   onImport={() => openImport(staysHere)}
                   onAdd={() => openAdd()}
                   onOffers={() => openOffers()}
-                  onStart={(name) => openNew(name ?? folders)}
+                  onStart={(name) => (name ? openNew(name) : newTalk())}
                   onOpenAgent={openAgent}
                   onShell={() => run({ do: "shell" })}
                   onCopy={wails.copy}
@@ -2116,13 +2139,29 @@ function WindowPage() {
                   onOpen={openConfig}
                 />
               )}
-              {shown && (
+              {talking && (
+                <ConversationList
+                  list={talk.list}
+                  current={shown?.id ?? null}
+                  closed={talk.closed}
+                  now={now}
+                  renaming={renamedInTalks ? renaming : null}
+                  onRenamed={renamed}
+                  onNew={newTalk}
+                  onOpen={openSession}
+                  onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
+                  onClosed={() => dispatch({ type: "past", agent: noAgent })}
+                  onLeave={keysBack}
+                />
+              )}
+              {talk.atBar && <div className="session-bar" />}
+              {shown && !talk.covers && (
                 <RoomBar
                   crew={crew}
                   session={shown}
                   results={ui.feed?.results ?? noResults}
                   home={params.home}
-                  renaming={renaming === shown.id && !renamedInTree}
+                  renaming={renaming === shown.id && !renamedInTree && !renamedInTalks}
                   onRenamed={(name) => renamed(shown.id, name)}
                   onMain={() => toSession(mainId)}
                   onDeliver={() => deliver(shown.id)}
@@ -2132,8 +2171,22 @@ function WindowPage() {
                 />
               )}
               {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
-              <Kept className={shown && isEnded(shown) ? "stage ended" : "stage"} element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
-                {ui.feed && room === "agents" && !past && !shown && group && <EmptyRoom group={group} hasProjects={ui.feed.projects.length > 0} offers={offers} onNew={() => openNew(group.key)} onImport={() => openImport()} onAdd={() => openAdd()} onOffer={openOffers} />}
+              <Kept className={["stage", shown && isEnded(shown) && "ended", talk.covers && "covered"].filter(Boolean).join(" ")} element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
+                {talk.atBar && (
+                  <PromptBar
+                    handle={talk.bar}
+                    text={talk.sent?.text ?? talk.text}
+                    kind={talk.kind}
+                    sent={!!talk.sent}
+                    fault={talk.fault}
+                    folder={shortHome(ui.feed?.conversations ?? "")}
+                    onText={talk.setText}
+                    onKind={talk.setKind}
+                    onBegin={talk.begin}
+                    onOpen={talk.end}
+                  />
+                )}
+                {room === "agents" && !past && !shown && group?.project && <EmptyRoom project={group.name} onNew={() => openNew(group.key)} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
               {shown && movedRow?.moved && room === "agents" && !transcript && !past && (

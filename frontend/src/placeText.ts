@@ -29,5 +29,5 @@ export function placeText(place: Group | keyof typeof names, at: { agent?: strin
     return { name: names[place], what, switches: false };
   }
   const { agent, session, code } = at;
-  return { name: agent ?? place.name, what: session ? tabTitle(session) : (code ?? "no session"), shortId: session?.shortId, state: session ? sessionState(session) : undefined, switches: true };
+  return { name: agent ?? place.name, what: session ? tabTitle(session) : (code ?? (place.project ? "no session" : "")), shortId: session?.shortId, state: session ? sessionState(session) : undefined, switches: true };
 }

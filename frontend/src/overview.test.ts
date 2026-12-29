@@ -134,7 +134,7 @@ describe("Now and Next", () => {
     expect(v.rows.map((r) => r.entries[0].tasks[0].state)).toEqual(["working", "none"]);
   });
 
-  test("every place of the tree gives its mark: a worker, one it started, one on a thread, an orchestrator, one it started, and Folders", () => {
+  test("every place of the tree gives its mark: a worker, one it started, one on a thread, an orchestrator, one it started, and one of no Agent", () => {
     const tasks = ["a", "b", "c", "d", "e", "f"].map((id) => task(id));
     const [a, b, c, d, e, f] = tasks;
     const agents = tree([agent("p", { workers: [node("sa", { task: a, started: [node("sb", { task: b })] })], orchestrators: [orchestrator("se", { task: e, started: [node("sf", { task: f })] })], threads: [thread("r", { workers: [node("sc", { task: c })] })] })], [node("sd", { task: d })]);

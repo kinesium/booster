@@ -8,7 +8,7 @@ import type { Command } from "./keys";
 
 /** Where the window is: it decides which actions work now. */
 export interface ActionPlace {
-  /** A Project or Folders is on the screen, not the Board, the Overview or Settings. */
+  /** A Project or Conversations is on the screen, not the Board, the Overview or Settings. */
   group: boolean;
   /** A Project is on the screen, in either room. */
   project: boolean;
@@ -78,6 +78,8 @@ const entries: Entry[] = [
   { name: "New session with the picked cards", keys: "", command: { do: "startCards" }, when: (p) => p.picked > 0 },
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
   { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
+  { name: "New conversation", keys: keyOf("conversations"), command: { do: "conversations" } },
+  { name: "New session in a folder", keys: "", command: { do: "newInFolder" } },
   { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
   { name: "The map of every Agent", keys: keyOf("map"), command: { do: "map" } },

@@ -5,6 +5,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import type { Core, Size } from "./core";
+import type { Found, Line } from "./barWay";
 import { hasClickModifier } from "./keys";
 import type { Platform } from "./platform";
 import { cssColor, tokenColor } from "./theme/colors";
@@ -163,6 +164,24 @@ export class AttachedTerminal {
 
   focus(): void {
     this.term.focus();
+  }
+
+  /** What it is drawn in. */
+  get element(): HTMLElement {
+    return this.host;
+  }
+
+  /** The text of each row on the screen. */
+  rows(): string[] {
+    const { active } = this.term.buffer;
+    return Array.from({ length: this.term.rows }, (_, i) => active.getLine(active.viewportY + i)?.translateToString(true) ?? "");
+  }
+
+  /** Where cells stand in the window. */
+  boxOf({ row, column, rows, width }: Found): Line {
+    const screen = this.host.querySelector(".xterm-screen")!.getBoundingClientRect();
+    const [across, down] = [screen.width / this.term.cols, screen.height / this.term.rows];
+    return { x: screen.x + column * across, y: screen.y + row * down, width: width * across, height: rows * down, rows };
   }
 
   hasKeys(): boolean {

@@ -16,7 +16,7 @@ const drawn = (n: MapNode): string => (n.kids.length ? `${n.id}(${n.kids.map(dra
 
 describe("what stands on the map", () => {
   test("each Agent is a tree of its sessions, with those of an orchestrator and of a thread one step further", () => {
-    expect(sceneOf().trees.map(drawn)).toEqual(["a:quay(s:crates s:night(s:ink) s:mine)", "a:infra(t:r1(s:w) t:r2 t:r3)", "a:still", "g:orchard(s:alone)", "f:(s:f)"]);
+    expect(sceneOf().trees.map(drawn)).toEqual(["a:quay(s:crates s:night(s:ink) s:mine)", "a:infra(t:r1(s:w) t:r2 t:r3)", "a:still", "g:orchard(s:alone)"]);
   });
   test("an Agent with no session is a name at the foot, and what has no Agent stands there with its sessions only", () => {
     expect(sceneOf().trees.filter((t) => t.quiet).map((t) => t.name)).toEqual(["still"]);

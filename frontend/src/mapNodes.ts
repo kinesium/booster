@@ -19,7 +19,7 @@ interface Stands {
   kids: readonly MapNode[];
 }
 
-/** The first box of a tree: an Agent with its main session, a Project that no Agent owns, or Folders. */
+/** The first box of a tree: an Agent with its main session, or a Project that no Agent owns. */
 export interface HeadNode extends Stands {
   kind: "head";
   name: string;
@@ -73,8 +73,8 @@ function sessionNode(row: TreeRow, more: Partial<Pick<SessionNode, "kids" | "lea
   return { kind: "session", id: boxOf(row.session), state: stateOf(row), row, kids: [], leads: false, yours: false, ...more };
 }
 
-/** The map of a tree. What has no Agent stands on it only with a session: a Project of its own, and Folders. */
-export function mapScene({ groups, projects, folders }: TreeView): MapScene {
+/** The map of a tree. A Project that no Agent owns stands on it only with a session. */
+export function mapScene({ groups, projects }: TreeView): MapScene {
   /** The orchestrators that sent a thread, which is then no line of their Agent's main session. */
   const sentBy = new Map(groups.flatMap((g) => g.branches.flatMap((b) => b.sent.map(({ thread }): [string, string] => [thread.id, boxOf(b.lead!.session)]))));
   const agents = groups.map((group): HeadNode => {
@@ -88,7 +88,7 @@ export function mapScene({ groups, projects, folders }: TreeView): MapScene {
     const kids = [...line.map((r) => sessionNode(r)), ...branches.flatMap(ofBranch)];
     return { kind: "head", id: headOf(agent.name), name: agent.name, state: main ? stateOf(main) : "none", group, kids, quiet: !main && kids.length === 0 };
   });
-  const others = [...projects.map((g): HeadNode => ({ kind: "head", id: `g:${g.project.name}`, name: g.project.name, state: "none", quiet: false, project: g.project, kids: g.rows.map((r) => sessionNode(r)) })), { kind: "head" as const, id: "f:", name: "Folders", state: "none", quiet: false, kids: folders.rows.map((r) => sessionNode(r)) }];
+  const others = projects.map((g): HeadNode => ({ kind: "head", id: `g:${g.project.name}`, name: g.project.name, state: "none", quiet: false, project: g.project, kids: g.rows.map((r) => sessionNode(r)) }));
   const trees = [...agents, ...others.filter((t) => t.kids.length > 0)];
 
   const nodes = new Map<string, MapNode>();

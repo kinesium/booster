@@ -32,7 +32,7 @@ test("the question says who asks, and how many more do", () => {
   expect(face(2)).toContain("2 more ask<");
 });
 
-test("a call shows the mark of the caller's Project, and a sign for an agent in Folders", () => {
+test("a call shows the mark of the caller's Project, and a sign for an agent in Conversations", () => {
   const call = (text: string) =>
     renderToStaticMarkup(
       <ProjectMarks.Provider value={new Map([["p", { letters: "pa", colour: 0 }]])}>

@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { Bringing } from "./bringing";
 import type { Core, ImportPlan } from "./core";
-import { EmptyRoom } from "./EmptyRoom";
 import { ImportProjects } from "./ImportProjects";
 import { hereAlready, importRows, noResult, pickedIn, resultText, toggled, withAgent, withReport } from "./importRepositories";
 
@@ -66,24 +65,6 @@ test("the result names the Agents, and a refusal leaves the Project and says why
   expect(resultText(both)).toBe("2 Projects added: buoy, pier. 1 Agent made: buoy.");
   expect(both.said).toEqual(["pier is a Project and has no Agent: it has an owner already"]);
   expect(withAgent(added, "pier", "kalfa did not answer").said).toEqual(["pier is a Project and has no Agent: kalfa did not answer"]);
-});
-
-describe("the empty room", () => {
-  const room = (hasProjects: boolean, missing: string[]) =>
-    renderToStaticMarkup(
-      <EmptyRoom group={{ name: "Folders", project: null }} hasProjects={hasProjects} offers={missing.map((name) => ({ key: `git.example/harbour/${name}`, agents: ["harbour"] }))} onNew={nothing} onImport={nothing} onAdd={nothing} onOffer={nothing} />,
-    );
-
-  test("with no Projects it has the ways to bring some, and no command to type", () => {
-    const html = room(false, ["pier", "quay"]);
-    expect(html).toMatch(/Import Projects<\/button>/);
-    expect(html).toMatch(/Clone or add 2 missing repositories<\/button>/);
-    expect(html).not.toMatch(/<code>|booster project/);
-  });
-
-  test("with Projects it only starts a session", () => {
-    expect(room(true, ["pier"])).not.toMatch(/Import Projects|missing/);
-  });
 });
 
 describe("the opener of a popup that brings repositories in", () => {

@@ -74,13 +74,13 @@ export interface ProjectGroup {
 export interface TreeView {
   groups: TreeGroup[];
   projects: ProjectGroup[];
-  folders: { rows: TreeRow[]; count: Count | null };
+  /** The sessions that no group has: those of no Project and no Agent, or of an Agent that is not in the registry. They stand in Conversations. */
+  loose: TreeRow[];
   /** Reads of kalfa that failed, and the registry and thread files it left out. */
   faults: string[];
 }
 
-/** The key of the Folders group among the folded ones; an Agent has its name, which has no space. */
-export const foldersGroup = " folders";
+/** The key of a Project's group among the folded ones; an Agent has its name, which has no space. */
 export const projectGroup = (project: string): string => `project ${project}`;
 
 /** What the agents have done, as their programs' states with their starts: it stays the same while all rest. A background task writes nothing of kalfa's. */
@@ -159,8 +159,8 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
     const rows = unowned.filter((r) => r.session.project === project.name).map((r) => (r.moved ? r : { ...r, end: "" }));
     return { project, rows, count: countOf(undefined, liveIn(rows)) };
   });
-  const folders = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
-  return { groups, projects: ofProjects, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };
+  const loose = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
+  return { groups, projects: ofProjects, loose, faults: [...tree.errors, ...tree.problems] };
 }
 
 const isOwned = (tree: AgentsTree, project: Project): boolean => ownerOf(tree, project) !== undefined;
@@ -202,7 +202,7 @@ export function movedOf(session: Pick<Session, "id">, task: TreeTask | undefined
 
 /** The row of a live session, wherever it stands in the tree. */
 export function rowOfSession(view: TreeView | null, id: string): TreeRow | undefined {
-  const rows = view ? [...view.groups.flatMap((g) => [...(g.main ? [g.main] : []), ...g.line, ...g.branches.flatMap(rowsOf)]), ...view.projects.flatMap((g) => g.rows), ...view.folders.rows] : [];
+  const rows = view ? [...view.groups.flatMap((g) => [...(g.main ? [g.main] : []), ...g.line, ...g.branches.flatMap(rowsOf)]), ...view.projects.flatMap((g) => g.rows), ...view.loose] : [];
   return rows.find((r) => r.session.id === id && !r.finished);
 }
 

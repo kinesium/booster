@@ -34,7 +34,7 @@ export function stationsOf(view: TreeView): Stations {
     ...g.line.map(ofRow),
     ...g.branches.flatMap((b) => [...rowsOf(b).map(ofRow), ...(b.session ? [[b.session.id, stationOf(b.session)] as [string, Station]] : [])]),
   ]);
-  return new Map([...ofGroups, ...[...view.projects.flatMap((p) => p.rows), ...view.folders.rows].map(ofRow)]);
+  return new Map([...ofGroups, ...view.projects.flatMap((p) => p.rows).map(ofRow)]);
 }
 
 /** What happened between two drawings; one that is gone tells nothing here. */

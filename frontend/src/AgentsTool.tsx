@@ -1,4 +1,4 @@
-import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Folder, FolderGit2, History, Inbox, Laptop, Maximize2, Plus, RotateCw } from "lucide-react";
+import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, FolderGit2, History, Inbox, Laptop, Maximize2, Plus, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { clockOf } from "./activity";
@@ -22,7 +22,7 @@ import { ShortId } from "./ShortId";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { foldersGroup, footOf, isHeld, listedProjects, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, isHeld, listedProjects, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { Tile } from "./Tile";
 import { TreeCard } from "./TreeCard";
 import { cardOf } from "./treeCards";
@@ -36,7 +36,7 @@ export function hasRow(view: TreeView | null, folded: ReadonlySet<string>, id: s
   const among = (rows: readonly TreeRow[]) => rows.some((r) => r.session.id === id);
   const inGroup = (g: TreeGroup) => g.main?.session.id === id || (!folded.has(g.agent.name) && (among(g.line) || g.branches.some((b) => among(rowsOf(b)))));
   const inProject = ({ project, rows }: ProjectGroup) => !folded.has(projectGroup(project.name)) && among(rows);
-  return !!view && (view.groups.some(inGroup) || view.projects.some(inProject) || (!folded.has(foldersGroup) && among(view.folders.rows)));
+  return !!view && (view.groups.some(inGroup) || view.projects.some(inProject));
 }
 
 export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
@@ -62,7 +62,7 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   current: string | null;
   /** The Project on the screen, in either room. */
   onScreen: string | null;
-  /** The folded groups, by their Agents' names; foldersGroup for Folders. */
+  /** The folded groups, by their Agents' names. */
   folded: ReadonlySet<string>;
   onFolded(groups: ReadonlySet<string>): void;
   /** The view is to take the keys now; it says when it has them. */
@@ -119,7 +119,7 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
  * orchestrator with its workers and the threads it sent, each thread the Agent
  * received and the Operator's own sessions branch off at their heading.
  * A group ends with the Agent's repositories when they are several. After the
- * Agents come the Projects that no Agent owns, and last Folders. A repository that is no Project here leads to its offer, as
+ * Agents come the Projects that no Agent owns. A repository that is no Project here leads to its offer, as
  * does the header of an Agent whose store is one: no session can start in it.
  * What a row does not say is in its card, on hover and on focus. A click leaves the
  * keys where they are, and a right click opens the session's menu. A session
@@ -150,7 +150,7 @@ export function AgentsTool(p: AgentsToolProps) {
     else next.delete(group);
     p.onFolded(next);
   };
-  const keys = [...(view?.groups.map((g) => g.agent.name) ?? []), ...(view?.projects.filter((g) => g.rows.length > 0).map((g) => projectGroup(g.project.name)) ?? []), ...(view && view.folders.rows.length > 0 ? [foldersGroup] : [])];
+  const keys = [...(view?.groups.map((g) => g.agent.name) ?? []), ...(view?.projects.filter((g) => g.rows.length > 0).map((g) => projectGroup(g.project.name)) ?? [])];
   const allFolded = keys.length > 0 && keys.every((k) => folded.has(k));
 
   const onKeyDown = (ev: KeyboardEvent) => {
@@ -530,15 +530,6 @@ export function AgentsTool(p: AgentsToolProps) {
     );
   };
 
-  /** A group at the foot that is of no Agent, so no line holds it. */
-  const folders = ({ folders: { rows, count } }: TreeView): ReactNode =>
-    rows.length > 0 && (
-      <section className={words("ag-group folders plain", folded.has(foldersGroup) ? "folded" : "open")} aria-label="Folders: the sessions in no Project">
-        {header({ group: foldersGroup, name: "Folders", mark: <span className="tile"><Folder /></span>, open: !folded.has(foldersGroup), count }, { onClick: () => fold(foldersGroup) })}
-        {!folded.has(foldersGroup) && <div className="grows">{rows.map((r) => row(r, "line", false))}</div>}
-      </section>
-    );
-
   return (
     <ViewFrame
       view="agents"
@@ -584,7 +575,7 @@ export function AgentsTool(p: AgentsToolProps) {
           onPress(ev);
         }}
       >
-        <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} past={p.past} />
+        <PlaceRows place={p.place} forYou={p.forYou} asks={p.asks} onPlace={p.onPlace} past={p.past} />
         {!view && !p.error && <Skeleton />}
         {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}
         {view && view.groups.length + view.projects.length === 0 && (
@@ -603,7 +594,6 @@ export function AgentsTool(p: AgentsToolProps) {
           <div className="ag-groups">
             {view.groups.map(group)}
             {projects(view)}
-            {folders(view)}
           </div>
         )}
         {view && <OfferLine offers={p.offers} onOffer={p.onOffer} />}

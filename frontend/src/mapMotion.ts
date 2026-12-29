@@ -11,7 +11,7 @@ import type { Box } from "./islandPlace";
 import type { MapNode, MapScene } from "./mapNodes";
 import { isCalm } from "./motion";
 import type { Point } from "./popup";
-import { foldersGroup, projectGroup } from "./tree";
+import { projectGroup } from "./tree";
 
 const curve = "cubic-bezier(0.4, 0.1, 0.3, 1)";
 /** How long a name is on its way, and how much later the last one leaves, in ms. */
@@ -33,7 +33,7 @@ interface Row extends Point {
 
 const headOf = (list: Element, n: MapNode) => {
   if (n.kind !== "head") return null;
-  const group = n.group ? n.name : n.project ? projectGroup(n.name) : foldersGroup;
+  const group = n.group ? n.name : projectGroup(n.name);
   return list.querySelector(`.to-main[data-group="${CSS.escape(group)}"]`);
 };
 

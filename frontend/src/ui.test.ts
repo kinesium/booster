@@ -9,7 +9,7 @@ const run = (ui: UI, ...actions: Action[]) => actions.reduce(reduce, ui);
 /** The first feed, with the sessions on the screen instead of the Board. */
 const start = (...sessions: string[]) => run(initial("", ""), feed(...sessions), { type: "view", view: "board", open: false });
 /** The window in short: the group and the session on the screen. */
-const at = (ui: UI) => `${ui.group || "folders"}/${shownSession(ui)?.id ?? "-"}`;
+const at = (ui: UI) => `${ui.group || "talks"}/${shownSession(ui)?.id ?? "-"}`;
 
 test("the window opens on the Board, or on the wanted session", () => {
   const board = run(initial("q", ""), feed("a@p", "b@q"));
@@ -23,7 +23,7 @@ test("the window opens on the Board, or on the wanted session", () => {
 describe("the first feed", () => {
   test("shows the first group with sessions", () => expect(at(start("b@q", "a@q"))).toBe("q/b"));
   test("shows the first Project when there are none", () => expect(at(start())).toBe("p/-"));
-  test("shows Folders when only it has sessions", () => expect(at(start("x"))).toBe("folders/x"));
+  test("shows the prompt bar of Conversations when only it has sessions", () => expect(at(start("x"))).toBe("talks/-"));
   test("shows the group of the last time", () => expect(at(run(initial("q", ""), feed("a@p"), { type: "view", view: "board" }))).toBe("q/-"));
   test("forgets a group that is gone", () => expect(at(run(initial("old", ""), feed("a@q"), { type: "view", view: "board" }))).toBe("q/a"));
   test("shows the wanted session", () => expect(at(run(initial("p", "b"), feed("a@p", "b@q")))).toBe("q/b"));
@@ -66,7 +66,7 @@ test("the Agent's main session comes back when the session on the screen ends", 
 
 test("the session on the screen stays there when its Project becomes known", () => {
   const shown = run(start("a@p"), { type: "session", id: "x" }, feed("a@p", "x"));
-  expect(at(shown)).toBe("folders/x");
+  expect(at(shown)).toBe("talks/x");
   expect(at(run(shown, feed("a@p", "x@q")))).toBe("q/x");
   expect(at(run(start("a@p", "x"), feed("a@p", "x@q")))).toBe("p/a");
 });
@@ -76,8 +76,25 @@ test("a group that leaves the registry gives way", () => {
   expect(at(run(ui, { type: "feed", feed: { projects: [project("p")], sessions: [session("a@p"), session("b")] } }))).toBe("p/a");
 });
 
-test("Folders stays selected while it is empty", () => {
-  expect(at(run(start("a@p"), { type: "group", key: "" }, feed("a@p")))).toBe("folders/-");
+describe("Conversations", () => {
+  const open = run(start("a@p", "x", "y", "z"), { type: "group", key: "" });
+  test("stays selected while it is empty", () => expect(at(run(start("a@p"), { type: "group", key: "" }, feed("a@p")))).toBe("talks/-"));
+  test("shows its prompt bar until one is chosen, also when more begin", () => {
+    expect(at(open)).toBe("talks/-");
+    expect(at(run(open, feed("a@p", "x", "y", "z", "n")))).toBe("talks/-");
+  });
+  test("opens as it was from its row, and at the prompt bar from its key", () => {
+    const away = run(open, { type: "session", id: "y" }, { type: "view", view: "board" });
+    expect(at(run(away, { type: "group", key: "" }))).toBe("talks/y");
+    expect(at(run(away, { type: "begin" }))).toBe("talks/-");
+    expect(at(run(away, { type: "past" }, { type: "begin" }))).toBe("talks/-");
+  });
+  test("a close shows the one that took its place in the list, whose first one started last, and the bar after the last one", () => {
+    const shown = run(open, { type: "session", id: "y" });
+    expect(at(run(shown, feed("a@p", "x", "z")))).toBe("talks/x");
+    expect(at(run(open, { type: "session", id: "x" }, feed("a@p", "y", "z")))).toBe("talks/y");
+    expect(at(run(shown, feed("a@p")))).toBe("talks/-");
+  });
 });
 
 describe("moving", () => {
@@ -290,13 +307,13 @@ describe("the rooms", () => {
     expect(codePlace(run(start(), { type: "room", room: "code" }))).toEqual({ project: "p", dir: "/p/p", branch: "main" });
   });
 
-  test("Folders and the Overview have no code room", () => {
+  test("Conversations and the Overview have no code room", () => {
     const code = run(start("a@p", "x"), { type: "room", room: "code" });
     expect(roomOf(run(code, { type: "group", key: "" }))).toBe("agents");
-    expect(at(run(code, { type: "group", key: "" }))).toBe("folders/x");
+    expect(at(run(code, { type: "group", key: "" }))).toBe("talks/-");
     expect(codePlace(run(code, { type: "view", view: "overview" }))).toBeNull();
     expect(roomOf(run(code, { type: "view", view: "overview" }, { type: "view", view: "overview" }))).toBe("code"); // back from the Overview
-    expect(run(code, { type: "group", key: "" }, { type: "room" }).room).toBe("code"); // no switch in Folders
+    expect(run(code, { type: "group", key: "" }, { type: "room" }).room).toBe("code"); // no switch in Conversations
   });
 
   test("showing a session goes to the agents' room", () => {
@@ -305,7 +322,7 @@ describe("the rooms", () => {
     expect(at(run(code, { type: "session", id: "a" }))).toBe("p/a");
   });
 
-  test("the open views are the Overview's, or the room's on the screen; Folders has the agents' room's", () => {
+  test("the open views are the Overview's, or the room's on the screen; Conversations has the agents' room's", () => {
     const agents = start("a@p", "x");
     expect(viewPlace(agents)).toBe("agents");
     expect(viewPlace(run(agents, { type: "room" }))).toBe("code");
@@ -321,7 +338,7 @@ describe("the rooms", () => {
     expect(there.dialog).toBeNull();
     expect(codePlace(run(ui, { type: "code", group: "q" }))).toEqual({ project: "q", dir: "/p/q", branch: "main" });
     expect(codePlace(run(ui, { type: "code", group: "q", session: "a" }))?.dir).toBe("/p/q"); // a session of another Project is not chosen
-    expect(run(ui, { type: "code", group: "" })).toBe(ui); // Folders has no code room
+    expect(run(ui, { type: "code", group: "" })).toBe(ui); // Conversations has no code room
   });
 
   test("the main checkout shows with no session in it, until the session or the group changes", () => {
@@ -409,7 +426,7 @@ describe("the rooms", () => {
     });
   });
 
-  test("the Project's checkout is the same in both rooms; Folders and the Overview have none", () => {
+  test("the Project's checkout is the same in both rooms; Conversations and the Overview have none", () => {
     const agents = run(start("a@p", "b@p"), { type: "session", id: "b" });
     expect(projectPlace(agents)).toEqual({ project: "p", dir: "/p/p", branch: "main" });
     expect(codePlace(agents)).toBeNull();
@@ -452,7 +469,7 @@ describe("the shells", () => {
     expect(place({ type: "code", group: "p", dir: "/p/p-one", pick: true })).toBe("/p/p-one");
     expect(place({ type: "view", view: "overview" })).toBe("/home/me");
     expect(place({ type: "settings" })).toBe("/home/me");
-    expect(place({ type: "session", id: "x" }, { type: "feed", feed: { projects: [project("p")], sessions: [] } })).toBe("/home/me"); // Folders with no session
+    expect(place({ type: "session", id: "x" }, { type: "feed", feed: { projects: [project("p")], sessions: [] } })).toBe("/home/me"); // Conversations with no session
   });
 });
 
