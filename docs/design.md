@@ -264,13 +264,9 @@ writes to the disk and lets sessions start there; a notification, for something
 that can wait; and the offers among the Projects in the rail, where they would
 look like ones that can be opened.
 
-The last group of the tree, and the last row of the rail, is **Folders**: the
-sessions in a folder of no Project, for work that belongs to no code base (an
-upgrade of the laptop, a look into a folder). [Conversations](#conversations) take
-its place once they are built ([plan.md](plan.md#14-conversations)). Such a session has the agents' room
-only, since it has no worktree to read. Its New session asks for the folder,
-completed as it is typed and with the folders used before; a folder that holds a
-repository offers to become a Project.
+What belongs to no Project and no Agent has its place in [Conversations](#conversations),
+a row of the tree and of the rail below the Board and the Overview. It has the agents'
+room only, since it has no worktree to read.
 
 The selected Agent fills the window with one of two rooms, one key apart:
 
@@ -285,8 +281,10 @@ The selected Agent fills the window with one of two rooms, one key apart:
   in the same checkout. New session (Ctrl+Shift+T) opens in the
   [island](#the-look): the checkouts of the Agent's repositories, the one on the
   screen first, each with the marks of the agents that run in it, then what the
-  session should do, and what runs, Claude Code or pi. In Folders a folder field
-  takes the place of the text and the checkouts. It was a menu before, chosen from
+  session should do, and what runs, Claude Code or pi. For a folder of no Project
+  a folder field takes the place of the text and the checkouts, completed as it is
+  typed and with the folders used before; a folder that holds a repository offers to
+  become a Project. It was a menu before, chosen from
   four variants
   ([`design/mockup/new-session.html`](../design/mockup/new-session.html)). A
   button at the end of the session's bar counts the worktree's changes ("4
@@ -350,7 +348,7 @@ Over any place the [island](#the-look) opens for **Search Everywhere**, the
 together, with a Changed view). Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
 Sessions, Cards, Settings, Actions and Output), Tab moves to the next, and each
 place shows only the tabs it has: its Files are those of the checkout on the
-screen, so the Overview and Folders have none. Every group matches with VS
+screen, so the Overview and Conversations have none. Every group matches with VS
 Code's fuzzyScorer, which the editor's packages carry. Symbols are the
 checkout's own, from its language servers; they show only in their own tab,
 since a search starts the servers it asks. Settings finds each setting, and
@@ -400,15 +398,16 @@ top to foot, as the mockup draws it, and one with a sheet per Project (2026-12-2
 
 ## Conversations
 
-Some talk belongs to no Project: a fan that runs at night, two offers for a heating, an
-idea that may become an app, or one change that several Agents have to make. Such talk had
-no place in booster. A main session knows one repository and stays free for its work,
-and Folders asked for a folder before a word was said. **Conversations** is the place for
-it, designed with the Operator on 2026-12-28. So far a command starts one
-([agents.md](agents.md#conversations)), and its place in the window is not built. What it
-is made of stands as statements in [plan.md](plan.md#14-conversations). The mockup
-[`design/mockup/conversations.html`](../design/mockup/conversations.html) has the
-pictures, with `?sheet=bar` for the ones that were picked.
+Some talk belongs to no Project: a fan that runs at night, two offers for a heating, an idea
+that may become an app, or one change that several Agents have to make. Such talk had no
+place in booster. A main session knows one repository and stays free for its work, and
+Folders, the last group of the tree at that time, asked for a folder before a word was said.
+**Conversations** is the place for it, designed with the Operator on 2026-12-28 and in the
+place of Folders since 2026-12-29 ([agents.md](agents.md#conversations) says how it works,
+and [plan.md](plan.md#14-conversations) which parts are still to come). What it is made of
+stands as statements in the plan. The mockup
+[`design/mockup/conversations.html`](../design/mockup/conversations.html) has the pictures,
+with `?sheet=bar` for the ones that were picked.
 
 A conversation is one session about one subject. One long session for every subject was
 rejected, since it fills one context and mixes the answers. Many open ones cost
@@ -429,7 +428,10 @@ seen where it arrives, under the Agent that got it. The bar over the terminal ha
 folder and a plate for each request, with the Agent's mark and what became of it. Rejected:
 the list in the tree's place, which looks like one more view, and one sheet for each
 conversation with what it is for and who has work from it, which says more but hides the
-Agents and holds fewer.
+Agents and holds fewer. The key leads to the prompt bar, since who comes from another
+place has something new to say, while a click on the row opens the place as it was left.
+The list also has the sessions of no Project and no Agent that began in another way, so
+no session is without a row. In a narrow well it keeps only the marks.
 
 **The prompt bar** is how a talk begins: a field in the middle of the empty well, with
 what runs and the folder below the words. After the first prompt it goes into the
@@ -440,7 +442,9 @@ main session that has had no prompt yet shows the bar in place of an empty termi
 the Agent's mark and no choice of a folder. Its program runs behind the bar already, while
 a conversation's starts with the first words, since its name and its folder come from
 them. Esc shows the terminal at once, for the program's own commands, and so does a
-question that the program asks by itself, such as whether the folder can be trusted. The
+question that the program asks by itself, such as whether the folder can be trusted. No
+hook tells of that one, so the bar opens the terminal once the screen of a program that
+starts has stood still for 0.7 seconds; the core would know it only after ten. The
 words leave the bar only when the program has taken them, and stay there with the reason
 when it has not. After a `/clear` no bar comes, since kalfa then goes on with the work by
 itself.
@@ -621,12 +625,11 @@ start at one edge, whatever the size of the mark before them, and a branch moves
 both 16 px in: the Agent's name in 13.5 px and bold, a session's in 13 px, and
 what stands beside a name in 12 px. The name comes first: what follows it, such
 as what came of finished work, shows only where some words of it fit.
-Folders starts folded, since its count says enough until a session there waits.
 
-A **Project that no Agent owns** has a group of its own, between the Agents and
-Folders, by its name and mark. It is there from the moment the Project is added,
+A **Project that no Agent owns** has a group of its own, after the
+Agents, by its name and mark. It is there from the moment the Project is added,
 also with no session, because a person who adds a repository looks for it by its
-name; at first its sessions stood in Folders, where nobody looked. The page makes
+name; at first its sessions stood with those of no Project, where nobody looked. The page makes
 these groups from the feed, so they do not wait for a read of kalfa, and without
 kalfa the tree is the list of the Projects. A small heading over them, "Projects
 with no Agent", says once what they have in common, and the card on hover says
@@ -1803,7 +1806,7 @@ it, a move or Reset the layout included.
 | The bottom panel | Shells |
 
 One view of the mockup is built after Part 5: **File system**, a tree from
-`~` (its start folder a setting) for the folders that Folders' sessions work
+`~` (its start folder a setting) for the folders that sessions of no Project work
 in. Its Terminal view, a shell in `~`, became part of Shells, and its Sessions
 view, every Project's sessions with a card on hover, became the Agents tree.
 Rejected: VS Code's containers of stacked
@@ -2507,6 +2510,7 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+Space | switch the room |
 | Ctrl+Shift+B | the Board, and back to the same Project and room |
 | Ctrl+Shift+O | the Overview, and back in the same way |
+| Ctrl+Shift+K | Conversations, at the prompt bar |
 | Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
@@ -2577,8 +2581,7 @@ gets them back as they were, and a reload saves the files with edits first.
 ## What the core needs
 
 Most of the frame reads what the core already serves: Projects, sessions and
-their state, the Overview, the cards and notifications. Folders is Part 3's
-Elsewhere under a new name. New in the core:
+their state, the Overview, the cards and notifications. New in the core:
 
 - for the frame: the rail's order, saved in the Project registry and changed
   through the API; each Task's last Section on the Overview, which kalfa's JSON

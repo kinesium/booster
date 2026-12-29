@@ -26,13 +26,9 @@ _Avoid_: missing Project (no Project was lost), suggestion, import (which adds w
 The page that leads a new Operator to their first Agent session: the tools, the Projects, the Offers, an Agent for a Project, the Modules and a session, each a step with its real state. A step can be skipped, and the whole can be put away; both hold on this machine only.
 _Avoid_: onboarding, wizard, first run, install (booster installs no tool)
 
-**Folders**:
-The place in booster of the sessions in a folder of no Project, until Conversations take it over; a new session there asks for its folder. A session in a Project that no kalfa Agent owns stands under that Project.
-_Avoid_: Elsewhere (its old name), other, home, default project
-
 **Conversation**:
-An Agent session about one subject that belongs to no Project and no kalfa Agent, with a folder of its own or one that the Operator names. It is open until the Operator closes it, and sleeps when it was idle for long: its program has ended, and the next message starts it again in its talk. It changes no repository that a kalfa Agent owns, and gives such work to that Agent as a request, after the Operator's word. As a place of the window, Conversations is where they are listed and begun.
-_Avoid_: chat, global session, topic (a group of Cards), thread (a Request thread is meant)
+An Agent session about one subject that belongs to no Project and no kalfa Agent, with a folder of its own or one that the Operator names. It is open until the Operator closes it, and sleeps when it was idle for long: its program has ended, and the next message starts it again in its talk. It changes no repository that a kalfa Agent owns, and gives such work to that Agent as a request, after the Operator's word. As a place of the window, Conversations is where they are listed and begun, and where every other session of no Project and no kalfa Agent stands.
+_Avoid_: Folders and Elsewhere (the old places of such sessions), chat, global session, topic (a group of Cards), thread (a Request thread is meant)
 
 **Prompt bar**:
 The field in the middle of the empty well in which a Conversation, or a main session that has had no prompt yet, begins. After the first prompt it goes into the terminal.
@@ -51,7 +47,7 @@ A part of kalfa that does one thing in the Agent sessions, such as memory or syn
 _Avoid_: plugin, feature, setting (booster's own)
 
 **Agents tree**:
-The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own, then come Folders. A finished session keeps its place in it for a while.
+The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own. A finished session keeps its place in it for a while.
 _Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agent at once)
 
 **Map**:
