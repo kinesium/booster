@@ -119,3 +119,18 @@ html:has(body.sheet) { height: auto; overflow: visible; }
 .marks-of .real { display: grid; place-items: center; height: 18px; }
 .marks-of :is(.self-ring, .pen, .on-self, .state) { margin: 0 !important; }
 .marks-of .pair { display: flex; align-items: center; gap: 4px; }
+.hollow { color: var(--color-faint); }
+.note-says .board-link { color: var(--color-ink); }
+.ways button:disabled { opacity: 0.45; }
+.says-self { display: flex; align-items: center; gap: 4px; }
+.mode-line { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: var(--color-muted); font-size: var(--text-xs); line-height: 17px; }
+.mode-line .ways button { height: 24px; }
+.mode-line .is-self[aria-pressed="true"] { background: color-mix(in oklab, var(--self) 26%, transparent); }
+.mode-line .is-self[aria-pressed="true"] svg { color: var(--self); }
+.reply { display: block; width: 100%; margin: 2px 0 8px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--color-paper-deep); color: var(--color-ink); line-height: 19px; resize: none; }
+.board-sheet .gap { margin-top: 10px; }
+.board-lead.asks-you { background: var(--plate-asks); box-shadow: var(--plate-asks-edge); }
+.board-lead > svg { flex: none; margin-top: 3px !important; color: var(--self); }
+.board-head .board-close { display: inline-flex; align-items: center; gap: 5px; }
+.sheet .cell h3 { margin-top: 12px; color: #96cdf0; font-size: 15px; }
+.sheet .cell p { min-height: 42px; margin: 3px 0 8px; color: #b4bbc5; font-size: 14px; line-height: 20px; }

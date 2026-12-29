@@ -66,7 +66,7 @@ const inside = `<h4>Your words</h4><p class="said">${words}</p>`;
 
 const boards = {
   a: {
-    ready: `<header class="board-head"><h3>Ready<span class="n">4</span></h3><span class="sub">2 start by themselves</span></header><div class="board-list">${Object.values(waiting).map((w, i) => card("ready shaped", `<div class="board-top"><span class="board-turn">${i + 1}</span><p class="board-name">${w.name}</p></div><p class="board-more">${w.goal}</p><div class="board-foot">${mark("harbor")}${line(w.says, i ? "held" : "")}</div>`)).join("")}${guidedCards(3)}</div>`,
+    ready: `<header class="board-head"><h3>Ready<span class="n">4</span></h3><button class="icon-btn" title="Pause every start on this machine">${svg('<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>')}</button><span class="sub">2 start by themselves</span></header><div class="board-list">${Object.values(waiting).map((w, i) => card("ready shaped", `<div class="board-top"><span class="board-turn">${i + 1}</span><p class="board-name">${w.name}</p></div><p class="board-more">${w.goal}</p><div class="board-foot">${mark("harbor")}${line(w.says, i ? "held" : "")}</div>`)).join("")}${guidedCards(3)}</div>`,
     you: `<header class="board-head"><h3>For you<span class="n">3</span></h3><span class="sub">3 of 5, then no new one starts</span></header><div class="board-list">${ends.map((e) => endCard(e, stateSign).replace('<div class="board-foot">', `<div class="board-foot"><span class="on-self" style="display:grid;width:13px">${icon.self.replace('width="24" height="24"', 'width="13" height="13"')}</span>`)).join("")}</div>`,
     work: (el) => el.querySelector(".pmark").insertAdjacentHTML("beforebegin", `<span class="on-self" style="display:grid;flex:none;width:13px;margin-top:3px">${icon.self.replace('width="24" height="24"', 'width="13" height="13"')}</span>`),
   },
@@ -106,6 +106,7 @@ window.selfForms = {
 const readyInbox = { a: line("Needs from you: what counts as late?", "held"), b: '<p class="board-aside needs"><span>Needs from you: what counts as late?</span></p>', c: line("Needs from you: what counts as late?", "held") };
 
 window.drawSelf = (v, state) => {
+  const more = window.selfStates?.[state];
   const page = document.createElement("div");
   page.innerHTML = window.boardPage;
   const col = (name) => page.querySelector(`.board-col.${name}`);
@@ -130,9 +131,10 @@ window.drawSelf = (v, state) => {
   win.classList.add("self");
   win.style.cssText = "width:1440px;height:900px";
   const place = page.querySelector(".island-place");
-  const room = { note: v === "c" ? 330 : 165, brief: v === "c" ? 250 : 0 }[state] ?? 0;
+  const room = { start: 165, closed: 165, note: v === "c" ? 330 : 165, brief: v === "c" ? 250 : 0 }[state] ?? 0;
   place.style.cssText = `--bead-shift: ${room}px; --sign-shift: ${room}px`;
-  win.insertAdjacentHTML("beforeend", state === "note" ? window.selfForms[v].note : state === "brief" ? window.selfForms[v].brief : "");
+  win.insertAdjacentHTML("beforeend", state === "note" ? window.selfForms[v].note : state === "brief" ? window.selfForms[v].brief : more?.over ?? "");
+  more?.board?.(page);
   return page.innerHTML;
 };
 
