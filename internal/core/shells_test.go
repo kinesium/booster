@@ -61,6 +61,9 @@ func TestOneShellPerCheckout(t *testing.T) {
 	if code := call(t, p, "POST", "/api/sessions", createRequest{Spec: session.Spec{Kind: "agent", Dir: app}, PerCheckout: true}, nil); code != http.StatusBadRequest {
 		t.Errorf("an agent per checkout: %d, want 400", code)
 	}
+	if code := call(t, p, "POST", "/api/sessions", createRequest{Spec: session.Spec{Kind: "agent", Dir: app, Temporary: true}}, nil); code != http.StatusBadRequest {
+		t.Errorf("a temporary agent: %d, want 400", code)
+	}
 	if err := c.Close(tree.ID); err != nil {
 		t.Fatal(err)
 	}

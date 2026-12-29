@@ -169,6 +169,9 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if known && spec.Prompt != "" && len(prog.Prompt) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %s", session.ErrNoPrompt, spec.Kind)
 	}
+	if known && spec.Temporary && prog.hasSession() {
+		return session.Info{}, fmt.Errorf("%w: %s", session.ErrNotTemporary, spec.Kind)
+	}
 	if spec.KalfaAgent != "" || spec.KalfaRole != "" {
 		if known && !prog.hasSession() {
 			return session.Info{}, fmt.Errorf("%w: %s runs no agent", session.ErrBadAgent, spec.Kind)
