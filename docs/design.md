@@ -1271,6 +1271,84 @@ Opus found for less than half of the cost, in about a minute. Rejected: a run pe
 Project; and a run that writes with `booster card`, which would need a way out of
 its read-only tools.
 
+### Autonomous cards
+
+This is a design with the Operator's yes (2026-12-29), and nothing of it is built
+yet. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
+here are the form in the window and the reasons.
+
+Cards pile up in Inbox because each one needs the Operator's hand to start and their
+answers on the way. So a card gets a **mode**. A guided card goes the way that this page
+tells. An **autonomous** one starts by itself, its agent decides alone, and it comes
+back once, with a **brief** of one screen. Four small repairs were worked that way before
+the design, with nothing built for it. Each brief fitted one screen, and each agent had
+taken three to five decisions that the Operator would else have been asked about.
+
+**The mark is the yes.** It takes the place of the move to Ready, so only the window can
+set it, and an agent may take it away but never give it. It can come before the card has
+a goal, and then an agent writes the finish line by which the work is judged. That is
+what the fifteen minutes before a start are for, and why the brief shows the Operator's
+words beside the goal. A mark goes away where the yes would be an old one: when the card
+is deferred or moves to another Project. A Project is closed until the Operator opens
+it, so that one nobody thought of does not run alone.
+
+**What holds a card back** is always one thing that the card names. Two cards in work
+per Project keep the changes of agents that do not know of each other apart. Five ends
+that wait, over all Projects, hold new starts, since work that nobody looks at is no
+work done; an end of a guided card does not count. The numbers follow from what the
+machine knows, so two machines that did not sync yet can go over them for a while. The
+start itself is the one of [Ready](#from-ready-to-a-session), with the machine of the
+mark in place of the machine of the move.
+
+**Three ends, and all of them wait.** Done is work with its merge. Screen and structure
+work ends at the design first, because what is in doubt there is the form, and that is
+the Operator's. A card that cannot go on stops with one reason of a closed list, and what
+it did so far stays on its branch. In each of the three the same card goes on after the
+Operator's word, before any new one, so an answer never waits behind other work.
+
+**The decisions are a list**, each with its alternative, so that one of them can be
+refused alone. A refusal takes nothing back by itself: what is merged stays until the
+new brief, and Undo is a word of its own, which an agent carries out by a pull request.
+The refusal becomes a record in the Project's memory, else the next agent decides the
+same again.
+
+**In the window.** The note box has a switch, Guided or Autonomous, beside the Project,
+and each new note begins as Guided. The same switch stands under the name of an open
+card of Inbox and Ready. For a closed Project it cannot be chosen, and the line below
+says so with the way to open it, which asks once. A small arrow marks an autonomous card
+in every column. In Inbox its second line says what it needs from the Operator; in Ready
+the foot says when it starts or what holds it, and the open card has Start now. For you
+begins each of these cards with its end in a word, and only a stopped one is amber. The
+brief opens in the sheet of the card: what changed, the decisions with Change beside
+each, how to see it, the proof with what is not proved, how to undo it, and the
+Operator's words. Change shows the other way and a field for more, and one Send gives
+all of it back. The pause stands beside the name of Ready. It is drawn in
+[`design/mockup/autonomous.html`](../design/mockup/autonomous.html), the picked form with
+its other states under `?sheet=a`.
+
+**Releases.** booster makes one each time main passes its checks, and an update reaches
+the Operator's running booster by itself. With agents that merge alone that would be
+many a day, each a risk for the sessions at work. So a merge of an autonomous card waits
+for the next guided one or for the night. A repair of a booster that does not work or
+that loses data cannot wait, and its agent may say so when the Operator is away.
+
+**What kalfa holds**, by its answer of the same day: the mode on the Note, with the time
+and the machine, set only for the Operator; the mode and the end on the Task; the parts
+See and Undo in the close, beside those that it has; and on the Agent whether its
+Project is open. A Note with the mark stays in kalfa's inbox until its Task exists,
+since no program may write the Operator's yes to Ready, and since a booster without the
+mode starts nothing from there. The start names the Note, and kalfa reads the mode from
+it and refuses one without the mark, so no agent can give itself the yes. An older kalfa
+cannot read these fields, so both machines get the new one before the first mark.
+
+Rejected: a second button to keep a note, with a ring that fills until the start and a
+page of its own for the briefs, and a note box with two ways out of it, with groups in
+the columns and the briefs in the island (the Operator picked the smallest change); a
+branch that collects the repairs of a day, since what goes out would not be what was
+tested; a start past the main session, which knows what else changes the same files; and
+the word supervised for the guided mode, which means that the Operator
+[writes the code](supervised.md).
+
 ### The cards on more than one machine
 
 kalfa carries its memory to the Operator's other machines: a repository is a
