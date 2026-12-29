@@ -294,7 +294,7 @@ func (s *Server) Stop() {
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.pong()) })
-	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.backend.List()) })
+	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.feed.Named(s.backend.List())) })
 	mux.HandleFunc("POST /api/sessions", s.handleCreate)
 	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Has("whenIdle") {

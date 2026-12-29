@@ -4,11 +4,13 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -42,5 +44,19 @@ func TestOutliveTerminal(t *testing.T) {
 	out, err := exec.Command("sh", "-c", "kill -HUP $$; echo lives").Output()
 	if err == nil || len(out) > 0 {
 		t.Errorf("a child ignores SIGHUP: %q, %v", out, err)
+	}
+}
+
+func TestTheListHasTheShortIDs(t *testing.T) {
+	var out strings.Builder
+	printSessions(&out, []session.Info{
+		{ID: "w", Kind: session.KindClaude, Dir: "/src/app", WorkName: "Tide tables", ShortID: "m3e3", KalfaAgent: "app", KalfaRole: kalfa.RoleWorker},
+		{ID: "m", Kind: session.KindClaude, Dir: "/src/app", WorkName: "The week", KalfaAgent: "app", KalfaRole: kalfa.RoleMain},
+	}, now)
+	want := `w  claude    0x0    clients 0  /src/app  "Tide tables"  short id m3e3  for app (worker)
+m  claude    0x0    clients 0  /src/app  "The week"  for app (main)
+`
+	if out.String() != want {
+		t.Errorf("got\n%swant\n%s", out.String(), want)
 	}
 }

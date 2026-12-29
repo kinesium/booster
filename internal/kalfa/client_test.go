@@ -329,3 +329,17 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 		t.Error("the hung kalfa's child still runs")
 	}
 }
+
+// TestShortIDs: an older kalfa gives none, and that is no fault.
+func TestShortIDs(t *testing.T) {
+	c := prints(t, "planner task list --json", `{"schema":2,"tasks":[{"id":"a","shortId":"m3e3","status":"open"},{"id":"b","status":"open"}]}`)
+	tasks, err := c.Tasks(ctx, t.TempDir())
+	if err != nil || len(tasks) != 2 || tasks[0].ShortID != "m3e3" || tasks[1].ShortID != "" {
+		t.Errorf("Tasks: %+v, %v", tasks, err)
+	}
+	c = prints(t, "agents request list --all --json", `{"schema":2,"requests":[{"id":"r-1","shortIds":{"asker":"k7p4","receiver":"b5c6"}},{"id":"r-2"}]}`)
+	threads, _, err := c.Requests(ctx, t.TempDir())
+	if err != nil || len(threads) != 2 || threads[0].ShortIDs == nil || threads[0].ShortIDs.Asker != "k7p4" || threads[0].ShortIDs.Receiver != "b5c6" || threads[1].ShortIDs != nil {
+		t.Errorf("Requests: %+v, %v", threads, err)
+	}
+}

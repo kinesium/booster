@@ -475,13 +475,19 @@ func (t Tasks) ThreadOf(s session.Info) (_ kalfa.Request, ok bool) {
 	if s.KalfaRole != kalfa.RoleRequest {
 		return kalfa.Request{}, false
 	}
-	i := slices.IndexFunc(t.threads, func(r kalfa.Request) bool {
-		return is(r.Taker, s.ID) || r.Sessions != nil && (is(r.Sessions.Receiver, s.ID) || is(r.Sessions.Asker, s.ID))
-	})
+	i := slices.IndexFunc(t.threads, func(r kalfa.Request) bool { return receives(r, s.ID) || asks(r, s.ID) })
 	if i < 0 {
 		return kalfa.Request{}, false
 	}
 	return t.threads[i], true
+}
+
+func receives(r kalfa.Request, session string) bool {
+	return is(r.Taker, session) || r.Sessions != nil && is(r.Sessions.Receiver, session)
+}
+
+func asks(r kalfa.Request, session string) bool {
+	return r.Sessions != nil && is(r.Sessions.Asker, session)
 }
 
 // Live are the open Tasks on which a session works, in the order of the

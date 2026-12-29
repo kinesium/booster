@@ -268,7 +268,7 @@ func (p *placer) place(s session.Info) {
 	n := Node{ID: s.ID, Role: s.KalfaRole}
 	_, n.Task = p.taskOf(s)
 	if s.Finished != nil {
-		n.Task = p.finishedTask(s.Finished.Task, i)
+		n.Task = p.finishedTask(s.Finished.Task, p.owners, i)
 	}
 	if i == noAgent || p.main[i] != s.ID && p.heads[s.ID] == "" {
 		at := p.spotOf(s, i, &n)
@@ -390,15 +390,15 @@ func worksOnBranch(role string, worktree int) bool {
 
 // finishedTask is the Task that a session of the Agent finished, by its id: the
 // session's worktree may be gone by now.
-func (p *placer) finishedTask(id string, agent int) *kalfa.Task {
-	for i, d := range p.projects {
+func (k known) finishedTask(id string, owners owners, agent int) *kalfa.Task {
+	for i, d := range k.projects {
 		if len(d.Worktrees) == 0 {
 			continue
 		}
-		if owner, ok := p.owners.repos[d.Worktrees[0].Key]; !ok || owner != agent {
+		if owner, ok := owners.repos[d.Worktrees[0].Key]; !ok || owner != agent {
 			continue
 		}
-		for _, t := range p.work[i].tasks {
+		for _, t := range k.work[i].tasks {
 			if t.ID == id {
 				return &t
 			}
