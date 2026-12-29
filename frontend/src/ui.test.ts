@@ -324,7 +324,7 @@ describe("the rooms", () => {
     expect(run(ui, { type: "code", group: "" })).toBe(ui); // Folders has no code room
   });
 
-  test("the main checkout shows with no session in it, until the room or the group changes", () => {
+  test("the main checkout shows with no session in it, until the session or the group changes", () => {
     const wt = { ...session("c@q"), worktree: "/p/q-w", branch: "w" };
     const ui = run(initial("", ""), { type: "feed", feed: { projects: [project("p"), project("q", "w")], sessions: [session("a@p"), wt] } });
     const main = run(ui, { type: "code", group: "q", dir: "/p/q" });
@@ -336,7 +336,7 @@ describe("the rooms", () => {
     expect(dir({ type: "view", view: "overview" }, { type: "view", view: "overview" })).toBe("/p/q"); // back from the Overview
     expect(dir({ type: "code", group: "q" })).toBe("/p/q"); // another file there
     expect(dir({ type: "code", group: "q", session: "c" })).toBe("/p/q-w");
-    expect(dir({ type: "room" }, { type: "room" })).toBe("/p/q-w");
+    expect(dir({ type: "room" }, { type: "room" })).toBe("/p/q"); // the room switch comes back to it
     expect(dir({ type: "group", key: "p" }, { type: "group", key: "q" })).toBe("/p/q-w");
   });
 
@@ -357,8 +357,42 @@ describe("the rooms", () => {
       expect(agentsGroup(picked)?.key).toBe("p");
       expect(agentsSession(picked)?.id).toBe("b");
       expect(at(run(picked, { type: "room" }))).toBe("p/b");
-      expect(codePlace(run(picked, { type: "room" }, { type: "room" }))?.dir).toBe("/p/p-one"); // and the room shows the session's checkout again
       expect(at(run(picked, { type: "group", key: "q" }, { type: "room" }))).toBe("q/-"); // a Project that the Operator chose stays
+    });
+
+    describe("when the Operator comes back to the code room", () => {
+      const room: Action = { type: "room" };
+      const dirAfter = (picked: UI, ...way: Action[]) => codePlace(run(picked, ...way))?.dir;
+      const two = run(ui, pick("p", "/p/p-two"));
+
+      test("shows again, each time, also of another repository", () => {
+        expect(dirAfter(two, room, room)).toBe("/p/p-two");
+        expect(dirAfter(two, room, room, room, room)).toBe("/p/p-two");
+        const other = run(ui, pick("q", "/p/q-w"), room);
+        expect(at(other)).toBe("p/b");
+        expect(codePlace(run(other, room))).toEqual({ project: "q", dir: "/p/q-w", branch: "w" });
+        expect(at(run(other, room, room))).toBe("p/b");
+      });
+
+      test("shows again after the Board, and after a click on the same session", () => {
+        expect(dirAfter(two, room, { type: "view", view: "board" }, { type: "session", id: "b" }, room)).toBe("/p/p-two");
+        expect(dirAfter(two, { type: "session", id: "b" }, room)).toBe("/p/p-two");
+      });
+
+      test("gives way to the checkout of another session that the Operator chose", () => {
+        expect(dirAfter(two, { type: "session", id: "a" }, room)).toBe("/p/p");
+        expect(dirAfter(two, { type: "session", id: "a" }, room, { type: "session", id: "b" }, room)).toBe("/p/p-one");
+      });
+
+      test("gives way to a file of the session's checkout, which the room then showed last", () => {
+        const file: Action = { type: "code", group: "p" };
+        expect(dirAfter(two, room, file)).toBe("/p/p-one");
+        expect(dirAfter(two, room, file, room, room)).toBe("/p/p-one");
+      });
+
+      test("gives way to the session's checkout once it is gone", () => {
+        expect(dirAfter(two, room, feedOf("one"), room)).toBe("/p/p-one");
+      });
     });
 
     test("stays over the Overview and Settings, and through a feed, until it is gone", () => {

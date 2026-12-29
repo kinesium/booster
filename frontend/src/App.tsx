@@ -832,9 +832,10 @@ function WindowPage() {
   /** Opens the review of the checkout's changes from the agents' room: its first file in the code room, with Changes beside it. */
   const reviewAll = () => {
     const first = changes && firstToReview(changes);
-    dispatch({ type: "room", room: "code" });
+    if (!projectAt) return;
+    dispatch({ type: "code", group: projectAt.project });
     changeLayout(toggle(layout, "code", "changes", true));
-    if (!projectAt || !first) return;
+    if (!first) return;
     code.show({ project: projectAt.project, dir: projectAt.dir }); // at once, so that the review opens in it
     void code.review(first);
   };
@@ -1411,7 +1412,7 @@ function WindowPage() {
                 checkout={checkout}
                 writes={writes}
                 onOpen={(path) => {
-                  dispatch({ type: "room", room: "code" });
+                  dispatch({ type: "code", group: treeAt.project });
                   void code.open(path);
                   code.focus();
                 }}
@@ -1432,7 +1433,7 @@ function WindowPage() {
                 writes={writes}
                 reviewing={active?.review ? active.path : null}
                 onReview={(path) => {
-                  dispatch({ type: "room", room: "code" });
+                  dispatch({ type: "code", group: projectAt.project });
                   void code.review(path);
                   code.focus();
                 }}
