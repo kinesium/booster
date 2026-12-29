@@ -30,6 +30,24 @@ type Info struct {
 	Addr  string `json:"addr"`
 	Token string `json:"token"`
 	PID   int    `json:"pid"`
+	// Program is the path of the core's booster, and Build tells it apart from
+	// another one at the same path.
+	Program string `json:"program,omitempty"`
+	Build   string `json:"build,omitempty"`
+}
+
+// ownProgram is the path and the build of this process: when its file was written
+// and how long it is. Read it at the start, before another build takes the path.
+func ownProgram() (path, build string) {
+	path, err := os.Executable()
+	if err != nil {
+		return "", ""
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return path, ""
+	}
+	return path, fmt.Sprintf("%x-%x", info.ModTime().UnixNano(), info.Size())
 }
 
 // PathsIn lays the core's files out in dir.
@@ -68,12 +86,15 @@ const (
 	lockPoll = 50 * time.Millisecond
 )
 
-// takeLock takes the lock that makes a core the only one of its instance. It
+// TakeLock takes the lock that makes a core the only one of its instance. It
 // waits while the lock's holder does not answer, and returns ErrRunning for
 // one that does. So the core that a window starts after booster stop takes
 // over from the old one, also where no service manager tells the window that
 // the old one still runs.
-func (p Paths) takeLock() (*os.File, error) {
+func (p Paths) TakeLock() (*os.File, error) {
+	if err := p.ensureDir(); err != nil {
+		return nil, err
+	}
 	lock, err := os.OpenFile(p.Lock, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err

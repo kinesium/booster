@@ -12,10 +12,11 @@
 	<string>booster</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.stevetosak.booster</string>
+	<!-- A release gets its number here; a local build has none. -->
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>0.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>0.1.0</string>
+	<string>0.0.0</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>

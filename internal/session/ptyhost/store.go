@@ -13,9 +13,8 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-// stateVersion is the version of the session list this booster reads and
-// writes.
-const stateVersion = 1
+// stateForm is the form of the session list.
+var stateForm = jsonfile.Form{Reads: 1, Writes: 1}
 
 // stateFile is the session list the host keeps for the next core.
 type stateFile struct {
@@ -34,19 +33,28 @@ type record struct {
 	Dir   string       `json:"dir"`
 	Agent string       `json:"agent,omitempty"`
 	Name  string       `json:"name,omitempty"`
-	// WorkName is the last one, so a restart changes no name.
-	WorkName string       `json:"workName,omitempty"`
-	Size     session.Size `json:"size"`
-	Started  time.Time    `json:"started"`
+	// WorkName and Brief are the last ones, so a restart changes neither.
+	WorkName string         `json:"workName,omitempty"`
+	Brief    *session.Brief `json:"brief,omitempty"`
+	Size     session.Size   `json:"size"`
+	Started  time.Time      `json:"started"`
 	// The kalfa Agent and role, so a restored session keeps them.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
+	KalfaPlace string `json:"kalfaPlace,omitempty"`
 	StartedBy  string `json:"startedBy,omitempty"`
+	// First is the first prompt of a conversation until its agent takes it. Until
+	// then there is no talk to resume.
+	First string `json:"first,omitempty"`
+	// Asleep is since when a conversation sleeps. A booster from before it starts
+	// the program again.
+	Asleep time.Time `json:"asleep,omitzero"`
 	// Work is the agent's, of the conversation that the next core resumes.
 	Work *agentwork.Saved `json:"work,omitempty"`
 	// Prompts wait for the agent's next turn; the resumed agent gets them.
 	Prompts []savedPrompt `json:"prompts,omitempty"`
-	// Question is what the agent's last text asks, which stays open.
+	// Question is what the agent's last text or its open dialog asks, which
+	// stays open.
 	Question agentstate.Question `json:"question,omitzero"`
 	// Temporary is the Spec's.
 	Temporary bool `json:"temporary,omitempty"`
@@ -59,17 +67,23 @@ type savedPrompt struct {
 }
 
 func recordOf(i session.Info) record {
-	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary}
+	var asleep time.Time
+	if i.IsAsleep() {
+		asleep = i.Stopped.At
+	}
+	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary}
 }
 
 func (r record) info() session.Info {
 	return session.Info{
+		KalfaPlace: r.KalfaPlace,
 		ID:         r.ID,
 		Kind:       r.Kind,
 		Dir:        r.Dir,
 		Agent:      r.Agent,
 		Name:       r.Name,
 		WorkName:   r.WorkName,
+		Brief:      r.Brief,
 		Size:       r.Size,
 		Started:    r.Started,
 		KalfaAgent: r.KalfaAgent,
@@ -95,21 +109,63 @@ func (h *Host) save() {
 		list = append(list, s.record())
 	}
 	slices.SortFunc(list, func(a, b record) int { return a.Started.Compare(b.Started) })
-	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateVersion, Sessions: list, Limits: h.limits.At(time.Now())}); err != nil {
+	if err := jsonfile.Write(h.opts.StateFile, stateFile{Version: stateForm.Writes, Sessions: list, Limits: h.limits.At(time.Now())}); err != nil {
 		log.Printf("save the session list: %v", err)
 	}
 }
 
-// load reads what the last core left; nothing when there is no file.
-func (h *Host) load() (f stateFile, err error) {
+// load reads what the last core left; nothing when there is no file. A list that
+// cannot be read is set aside.
+func (h *Host) load() (stateFile, error) {
 	if h.opts.StateFile == "" {
+		return stateFile{}, nil
+	}
+	var f stateFile
+	ok, err := jsonfile.Read(h.opts.StateFile, &f)
+	if err == nil && !ok {
 		return f, nil
 	}
-	if ok, err := jsonfile.Read(h.opts.StateFile, &f); err != nil || !ok {
-		return stateFile{}, err
+	form := stateForm.Check(h.opts.StateFile, f.Version)
+	if err == nil && form == nil {
+		return f, nil
 	}
-	if f.Version != stateVersion {
-		return stateFile{}, fmt.Errorf("%s: version %d, this booster reads version %d", h.opts.StateFile, f.Version, stateVersion)
+	// A newer list can have a field of a type that does not fit here; its version
+	// then says more than that fault.
+	if err == nil || f.Version > stateForm.Reads {
+		err = form
 	}
-	return f, nil
+	return stateFile{}, h.setAside(err)
+}
+
+// setAside keeps the session list, which cannot be read, from the next save: its
+// ids are the only way back to the conversations. A list that cannot be moved
+// stays where it is, and this host saves none. It returns why with where the list
+// is.
+func (h *Host) setAside(why error) error {
+	aside, err := jsonfile.SetAside(h.opts.StateFile)
+	if err != nil {
+		h.opts.StateFile = ""
+		why = fmt.Errorf("%w; the list stays there, and no session of now is saved: %w", why, err)
+	} else {
+		why = fmt.Errorf("%w; the list is kept as %s", why, aside)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.notRestored = why.Error()
+	return why
+}
+
+// NotRestored says why Restore started no session of the last core, and where
+// their list is; "" when it could read the list.
+func (h *Host) NotRestored() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.notRestored
+}
+
+// CanRead says whether this booster can read the session list that another one keeps
+// in Options.StateFile.
+func CanRead(path string) error {
+	var f stateFile
+	return stateForm.CanRead(path, &f, &f.Version)
 }

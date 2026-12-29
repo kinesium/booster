@@ -46,6 +46,53 @@ func NewClient(p Paths) *Client {
 // Ping reports whether a core answers.
 func (c *Client) Ping() error { return c.do(http.MethodGet, "/api/ping", nil, nil) }
 
+// ErrNoTakeover is the answer of a core from before the takeover.
+var ErrNoTakeover = errors.New("the core that runs is of a booster that cannot give its place to another one")
+
+// MayTakeOver asks the core whether the booster at that path can take its place.
+func (c *Client) MayTakeOver(program string) error {
+	var now pong
+	if err := c.do(http.MethodGet, "/api/ping", nil, &now); err != nil {
+		return err
+	}
+	if now.Image == "" {
+		return ErrNoTakeover
+	}
+	return c.do(http.MethodPost, "/api/takeover", takeoverRequest{Program: program, Ask: true}, nil)
+}
+
+// TakeOver lets the booster at that path take the core's place, and returns once
+// it answers. The programs of the sessions run on. waits, when set, hears of each
+// work of the core that has to end first.
+func (c *Client) TakeOver(program string, waits func(what string)) error {
+	var before pong
+	if err := c.do(http.MethodPost, "/api/takeover", takeoverRequest{Program: program}, &before); err != nil {
+		return err
+	}
+	last := ""
+	for deadline := time.Now().Add(takeoverWait); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		var now pong
+		if err := c.do(http.MethodGet, "/api/ping", nil, &now); err != nil {
+			continue
+		}
+		if now.Image != before.Image {
+			if now.Stayed != "" {
+				return fmt.Errorf("the version before runs on, with the programs of all sessions: %s", now.Stayed)
+			}
+			return nil
+		}
+		if now.Waits != "" && now.Waits != last && waits != nil {
+			waits(now.Waits)
+		}
+		last = now.Waits
+	}
+	return fmt.Errorf("%s began to take over and does not answer yet", program)
+}
+
+// takeoverWait is how long a core may take to give its place and the next one to
+// answer.
+const takeoverWait = ownWorkWait + time.Minute
+
 func (c *Client) List() ([]session.Info, error) {
 	var out []session.Info
 	return out, c.do(http.MethodGet, "/api/sessions", nil, &out)
@@ -62,7 +109,7 @@ func (c *Client) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 }
 
 // Result says that the result of an Agent's work waits for the session, or with
-// none for the Agent's main session.
+// none for the Agent's main session. With no Agent the session is a conversation.
 func (c *Client) Result(agent, session, text string) error {
 	return c.do(http.MethodPost, "/api/results", resultRequest{Agent: agent, Session: session, Text: text}, nil)
 }
@@ -85,6 +132,11 @@ func (c *Client) Close(id string) error {
 	return c.do(http.MethodDelete, "/api/sessions/"+id, nil, nil)
 }
 
+// Sleep ends the program of a conversation until its next prompt.
+func (c *Client) Sleep(id string) error {
+	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/sleep", nil, nil)
+}
+
 // CloseWhenIdle ends the session once its agent's turn has ended; Queued
 // says it waits for that. finished is the work of its agent when that is done,
 // else nil.
@@ -96,6 +148,16 @@ func (c *Client) CloseWhenIdle(id string, finished *session.Finish) (session.Del
 	var out session.Delivery
 	return out, c.do(http.MethodDelete, "/api/sessions/"+id+"?whenIdle", body, &out)
 }
+
+// RestartAgents starts the program of each agent's session again (see
+// session.Backend).
+func (c *Client) RestartAgents(now bool) (RestartPlan, error) {
+	var out RestartPlan
+	return out, c.do(http.MethodPost, "/api/restart", restartRequest{Now: now}, &out)
+}
+
+// KeepAgents takes back the restarts that have not come yet.
+func (c *Client) KeepAgents() error { return c.do(http.MethodDelete, "/api/restart", nil, nil) }
 
 func (c *Client) Projects() (project.Overview, error) {
 	var out project.Overview
@@ -197,7 +259,8 @@ func (c *Client) WaitCard(id, other, reason string) (cardwork.Card, error) {
 	return out, c.do(http.MethodPost, "/api/cards/"+url.PathEscape(id)+"/wait", waitRequest{For: other, Reason: reason}, &out)
 }
 
-// ImportProjects registers each repository in dir, an absolute path, once.
+// ImportProjects registers each repository in dir, an absolute path, once; an
+// empty dir is the folder where the Projects of this machine lie.
 func (c *Client) ImportProjects(dir string) (project.ImportReport, error) {
 	var out project.ImportReport
 	return out, c.do(http.MethodPost, "/api/projects/import", importRequest{Dir: dir}, &out)

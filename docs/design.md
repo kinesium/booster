@@ -11,11 +11,9 @@ several Projects at once, and the Operator moves between watching them,
 answering them and reading their code. The design was shaped in three rounds
 of a clickable mockup with the Operator (2026-12-01 and 2026-12-02); the
 mockup in [`design/mockup/`](../design/mockup/index.html) is the reference for
-everything this page names, and
-[`frontend/src/theme/tokens.css`](../frontend/src/theme/tokens.css), which the
-mockup and the page share, holds the values of the theme. It shows real material: the Operator's Projects, booster's own
-sessions, Tasks and notes. Part 5's layout, Sessions, notes, settings and
-themes were shaped in a fourth round (2026-12-04), drawn in
+the places this page names. It shows real material: the Operator's Projects,
+booster's own sessions, Tasks and notes. Part 5's layout, Sessions, notes,
+settings and themes were shaped in a fourth round (2026-12-04), drawn in
 [`design/mockup/part5.html`](../design/mockup/part5.html) with the page's own
 styles. The Agents tree, the agents' room with its Activity feed and the
 Shells panel were shaped in a fifth round (2026-12-12), drawn in
@@ -24,7 +22,14 @@ Overview in a sixth the same day, in
 [`design/mockup/board-overview.html`](../design/mockup/board-overview.html).
 The Board of cards has a mockup of its own, shaped in two rounds
 (2026-12-12 and 2026-12-13), in
-[`design/mockup/board-cards.html`](../design/mockup/board-cards.html).
+[`design/mockup/board-cards.html`](../design/mockup/board-cards.html). The look
+of the whole window came last, in two rounds on 2026-12-22, and is told in
+[The look](#the-look), with the logo and the opening, which were shaped in five
+rounds of their own (2026-12-25). For the places the older mockups still hold; their
+colours and their bars do not, so they keep the styles they were drawn with, in
+[`design/mockup/page-before`](../design/mockup/page-before/tokens.css). The
+values of today's themes begin in
+[`frontend/src/theme/tokens.css`](../frontend/src/theme/tokens.css).
 
 ## The places
 
@@ -39,21 +44,24 @@ was named the Board until the notes became cards, which got a board of their
 own (decision 38 of [plan.md](plan.md)); the mockups before that, and the
 decisions before 38, name it so. `booster overview` prints it.
 
-Each Project has one row, and time runs through it from left to right in three
-columns whose headings stay at the top. The **Now** column is lit down the
-whole Overview, so the eye finds the present first. **Done** covers fourteen
-days: a bar per day, on one scale for every Project, so that a quiet week and a
-busy one can be told apart; the Plans that ended; and the last closed Tasks.
-**Now** holds the Plans under way, each with its meter of done steps, and the
-open Tasks. A Plan is under way when a Task on it is open, a step of it is done
-or its status is active, since "proposed" stays on Plans that are nearly
-finished; it is bold when a Task of it moved in the last seven days, and work
-that no one touched for longer says since when. **Next** has each Plan's next
-step beside that Plan, then the Plans not begun and the deferred items.
+Each Project has one row under its mark, and time runs through it from left to
+right in three columns whose headings stay at the top. No line parts the rows,
+and only the present is lit, so the eye finds it first: a Plan under way is a
+**bar of light**, filled as far as its steps are done. It is amber while a Task of
+it waits for the Operator, blue while an agent works on it, and dim otherwise.
+**Done** covers fourteen days: a bar per day, on one scale for every Project, so
+that a quiet week and a busy one can be told apart; the Plans that ended; and the
+last closed Tasks. **Now** holds the Plans under way and the open Tasks. A Plan is
+under way when a Task on it is open, a step of it is done or its status is active,
+since "proposed" stays on Plans that are nearly finished; it is bold when a Task of
+it moved in the last seven days, and work that no one touched for longer says since
+when. **Next** has each Plan's next step beside that Plan, then the Plans not begun
+and the deferred items.
 
-A row is short, so that every Project stands on one screen, and opens in place
-to all of it; one button opens or folds every row, and what is open stays so
-while the window runs. In a short row the Plans come first, those with a Task
+A row is short, so that every Project stands on one screen. A click on a Plan, or
+on the Project's mark, which becomes an arrow under the pointer, opens it in place
+to all of it; one button opens or folds every row, and what is open stays so while
+the window runs. In a short row the Plans come first, those with a Task
 that waits for the Operator before the others, and the Tasks on no Plan share
 its last line ("3 Tasks: Night mode, Print view, …") however many Plans there
 are, so that neither hides the other. The Task that waits or works stands first
@@ -62,8 +70,7 @@ opens the row. Where more Plans wait than the row has lines, "2 more Plans under
 way" has the waiting mark too. Apart from that the Plans keep the order in which
 they were last touched, as they do in an open row.
 
-The Project the Operator came from is first and marked, the others keep the
-rail's order, the personal deferred items have a row at the end, and the
+The Project the Operator came from is first, the others keep the rail's order, the personal deferred items have a row at the end, and the
 Projects with nothing to tell share one line at the foot. A filter narrows
 every column and opens what it finds. "Read again" forces a new read from kalfa
 past the core's 60 s cache, and a read that failed stands in red under its
@@ -75,7 +82,8 @@ and for an open Task the way to its session, or to a new one in its checkout.
 An agent's mark stands on the one Task that the Agents tree gives its session,
 not on every Task of its branch, since several Tasks on the default branch
 share it. Where the window is narrow, the Project's name and Done stand over
-Now and Next, and Done, which has no column there, says its own name.
+Now and Next. Done has no column there, so it says its own name, and in a short
+row it is only the bars of the days.
 
 It was chosen in a sixth round of the mockup
 ([`design/mockup/board-overview.html`](../design/mockup/board-overview.html)).
@@ -96,33 +104,158 @@ Board and the Overview as its first rows. It is described [below](#the-agents-tr
 
 The **Project rail** (the Projects view) stays as a view for the work that
 starts from a code base: every Project in the Operator's own order, and the
-way in where kalfa has no Agents. A row moves by drag, or by
+way to put them in that order. A row moves by drag, or by
 Alt+Shift+Up and Down when it has the focus, and a new Project goes to the
 end. Rows never move by themselves. Each row carries the strongest agent state
 of the Project, its [mark](#project-marks) and a count of its open cards. Switch
 Project and the Overview keep the same order, so there is one order to learn. A +
-in the rail's header, a last row of Switch Project and a command of Search Everywhere
-open **Add a Project**: a path field with New session's folder completion and,
+in the rail's header, the last tile of Switch Project and a command of Search Everywhere
+open **Add a Project**: a path with New session's folder completion and,
 under it, a line that says what Enter does, from the core's plan before
 anything changes (add the repository, make a repository, make the folder and a
 repository, or open the Project the folder is in, or why it cannot be one).
 The new Project opens with New session.
 
+**The setup** is the first place on a machine with no Projects, where the Board
+would lead nowhere: one page with the steps to a first session, each with what it
+gives, its real state and its controls. An index at the left names every step with
+its state and stays in view, and a click there goes to the step; it is a list and no
+wizard, since every section is on the page. Each step is a raised section with a
+head that holds its state, its name and its Skip. The step to do now has a head and
+an edge in the accent and the one button that stands out, which for a missing tool is
+the Copy of its command. A done step folds to one line that says what is there, such
+as "3 Projects: harbour, pier and reef", with its main action where it has one, and
+opens in place; what is open is not stored. The tools stay open when the last needed
+one comes while another is missing, since a person is then in the middle of the list.
+A skipped step is its name and the way to take it up again, and one that does not
+apply is not there. Tools, Agents and Modules are rows in columns, and what is to copy
+or to confirm is a deep band from edge to edge of its section, so that nothing is a
+box in a box. The page is at most 1360 px wide, which the longest command needs to
+stay on one line; below 860 px the index is a row of marks at the top.
+
+The other places and all that opens in the island work as ever over the setup, and what
+the setup opened leads back to it. It has the open views of Settings, since an
+older booster refuses a settings file that names a place it does not know. A tool that
+is missing has a command to copy and a shell one button away, and turns to found while
+the page is open. Rejected: a wizard, which hides what comes and holds the user at one
+step; sections split into a title at the left and the controls at the right, where a
+step of one button leaves most of its width empty; hints in each empty place, which
+show no way through; ticks that are stored, which stay after the thing is gone; and an
+install by booster, which would run a script of others in the user's name.
+
+**Import Projects** is the way for several at once: a folder, the marks of the
+repositories that lie in it, a tick for each one that is wanted, and one yes. Nothing is
+ticked at first. A click ticks, and the pointer alone chooses nothing, since the way to
+the chosen one's switch leads over other marks. The folders beside the repositories stand
+below them, so that the next one is a click away. With no Projects the empty room leads
+there, to Add a Project and to the missing repositories, and names no command to type.
+Rejected: ticking all at first, since a home folder also holds repositories that nobody
+works on.
+
+**New Agent** is the way to an Agent from a folder, new or already there: the + in the
+header of the Agents view, and a command of Search Everywhere. Whoever wants an Agent
+thinks of what it is for and not of the Project, the repository and kalfa's setup that
+it needs, so one dialog holds them all. It asks for the folder, the name and what the
+Agent is for, and lists each step before the yes: the folder, the git repository,
+kalfa's setup, a commit of it, the Project, the private repository on GitHub with the
+push to it, the Agent in kalfa's list and its main session. The steps stand beside the
+words for the Agent, so that what is typed and what it leads to are seen together, and below
+them in a narrow window. While the path has the keys, the folders that complete it stand
+where the words go: each has the whole place in its turn, and nothing covers the steps. What
+is in place already has a full dot and is not done again. A repository that has an Agent
+leads to that Agent.
+
+A choice beside the path says where the Agent comes from: a folder, or a repository that
+is on GitHub. The second lists the repositories of the login, takes the address of any
+other, and puts the clone beside the other Projects unless another folder is typed. One
+that has a checkout here leads to that checkout. Rejected: one field for both, where
+nothing says that a folder's field also takes a repository; and the switch for GitHub
+inside the list of steps, which leaves no place for the repository's name.
+
+What the Agent is for goes to its main session as the first prompt, with a request to
+read the repository first or, in a new one, to propose the stack and the first docs
+and settle them with the Operator. booster has no templates: the Agent that has to
+live with a stack chooses it together with the person who wants it.
+
+The steps are a list in the core ([`internal/newagent`](../internal/newagent/steps.go)),
+each with what it says and what it does, and the window draws any step that it gets, so
+another tool can add one there. The GitHub repository comes before the Agent goes into
+kalfa's list: kalfa names a repository by its remote, and one without a remote by its
+folder. An Agent made without a remote is on this machine only and does not fit the
+repository once it gets one, which the dialog says.
+
+**GitHub** is reached through `gh`, the person's own program, with the login that it has
+for the folder: a tool such as git-idm gives each folder its own. gh therefore runs in the
+folder, or in the nearest one above it that is there, and the dialog names the owner before
+the yes. Right before the repository is made, the login is asked again and must be the one
+that was shown. booster reads, shows and keeps no token. Without gh, without a login or
+without a network the switch is off and says why and what to do, the Agent is made on this
+machine alone, and the dialog looks again when the person comes back to the window.
+
+The repository is private, and it gets one branch, the one that is checked out. The step
+says how many commits go there and what stays: other branches, and files that are not
+committed. The switch is on at first, except where the history holds a file whose name can
+be that of a secret, such as `.env` or a `.pem`; the names stand there, and the person turns
+it on. It is a look at names, not at what is in the files. A repository that has a remote
+gets no other one, and no push unless it is private and empty there, so after a clone the
+commit of kalfa's setup stays here for the person or the Agent to push. A name that is in
+use is refused before the yes, and an empty private repository of that name is taken.
+
+For a clone the dialog asks GitHub for the few files that kalfa's setup reads, so that
+kalfa's own words are there before anything is cloned. The clone is that of an
+**offer** (below) and leaves nothing when it is stopped or fails.
+
+The plan is read from the disk, and from GitHub, each time and is kept nowhere. A step
+that fails names its reason in the words of the program that stopped it, what was done
+stays, and a second try is a new plan with fewer steps. After a push that failed the
+repository on GitHub is there and empty, so the next try only pushes. When GitHub goes away
+after a yes that had it, the yes is held until GitHub answers or the person turns the switch
+off: an Agent that is made without its remote must be their choice. booster deletes no
+repository there. The core compares the steps that the window showed with those of now,
+and does nothing when they differ. For a folder that has no repository
+yet, kalfa's dry runs work in a throwaway repository with the folder's name and links to
+its files, so that the dialog shows kalfa's own answer and the folder stays untouched.
+
+The commit takes only what kalfa's setup wrote. A file that held uncommitted changes of
+the person before, such as .gitignore, is left for them to commit, and the step says so.
+git's own checks and the identity of the folder hold: a hook that refuses stops the
+dialog at that step. Rejected: one column, which grew taller with each step; a commit of all that lies in the folder; and a dialog that
+closes at the yes and reports later, since the next thing a person does is talk to the
+new Agent.
+
+**Make it an Agent** stands where a person sees that a Project has none: in its
+header in the tree, in the setup, and as a switch for a repository that is added or
+imported. It is never on for them, because many repositories need no Agent, such as
+the code of an employer. What kalfa would write stands above the yes, and the Agent
+is in the tree at once. When kalfa refuses, the Project stays and the reason shows.
+Removing one is in the menu of the Agent, not in its header, since it is rare.
+
+The setup shows kalfa's **Modules** as switches in booster's own short words, since
+kalfa's descriptions are written for its maintainers. The ones that are on by default come
+first, then those that kalfa recommends, with its reason. What kalfa writes in the
+settings of the coding agents has a yes of its own below the switches, because it
+changes every session on the machine. The many commands that it lets agents run
+unasked are counted and folded, so that the few other changes are read. Rejected: one
+yes for all of it, which nobody can read; and a switch that writes at the first
+click.
+
 A repository that a kalfa Agent owns and that no Project has is an **offer**.
 On a second machine these are the first thing that is missing: the Agent registry
 comes with kalfa's memory, and the Project list stays behind, since its paths are
-per machine. The tree and the rail then end with one faint line, "2 repositories
-are not here", and with nothing missing there is no line. It opens a list of the
-offers. For the chosen one the core's plan says what a yes does before anything
+per machine. The tree and the rail then end with one faint line, "Clone or add 2
+missing repositories", and with nothing missing there is no line. It opens the marks of
+the offers. For the chosen one the core's plan says what a yes does before anything
 changes: a checkout that already lies beside the other Projects, found by its
 kalfa key whatever its folder is called, is added; else the repository is cloned,
 from an address that is shown and into a folder that can be changed. The folder
 proposed is the one that holds most of the Projects, and the address follows the
 way the other Projects of that host are reached, with a switch between SSH and
-HTTPS for a machine where that is not known yet. A clone goes on when the list
-closes, the line tells of it, and it can be stopped. One that fails says so in
-git's own words. An offer that was put away counts in the line no more, on this
-machine only, and stays in the list to be taken back. The list is also reached
+HTTPS for a machine where that is not known yet. A clone fills its mark from the
+bottom, goes on when the island closes, where the line tells of it, and can be
+stopped. One that fails has a cross, and says why in git's own words. Several offers
+can be ticked and come in one yes.
+An offer that was put away counts in the line no more, on this
+machine only, and stays among the marks to be taken back. They are also reached
 from the Agent whose repository is missing, from Switch Project, which names the
 offer where no Project has the typed name, and from Search Everywhere. Once the
 chosen offer is a Project no other is chosen, so one Enter too many takes
@@ -131,13 +264,9 @@ writes to the disk and lets sessions start there; a notification, for something
 that can wait; and the offers among the Projects in the rail, where they would
 look like ones that can be opened.
 
-The last group of the tree, and the last row of the rail, is **Folders**: the
-sessions that no Agent owns, most of them in a folder of no Project, for work
-that belongs to no code base (an upgrade of the laptop, a look into a folder).
-A session in a folder of no Project has the agents' room only, since it has no
-worktree to read. Its New
-session asks for the folder, completed as it is typed and with the folders
-used before; a folder that holds a repository offers to become a Project.
+What belongs to no Project and no Agent has its place in [Conversations](#conversations),
+a row of the tree and of the rail below the Board and the Overview. It has the agents'
+room only, since it has no worktree to read.
 
 The selected Agent fills the window with one of two rooms, one key apart:
 
@@ -149,37 +278,46 @@ The selected Agent fills the window with one of two rooms, one key apart:
   does. When that session ends, the main session returns. A session is renamed
   in place in the tree (Ctrl+Shift+R), or in the bar when the tree does not
   show it, and a right click opens its menu: Rename, Close, and a new session
-  in the same checkout. New session (Ctrl+Shift+T) is a menu at the top of the
-  window: the checkouts of the Agent's repository as chips, the one on the
-  screen first, then what runs (Claude Code or pi), each with how many of its
-  sessions run in that checkout; a digit starts it at once, so the usual start
-  is Ctrl+Shift+T and 1. In Folders a folder field takes the chips' place. The
-  menu was chosen from four variants
+  in the same checkout. New session (Ctrl+Shift+T) opens in the
+  [island](#the-look): the checkouts of the Agent's repositories, the one on the
+  screen first, each with the marks of the agents that run in it, then what the
+  session should do, and what runs, Claude Code or pi. For a folder of no Project
+  a folder field takes the place of the text and the checkouts, completed as it is
+  typed and with the folders used before; a folder that holds a repository offers to
+  become a Project. It was a menu before, chosen from
+  four variants
   ([`design/mockup/new-session.html`](../design/mockup/new-session.html)). A
   button at the end of the session's bar counts the worktree's changes ("4
   files +26 -6") and opens their review in the code room.
-- The **code room** shows open files as tabs and the editor with its
-  breadcrumb, for the checkout of the session on the screen; a picker before
-  the tabs lists every checkout of the Agent's repository, and the
-  repository's mark or name in the tree opens its main checkout here. Files, Changes
-  and the shell are of the picked checkout, until the room switch goes back to
-  the session, which a pick leaves as it is. Files and
-  Changes are its views. Changes runs from where
-  the checkout's branch left main to the disk, untracked files included (the
-  main checkout: what is not committed), and names the agent sessions of the
-  checkout ("since main, by the session …"), not one per file: the core
-  cannot tell which agent wrote a line. A file of Changes opens in review, a
-  mode of its own tab rather than a second tab, so a file has one text, one
-  autosave and one conflict bar: a split diff of the base against the disk,
-  read-only so that a stray key is never saved unseen, with F7 and Shift+F7
-  between changes and on to the next file, and F4 to the file's editor at the
-  same line, as JetBrains' Jump to Source. Reviews share one preview tab, as
-  in VS Code: the next review takes it until the file is edited or the tab is
-  kept with a double click. A changed line gets a light band, its
-  changed words a stronger ground and a bar beside its number, and the lines
-  no change touches recede, so the eye goes to the change while the syntax
-  stays readable. A file new or removed since the base shows its one side
-  alone, every line marked, rather than a split against one empty line.
+- The **code room** is for the checkout of the session on the screen. One line
+  stands over the code: a button with the checkout, which lists every one of the
+  Agent's repository, and the open files, each a round plate that keeps its
+  whole name. The path of the file is at the foot, and each of its folders shows
+  itself in Files. The Operator chose this over a second line with the path
+  (2026-12-24). The repository's mark or name in the tree opens its main
+  checkout here. In this room Files, Changes and the shell are of the picked
+  checkout. The room switch goes back to the session, which a pick leaves as it
+  is, and then to the picked checkout again, so the file that was open last is
+  there. Another session brings its own checkout. Until 2026-12-29 the room came
+  back with the session's checkout, whose tabs are others, and the file seemed
+  lost. Files and Changes are its views. Changes runs from where the checkout's branch left
+  main to the disk, untracked files included (the main checkout: what is not
+  committed), and names the agent sessions of the checkout ("since main, by the
+  session …"), not one per file: the core cannot tell which agent wrote a line.
+  A file of Changes opens in review, a mode of its own tab rather than a second
+  tab, so a file has one text, one autosave and one conflict bar: a split diff
+  of the base against the disk, read-only so that a stray key is never saved
+  unseen. The way through it is a small black island over the last lines: the
+  file, "change 2 of 6", F7 and Shift+F7 between changes and on to the next
+  file, and F4 to the file's editor at the same line, as JetBrains' Jump to
+  Source. The cursor stops above it, and the foot says since when the file is
+  changed. Reviews share one preview tab, as in VS Code: the next review takes
+  it until the file is edited or the tab is kept with a double click. A changed
+  line gets a light band, its changed words a stronger ground and a bar beside
+  its number, and the lines no change touches recede, so the eye goes to the
+  change while the syntax stays readable. A file new or removed since the base
+  shows its one side alone, every line marked, rather than a split against one
+  empty line.
   Ctrl+Shift+Y asks about its selected lines, as in the editor.
   The editor edits and saves; a file that an agent changes on disk reloads
   in its tab, unless the tab holds unsaved edits, which it then marks.
@@ -192,28 +330,25 @@ The selected Agent fills the window with one of two rooms, one key apart:
   formatting), since the agents write the code. A definition outside the
   checkout, in the module cache or the standard library, opens in a
   read-only tab that the same server follows. The usages of a symbol show
-  in find in files' popup, its list and its preview. Back and forward walk
+  as find in files does, in lines with their code below. Back and forward walk
   the checkout's jumps, to a definition, a usage, a hit or another file, as
   the cursor was when it left.
 
-The room switch in the middle of the top bar carries what the other room holds:
-the Agents side shows how many agents wait, the Code side how many files
-changed. The rest of the top bar is the Project widget (Switch Project, where a
-Project's row is its Agent's too, since an Agent has one), the branch, Search,
-Note and a chip that counts the waiting agents and goes to the next one. The
-status bar holds the bottom panel's view buttons at its left end, then names the
-branch and folder, the cursor, language and language server in the code room,
-the Claude account's 5-hour and 7-day limits, and the counts of working and
-waiting agents. A server that is not installed shows so, and a click copies the
-command that installs it; one that ended shows why, and the next file of its
-language starts it again.
+The switch between the two rooms is in the [island](#the-look), and the tip of
+each side says what that room holds: how many agents wait, or how many files
+changed. The name in the island is Switch Project, where a Project's mark is its
+Agent's too, since an Agent has one, and its tip has the branch and the folder.
+Search, Note, New session and Settings are buttons at the top right. The foot of
+the code names the cursor, the language and the language server. A server that is
+not installed shows so, and a click copies the command that installs it; one
+that ended shows why, and the next file of its language starts it again.
 
-Overlays open over any place: **Search Everywhere**, **Switch Project**,
-**Recent** (sessions and files together, with a Changed view) and the **note
-box**. Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
+Over any place the [island](#the-look) opens for **Search Everywhere**, the
+**note box**, **Switch Project** and **Recent** (sessions and files
+together, with a Changed view). Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
 Sessions, Cards, Settings, Actions and Output), Tab moves to the next, and each
 place shows only the tabs it has: its Files are those of the checkout on the
-screen, so the Overview and Folders have none. Every group matches with VS
+screen, so the Overview and Conversations have none. Every group matches with VS
 Code's fuzzyScorer, which the editor's packages carry. Symbols are the
 checkout's own, from its language servers; they show only in their own tab,
 since a search starts the servers it asks. Settings finds each setting, and
@@ -225,10 +360,10 @@ the transcript read-only at the hit. The place's sessions are those of the Agent
 whose room it is, and every agent's on the Overview; the hits show only in their
 own tab, the last said first. Prefixes in the field were rejected for the tabs.
 The Changed view is what the agents touched last: the changed files of every
-checkout with a session, newest first. **Find in files** is a popup as in
-JetBrains: the text with Match case, Words, Regex and a file mask, the hits as
-file and line with the match marked, and a preview of the selected one; Enter
-opens the file at the match, and the next Ctrl+Shift+F shows the last search.
+checkout with a session, newest first. **Find in files** is JetBrains': the text
+with Match case, Words, Regex and a file mask, each line that holds it with the
+match marked, its file and its number, and the code of the selected one below them;
+Enter opens the file at the match, and the next Ctrl+Shift+F shows the last search.
 
 **Ask about code** answers in its view, at the right by default and narrow,
 since it is used less than the others. Ctrl+Shift+Y on a selection opens it with
@@ -244,8 +379,8 @@ it has no tab and no mark, and the sessions that work in the checkout are not
 touched. An answer is kept as a note, which lands in Inbox as any other, or sent
 to an agent of the checkout as a draft in its prompt, without Enter, and the
 window then shows that session.
-Once the [helper](supervised.md#the-helper) stands in the editor, it takes the
-place of Ask about code, and questions go to a session that knows the work.
+Once the [walkthrough](walkthrough.md) answers what it is asked, it takes the place of
+Ask about code.
 
 Rejected on the way: a Projects home of live blocks with terminal previews
 (too much per Project, "unintuitive and cluttered"), Project tabs on top like
@@ -258,7 +393,108 @@ a popup that pins to one. For search: every Project's files in Search Everywhere
 checkout. For the Overview itself: a table with Tasks and Plans in separate
 columns (a Task's Plan did not show), a card per Project with the Tasks under
 their Plans (clear, but tall), and every Task by when it was last worked on
-(Plans only as a fold).
+(Plans only as a fold). For its look, the Overview with Now as one lit sheet from
+top to foot, as the mockup draws it, and one with a sheet per Project (2026-12-24).
+
+## Conversations
+
+Some talk belongs to no Project: a fan that runs at night, two offers for a heating, an idea
+that may become an app, or one change that several Agents have to make. Such talk had no
+place in booster. A main session knows one repository and stays free for its work, and
+Folders, the last group of the tree at that time, asked for a folder before a word was said.
+**Conversations** is the place for it, designed with the Operator on 2026-12-28 and in the
+place of Folders since 2026-12-29 ([agents.md](agents.md#conversations) says how it works,
+and [plan.md](plan.md#14-conversations) which parts are still to come). What it is made of
+stands as statements in the plan. The mockup
+[`design/mockup/conversations.html`](../design/mockup/conversations.html) has the pictures,
+with `?sheet=bar` for the ones that were picked.
+
+A conversation is one session about one subject. One long session for every subject was
+rejected, since it fills one context and mixes the answers. Many open ones cost
+little while nobody talks, because one that was idle for an hour goes to sleep: its
+program ends, which gives back the 190 MB that Claude Code takes, and the next message
+starts it again in its talk. After an hour the prompt cache is gone too, so the new start
+costs no more tokens than the message would. What holds back a restart of an agent also
+keeps a conversation awake: a background task, a planned wakeup, text that is not sent,
+a question of the program itself. A question in its last words keeps its amber mark while
+it sleeps.
+
+**The place** is a row of the tree below the Board and the Overview, and one key
+(Ctrl+Shift+K) opens it from anywhere. The list is a column in the well beside the
+terminal: a line for each open conversation with its state, its name and when it last
+moved, today's over the earlier ones, and at the foot the way to the closed ones, which
+are [past sessions](#the-past-sessions) of no Agent. The tree stays, so a request can be
+seen where it arrives, under the Agent that got it. The bar over the terminal has the
+folder and a plate for each request, with the Agent's mark and what became of it. Rejected:
+the list in the tree's place, which looks like one more view, and one sheet for each
+conversation with what it is for and who has work from it, which says more but hides the
+Agents and holds fewer. The key leads to the prompt bar, since who comes from another
+place has something new to say, while a click on the row opens the place as it was left.
+The list also has the sessions of no Project and no Agent that began in another way, so
+no session is without a row. In a narrow well it keeps only the marks.
+
+**The prompt bar** is how a talk begins: a field in the middle of the empty well, with
+what runs and the folder below the words. After the first prompt it goes into the
+terminal. Its ground shrinks to the line of that prompt, the words go along, and the
+terminal comes up round them. The Operator chose it over the island and over a field that
+always stands above the list, and wanted the same for the **main sessions**: an Agent's
+main session that has had no prompt yet shows the bar in place of an empty terminal, with
+the Agent's mark and no choice of a folder. Its program runs behind the bar already, while
+a conversation's starts with the first words, since its name and its folder come from
+them. Esc shows the terminal at once, for the program's own commands, and so does a
+question that the program asks by itself, such as whether the folder can be trusted. No
+hook tells of that one, so the bar opens the terminal once the screen of a program that
+starts has stood still for 0.7 seconds; the core would know it only after ten. The
+words leave the bar only when the program has taken them, and stay there with the reason
+when it has not. After a `/clear` no bar comes, since kalfa then goes on with the work by
+itself.
+
+**The folder.** A program needs a folder to run in, and the files that a talk makes need
+a place. A conversation gets one of its own, named by the date and the subject, in
+`~/Conversations`, where it is found without booster; booster's state folder would have
+hidden it. The location is a setting, and a new one counts for new conversations only,
+because Claude Code finds a talk by its folder. It must lie in no git repository, or kalfa
+would take the conversation for a session of that repository; the setting refuses such a
+place. The name of the folder stays when the conversation gets another name, and the
+folder stays after the close. In place of its own a conversation can have a folder that
+the Operator names, such as `~/Downloads`. For a folder of a Project booster offers a
+session of that Project.
+
+**What a conversation may do.** It works in its folder and on the machine, reads the
+Personal memory, the repositories and what every Agent does, and changes no repository
+that an Agent owns. Work for such a repository leaves it as a request, one for each Agent,
+and only after the Operator's word: between Agents a request goes by itself, but talk
+about an idea is no order. It starts no worker in an Agent's repository, since that would
+pass by the Agent that knows it. A fact goes to the Personal memory, an idea for later to
+Inbox, and a subject that becomes a project to the dialog New Agent, which the
+conversation fills in and the Operator says yes to.
+
+**The border with kalfa** was settled in the request thread
+`a-conversation-in-booster-that-has-no-agent-sends-requests`. kalfa knows a conversation by
+the role `conversation`, which booster gives it as it does the others, and by no Agent: an
+Agent for all conversations would own every thread of theirs and could be sent requests.
+What kalfa has for one, a question or an answer, comes into the conversation as a prompt
+once it is idle, and the conversation checks the answer and ends the thread itself, since
+no repository stands behind it in which another session could do so. `booster prompt`
+therefore takes a prompt for a conversation that sleeps or is closed as well: it keeps it,
+starts the program again under the same id, opens a closed conversation, and types the
+prompt when the session is free. Exit 0 says that booster has it, and with any other the
+result waits in kalfa.
+
+Outside every repository kalfa counts a session as Local, so it could write neither to the
+shared Personal memory nor to a thread of a Shared Agent. A conversation with a folder of
+its own is Shared, which booster says with `KALFA_PLACE=shared`. It then reads nothing of a
+Local Project through kalfa; that it opens no file of one is a rule at its start and no
+guard. A mark in the folder in place of the variable was rejected, since what lies in a
+folder can come from anywhere. A folder that the Operator names is Local, because it may
+hold the files of others, and the bar says what follows: the memory stays on the machine
+and no request goes to an Agent. A switch beside it, off at first, makes the conversation
+Shared. booster's core runs kalfa without both variables, since it reads both homes.
+
+A conversation has no Task, Section or Recap, since these belong to a repository; the talk
+and the threads are its record. In pi the requests and the prompts work, but kalfa tells pi
+nothing at the start of a session. A conversation stays on the machine where it began.
+Whether it can go on on another one is open.
 
 ## The Agents tree
 
@@ -266,24 +502,25 @@ The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
 the Agent's name, then under it what the main session does now. A click on the
 header goes to the main session, so an Agent has one entry and no separate row
-for it. The header ends with the count of the working sessions or, in amber,
-of those that wait. Before it stands an inbox mark while a result waits that the
-Operator has not seen, with the number of more than one.
+for it. A folded group ends its header with the count of the sessions that work
+or, in amber, of those that wait; in an open one their rows say it. An inbox mark
+stands there while a result waits that the Operator has not seen, with the number
+of more than one.
 
 An Agent has a main session from when the Operator opens the Agent until they
 close it. Before that the Agent is one line, its name in the grey of things that
-are off, and a click starts the session and shows it; so does the row of its
-Project in Switch Project. The card beside that line says what the line stands
-for: no main session runs, what a click does about it, and what the Agent owns.
+are off, and a click starts the session and shows it; so does the mark of its
+Project in Switch Project. The card beside that line says what the Agent keeps,
+that no main session runs, and what a click does about it.
 A word at the line's end names only what is out of the ordinary: that the
 session starts now, that the Agent has no store, or that its repository is not
 on this machine. In that last case the header leads to [its offer](#the-places),
 since no session could start. Where other sessions run and no main one does, the
-second line stays, with a hollow mark where their spine begins and "no main
-session runs" beside it. The Projects view, the
+second line stays and says "no main session runs", and the Agent's mark is paler.
+The Projects view, the
 Overview and Search Everywhere start none, so a look at a Project's code costs
-no agent. What was opened stays: a main session that ends by itself starts
-again, and a restart of the core brings back the ones that were open, also one
+no agent. What was opened stays: a main session that ends by itself comes
+back in its conversation, and a restart of the core brings back the ones that were open, also one
 with no turn yet. booster's own saved session list alone says which they are. At
 first every Agent with a store had a main session at all times. With an Agent
 per repository that is about ten Claude Code processes of 130 to 190 MB each,
@@ -297,15 +534,16 @@ Agent's orchestrators, then each request thread the Agent received, as one small
 heading (who asked, and what) over the workers that its request session started;
 a click on the heading goes to that request session. The sessions the Operator
 started themselves sit under **Yours**. The Agent's repository, a way into the
-code room, is a small mark at the end of the header; an Agent with several has
-their names on one line at the group's foot instead. A thread shows only under
+code room, is a small button at the header's lower end, which comes with the
+pointer and the keys; an Agent with several has their names on one line at the
+group's foot instead. A thread shows only under
 the Agent that received it, with one exception below, and a running subagent
-only in its session's card.
+has no row.
 
 An **orchestrator** holds one piece of work with several parts together: workers
 of its own Agent, and requests to others. Its row is a heading of its own,
 whoever started it, with the workers it started below it and then one small line
-for each live thread it sent ("→ harbour send a crate"). A click on such a line
+for each live thread it sent ("↗ harbour send a crate"). A click on such a line
 goes where a click on the thread's own heading goes, and its card is the
 thread's card. These lines are the one exception to the rule on threads. The
 rule is there because threads under both Agents made the tree too full to read;
@@ -326,53 +564,110 @@ has a worktree of its own, so one in the main checkout that no Task names shows
 without a Task, as an orchestrator does, and never with the Task of the main
 branch, which is someone else's. Nothing is guessed from a title or a time.
 
-A row holds a mark, a name and at most one word at its end: the repository, when
-it is not the Agent's store, or in its place that a prompt waits for the
-Operator. A worker or an orchestrator that closed its Task dims until its
-session closes; then it stays as a finished one (below). The rest opens in a card beside the side bar on hover or focus:
-who started the session, its checkout, its Task and last Section, what it does
-now (the tool it runs, or what it waits for), its changes, its model and effort,
-its context in tokens, its subagents running and finished, and the results that
-wait for it. Claude Code gives the model, effort, context and the account's
-limits only to its status line command, so booster puts a tap in front of the
-Operator's own command, whose line shows as before; the subagents and the files
-written come from the hooks booster already adds. The limits sit once, in the
-status bar.
+A row holds a mark, a name and at most one word at its end: that it asks, that a
+prompt waits for the Operator, how many tasks it has in the background, or the
+repository, when it is not the Agent's store. A worker or an orchestrator that
+closed its Task dims until its session closes; then it stays as a finished one
+(below). The account's limits sit once, as two rings at the foot of the left side.
+Claude Code gives them only to its status line command, so booster puts a tap in
+front of the Operator's own command, whose line shows as before.
 
-A **spine** holds each group together, drawn as a metro line: it runs through
-the marks from the main session down, and an orchestrator, a thread and Yours
-branch off at their heading, so the line itself shows who started what. An
-orchestrator's branch runs on from its own mark, and a thread it sent leaves
-that branch with an arrow. The session on the screen has a magenta ring round
-its mark. The Agent's name is 15 px, a session 13 px, and headings and
-repositories 12 px; the marks centre on one line and every text starts at one
-edge, 14 px to the right of it, whatever the size of the mark; a branch moves
-both 16 px in. Left of the Agent's name stands the [mark](#project-marks) of its
-Project, in the space of the arrow that folds the group, so no row is higher for
-it; the arrow takes the place on hover and under the keys, where there is
-something to fold. An Agent whose store is no Project here has only the arrow.
-Folders starts folded, since its count says enough until a session there waits.
+What a row leaves out is on its **card**, on hover and on focus: what the work is
+for, in one short sentence, and below it
+[where that stands](#what-a-session-is-about) in another, with the mark and in the
+colour of the state. It has nothing else. The first card had a row for each fact:
+who started the session, the checkout, the Task, the changes, the model, the
+context, the subagents. The Operator hardly ever opened it, since it began with the
+whole goal of the Task and left it to the reader to find out how the work went. What
+is left out has its own place where it is needed: the lines of the tree, the bar
+over the session, the changes, the agent's own status line. A finished and a past
+session, a thread, an Agent with no session and a Project with no Agent have the
+same card, so it is read in one way. Two other forms were tried beside it over the
+window: where the work stands as the headline, with the task small below it, which
+answers before it says what it is about; and the way so far, with what is done,
+where it stands and what comes next, which is more than a glance takes.
+
+The card opens over what the Operator reads, so it is small: 236 px wide, with two
+to four short lines. It stands beside its row and level with it, and a short line in
+the colour of the state goes from the one to the other. So it hides no row, and the
+pointer can go down the tree while the card answers for each. On the map it looks
+like one more branch, and opens under the box where the sessions that this one
+started, or the window's edge, take that side. The Operator chose the place and the
+size from pictures over the window, after a first build that was a third wider, with
+longer sentences, and too large for them. Under its row, and as wide as it, the card
+was nearest to the pointer, but it hid the next three or four rows. In the island's
+place it hid nothing, but it was far from the pointer, and the island is in use
+while an agent asks something.
+
+The card is a piece of the window's own [glass](#the-glass), a little lighter than
+what is round it and in the light of the state, as a box of the map is. So it has
+the tone of its place, and still hides the words that it lies on. It was black at
+first, as the island is, and did not fit the rest of the window. In the colour of
+the state the card was loud, and in the theme's solid colour, as a menu, it was cold
+over a warm part of the desktop.
+
+**Lines** hold each group together. They run from the Agent's mark down to each
+session that the main one started, and an orchestrator, a thread and Yours branch
+off at their heading, so the line itself shows who started what. An
+orchestrator's branch runs on from its own mark, and a thread it sent leaves that
+branch with an arrow. A session that starts gets a light along these lines from
+the one that started it, and one that is done sends a light up
+([the motion](#the-motion)).
+
+The Agent's [mark](#project-marks) stands over both lines of the header, 26 px
+wide, so that its colour is what the eye finds first, with the state of the main
+session in its corner. Under the pointer and the keys it is the arrow that folds
+the group, where there is something to fold. An Agent whose store is no Project
+here has its first letters without a colour. The session on the screen lies on a
+**plate**, a piece of the glass that is only a little lighter than the rest, with
+no edge and no shadow, and goes to the next one. Names
+start at one edge, whatever the size of the mark before them, and a branch moves
+both 16 px in: the Agent's name in 13.5 px and bold, a session's in 13 px, and
+what stands beside a name in 12 px. The name comes first: what follows it, such
+as what came of finished work, shows only where some words of it fit.
+
+A **Project that no Agent owns** has a group of its own, after the
+Agents, by its name and mark. It is there from the moment the Project is added,
+also with no session, because a person who adds a repository looks for it by its
+name; at first its sessions stood with those of no Project, where nobody looked. The page makes
+these groups from the feed, so they do not wait for a read of kalfa, and without
+kalfa the tree is the list of the Projects. A small heading over them, "Projects
+with no Agent", says once what they have in common, and the card on hover says
+that its sessions work without one: some have none on purpose, so nothing here
+looks like a fault. A click on the name shows the Project, and
+opens New session where it has none, as a click on a quiet Agent starts its main
+session. The header ends with Make it an Agent, New session and the way into the code
+room, and Right goes from one to the next. An action on the Project gets its place there.
+The group has no lines, since no main session holds it together.
+
+Many such Projects must not hide the rest. They come after the Agents, and one
+with no session is one line. Beside Agents only the first five of those are
+listed, and "4 more Projects" opens the others. A Project with a session and the
+one on the screen are always listed. With no Agents there is nothing to make room
+for, and all are listed. Rejected: one fold over all of them, which hides a
+session at work or a Project just added; and all of them folded at first, for the
+same reason.
 
 The tree is dense, so that ten Agents need little scrolling. A header with a
-main session is 46 px high, one line for the name and one for what the session
-does, and an Agent with no session at all is one line of 26 px. A session's row
+main session is 42 px high, one line for the name and one for what the session
+does, and an Agent with no session at all is one line of 27 px. A session's row
 and a heading are 24 px, and nothing that takes a click is lower than 22 px.
-What tells one Agent from the next is the weight of the header and its mark in
-colour, with no rule or box, and space only where rows end: 14 px after a group
-with rows, 8 px before one, and 4 px between the others, which read as a list.
-The heights stand once, at the top of the tree's styles, because the spine, the
-ring and the arrow are placed by them.
+What tells one Agent from the next is its mark, with no rule or box, and 9 px of
+space; the Agents of one line read as a list, with none. The heights stand once,
+at the top of the tree's styles, because the lines, the mark and the lights are
+placed by them.
 
 At first the groups stood 24 px apart, each with a header of 52 px and a line
-for its repository, so an Agent where nothing ran took 104 px to say two things.
-Three ways were drawn in the window with one tree of ten Agents, three of them
-at work: 1469 px high before, 788 px now. Rejected: the same parts with less
-space (1177 px), where a quiet Agent still has three lines; and the main session
-beside the Agent's name on one line (716 px), which cuts its title, the one text
-that says what the Agent does, to two words. The repository's mark shows also
-without the pointer, since a control that appears in an empty place hides a way
-that was in sight before, and it has a place of its own, so that no click on the
-count meets it.
+for its repository, so an Agent where nothing ran took 104 px to say two things,
+and a tree of ten Agents, three of them at work, was 1469 px high; half of that
+is enough. Rejected on the way: the same parts with less space, where a quiet
+Agent still has three lines; the main session beside the Agent's name on one
+line, which cuts its title, the one text that says what the Agent does, to two
+words; and, for the present look, rows of 28 px as in its mockup, and the first
+line kept, which ran through the marks from the main session down like a metro
+line, with a ring round the mark of the session on the screen. The way to the
+repository stood in sight in every header, where it said nothing that changes. It
+has a place of its own under the count, so that no click on the count meets it.
 
 The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
@@ -394,7 +689,8 @@ amber only when the Operator alone can let the prompt go on, by sending or
 clearing their text or by closing a menu; a prompt that waits for the end of a
 turn is grey in the bar and has no word in the tree, since it needs nobody.
 Deliver now keeps the text: the agent sets it aside for the prompt and puts it
-back. The card beside the row has how the first prompt starts.
+back. The tip on the bar has how the first prompt starts, and the card beside the
+row says that it waits and why.
 
 A **finished** worker or orchestrator keeps its row. kalfa ends the session of
 one that did its Task, and a row that is simply gone tells the Operator neither
@@ -404,13 +700,14 @@ time. It is one line high as before, since the tree is long enough, and it is in
 no count and not among the sessions the keys go through. It asks for nothing, so
 it has no amber. A click goes to the session that got the result, which is where
 the work goes on, and takes the row away; the menu has the same two things apart,
-and Delete does the second.
+and Delete does the second. A session whose program ended before its work did is
+another case, and keeps [more than its row](#a-session-that-ended).
 
 The row is for an Operator who looked elsewhere, so it goes once they look at
 the session that got the result. It stays for one who sits in that session when
 the worker ends, until they come back to it: a row that vanishes as it changes
-would tell them nothing. A session that the Operator closed, or that crashed,
-leaves no row, since only the close of a done Task makes one.
+would tell them nothing. A session that the Operator closed leaves no row, since
+only the close of a done Task makes one.
 
 Some results go to a session the Operator does not open: an orchestrator, or the
 request session of a thread. There the row says how far the parts are, under the
@@ -433,8 +730,9 @@ the session. The mark is on the Agent's header, which shows also when its group
 is folded or no main session runs, and on the session's row when the result is
 not for the main one. The bar over the session has a line, "1 result waits: your
 next prompt brings it", which stays until that prompt, also when the Operator
-was there when the result came. All of it is grey: the result asks for nothing,
-and it comes with whatever the Operator writes next. A session that is closed
+was there when the result came. Neither is amber: the mark has the green of work
+that is done and the line is grey, since the result asks for nothing and comes
+with whatever the Operator writes next. A session that is closed
 leaves its results to the main session, where they are new again.
 
 Rejected: the same amber as a question, which would make each finished worker
@@ -450,10 +748,9 @@ the rest of the Operator's layout stays.
 Rejected: the first, nested tree (the main session as a row of its own, each
 thread under both its Agents, subagents as rows, and bordered pills for roles
 and states), which was too cluttered to tell one Agent from the next. To set
-the Agents apart: a rule between them, and a panel round each. For the spine:
-one line at the group's left edge, a file tree's connectors (they cut the names
-at 300 px), and a bracket round the group. A graph of the Agents and their
-threads comes later, as a place on the Overview.
+the Agents apart: a rule between them, and a panel round each. For the lines:
+one at the group's left edge, and a bracket round the group. The
+[map](#the-look) shows all Agents and their threads at once.
 
 ### The name of a session
 
@@ -490,6 +787,76 @@ a time, and none from 95 % of one of the account's limits on: the prompt waits
 until there is room again. A run that fails leaves the name as it is and says
 nothing, since the next prompt brings the next one. The names are made from the
 Operator's prompts, so the core's log has neither.
+
+### The short id of a session's work
+
+A name says what a session does, but it is long and it changes, so it is a poor word
+for a worker in a talk with an agent. Kalfa gives each piece of work a short id, and the
+window shows it after the name in the quiet colour of a second word. Where the row is
+narrow the name is cut and the id is not, since a part of an id says nothing. It stands
+in the tree, on the map, in the island, in Recent and in Search everywhere. The dialogs
+and Activity go by the name alone: they tell of one session at a time, or have no room.
+The rows are buttons, in which no text can be selected, so the id is copied with a click
+in the island or from the menu of the row.
+
+The core joins the id to the sessions each time it tells of them and writes it nowhere,
+because kalfa owns it. Only the three roles that have work of their own get one. A
+session of the Operator's on the branch of a Task would else show the id of the worker
+beside it.
+
+### What a session is about
+
+The card on a session says in one sentence what its work is for, and in another
+where that stands. Nothing that the core holds says it so. The goal of a Task is a
+page of rules: 996 characters on average over 193 Tasks, and 5,555 in the longest.
+Eight of the Operator's 17 live sessions had nothing at all that named their work,
+and what an agent said last tells what it did, not how far the work is. So the
+smallest model writes both, in a run with no tool, as it does the name.
+
+The run reads what kalfa says of the work (the goal, what the thread asks, the
+closed Sections), the last prompts, the last answers with most of the newest one,
+what the agent asks at this moment, and the recap that Claude Code writes of a
+conversation that is left alone. It also gets the sentence on the task that the card
+has, and gives that back word for word while it fits, since a card that words the
+same work in a new way each time is hard to know again. The second sentence begins
+with what the Operator has to do, where there is such a thing. The first may have
+eight words and the second ten, so that each fits in two lines of the card. With the
+same limit in characters the model at times said "the owner" to the Operator.
+
+What is older than the agent's last words misleads the model: it took the Next of a
+Task for what was left to do, also after the agent had said that it was done, and a
+recap for the state of an hour later. So the Next goes along only while nothing was
+said yet, and an older recap only as what the work is for. The run has medium effort
+too, since at the low one the model at times did not think at all.
+
+A run starts when a turn ends and when the agent asks something in the middle of
+one, and once in the first turn, which is often all that a worker has. That is not
+enough: three quarters of the time that the agents work is in turns longer than ten
+minutes. So the card asks for new words when it opens on old ones: older than the
+state of the agent, or than two minutes while it works. That run goes before those
+that wait. Until its words are there, the card has the old ones in a weaker light.
+Where the state changed since, or ten minutes of work went by, they could be false,
+and the card says what the agent does in the words of its program: that it runs a
+command, or asks for a yes to one. The same stands there for good while the switch
+is off or a limit is near, below the first sentence of the goal or the name of the
+session.
+
+The sentences were judged on the 17 live sessions, against the last words of each
+agent. Fifteen said where the work stood; one told the Operator to try what a worker
+was still building, and one left out a decision that was theirs. In two more runs
+the sentence on the task stayed the same 33 times out of 34. A run took 4 seconds
+and 3,100 tokens. On a mean day 116 turns end, so the runs take some 0.04 % of what
+the sessions use.
+
+Rejected as the only source: Claude Code's recap, which 13 of 19 sessions had and
+which comes minutes after a turn and never while an agent works; a field that the
+agents write through kalfa, since only a session with a Task has a record; and no
+model at all, which leaves the goal's first sentence and the name of a command.
+
+A brief stays with its session over a restart of the core, and with a finished and
+a past one. A run that began before the session ended still gives it its last words,
+which are what the Operator reads on the row with the check. It is made from what
+the Operator and the agents said, so the core's log has none of it.
 
 ## The past sessions
 
@@ -546,6 +913,17 @@ and its checkout, also when that is gone), then its
 Task in a card, since the result is what the Operator mostly came for; and its
 row in the tree as a tab of the session's room, since nothing runs there.
 
+**Bring it back**, at the top of that page, starts the session again in its
+conversation. It is the same session as before: its id, name, Agent, role,
+starter and place in the tree, and so its Task and the results that wait for it,
+since kalfa knows a session by that id. A Task that was closed stays closed. When
+its checkout is gone and the branch is still there, booster makes the checkout
+again at the same path, and the page says so before the click. Where no way back
+exists the button is not there, and the page says why: the conversation was
+deleted or goes on in another session, the branch is gone too, or the Agent has
+another main session now. Rejected: a new checkout from the main branch when the
+branch is gone, since the conversation would speak of files that are not there.
+
 kalfa names the Task of a session that had no branch, and the branch, after
 which kalfa also names the worktree, tells a worker's. What came of it is how
 that Task was closed, so it is shown for a worker and an orchestrator only.
@@ -555,18 +933,33 @@ deleted it, the window says so and shows none.
 ## The Activity feed
 
 The feed is the **Activity** view, at the right by default. It lists what the
-selected Agent's sessions did, newest first, one line each with its time: a
-started worker, a closed Section, a closed Task, a thread's move. What waits
-for the Operator stands on top, with the question, until it is answered. Chips
-narrow it to what waits, Sections, Tasks or threads, and a click on a line
-opens its session. The Operator so follows the events and not the screens while
-they talk to the main session. Merged pull requests come later, since they need
-a read of GitHub.
+selected Agent's sessions did, newest first: a started worker, a closed Section,
+a closed Task, a thread's move. The Operator so follows the events and not the
+screens while they talk to the main session. A click on a line opens its
+session. Merged pull requests come later, since they need a read of GitHub.
 
-An orchestrator goes by its role and its name, since an Agent may have several.
-Where kalfa names the session of a Task, an orchestrator's or that of a worker
-with no branch, it names only the last one that had it, so a Section from before
-that session started, or with no known time, stands without one.
+What waits for the Operator stands on top until it is answered, each a card in
+amber with its question or its command. Every event under them has one
+line of 26 px: a sign for its kind, what happened, then who did it, and the time.
+What happened comes first and in bold, because it is what the Operator looks for:
+the title of the Section or the Task, the name of the new session, or "harbour
+asked ledger". Who did it follows where some words of it fit, and the whole
+sentence is in the line's tip. An event that comes opens its line at the top of
+the day, and the card of a question that is answered closes. One button in the
+view's head narrows the feed to what waits, Sections, Tasks or threads; it stays
+pressed, and the title names the kind.
+
+At first each line was a sentence ("main started a worker in harbour: Reminders")
+that ran over two or three lines, so most words on the screen were the same, and
+a row of chips stood over them. Rejected: the same events on two lines each, with
+what happened over who did it, and those two lines on a line of time like the
+tree's. Both say who did it in full, and show about half as many events.
+
+An orchestrator goes by its name, and by its role as well in the tip, since an
+Agent may have several. Where kalfa names the session of a Task, an
+orchestrator's or that of a worker with no branch, it names only the last one
+that had it, so a Section from before that session started, or with no known
+time, stands without one.
 
 A thread's move shows under both its Agents, and the feed follows the Agent of
 the session on the screen in every place. An event keeps only a time that the
@@ -695,6 +1088,19 @@ says what it waits for: a column set by hand would say something else than the
 work does. With the link taken away it stands in its stored column again. A Task
 that kalfa does not know holds no card; the card stands in its stored column and
 says so. While kalfa fails, a card stays as the last good read had it.
+
+kalfa archives the record of a closed Task after a few days in which the
+repository was worked on, and names that Task no more, while a result may wait for
+weeks. So the core keeps the Task and how it was closed as soon as it has read
+them (`internal/closings`, `card-results.json`), and the card stays in For you
+with its result, over a restart too, until the Operator accepts it or sends it
+back. The results of the last hundred closed cards of a Project stay as well, for
+an Undo. A Task that was never there is in no such file, so its card still says
+that kalfa does not know it. The file belongs to the machine: in the card's own
+file both machines would write the same result, and two that change one card stop
+the sync. A machine that did not run between the close and the archive has no
+result to show, and says that kalfa does not know the Task; the card starts on no
+machine again, since one that is tied to a Task is never given.
 
 An open Task that a session works on and that no open card is tied to shows as a
 card too, so that nothing is in work beside the Board. The core makes it for each
@@ -868,6 +1274,84 @@ Opus found for less than half of the cost, in about a minute. Rejected: a run pe
 Project; and a run that writes with `booster card`, which would need a way out of
 its read-only tools.
 
+### Autonomous cards
+
+This is a design with the Operator's yes (2026-12-29), and nothing of it is built
+yet. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
+here are the form in the window and the reasons.
+
+Cards pile up in Inbox because each one needs the Operator's hand to start and their
+answers on the way. So a card gets a **mode**. A guided card goes the way that this page
+tells. An **autonomous** one starts by itself, its agent decides alone, and it comes
+back once, with a **brief** of one screen. Four small repairs were worked that way before
+the design, with nothing built for it. Each brief fitted one screen, and each agent had
+taken three to five decisions that the Operator would else have been asked about.
+
+**The mark is the yes.** It takes the place of the move to Ready, so only the window can
+set it, and an agent may take it away but never give it. It can come before the card has
+a goal, and then an agent writes the finish line by which the work is judged. That is
+what the fifteen minutes before a start are for, and why the brief shows the Operator's
+words beside the goal. A mark goes away where the yes would be an old one: when the card
+is deferred or moves to another Project. A Project is closed until the Operator opens
+it, so that one nobody thought of does not run alone.
+
+**What holds a card back** is always one thing that the card names. Two cards in work
+per Project keep the changes of agents that do not know of each other apart. Five ends
+that wait, over all Projects, hold new starts, since work that nobody looks at is no
+work done; an end of a guided card does not count. The numbers follow from what the
+machine knows, so two machines that did not sync yet can go over them for a while. The
+start itself is the one of [Ready](#from-ready-to-a-session), with the machine of the
+mark in place of the machine of the move.
+
+**Three ends, and all of them wait.** Done is work with its merge. Screen and structure
+work ends at the design first, because what is in doubt there is the form, and that is
+the Operator's. A card that cannot go on stops with one reason of a closed list, and what
+it did so far stays on its branch. In each of the three the same card goes on after the
+Operator's word, before any new one, so an answer never waits behind other work.
+
+**The decisions are a list**, each with its alternative, so that one of them can be
+refused alone. A refusal takes nothing back by itself: what is merged stays until the
+new brief, and Undo is a word of its own, which an agent carries out by a pull request.
+The refusal becomes a record in the Project's memory, else the next agent decides the
+same again.
+
+**In the window.** The note box has a switch, Guided or Autonomous, beside the Project,
+and each new note begins as Guided. The same switch stands under the name of an open
+card of Inbox and Ready. For a closed Project it cannot be chosen, and the line below
+says so with the way to open it, which asks once. A small arrow marks an autonomous card
+in every column. In Inbox its second line says what it needs from the Operator; in Ready
+the foot says when it starts or what holds it, and the open card has Start now. For you
+begins each of these cards with its end in a word, and only a stopped one is amber. The
+brief opens in the sheet of the card: what changed, the decisions with Change beside
+each, how to see it, the proof with what is not proved, how to undo it, and the
+Operator's words. Change shows the other way and a field for more, and one Send gives
+all of it back. The pause stands beside the name of Ready. It is drawn in
+[`design/mockup/autonomous.html`](../design/mockup/autonomous.html), the picked form with
+its other states under `?sheet=a`.
+
+**Releases.** booster makes one each time main passes its checks, and an update reaches
+the Operator's running booster by itself. With agents that merge alone that would be
+many a day, each a risk for the sessions at work. So a merge of an autonomous card waits
+for the next guided one or for the night. A repair of a booster that does not work or
+that loses data cannot wait, and its agent may say so when the Operator is away.
+
+**What kalfa holds**, by its answer of the same day: the mode on the Note, with the time
+and the machine, set only for the Operator; the mode and the end on the Task; the parts
+See and Undo in the close, beside those that it has; and on the Agent whether its
+Project is open. A Note with the mark stays in kalfa's inbox until its Task exists,
+since no program may write the Operator's yes to Ready, and since a booster without the
+mode starts nothing from there. The start names the Note, and kalfa reads the mode from
+it and refuses one without the mark, so no agent can give itself the yes. An older kalfa
+cannot read these fields, so both machines get the new one before the first mark.
+
+Rejected: a second button to keep a note, with a ring that fills until the start and a
+page of its own for the briefs, and a note box with two ways out of it, with groups in
+the columns and the briefs in the island (the Operator picked the smallest change); a
+branch that collects the repairs of a day, since what goes out would not be what was
+tested; a start past the main session, which knows what else changes the same files; and
+the word supervised for the guided mode, which means that the Operator
+[writes the code](supervised.md).
+
 ### The cards on more than one machine
 
 kalfa carries its memory to the Operator's other machines: a repository is a
@@ -884,7 +1368,10 @@ answers. An instance that is not main has its cards there unless it is told othe
 and has a data folder of its own, so a build that is tried out cannot reach the
 Operator's. The core asks at its start, when the Project
 list changes and when a folder is gone, and again after a while when kalfa failed or
-told of a problem. It makes a folder only right after an answer: `kalfa sync add` takes a Project's files to the shared folder while booster
+told of a problem. It also asks when the folder that a Project has left holds other files
+than at the last question: kalfa can answer between its copy and its removal, and the core
+itself takes the old file of a card away once it sees both, so no later change of kalfa's
+would show that the answer is old. It makes a folder only right after an answer: `kalfa sync add` takes a Project's files to the shared folder while booster
 runs, and a card that is written to the old one would come to life there.
 
 **What may lie where.** A file in the folder of a Project has no word of another
@@ -1021,12 +1508,280 @@ on words for the Shared folders alone, which comes too late when a Project becom
 Shared; and the topic's name in each card, which would carry it from one Project to
 the next and have a rename write every card.
 
+## The memory sync
+
+The Operator changes machines at any time and wants the work to be there already,
+with no thought of a sync. kalfa has the sync: the homes, the merge, the scan for
+secrets. booster's core says when it runs, because the core runs also when no agent's
+session starts or ends (`internal/memsync`). There is no second sync engine.
+
+A run comes at the core's start, after a wake from sleep, when the network comes back,
+when a window gets the focus, when the Operator opens the sync or the list of the other
+machine's work, after a card that booster itself changed, after an update of kalfa, at
+the end of a turn of the agent that joins two texts, every two minutes while a window is
+open, and before the machine sleeps. The timer is there for a window that stays in the
+focus and so raises no event, while the other machine sends something. Each run takes
+unfinished code too (`--code`), so that code which the Operator edited with no agent is
+sent as well; kalfa looks through 41 checkouts for it in less than a second (2026-12-26).
+Events within a second share one run, and there is one run at a time. An event during a
+run asks for one more after it, since the run may be past what changed.
+
+**A look** is the focus or the opened sync. The Operator can look many times in a minute,
+so a machine that is in step runs for a look twenty seconds after its last run at the
+earliest. A look that comes before that, or during a run, waits for this moment and is not
+dropped: the other machine may have sent something right after the last run, and only the
+timer would bring it. Many looks share the one run, and a run that comes for another
+reason meanwhile is for them too. With two real cores the list was wrong for 19.5 s after
+such a focus, and for 116.9 s while it was dropped (2026-12-26). A machine that is offline
+or blocked runs at once, since the Operator may come from the repair.
+
+**A wake and the network** are found in the same way on Linux and macOS, with nothing of
+the system's to listen to. The core looks every five seconds. When a look comes more
+than ten seconds late by the time of day, the machine slept. The address with which the
+machine would reach the internet is looked up without sending anything; a new one, or
+one after none, is the network that came back.
+
+**Before a sleep** the machine waits for a run of its own (`internal/sleep`). Every
+system tells its programs of a sleep and waits a while for those that asked for it. On
+Linux that is logind's delay inhibitor, which is used up by each sleep and is taken anew
+after the wake; on macOS the program answers the notice of IOKit, within thirty seconds.
+The run gets what the system gives less a second, which is four seconds by logind's
+default, and never more than the twenty of any other run. A run that went on already
+ends first, inside that time. What hangs is waited for half a second longer and then
+left. No sleep waits for a machine that does not sync, for a kalfa that is old or
+missing, or where the system refuses, which the log says once. A shutdown and a logout
+are not held.
+
+On Linux the lid is held too, because that signal is too late for the network. logind
+tells all programs at the same moment, and NetworkManager takes the Wi-Fi down at once
+and waits for nobody's inhibitor: on the Operator's laptop it was off 0.15 to 0.19 s
+after the signal in nine of ten sleeps, and after 0.53 s in the tenth (journal,
+2026-11-24 to 2026-12-23). Only a device with wake-on-LAN stays up. Nine of the ten came
+after a closed lid. So the core has logind's inhibitor for the lid, the one that GNOME
+takes for an external monitor. logind then leaves a closed lid alone, the core sees it
+within a second, the run goes out while the Wi-Fi is up, and the machine sleeps as soon
+as the core lets go. logind sets no time for this one, so the run has its twenty seconds
+on every machine. The lid is held only while it is known to be open or the run goes on,
+and any fault lets it go, since a laptop must not stay awake in a bag.
+
+Three things stay. A core that freezes, and does not end, keeps a laptop with a closed
+lid awake. The screen locks when the sleep begins, so a lid that is opened again during
+the run finds it unlocked. And a sleep from the menu goes past the lid: its run finds no
+network, and what was edited by hand is then as old as the last run, two minutes at the
+most while a window is open. The Operator chose this (2026-12-26) over a script of root's
+that NetworkManager would wait for, which covers each sleep and needs `sudo` on each
+machine, and over the runs in between alone.
+
+**After a run** the state decides. Offline, something that still waits, a sync of
+another process or no answer at all repair themselves, so the run comes again after
+five seconds, and each time after twice as long, up to five minutes. A wake or the
+network begins that anew. What blocks a sync needs a person, so only the usual events
+and the timer try it again. Each run has a limit of twenty seconds, which kalfa keeps
+by itself; a run that is cut off from outside could leave a lock behind. The limit also
+keeps the reason of a block near to a wake. With a stand-in for kalfa, and a core that
+was stopped for a while in place of a sleep, the reason was there after 1.3 s, after
+6.6 s when the first run found no network, and after 26.3 s when a run from before the
+sleep had to come to its limit first; with the kalfa of 2026-12-26 and a remote on the
+same disk it was 1.5 s, and 1.6 s until the window's island had it on the screen. A machine
+that really slept was not measured yet.
+
+**Only booster's own change of a card starts a run,** never a file that a sync brought,
+nor what a look at the folders repairs in it. Else two machines would answer each other
+for ever. A change that waits for kalfa counts once kalfa has it.
+
+What a run brought is read again: the cards, the Tasks of the Projects whose files
+changed, and the registry of the Agents with its threads. The rest of the Overview is
+read when it is next asked for.
+
+No sync holds anything up here. A machine that does not sync shows none and starts
+none, and a kalfa from before the commands leaves booster as it was; both are asked
+about again when the Operator comes back to the window, once a minute at most.
+
+**An instance that is not main starts no sync** and holds no sleep, because it would
+send and change the Operator's memory. `booster core -syncs` turns it on for a trial and
+is refused without an `XDG_DATA_HOME` beside the Operator's. That is no guard against a
+copy: a copied Shared home still has its remote, which has to be taken off it first.
+Such a trial holds the sleep only where `DBUS_SYSTEM_BUS_ADDRESS` names a bus, so that
+it cannot keep the real laptop awake.
+
+`GET /api/sync` gives how the machine stands, and the window's events have the same as
+`sync`, at once and at each change:
+
+- `stand` is `on` where there is a sync to tell of. The others are `asking` (kalfa has
+  not answered yet), `off`, `old` (this kalfa has no command for it) and `missing`.
+- `sync`, only with `on`, is kalfa's document: `state`, `reason` (why it is offline or
+  something waits), `busy` (a run of booster's or of another process goes on), `synced`,
+  `tried`, `taken`, `waiting`, `oldKalfaOn` (the other machines whose kalfa is too old)
+  and `codeHeld`, the checkouts whose unfinished code stays here, each with its reason.
+  Such code changes no state, so a machine can be in step and still keep some of it.
+- `block` is what a person has to repair, with its `kind`, `reason`, `wayOut`, `since`,
+  `files` and `shown`. A kind that this booster does not know is `other`.
+- `machines` are the names of the others, which kalfa is asked for at the first run and
+  again when a sync brought something.
+- `fault` is why the last run gave no answer; `sync` is then the one before it.
+- `updating` says that kalfa is updated at the Operator's click, up to the end of the first
+  run with the new one, since only that shows what the update repaired.
+
+`POST /api/sync/opened` says that the Operator opened the sync. An agent gets a 403.
+
+### What the Operator is told
+
+Only a block needs them; the rest repairs itself, and code that stays here is only shown.
+An offline sync says in plain words what is wrong, one of [no way to the internet, no
+answer, a connection that broke off], when the machine was in step last, and that booster
+tries again. What ssh said is on the pointer. A Note that two machines changed has its
+title in place of its file.
+**One block is told once**, however many runs it stops. `kind` and `since` name it, and
+the state folder keeps what was told (`sync-told.json`), so a restart of the core tells
+nothing again. A window with the focus shows a block in its island and says so with
+`POST /api/sync/shown`. When none did after three seconds the desktop tells of it, and a
+click there opens the window, whose island shows the block by itself. A word that the
+desktop did not take comes again after a minute, and each time after twice as long: the
+core can be up before the desktop, and macOS takes no notification before the Operator
+allows them. The notification goes away once a window showed the block or it is repaired.
+
+A kalfa from before the command that booster starts blocks a machine too, where that one
+shares its memory by hand: kalfa says so itself with the names of the other machines. The
+block is then booster's own, with no time, until kalfa is updated.
+
+**Update kalfa** (`POST /api/kalfa/update`) does what kalfa's own notes say: `git pull`,
+`npm ci` and `npm run build` in the checkout that `kalfa` runs from. What is built there is
+the kalfa of every session at once, so it comes only at the Operator's click. It is refused
+with its reason where kalfa runs from no checkout, on another branch than main, with
+changes that are not committed, and where main cannot simply go forward. kalfa writes its
+build at the end, so a step that fails leaves the kalfa of before, and the same click goes
+on. A sync starts at once after it. From a real kalfa of four days before, that was 3.3 s
+from the click (2026-12-26). Settings of a harness that wait then are not installed unseen:
+the island says that they wait and leads to the setup.
+
+**Join them** (`POST /api/sync/join`) starts an agent in the Project that the text is
+about. It shows both texts and asks which words stay; a second click leads to the same
+agent while it lives. A sync runs at the end of each of its turns for as long as the texts
+block one, or the sign could say for two minutes the opposite of what the agent has just
+said. No other kind of block has a click: the window shows kalfa's reason and way out.
+
+### Continue here
+
+The Operator picked the form from three on 2026-12-26 ("A: the line"), for this and for
+the state of the sync. It is look A of
+[`design/mockup/sync.html`](../design/mockup/sync.html), which has a picture for each
+case below. kalfa's part is `kalfa agents continue`: it brings the code, moves the Task and
+has a session go on with it, and booster shows what it says and starts it at the click.
+
+Work on the other machine → what the Operator sees of it here → one click → a session here
+goes on with it.
+
+1. **Work** is an open Task whose session or code is on another machine. kalfa lists it
+   from this machine's own files, so the list is as new as the last sync.
+2. **The list** opens from the sign of the two machines, left of the island, while there is
+   work; without any the sign opens the state of the sync. One line on the sync is in the
+   list, so that no state is hidden by the work: quiet at its foot, such as "In step with
+   macbook" or "Code in 2 checkouts stays here", where a click opens the rest, and above the
+   list while the sync asks for the Operator, with the way out. The list has the
+   form of a new session: the other machine in the place of the Agent, its work below it,
+   each with its Project's mark, and a lit line through the chosen one to the dot where it
+   goes on here. Work on which a session was busy when the machine was last heard of has
+   the mark of work.
+3. **Beside the dot** stand the name of the chosen work, its next step, and what the
+   Operator has to know before the click:
+   - when the machine was last heard of, and whether a session was in work on it then. If
+     so, what that one did since does not come along, and the words say it. An idle one did
+     nothing since, so it has no such words and no mark of work; a kalfa that does not say
+     what the session did counts each open one as in work. Where kalfa does not know,
+     nothing is said of a session.
+   - the code, one of [comes, none, held, unknown]: how many commits and changed files
+     come, or why none do. With none, kalfa can know that the other machine has the same
+     code as this one (`same`), and the words say that nothing has to come; an older kalfa
+     does not say it, and then no unfinished code is known there.
+   - how many files stay there, because git does not track them or kalfa left them out.
+4. **The button** is one of [Continue here, Go to it, Show how to join them, off].
+   - Go to it, in amber: the session here that had this work before still asks something.
+     Only the Operator can answer that, so the click leads there, and after the answer the
+     work goes on in that session with the usual click.
+   - Off, with kalfa's reason in red: the click would be refused now, as far as this
+     machine knows without the remote. While this machine cannot take anything in, every
+     Task has the same reason (`sync-blocked`, `old-kalfa`): it stands once, as one line
+     above the list with its way out, such as Update kalfa, and at no Task. A sync that is
+     blocked for the sending alone refuses nothing.
+   - Show how to join them: both machines committed on the branch (`both-went-on`), and
+     kalfa joins no code by itself. While its message ends with `kalfa agents continue`,
+     the button is that command, which therefore does not stand there. The click is the
+     usual one, but nothing goes on by it: it keeps what the other machine has beside the
+     branch and is refused with git's command for the two. That is what the Operator asked
+     for, so nothing about it is red, and the word after it says that the work can be joined.
+   - Off, with a command to copy: the message ends with git's command, and no click can
+     help before the Operator ran it. The reason stands with all its lines, and the command
+     as it is, with Copy beside it.
+5. **An orchestrator** has its parts below it, those whose `partOf` names it. The light goes
+   through all of them, each says whether a session was in work on it there, and the button
+   says how many go on, since the click is the yes for the parts too. It comes alone at
+   first: its agent then brings each part with kalfa's command. The words say so before the
+   click, the word after it names the parts that are still to come, and so does each of
+   them in the list. A part whose two branches are to be joined first does not count: the
+   button says "Continue 2 of 3 here", and the part has its own way in the list.
+6. **The click** is the Operator's yes to what is shown. Nothing goes on by itself. It can
+   take two minutes; the light runs along the line meanwhile, and closing the island stops
+   nothing. The same click twice does nothing more.
+7. **A click can be refused too**, since some reasons are known only once kalfa has
+   asked the remote or the checkout: the remote does not answer while something is still
+   missing here, another run is at work, the branch has changes here, the Task was
+   closed meanwhile. The reason stands in red where the facts are, and the work stays
+   chosen with its button on, so the same click tries again. Sometimes the code is here
+   already by then, as when the session here is at work or did not start. The Task is
+   still the other machine's; the line on the code says that it is here, and the same
+   click finishes it.
+8. **After it** the line is full and green, and a word says what came and what stayed. The
+   row of the session comes into the tree as that of a new worker does.
+9. **A session whose work went on elsewhere** keeps its row, quiet, with the sign of a
+   machine and its name. A strip under its terminal says which machine has the work, since
+   when where kalfa knows it, and that what is typed here is no part of it, with Close it
+   and Continue here. That button opens the list at this work, so that the facts stand
+   before the click here too.
+
+The core reads the list after each sync and again when the island opens it, and keeps
+what became of the last ten clicks. It runs one click at a time, apart from every window,
+which is why closing the island stops nothing. After a click it reads the Tasks and the
+cards again, since kalfa's sync in the click may have brought more than this work.
+
+- `GET /api/elsewhere` gives the list and the clicks, and the window's events have the same
+  as `elsewhere`. With `?refresh=1` the core reads the list again and does not wait for it.
+  `stand` is that of the sync, and `old` for a kalfa without the command; `works` is empty
+  then, and nothing in the window is other than before.
+- `POST /api/elsewhere/continue` with `project` and `task` is the click. It answers at once;
+  the events say what became of it. An agent gets a 403, since the click is the Operator's
+  yes.
+
+kalfa's reasons grow with it, so booster knows only the few that it treats in a way of
+their own (`asks`, `sync-blocked`, `old-kalfa`, `both-went-on`) and shows any other one by
+its message. In each message a line that begins with `git` or `kalfa`, after one that ends
+with a colon, is a command to copy. The reason of a refused click stands beside the work
+for ten minutes and leaves the button on, also where the list has the same reason by then:
+only the click can say that it is over.
+That two branches are to join is the exception, as the list says when it is over: the
+reason of the click follows the list then. When the other machine sends more, git's command
+is an old one and the list has kalfa's again, so the button is on again; and once the list
+has the reason no more, that of the click goes too.
+
+Rejected: a call for each piece of work, in the form of an agent's question, which shows
+one at a time; and a button in the tree with the facts in the card on hover, where the
+Operator could click before reading them.
+
 ## The Board
 
 The Board has the five columns of a card: **Inbox**, **Ready**, **In work**, **For
 you** and **Done**. In a narrow window Inbox keeps its side and the others stand
 under each other beside it, For you first, since that is what waits for the
 Operator.
+
+Only what needs the Operator's hand is a **card**: a note to sort, a card in its
+turn, a question, a result. Work that goes on is a line as in the Agents tree, with
+its agent's state before the name and below it what the agent does now, and what is
+done is a line too. For you has a little more room than the others. A card has three
+parts wherever it stands: its name, the words, and a foot with the Project's mark,
+the age and what can be done with it. That stands there as words, which get a ground
+only under the pointer, and a question's plate is a quiet amber. The first cards of
+For you were larger, in a strong amber and with a filled button, and stood out too
+much; the same button on a smaller card looked cluttered (2026-12-24).
 
 Inbox does not grow into a list to scroll through, which is how the notes piled
 up before. It is in **groups**, each one row that opens in place, one at a time:
@@ -1068,10 +1823,12 @@ the Operator's other machines, the window shows that text and
 [asks first](#the-cards-on-more-than-one-machine), and the list of topics has only
 those that the card may join.
 
-Every move goes by drag, by the card's menu and by a key, and a line at the foot
+Every move goes by drag, by the card's menu and by a key, and a word at the foot
 says what it did, with Undo. After a key the next card has the focus, so that
 several can be judged in a row. Several cards can be picked, and moved together or
-[made one](#cards-that-become-one).
+[made one](#cards-that-become-one): what they offer together stands in a small
+island at the foot. A card that changes its column by itself glides there, as when
+its agent asks: its old place closes and the new one opens.
 What the Operator places is theirs: the open card says that agents leave it
 there. Deleting for good is only in the menu of a closed card, and asks first.
 
@@ -1083,28 +1840,31 @@ marks the card that the session on the screen works on.
 
 The page at rest is drawn again only when an age on it changes, once a minute at
 most, and a change of one session draws one card. The marks of the working agents
-therefore stand still while the Board shows, also those in the tree and in the
-status bar: each change of a dot has the whole window drawn, and the Board may
+therefore stand still while the Board shows, also those in the tree: each change of a dot has the whole window drawn, and the Board may
 stay open all day. Rejected: in Inbox a group per Project
 (most cards can be of one) and one by age (it only hides), lanes per Project
 (they hide For you in a narrow window), a card in a popup or in a side panel (both
 cover columns), and a list of the closed cards that hides what is older than some
-number (the groups say how old they are).
+number (the groups say how old they are). Rejected for the look: five columns of the
+same cards, in which a question is one among many, and what waits laid out on top
+with the way of the rest below it, which moves the whole Board when an agent asks.
 
 ## Views in slots
 
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
 top slot and a bottom slot, and a bottom panel lies under the main area. A slot
 shows one view at a time, so a side shows at most two views, split by a line
-that drags; a side's inner edge drags to its width. A view is a button on its
-side's stripe, and the bottom panel's buttons sit at the status bar's left end.
-A click opens or folds the view; a drag moves its button to another slot's group
-(each half of a stripe is its slot's drop zone), and its menu (a right click, or
-the view's own menu) moves it to any of the five slots. A view keeps its slot in
-every place, and each place remembers which views are open: the agents' room
+that drags; a side's inner edge drags to its width. A view is a button on the glass: those of the left side and of the
+bottom panel at the foot of the left side, those of the right side at the top
+right. When the left side is folded, its buttons stay as a narrow column. A
+click opens or folds the view; a drag moves its button to another slot's group,
+and its menu (a right click, or the view's own menu) moves it to any of the five
+slots. The buttons in the head of a view at a side come with the pointer or the
+keys, and leave their room to its title until then; one that is pressed stays,
+since it says something. A view keeps its slot in every place, and each place remembers which views are open: the agents' room
 opens with Agents, Activity and Shells, the code room with Files, the Board and
 the Overview with Agents, Settings with none. A view that serves only a Project
-(Files, Changes, Ask about code) leaves the stripe on the Board, on the Overview
+(Files, Changes, Ask about code) has no button on the Board, on the Overview
 and in Settings. The layout is the `layout` key of the settings file: the window
 writes it when a view moves, a hand edit moves the view, and Reset the layout
 brings back the defaults. The file names the Overview `board` and the Board and
@@ -1124,7 +1884,7 @@ it, a move or Reset the layout included.
 | The bottom panel | Shells |
 
 One view of the mockup is built after Part 5: **File system**, a tree from
-`~` (its start folder a setting) for the folders that Folders' sessions work
+`~` (its start folder a setting) for the folders that sessions of no Project work
 in. Its Terminal view, a shell in `~`, became part of Shells, and its Sessions
 view, every Project's sessions with a card on hover, became the Agents tree.
 Rejected: VS Code's containers of stacked
@@ -1161,24 +1921,24 @@ Rejected: a view of its own, and Changes sorted by time.
 ## Attention
 
 An agent's state has one shape and one colour wherever it shows: in the tree,
-on the rail, the Overview, Search and the status bar.
+on the rail, the Overview, Search and the island.
 
 | State | Mark | Colour |
 |---|---|---|
-| Working | a dot that breathes slowly, in steps | sky cyan, hue 215 |
-| Waiting for the Operator | a larger dot with a halo | amber, hue 78 |
-| Works in the background | a ring, still | sky cyan |
-| Idle | a dot | grey |
-| Shell | a ring | grey |
+| Working | a dot that breathes slowly | sky blue |
+| Waiting for the Operator | a dot with a wide halo | amber |
+| Works in the background | a ring, still | sky blue |
+| Idle | a thin ring | grey |
+| Shell | a square ring | grey |
 
 Amber is the one state that asks the Operator to act, so nothing else in the
 window is amber. Working has a calm colour of its own because agents work most
-of the day: in the tosak magenta it would sit on many rows at once and look like
-the current place. Its dot changes in steps, every 0.4 seconds, since WebKitGTK
-draws the whole window for each of them: a smooth one had it drawn at every
-refresh of the screen, which cost more than all the rest of booster. Magenta
-marks only where the Operator is (the ring in the tree, the pressed room, the
-selected tab, the focus) and the one primary action of a panel. Ctrl+Shift+J
+of the day: in the accent it would sit on many rows at once and look like the
+current place. Only its dot moves for as long as the state lasts
+([how](#the-motion)). An idle session is a ring and no dot, so that a full dot
+always means that something goes on. The accent marks only where the Operator is
+(the pressed room, the selected tab, the focus), the one primary action of a
+panel, and for a moment the light to a session that starts. Ctrl+Shift+J
 goes to the next waiting agent from anywhere, and the core's notifications cover
 the window when it is closed or not in focus. The notification of a result asks
 the desktop to keep it (`resident`), since GNOME Shell takes the others away as
@@ -1215,9 +1975,21 @@ turn, unless the turn ends with one of its own. A look is no answer either. It
 takes the notification away, as for every other state, and leaves the mark,
 since an Operator who reads a question and goes on to the next session would
 lose it otherwise. The question also outlives a restart of the core, which does
-not notify of it again. A session that ends itself when its turn is over, as
-that of a worker whose Task is done, is not marked: what is left to ask comes
-from the session that gets its result.
+not notify of it again.
+
+A dialog, such as Claude Code's question with its options or a permission, does
+not outlive its program: the resumed agent stands at an empty input, in the
+middle of a turn that never ended, and asks nothing. Such a session looked idle,
+and nobody was told that it waits. So what an open dialog asks is kept from the
+moment it opens, and it stands after a restart as a question of the last text
+does. The answer is then a prompt, for a permission a plain "yes",
+after which the agent asks for it again. Rejected: to find such a session in the
+agent's own transcript, which ends there with a use of a tool that has no
+result. That form is not documented, and the hooks say the same.
+
+A session that ends itself when its turn is over, as that of a worker whose Task
+is done, is not marked: what is left to ask comes from the session that gets its
+result.
 
 ### Work in the background
 
@@ -1252,6 +2024,36 @@ question. The core therefore keeps the two apart (`Status` and `Shown` in
 `internal/agentstate`): prompts, closes, `booster wait` and the reads of kalfa go
 by the first, and all that the Operator sees goes by the second.
 
+### A session that ended
+
+Ctrl+C twice, `/exit` and a crash all end the agent's program and not its work.
+At first the session went with its program: the window showed the main session
+instead, nothing said why, and nothing led back. Now a session whose program
+ended keeps its place. Its last screen stays, dimmed, its row ends with "ended"
+in amber, and a strip under the terminal says when it ended and whether its Task
+is still open, with **Bring it back** (Enter) and **Close it**. It waits for the
+Operator as a question does, with the notification, the counts and Ctrl+Shift+J.
+A program that ends again at once leaves the strip with the reason.
+
+One end is meant: `/exit` in a session of the Operator's own, or in one whose
+Task is closed, takes it away as before. A worker with an open Task stays also
+then, since its starter still waits for a result. A main session comes back by
+itself, unless it ran for less than a minute, which would start a program that
+fails over and over. `/clear` ends nothing, and `/resume` leads back from it.
+kalfa and the starter are not told of the end: the session stays in the list as
+one that waits, and it is back with its Task when the Operator, the next core or
+a restart of all sessions brings it back.
+
+Three forms were drawn in the window. Rejected: only a row in the tree, as a
+finished session has, while the window goes on to the main session, where an
+Operator who looks at the terminal misses it; and one line with a way back over
+the main session, which is gone with the next click.
+
+booster does not hold back the second Ctrl+C. The keys belong to the program in
+the terminal. booster would have to guess from the screen when that key means the
+end, and a wrong guess, or a new version of the agent, would block the key just
+when it has to stop something. With the way back at hand the slip costs one Enter.
+
 ## Project marks
 
 A name must be read, a colour is seen, and with more than ten Projects the
@@ -1259,7 +2061,8 @@ lists are long. Each Project therefore has a **mark**: two small letters on a
 colour, 20 by 16 px. The letters are the initials of a name of two words, else
 the first two letters, else the next pair that is free, so no two Projects have
 the same. The colour is the one that the fewest Projects have; after twelve it
-comes again, with other letters.
+comes again, with other letters. In an Agent's header the mark is 26 px wide, with
+a little light from above, as much as leaves its letters at 4.5 to 1.
 
 A mark helps only when it stays, so a Project gets it once. A new Project, a
 new order, another name or another folder changes none, and a removed Project's
@@ -1268,16 +2071,15 @@ the Project list and not in the list itself: an older build writes the whole
 list and drops what it does not know, which would deal the marks anew after
 each way back.
 
-The mark stands wherever a list names a Project: the Agents tree, Switch
-Project, the Projects view, the Board and its chips, Search Everywhere, Recent,
-the checkout picker and the Project picker of the note box. It tells the
+The mark stands wherever a list names a Project: the Agents tree, the Overview,
+Switch Project, the Projects view, the Board and its chips, Search Everywhere,
+Recent, the checkout picker and the Project picker of the note box. It tells the
 Project's name on hover, and to a screen reader where the name does not stand
-beside it. The Overview's rows, the tree's session rows and the top bar have
-none, since one name already stands over them.
+beside it. The tree's session rows and the island have none, since one name already
+stands over them.
 
 The twelve colours are six hues, each in a middle and a deep tone, kept away
-from the hues of working, waiting and the current place and darker than all of
-them. They are not roles of a theme: a mark brings its own ground and ink, at
+from the hues of working and waiting and darker than both. They are not roles of a theme: a mark brings its own ground and ink, at
 least 5.4 to 1 in every theme, so it is the same sign in each and a theme of the
 Operator's own needs no word about it. Rejected: the colour alone, which twelve
 Projects exhaust and which some eyes do not tell apart.
@@ -1289,56 +2091,475 @@ row, and Esc closes the list and leaves the box.
 
 ## The look
 
-booster is a tosak application with its own theme: it takes the role names
-of the tosak design system (`tosak-net/packages/design`) and gives them dark
-values. The ground keeps tosak's studio hue (250); the accent is tosak's
-magenta (354), lifted for a dark ground. The interface is set in Rethink Sans
-and code in JetBrains Mono. The window is dark only.
+The window is **the island**: one pane of glass, a dark sheet in it for what is
+read, and a black pill at the top that says where the window is and becomes
+what it has to ask. The Operator chose it from three directions and then saw it
+in six colour schemes (2026-12-22). The mockup
+[`design/mockup/whole-ui.html`](../design/mockup/whole-ui.html) is the reference
+for its measures, its colours and its motion, though not for the well, which is
+solid there, nor for the tree and Activity, which are denser in the window, and
+[plan.md](plan.md#11-the-island) says how far the build is. The look is
+booster's own and takes nothing from the Operator's home page, so the tosak
+theme of decision 29, with its magenta and its one dark ground, ends with it.
 
-| Token | Meaning |
+What leads somewhere lies on the **glass**: the Agents tree and the other views
+at the left, Activity and its neighbours at the right, and the buttons of them
+all. What is read for long lies in the **well**, the sheet in the middle. It is
+smoked glass, darker and calmer than the rest: the first well was solid, and with
+so large a part of it closed, the window did not look like glass to the Operator.
+What floats over both is a piece of the window's own glass that hides what it lies
+on: the card on hover, an open card of the Board, a menu and every other list that
+drops from a button. The editor's own boxes (what it finds, offers and says) are solid,
+in the theme's colours. There is no title bar, no top bar and no
+status bar. What these said went to where it is looked for: the place to the
+island, the cursor and the language server to the foot of the code, and the
+account's limits to two rings at the foot of the left side, whose tip has the
+numbers. A fault that lasts, such as notifications that the system holds back, is a
+button beside the rings for as long as it lasts.
+
+**The island** at rest names the place and the session on the screen, with its
+state, and holds the switch between the agent and the code. An agent's question
+opens it, with the answer one click away. What the Operator opens is in it too, from
+the search and a new note to the questions whose yes cannot be taken back. A word
+that work is done passes through it; then it is the pill again. An amber bead beside
+it counts the agents that wait, and a click goes to the next one. Amber means only
+that something waits for the Operator.
+
+**The sign of the machines** stands at the other side of the island where this machine
+shares kalfa's memory: two lights on one thread, in the manner of the arms of booster's
+jellyfish, this machine at the left and the Operator's other one at the right. The thread is
+whole while they are in step, and a light goes along it while a sync runs. While something
+waits or the remote does not answer it is a line of dots, and the other light is out. An
+amber knot cuts it where the sync needs the Operator. An open ring is another machine whose
+kalfa is too old, and a number in place of this machine counts the checkouts whose code
+stays here. The other light, or its ring, is blue while work of that machine [can go on
+here](#continue-here): the blue of an agent's work, as in the list that a click opens. It is
+white again when nothing there can go on, such as with a checkout that another session uses.
+These parts do not depend on each other, but for the knot, which stands with no blue: it is
+the one that needs the Operator. How many pieces of work there are is in the tip. The
+Operator picked the blue on 2026-12-28, over the sign without it and over a number at that
+light, which would stand near the count of the bead and in the place of the ring. Bead and
+sign go along with the ends of the open island. In a window too narrow for that they
+would lie over the strip's buttons, so there they are not seen until it is the pill again;
+a question says itself how many more ask.
+
+Each action has a form of its own, tied to what it does, and a light of its own,
+so that it is known before a word of it is read:
+
+- **The search** is a light that looks. What is typed stands large on a line of
+  light in the colour of the theme; the light falls from it on the list, and what
+  fits the words is lit.
+- **A note** is written on the card that it becomes in Inbox, with its Project at
+  the card's foot, in the cream of paper.
+- **A new session** is the branch that it becomes: its Agent with the checkouts
+  below it, as in the Agents tree, and a lit line through the chosen one to the
+  dot where the session begins, in the blue of work.
+- **A question** is a call: the mark of the Agent's Project with an amber ring, who
+  asks and what, and the way to it at the right.
+- **Work that is done** is that mark with a green tick, whose work it was, and what
+  came of it.
+- **What cannot be taken back** is the same call in red, from the Operator to
+  themselves: what ends (a session, a file with edits that cannot be saved, a card
+  that goes for good, an Agent's place in the list), and what that costs on a line
+  below, such as the command that still runs in a shell.
+- **Switch Project** is the Projects' [marks](#project-marks), large, each with the
+  state of its agents, in the light of the chosen one's mark. A line at the foot
+  says what runs in it.
+- **Send** is the card itself with a line to each agent that can take it, the lit one
+  to who does, from the cream of the card to the blue of work. Where the text of a
+  card would go to the Operator's other machines, the same line leads out to them,
+  and all of that text stands on the card.
+- **Recent** is one line from now into the past, lit as far as the chosen session or
+  file, each with its time. The key that opened it goes further back.
+- **Find in files** is the light of the search on lines of code, with the code of the
+  chosen one below them. The usages of a symbol have the same form.
+- **The restart of the agents** is a ring with one part for each session, lit for
+  those that restart at once. What waits, and what for, stands beside them.
+- **A new Project and a new Agent** are the mark that a path becomes: it stands beside the
+  path, takes the letters of the name as it is typed, and has no colour until the Project
+  is there. An Agent's steps hang on a line of light that ends at its session.
+- **Import Projects and the missing repositories** are such marks side by side, as in
+  Switch Project, with a tick at the corner of the ones that are wanted and one place
+  below them for what belongs to the chosen one. What came gets its colour where it
+  stands and stays until the island closes, so no mark moves under the hand while
+  others still come.
+- **The memory sync** is the line between the two machines, lit up to the place where it
+  stops, with a knot there that says why: a kalfa that has to go up, two texts, or a fault.
+  Below it stand what stops it and the click that repairs it, where there is one. It is
+  amber while it asks, blue during an update, green after it, and pale while nothing needs
+  the Operator.
+- **Another version of booster** is two jellyfish, this version and the other one, with the
+  sessions as lights on the threads between them. The lit one has the sessions: the new
+  one from the offer on, and this one again when the other did not take over or did not
+  hold. It is violet, since it is news and asks for nothing. The word after it is the
+  jellyfish with a green tick.
+
+The island stays black and the light is a thin rim, so the colour is a sign and
+no ground; blue, amber, green and red are those of the states and the same in every
+theme. The first five had one form at first, a heading over a field or a line, and
+a note and a new session could not be told apart.
+
+What opens is one of two kinds. What the Operator opens is their own: it has the
+keys, the window under it goes dim, and Esc or a click beside it closes it. An
+agent's question, what blocks the memory sync and a word come by themselves, so they
+take no keys and dim nothing, and what the Operator types goes on where it went.
+A new version never opens by itself; one that did not hold does, and stays until it is
+closed.
+A question or a block stays 8 seconds and a word 3.4, longer while the pointer is on it,
+and in a window without the focus their time begins when the focus comes back. What left
+still waits: the bead counts a question, and a block keeps its knot on the sign.
+
+A question opens the island once, when it is asked: not when its session is on
+the screen, where it can be read, and not for those that stood when the window
+opened. It names the session and its Agent and has the question in the agent's
+words, or the command that it wants a yes for. **Go to it**, or Ctrl+Shift+J,
+shows the session; **Later** closes it. The answer itself is given in the
+session, where all that the agent said before stands. One question at a time is
+open, and the next one waits behind it, since one that took its place under the
+pointer would get a click that was meant for the other. It also waits while the
+Operator has something open. A word that work is done, which is the session's name
+and what came of it, gives way to all of these, since the row in the tree says the
+same for longer.
+
+A new session begins with the question what it should do. The text is its first
+prompt, and Enter starts it; with no text it starts and waits. While the text is
+empty a digit starts what runs and the arrows choose, up and down the checkout,
+left and right what runs, so the usual start is still Ctrl+Shift+T and 1.
+
+The pill grows into what it holds, and the open island lies over the window, so
+nothing in the strip moves for it. A box in it stands 14 px from its edge, where
+the round corners of both run side by side, and its lines begin at 22 px, so
+what takes the place of another stands on the same lines.
+
+The tree unfolds into the **map**: each Agent with its sessions and the threads
+between the Agents, all at once on the glass of the whole window. Ctrl+Shift+M
+opens it from any place, as does Map beside the title of the tree. Only the strip
+and the dock stay. Lines branch off from an Agent to its sessions, and from an
+orchestrator on to its workers; a thread hangs in the tree of the Agent that was
+asked, and a line of dots comes to it from the one that asks. An Agent with no
+session is a name at the foot, and a Project that no Agent owns stands there only
+while it has one.
+
+A box is clear glass in the light of its session's state, which falls from its
+mark; the one that waits for the Operator is amber as a whole. Under its name
+stands what the session does now. The box under the pointer keeps its light, with
+its branch and the other ends of its threads, while the rest steps back; a moment
+later its card opens, as in the tree. The glass near the pointer shines.
+
+A click on a box goes where a click on its row goes, and the map folds back into
+the tree. So does every other way to a place: a view's key, its button in the dock,
+the search. Esc and the key fold it with nothing changed. The arrows go from box
+to box, Enter opens one, and the right button has the menu of the row. In a larger
+window the boxes get wider before they stand in more columns; in a low one each
+has a single line, and then the map scrolls.
+
+### The themes
+
+Six themes ship. **Deep water** is the standard one, blue with a green-blue
+light. **Agent light** takes the colour of the Agent on the screen, so the place
+is known before a word is read; the Board, the Overview and the map belong to no
+Agent, and there it has no hue. **Smoke** has no colour of its own, **Plum** is
+violet and **Ember** warm. **Frost** is light glass for a bright room, in which
+the pages of the well are light too: the Board, the Overview, Settings, the past
+sessions and the setup. Such a page is a light sheet on the glass, and its words are
+the glass' own. The terminal, the code and the island, with
+what drops from a button in it, stay dark in every theme; the
+well of Frost is nearly solid for them, since bright glass under it would make it
+grey. The six took the place of tosak Dark, Dusk and
+Contrast; a settings file or a theme that names one of those gets Deep water.
+
+A theme is a file with the colours of two grounds, since a word needs another
+ink on light glass than in a dark well:
+
+| Part | Meaning |
 |---|---|
-| `paper-deep` | the agents' room and the Overview, one step darker than the code room, so the room shows at the edge of the eye |
-| `paper` to `paper-4` | the code room, then raised surfaces, hover and the selected row |
-| `ink`, `ink-2`, `muted`, `faint` | text, from the main line to hints |
-| `rule`, `rule-strong` | dividers; `edge` is the 3:1 edge of a field |
-| `accent` | the current place, the focus, a primary action |
-| `working`, `waiting`, `idle` | the agent states |
-| `unsaved` | the dot on a file tab whose edits are not saved yet, a violet that no other mark uses |
-| `ok`, `stop` | done and added lines; a fault and removed lines |
-| `git-modified`, `git-added`, `git-untracked` | files in the tree and the changes |
-| `diff-add`, `diff-del` and their `-word` and `-edge` forms | the review's light line band, the ground of the changed words and the bar by the code |
-| `syn-*` | code |
+| `colors` | the well, the popups and the island: `paper-deep` is the ground, `paper` to `paper-4` rise from it over a popup and a hover to the selected row, and in the well they are plates of light on the glass; then `ink` to `faint`, the rules, `edge` as the 3:1 edge of a field, the states, and git's and the review's marks |
+| `glass` | what lies on the glass: `tint` is the colour of the glass where nothing behind it has one, as strong as its alpha, `light-a` and `light-b` are the lights in its corners, and `well` is the smoke of the well at the standard transparency, `paper-deep` at 54 % unless named; then its own inks, hover, chosen row, lines, accent and states |
+| `agent` | what of `glass` changes while an Agent is on the screen, each colour turned by the Agent's hue; only Agent light has it |
+| `ground` | `dark` or `light`: how bright the desktop behind the glass is held |
+| `terminal`, `syntax` | the terminal's 16 colours, which follow the roles unless named, and the editor's |
 
-The colours come from a **theme**: booster's own theme file of the roles
-above, each keeping its meaning in every theme (amber is waiting, the cool hue
-is working), with the terminal's 16 colours and the editor's syntax colours,
-which follow the roles unless the file names them. Three dark presets ship:
-tosak Dark, the values here; tosak Dusk, a warm ground (hue 60) with a rosier
-accent; and tosak Contrast, a deeper ground with brighter text and states. A
-theme of the Operator's own is a file in `~/.config/booster/themes`, which
-Settings makes from the current theme, and an edit shows at once. A light
-preset waits for a design pass of its own, and VS Code themes are not read,
-since their colours have no map to booster's roles.
+In every theme amber is waiting and the cool blue is working, `accent` is the
+current place, the focus and a primary action, and `unsaved` is a violet that no
+other mark uses. A theme of the Operator's own is a file in
+`~/.config/booster/themes`, which Settings makes from the current theme, and an
+edit shows at once. VS Code themes are not read, since their colours have no map
+to booster's roles.
 
-The scale is dense and fixed for a desktop tool: rows 28 px, tabs 36 px, the
-top bar 44 px, a side 300 px, and Ask about code 280 px. Rows below the 32 px
+The interface is set in Inter on Linux and in the system's face on macOS, code
+in JetBrains Mono. The scale is dense and fixed for a desktop tool: rows 28 px,
+the head of a view 36 px, the line of open files 44 px, the strip with the
+island 54 px, a side 300 px, and Ask about code 280 px. Rows below the 32 px
 that touch screens need are waived on purpose: booster runs with keys and a
 mouse at JetBrains' density.
 
+### The glass
+
+The glass is what lies behind the window, blurred and in the theme's tone, under
+a soft light from two corners and a fine grain. The Operator wants it on every
+system, and each has its own way there.
+
+On macOS the window lies on the system's own material, so other windows shine
+through as well. A page that can be seen through needs a switch that WebKit does
+not document, which is no loss to an app outside Apple's store (decision 44).
+
+GNOME blurs nothing behind a window, so on Linux booster makes the glass itself.
+On X11 the desktop keeps each window whole, also where another one covers it, so
+booster asks the X server for the windows below its own, as one picture at an
+eighth of the size. It lays them on the desktop's picture, which it reads from
+the file that the desktop's settings name, and blurs the whole. The glass shows
+that and nothing else, so over a dark window it is dark, and has only the light
+of its own corners. A window that fills its screen or a half of it has the light
+of the desktop's picture alone, much softer: nobody sees what lies behind it, and
+so it stays calm. Under Wayland a program sees neither the windows of others nor
+its own place, so there the glass is the desktop's picture and stands still.
+Where booster can read no picture, the desktop's own colour lies behind.
+
+The window draws the glass below the page, whose ground is clear. The page itself
+heard of a move a tenth of a second late, and its glass slid along behind the
+window. GTK draws the small picture at the window's new place, which the graphics
+card makes large, and over it the page as it was drawn last, since WebKit would
+draw all of it anew. This does not wait for GTK's clock, which goes on only when
+the desktop has shown the last picture. So the glass is about one picture of the
+screen late: 9 px off on average in a drag of 600 px a second at 60 pictures a
+second, where it was 58. What changes behind the window comes in over some
+pictures, as does another theme.
+
+What booster takes of another window is that small picture, blurred until no line
+of text in it can be read. It stays in memory, for booster's own page, and goes to
+no file and no agent.
+
+A theme's tone keeps what lies behind true to itself. Bright stays brighter than
+dark, a colour keeps its hue, and what has none takes the theme's tint. Only warm
+colours change in a dark theme, a little towards red and paler, because a dark
+yellow looks olive and a dark red brown. The lightness is held within a band,
+which keeps the quietest text of every theme readable over any desktop, black or
+white: 4.5:1 or more on the glass and in the well, and 4:1 on a card or a lit
+row. A test holds the themes to that. The terminal and the code lie on the same
+glass, with no ground of their own.
+
+How much shows through is the Operator's to set, on one scale for every theme. At
+50, the standard, the window looks as told above. Down to 0 the band closes and
+the well fills, until the window is solid and booster looks at nothing behind it.
+Up to 100 the glass gets sharper, a dark window behind it stays as dark as it is,
+the theme's tint fades, and the well has a third less smoke. That end is for a
+dark desktop: over a white window a quiet word has only 3:1 there, which the same
+test holds. The well of Frost gets no clearer than its own. A window with no glass
+has no such setting.
+
+On the laptop that this was built for (AMD graphics, 144 Hz, GNOME on X11) all
+programs that take part need 0.8 % of one core at rest, since nothing is drawn
+without a change. The glass follows what lies behind it at once after a rest, and
+more slowly the longer the change goes on, down to twice a second: with a
+terminal behind that writes ten lines a second, all of them with that terminal
+need 9 %, and a window that fills its screen costs nothing more. Ten lines a
+second in booster's own terminal take 19 %, and took 13 to 23 % before the glass.
+A drag that does not stop takes 27 %.
+
+The page has no picture of what lies behind the window, so a blur in the page
+(`backdrop-filter`) cannot hide what scrolls below a heading. A heading that
+stays while its list scrolls is solid for that reason, and those of the Overview
+stand above the list.
+
+What floats over the page is glass and hides the words below it all the same. As a
+card or a menu opens, the page asks the window for the small picture of the glass
+that it lies on (`/glass.png`), and lays it in the box where the glass itself is. The
+answer takes 5 ms. Only the first box waits for it, since a later one has the last
+picture until then. It is a picture of one moment, and what changes behind the
+window while the box is open does not show in it. The box has light of its own, less
+of it where it is read for longer, so the window darkens the picture where the
+desktop is bright, and the words keep their 4:1 there too. In a window with no glass
+it has the plain ground.
+
+The window on Linux has no frame of the system, and is still a window like any
+other. It is given an empty title bar, so GTK goes on drawing its shadow and
+holding its edges for the resize, and half-screen tiles, the maximised window
+and the menu of the title bar work as before. The page draws the round corners
+and the window's buttons, those that the desktop's settings name. The corners
+are square where the window fills the screen or a half of it. Where WebKit has no
+way to draw a page with a clear ground, as on a computer whose only graphics card
+is NVIDIA's, the corners are square too, and the ground is the theme's own with
+nothing behind it.
+
+### The motion
+
+Motion says what came from where. Light runs down the tree's line to a worker
+that starts and up from one that is done; a question sends its light from its
+row to the island, which opens as the light comes in, and ends as the ring round
+the mark; the plate of the chosen row goes to the next one, and so does that of a
+Project's mark, with its light in the new hue on the way; a
+thin rim of light lies round what is open in the island. No light has a step in
+it: one that runs is a bright head with a tail that fades evenly, and the rim is
+one pixel all the way round.
+
+Each movement waits for the one that it follows from. The row of a new worker
+opens, then the light comes down to it, and only when it is there does the
+worker's mark spring in, with a ring that goes out from it. When a worker is
+done, its check springs in, a green light goes up to the session that got the
+result and ends there as a ring, and then the island says it. A start in a folded
+group has no light, and no light runs for what the tree shows at first.
+
+The plate is one piece on one curve, with a soft start and a soft end, and it
+leaves when the button goes down, before the click changes the session. Where no
+click comes of the press, it goes back. In the mockup its front edge ran ahead of
+the one behind, so it stretched on the way; in the window the Operator found that
+unnatural, the plate too bright, and its way not smooth. The way was drawn by the
+page, at 31 pictures a second, and stood still while the page changed the
+terminal. WebKit moves a layer without the page, at about 48 on the same screen,
+but only a transform along a cubic-bezier that stands on the keyframe: a curve of
+the kind `linear()` is left to the page, and one in the options of `animate()` is
+dropped.
+
+The names go the way from the tree to the map: each leaves its row and comes to its
+box, those with the longest way first, while all else fades. The boxes and the
+lines come when the names are nearly there. The way back is the same and shorter,
+and it can turn round at any moment. A card of the Board that changes its column goes
+as a picture of itself over the others, for 0.6 s, while its old place closes and the
+new one opens under it. When the Overview opens, the light runs into the bars of its
+Plans, once and in the same time.
+
+The map moves more than any other place, since it is there to be looked at. Each
+light on it still says something. Work goes out from an Agent along the branch,
+around the box and on to the workers of an orchestrator. A message is a letter,
+which leaves the box of one Agent and is taken in by that of the other: a request,
+a question or an answer. A question sends its light up to the bead that counts the
+ones that wait, and finished work goes home in green. When a session starts, the
+others make room, and its box opens where the light arrives. Beside what happens,
+each Agent sends out its work again every few seconds, and each thread shows whose
+turn it is; with nobody at the window all of them go together, once in 20 s.
+
+What moves on the map has a layer of its own from the start. Where a movement makes
+or drops one, WebKitGTK shows nothing in its place for one or two pictures, and the
+same holds for the well, whose layer therefore stays too. Each box fades alone: a
+fade of all as one group held the page for 120 ms.
+
+While a name is on its way its row does not show it a second time. The words of the row
+are cut away for that with `clip-path`: words that end in dots and come back from
+`visibility: hidden` are not painted again by WebKitGTK 2.50.4, so rows stood empty after
+the map had folded until something else drew them.
+
+In the rest of the window all of it is one movement that ends. Only the mark of a
+working session moves without end. WebKitGTK on GTK 3 draws the whole window for each change of the
+smallest dot, so what counts is how often one changes. A breath goes down and up
+in 1.2 s along an even curve, in 56 steps that are too small to see, and then
+rests for 1.6 s, and all marks keep one clock. The window is so drawn 14 times a
+second for any number of marks, for about 9 % of one core. In two steps, as at
+first, each breath was seen as a stutter, and marks that fell out of step cost
+more than that; a mark that changes with each refresh of the screen costs four
+times as much. With reduced motion set in the system, things change place with no
+movement.
+
+### The logo and the opening
+
+booster's logo is a jellyfish of clear glass on its way up: a bell with a warm
+light in it, and three arms that end in the blue of work, the amber of a question
+and the green of work that is done. The Operator chose it out of seven icons, then
+five logos, then six ways to draw this one. The first ones came from the window,
+such as the island stood up as a "b" and a tree of three lights, and they were too
+plain: a logo has to be known by its form among all the others of a dock. The name
+booster stayed.
+
+One drawing makes every form of it (`design/logo`). The icon has the rounded square
+and the margin of macOS on every system, since macOS 26 lays an icon of another
+shape on a grey plate. At 32 px and below it has fewer and stronger parts. At the
+start of the strip the jellyfish stands alone as booster's mark, drawn once for dark
+glass and once for light. It looks the same in every theme and says nothing: that an
+agent waits is said by the amber bead alone.
+
+At a start the jellyfish brings the window. The first picture waits for no page. It
+is bare glass, with the place, the shape and the colours that the window had last,
+and the jellyfish comes up in it with one stroke of its bell while the page is made.
+Once the page is complete, a second stroke carries it to the top left, where it
+becomes the mark. Its lights leave it on the way: the amber one goes to the bead of
+the agents that wait, the two others to the first two Agents of the tree. The window
+comes with them. The well rises, the island opens from its middle, and the tree
+grows out from those two Agents. It is the tree of the core's last read of kalfa,
+since a new read takes seconds.
+
+Nobody waits longer for it. In the demonstration, with 17 sessions on the laptop that
+this was built for, the jellyfish is there 0.4 s after the start, the window begins
+to come after 1.0 s, and all of it stands after 2.3 s, the tree too. Before, the
+window came after 1.4 to 1.6 s and its tree after 2.9 s, since every session's
+terminal opened with it; now one opens when its session is shown first.
+
+A key or a click ends the opening at once. The click does nothing else, since it
+could meet a button that nobody sees yet. With reduced motion there is no opening,
+and the window comes with its page. A page that is not complete after two seconds, as
+when the core does not answer, is shown as it is.
+
+### What was rejected
+
+- **The tree laid open** as the map, each Agent with its rows on a plate, and **the
+  Agents side by side**, with their threads as arcs over them.
+- **Plain plates, dark glass, and glass in the Agent's colour** for the boxes of the
+  map. The plates were too dull.
+- **One line**, a flat and dense window in which one line of light joined the
+  tree, the session and the feed. Some of its motion lives on in the island.
+- **The working model**, sessions as blocks on their Agent's slab. It drew on
+  the Operator's home page.
+- **Solid colour in the place of glass on Linux.**
+- **Glass from the desktop's picture alone.** Over another window it showed what
+  was not there, and the Operator saw neither glass nor a see-through window.
+- **The desktop's light through the windows on it**, so that the glass has some
+  over a dark window too. The bright horizon of a desktop's picture lay as two
+  lines across booster, wherever it stood.
+- **Glass that the page draws**, on a canvas that it shifts against each move of
+  the window. It came too late, and by another time at each step.
+- **A see-through window with no blur**, in which another window's words stand
+  behind one's own.
+- **Other openings**: a night over the whole window from which a light takes off,
+  and the jellyfish that becomes the island in place of the mark.
+- **Other looks of the memory sync**: a call from the other machine in the form of an
+  agent's question, and that machine with a place at the foot of the tree. Its sign was also
+  drawn as a bead whose line runs into the island, and as two laptops.
+- **Other looks of an update**: a line of the versions with what each one brought, which a
+  look has to read before it knows how far behind it is, and a plain row in Settings with
+  a word at the foot of the window, which nobody finds who does not look for it.
+- **One scale for the blur and another for the smoke.** Neither alone makes a
+  window more see-through.
+- **An extension of GNOME that blurs behind windows**: one more thing to install,
+  which breaks when GNOME gets a new version.
+
+## An update in the window
+
+The core looks for a release each hour, also where none takes over by itself and for a
+local build, and tells each window how the versions stand (`internal/updates`, the event
+`update`). The window draws that and has three clicks for it: `POST /api/update`,
+`/api/update/back` and `/api/update/look`, for the Operator alone.
+
+- **The sign** is the number of the new version beside booster's name, until it is
+  installed. A version that was taken back or did not take over has none; Settings has it
+  still. For a local build, which has no number to compare, a release is new when it came
+  out after the build was made and is of another commit.
+- **The click answers at once** and the event says the rest. A takeover waits until each
+  accepted request is answered, so a request that waited for the takeover would wait for
+  itself.
+- **During a takeover that the Operator asked for** the core is silent for a moment. The
+  window then does not say that it is lost, unless that takes longer than ten seconds. Its
+  successor opens as soon as no field holds unsent text, without the wait for a rest.
+- **What came of it** is kept in the state folder until a window has told it: the window
+  that asked is gone by then, and the core that did it too. `versions.json` has the last
+  change, and the process of an install writes it as well; that it was told is in a file
+  that the core alone writes. The old window does not tell it, since it is about to close.
+
 ## Settings and plugins
 
-booster's settings live in one JSON file, `~/.config/booster/settings.json`,
-which the core keeps and watches: a change in the window writes it at once,
-and a hand edit shows in the window at once. **Settings** is a place of its
-own: its groups on the left (Appearance, Layout, Agents, Ask about code, Inbox,
-Files, Editor, Terminal, and a group only once a setting of it works), a search
-field, and each setting with its name, a line that says what it does, and its
-control (a switch, a choice, a number, a path). Open the file shows the JSON
-in an editor in the place of the list, with completion and checks from its
-schema, and a theme's file opens there too. Esc goes back one step, from the
-file to the list and from the list to the view before; inside the text Esc is
-the editor's own, as in the code room. Rejected: the file alone, and the page
-alone.
+booster's settings live in one JSON file, `~/.config/booster/settings.json`, which
+the core keeps and watches: a change in the window writes it at once, and a hand
+edit shows in the window at once. **Settings** is a place of its own: its groups
+on the left (Appearance, Layout, Agents, Ask about code, Inbox, Updates, Files,
+Editor, Terminal, and a group only once a setting of it works), a search field, and each
+setting with its name, a line that says what it does, its key in the file, and its
+control (a switch, a choice, a number, a slider, a path). Each group is one sheet
+with its heading over it, on which a line parts the settings, and the six themes
+that ship stand in one row; the steps of the setup are sheets of the same kind.
+The plate of the chosen group goes to the next one as in the Agents tree. Open the
+file shows the JSON in an editor in the place of the list, with completion and
+checks from its schema, and a theme's file opens there too. Esc goes back one
+step, from the file to the list and from the list to the view before; inside the
+text Esc is the editor's own, as in the code room. Rejected: the file alone, the
+page alone, and for the look the groups as sheets side by side over the whole
+width (2026-12-24).
 
 A **setting** chooses among what booster ships: a switch, a value, a choice, a
 path, a theme, the slot of a view. It brings no code, and its default works. A
@@ -1360,13 +2581,14 @@ JetBrains' editor keys; the terminal keeps all of its own.
 
 The keys in this document are those of Linux. macOS has a table of its own, with
 Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
-[README](../README.md#build-and-run) has both.
+[page on the keys](keys.md) has both.
 
 | Keys | Command |
 |---|---|
 | Ctrl+Shift+Space | switch the room |
 | Ctrl+Shift+B | the Board, and back to the same Project and room |
 | Ctrl+Shift+O | the Overview, and back in the same way |
+| Ctrl+Shift+K | Conversations, at the prompt bar |
 | Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
@@ -1375,15 +2597,16 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+J | the next waiting agent, also one that asks in its last text |
 | Ctrl+Shift+D | deliver the waiting prompt now, the text in the input kept |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |
-| Ctrl+Shift+E | Recent; again moves down the list |
+| Ctrl+Shift+E | Recent; again goes further back |
 | Ctrl+Shift+F | search here: the scrollback in a terminal, find in files in the code room, the filter on the Board and over the past sessions |
 | Ctrl+Shift+Y | ask about the selected code |
+| Ctrl+Shift+M | unfold the Agents tree into the map, and fold it again |
 | Ctrl+Shift+1 to 5 | the views Agents, Files, Changes, Activity and Cards |
 | Ctrl+Shift+` | Shells |
 | Ctrl+, | Settings, GNOME's key for Preferences |
 | Ctrl+Shift+C, Ctrl+Shift+V | copy and paste in a terminal |
 | Shift Shift | Search Everywhere |
-| Esc | close the overlay or the menu, then leave a transcript, the past sessions or Settings; outside a terminal, back to the main session |
+| Esc | close the overlay or the menu, then fold the map, then leave a transcript, the past sessions or Settings; outside a terminal, back to the main session |
 | Alt+Shift+Up, Alt+Shift+Down | move the focused rail row |
 
 | Keys, on the Board | Command |
@@ -1423,8 +2646,8 @@ Every place has a loading, an empty and a "core lost" state besides its full
 one. Loading draws grey bars in the shape of the content. An empty place says
 what will fill it and how ("Ctrl+Shift+N writes one from anywhere"). When the
 core does not answer, a banner over the main area says so, counts down to the
-window's next start of the core with a Try now button, and the status bar
-shows Core lost; the sessions come back when the core does.
+window's next start of the core with a Try now button, and the island
+says Core lost; the sessions come back when the core does.
 
 A part of the window that fails to draw (a view, the main area, a bar, a
 dialog, or the whole window) shows in its place what
@@ -1436,8 +2659,7 @@ gets them back as they were, and a reload saves the files with edits first.
 ## What the core needs
 
 Most of the frame reads what the core already serves: Projects, sessions and
-their state, the Overview, the cards and notifications. Folders is Part 3's
-Elsewhere under a new name. New in the core:
+their state, the Overview, the cards and notifications. New in the core:
 
 - for the frame: the rail's order, saved in the Project registry and changed
   through the API; each Task's last Section on the Overview, which kalfa's JSON
@@ -1498,7 +2720,9 @@ Elsewhere under a new name. New in the core:
   booster that ran in between. Of a session from before the file the transcript
   is the one that began in its folder within its first seconds, if there is
   exactly one. The list (`GET /api/past`), one with how its Task was closed
-  (`/api/past/<id>`), and the recent ones with the tree (`?past=1`);
+  (`/api/past/<id>`), and the recent ones with the tree (`?past=1`); whether and
+  how one can come back (`/api/past/<id>/back`), and the way back itself, also for
+  a session that ended and keeps its place (`POST /api/sessions/<id>/back`);
 - for Shells: one shell per checkout, kept across a restart of the window and
   apart from the Agent sessions (`perCheckout` in `POST /api/sessions` answers
   the one that runs there, else starts it);
@@ -1511,5 +2735,9 @@ Elsewhere under a new name. New in the core:
   in the event feed. A change that would bring text to the Operator's other
   machines gets a 409 with that text (`share`), and is made when it comes again
   with the `yes` of that answer;
+- for the memory sync: when it runs, and how this machine stands with the others
+  (`GET /api/sync`, and `sync` in the window's events; see [The memory
+  sync](#the-memory-sync)), and the work of those others with the click that goes on with
+  it here (`/api/elsewhere`; see [Continue here](#continue-here));
 - from kalfa: a worker that a main session starts for the Operator's own
   request, since kalfa starts a worker only for a request thread today.

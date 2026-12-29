@@ -25,7 +25,7 @@ export interface AgentStatus {
  * tasks that still run works.
  */
 export interface AgentShown extends AgentStatus {
-  /** What its last text asks, until the Operator answers. */
+  /** What its last text asks, or a dialog that ended with its program, until the Operator answers. */
   question?: string;
 }
 
@@ -37,6 +37,10 @@ export interface SessionInfo {
   name?: string;
   /** What the core calls it by the work that it does now. */
   workName?: string;
+  /** What kalfa calls its work by, as m3e3, for a worker, an orchestrator and a request session. No key: two can have the same one. None from an older kalfa. */
+  shortId?: string;
+  /** What it is about; none while the core has no words for it. Read it through aboutOf (about.ts). */
+  brief?: Brief;
   /** What the program calls itself. */
   title: string;
   size: Size;
@@ -61,6 +65,28 @@ export interface SessionInfo {
   lastWrite?: string;
   /** The prompts that wait for its next turn; none when none does. */
   waiting?: WaitingPrompts;
+  /** Why the restart that was asked for has not come yet; none when none is due. */
+  restart?: RestartHold;
+  /** Its agent's program ended and it keeps its place; why says why it did not start again. None while the program runs. */
+  stopped?: { at: string; why?: string; /** A conversation whose program ended to give back its memory: the next prompt starts it again. */ asleep?: boolean };
+  /** How the first prompt of a conversation starts, until its agent takes it. */
+  first?: string;
+}
+
+/** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment. */
+export interface Brief {
+  task?: string;
+  status?: string;
+  at: string;
+}
+
+/** What a restart of a session waits for. */
+export type RestartHold = WaitingPrompts["reason"] | "queue" | "background" | "wakeup" | "trial" | "program";
+
+/** The harnesses that are installed now, for the kinds that have a session, and what holds the restart of each agent's session; none when nothing does. */
+export interface RestartPlan {
+  harnesses: SetupTool[];
+  sessions: { session: string; kind: AgentKind; holds?: RestartHold }[];
 }
 
 export interface WaitingPrompts {
@@ -174,6 +200,8 @@ export interface Worktree {
   bare?: boolean;
   /** Its folder is gone. */
   prunable?: boolean;
+  /** Its repository, as kalfa's Agent registry names it. */
+  key?: string;
 }
 
 /** What tells a Project from the others without its name: letters that no other Project has, and the place of its colour in markColours. */
@@ -442,7 +470,259 @@ export interface Feed {
   limits?: Limits;
   /** What keeps the desktop notifications away; none while they come. */
   notices?: NoticeFault;
+  /** The folder in which each conversation gets a folder of its own. None from a core older than it. */
+  conversations?: string;
+  /** Why the core started no session of the last one again, and where their list is; none when it did. */
+  notRestored?: string;
   error?: string;
+}
+
+export interface SetupTool {
+  id: string;
+  found: boolean;
+  version?: string;
+  /** Why a program that is there does not run. */
+  fault?: string;
+  /** It is in ~/.local/bin, and the PATH does not have that folder; get adds it. */
+  offPath?: boolean;
+  /** No agent session can start without it. */
+  needed: boolean;
+  /** How it comes to this system; none for one that is found. */
+  get?: { command?: string; url: string };
+}
+
+export interface SetupStep {
+  id: string;
+  done: boolean;
+  skipped: boolean;
+}
+
+/** How far the first setup is, as the core reads it from the machine. */
+export interface SetupState {
+  steps: SetupStep[];
+  tools: SetupTool[];
+  agents?: { project: string; agent?: string }[];
+  agentsFault?: string;
+  kalfa?: KalfaState;
+}
+
+export interface KalfaState {
+  stand: "ready" | "old" | "missing";
+  update?: { command?: string; url: string };
+  modules: KalfaModule[];
+  unknown: { name: string; by: "machine" | "project" }[];
+  harnesses: Harness[];
+  fault?: string;
+}
+
+export interface KalfaModule {
+  name: string;
+  description?: string;
+  on: string[];
+  default: boolean;
+  advice?: { recommended: boolean; why: string };
+  setup?: { done: boolean; command: string };
+  problem?: string;
+}
+
+export interface Harness {
+  name: string;
+  settings: string;
+  installed: boolean;
+  changes: string[];
+  problem?: string;
+}
+
+export interface KalfaRefusal {
+  reason: string;
+  message: string;
+  threads?: string[];
+}
+
+/** How this machine stands with the Operator's others, which share kalfa's memory. */
+export interface SyncView {
+  /** There is a sync to tell of with "on"; "old" is a kalfa from before the syncs that booster starts. */
+  stand: "asking" | "off" | "missing" | "old" | "on";
+  /** What kalfa said last; only with "on". */
+  sync?: MemorySync;
+  /** What the Operator has to repair; a later run repairs all else by itself. */
+  block?: SyncBlock;
+  /** The names of the other machines. */
+  machines: string[];
+  /** Why the last run gave no answer; sync is then the one before it. */
+  fault?: string;
+  /** kalfa is updated at the Operator's click, up to the end of the first sync with the new one. */
+  updating: boolean;
+}
+
+export interface MemorySync {
+  state: "in-step" | "waiting" | "offline" | "blocked";
+  /** Why it is offline or something waits. */
+  reason?: string;
+  /** One goes on now. */
+  busy: boolean;
+  /** When one came to its end last, and when one was tried last; none for never. */
+  synced?: string;
+  tried?: string;
+  /** The other machines whose kalfa is too old for what this one sends. */
+  oldKalfaOn: string[];
+  codeHeld: HeldCode[];
+}
+
+/** A checkout whose unfinished code stays on this machine, whatever the state is. */
+export interface HeldCode {
+  /** The key of its repository. */
+  project: string;
+  path: string;
+  branch?: string;
+  reason: string;
+}
+
+/** kind and since name it: both stay the same while the same thing blocks. */
+export interface SyncBlock {
+  kind: "old-kalfa" | "merge" | "secret" | "file" | "remote" | "name" | "settings" | "other";
+  reason: string;
+  /** What a person does about it, where the reason does not say it. */
+  wayOut?: string;
+  since: string;
+  files: string[];
+  /** A window had it before the Operator already. */
+  shown: boolean;
+}
+
+/** The versions of booster: the one that runs, a newer release, and the one before. */
+export interface UpdateView {
+  /** The number of the one that runs; none for a local build. */
+  number?: string;
+  commit?: string;
+  /** What is new in it, on the web. */
+  page?: string;
+  /** It looks for releases; a build of a checkout does not. */
+  looks: boolean;
+  new?: NewVersion;
+  /** When it looked for a release last; none for never. */
+  looked?: string;
+  looking: boolean;
+  /** Why the last look found nothing out; new is then what was known before. */
+  fault?: string;
+  /** Another version takes over now. */
+  goes?: UpdateWay;
+  /** The last try that did not come to its end. */
+  refused?: UpdateRefusal;
+  /** The version before, which this machine keeps; with no number when it does not say one. */
+  before?: { number?: string };
+  /** The last change of the version, until a window told of it. */
+  news?: VersionNews;
+}
+
+/** Where a change of the version goes: to the new release, or to the version before. */
+export type UpdateWay = "new" | "back";
+
+export interface NewVersion {
+  number: string;
+  page?: string;
+  /** This machine took it back, or it did not take over: the window does not tell of it on its own. */
+  left: boolean;
+  /** It takes over once the Operator's hands rest for long. */
+  byItself: boolean;
+}
+
+export interface UpdateRefusal {
+  way: UpdateWay;
+  why: string;
+  at: string;
+}
+
+export interface VersionNews {
+  is: "came" | "back" | "fell";
+  /** The release that fell; none for a local build. */
+  number?: string;
+  /** Why it fell. */
+  why?: string;
+  at: string;
+}
+
+export interface AgentChange {
+  written: boolean;
+  agent: { name: string; store?: string; systems: string[] | null };
+  shared: boolean;
+  notes: string[];
+  refused?: KalfaRefusal;
+}
+
+export interface NewAgentStep {
+  id: string;
+  says: string;
+  notes: string[];
+  warning?: string;
+  done: boolean;
+}
+
+export interface NewAgentGitHub {
+  on: boolean;
+  can: boolean;
+  fixed: boolean;
+  owner?: string;
+  name: string;
+  says?: string;
+}
+
+export interface NewAgentPlan {
+  dir: string;
+  name: string;
+  owned: boolean;
+  lives: boolean;
+  steps: NewAgentStep[];
+  github?: NewAgentGitHub;
+  refused?: { field: "folder" | "name" | "repository"; reason?: string; says: string };
+}
+
+export interface NewAgentPlace {
+  dir: string;
+  from: string;
+  name: string;
+  github: "" | "on" | "off";
+  repository: string;
+}
+
+export interface NewAgentWish extends NewAgentPlace {
+  about: string;
+  shown: NewAgentStep[];
+}
+
+export interface NewAgentRunning {
+  step?: string;
+  progress?: string;
+  stops: boolean;
+}
+
+export interface GitHubRepository {
+  name: string;
+  private: boolean;
+  pushed?: string;
+  dir?: string;
+}
+
+export interface GitHubRepositories {
+  repositories: GitHubRepository[];
+  fault?: string;
+}
+
+export interface NewAgentOutcome {
+  plan: NewAgentPlan;
+  failed?: string;
+  why?: string;
+  agent?: AgentChange;
+  session?: SessionInfo;
+}
+
+export interface ModuleChange {
+  module: string;
+  changes: boolean;
+  written: boolean;
+  settings: string;
+  notes: string[];
+  refused?: KalfaRefusal;
 }
 
 /** Why the Operator gets no desktop notifications, and the address of the system's settings that change it. */
@@ -476,6 +756,8 @@ export interface OverviewTask {
   worktree?: string;
   /** The live sessions in that checkout, or the one that a Task with no branch names. */
   sessions?: string[];
+  /** Another machine has it now, since then where kalfa knows it, and which session here had it. */
+  moved?: { to: string; since?: string; session: { host: string; id: string } };
 }
 
 export interface OverviewPlan {
@@ -516,7 +798,7 @@ export interface Overview {
 }
 
 /** A session's role for its Agent: its main session, an orchestrator (which holds work with several parts together), a request session (one per thread) or a worker. */
-export type AgentRole = "main" | "orchestrator" | "request" | "worker";
+export type AgentRole = "main" | "orchestrator" | "request" | "worker" | "conversation";
 
 /** kalfa's Agents with their sessions by who started what, then the sessions no Agent owns. It names sessions by id; the feed has what each does. */
 export interface AgentsTree extends Reading {
@@ -567,6 +849,8 @@ export interface PastSession {
   task?: { id: string; goal: string; status: "open" | "closed" };
   /** The request thread that a request session worked on. */
   thread?: { id: string; summary: string; from: string; to: string; status: string };
+  /** The last that was said of what it is about. */
+  brief?: Brief;
   /** How its Task answered its Done when, and the proof or why not, where that is known. */
   verdict?: Verdict;
   result?: string;
@@ -600,6 +884,14 @@ export interface PastList {
   agents: { agent: string; count: number }[];
 }
 
+/** How a past session comes back: at once, or after its checkout was made again from a branch; or why it cannot, and the live session that is in its way. */
+export interface WayBack {
+  open: boolean;
+  why?: string;
+  branch?: string;
+  session?: string;
+}
+
 /** One past session with how its Task was closed. */
 export interface PastDetail extends PastSession {
   doneWhen?: string;
@@ -627,6 +919,8 @@ export interface ActivityEvent {
   by?: ActivityActor;
   /** Where it started: a Project, or a folder's name. */
   place?: string;
+  /** The Project that it started in, or that the Task is of. */
+  project?: string;
   /** The Task's goal, in short. */
   task?: string;
   section?: string;
@@ -817,6 +1111,27 @@ export interface ProjectPlan {
   refused?: string;
 }
 
+/** The repositories that lie in a folder, as the core tells them before an import. */
+export interface ImportPlan {
+  dir: string;
+  repositories: Importable[];
+}
+
+export interface Importable {
+  name: string;
+  /** The main checkout. */
+  dir: string;
+  /** The Project that it is already. */
+  project?: string;
+  /** Why it cannot be a Project. */
+  refused?: string;
+}
+
+export interface ImportReport {
+  added: { name: string; dir: string }[];
+  skipped: { dir: string; reason: string }[];
+}
+
 /** How git reaches a host. */
 export type Reach = "ssh" | "https";
 
@@ -927,13 +1242,20 @@ export interface SettingsState {
   fault?: string;
 }
 
-/** A theme with every colour resolved: the window's roles, the terminal's 16 colours and the code's. */
+/** A theme with every colour resolved: the roles of its two grounds, the terminal's 16 colours and the code's. */
 export interface Theme {
   id: string;
   name: string;
   /** A file of the Operator's, not a preset. */
   own: boolean;
+  /** How bright the desktop behind the glass is held. */
+  ground: "dark" | "light";
+  /** The well's, the popups' and the island's. */
   colors: Record<string, string>;
+  /** Of what lies on the glass. */
+  glass: Record<string, string>;
+  /** What of glass changes while an Agent is on the screen, once its hue is turned by the Agent's. */
+  agent?: Record<string, string>;
   terminal: Record<string, string>;
   syntax: Record<string, string>;
 }
@@ -948,6 +1270,98 @@ export interface ThemeFault {
 export interface ThemesState {
   themes: Theme[];
   faults?: ThemeFault[];
+}
+
+/** An open Task whose session or code is on another machine of the Operator's, as this machine knew it at its last sync. */
+export interface WorkElsewhere {
+  id: string;
+  /** The key of its repository. */
+  project: string;
+  /** Of the session that goes on with it. */
+  role: "worker" | "orchestrator";
+  goal: string;
+  branch?: string;
+  next?: string;
+  /** The main checkout here; none where booster has none. */
+  folder?: string;
+  /** The orchestrator's Task that has it as a part. */
+  partOf?: string;
+  from: {
+    machine: string;
+    synced?: string;
+    /** When it last said how it stands. */
+    said?: string;
+    /** Whether a session was in work on it then; none where that is not known. */
+    inWork?: boolean;
+    session?: SessionOfWork;
+  };
+  /** None for a Task with no branch. */
+  code?: CodeElsewhere;
+  /** The session here that had it before and goes on with it; none where a new one starts. */
+  session?: SessionOfWork;
+  /** Why a click would be refused now, as far as this machine knows without the remote. */
+  refused?: WorkRefusal;
+}
+
+/** A session that has the work, or had it before. An older kalfa does not say the state of one on another machine. */
+export interface SessionOfWork {
+  host: string;
+  id: string;
+  state?: "idle" | "working" | "asking";
+}
+
+/** The code that a click brings: it comes, there is none, it did not go out there, or it cannot be read here. */
+export interface CodeElsewhere {
+  state: "comes" | "none" | "held" | "unknown";
+  /** With "none": the other machine has the same code as this one. Without it that is not known, as from an older kalfa. */
+  same?: boolean;
+  /** Those that origin does not have. */
+  commits: number;
+  edits: boolean;
+  /** How many changed files; none where the other machine did not say. */
+  files?: number;
+  /** The files that stay there: git does not track them, or kalfa left their content out. */
+  untracked: number;
+  leftOut: number;
+  why?: string;
+}
+
+/** kalfa's reason, and its words for the Operator, which can have several lines. */
+export interface WorkRefusal {
+  reason: string;
+  message: string;
+}
+
+/** What a click did: a new session has the work, the open one of before, or it was here already. */
+export interface WorkCame {
+  from?: string;
+  how: "started" | "went-on" | "here";
+  session: { host: string; id: string };
+  code?: Pick<CodeElsewhere, "commits" | "edits" | "files" | "untracked" | "leftOut"> & { kept?: string };
+  notes: string[];
+}
+
+/** The last click on a work, which goes on for as long as it neither came nor was refused. */
+export interface WorkClick {
+  at: string;
+  /** As it was when the Operator clicked. */
+  work: WorkElsewhere;
+  came?: WorkCame;
+  refused?: WorkRefusal;
+}
+
+/** The work of the Operator's other machines. */
+export interface Elsewhere {
+  /** "on" where there is a list; else why there is none. */
+  stand: "asking" | "off" | "old" | "missing" | "on";
+  /** This machine, as the others call it. */
+  machine?: string;
+  /** The last written first. */
+  works: WorkElsewhere[];
+  clicks: WorkClick[];
+  problems: string[];
+  /** Why the last read gave no list; the works are then those of the one before it. */
+  fault?: string;
 }
 
 /** The path of a card; the id of one that booster made has a colon. */
@@ -1027,8 +1441,14 @@ export class Core {
     this.address = await this.locator();
   }
 
-  create(kind: AgentKind, dir: string, size: Size): Promise<SessionInfo> {
-    return this.call("POST", "/api/sessions", { kind, dir, size });
+  /** Starts an agent; with a prompt, it works on that at once. */
+  create(kind: AgentKind, dir: string, size: Size, prompt = ""): Promise<SessionInfo> {
+    return this.call("POST", "/api/sessions", { kind, dir, size, ...(prompt && { prompt }) });
+  }
+
+  /** Starts a conversation, whose first prompt the text is; the core makes its folder. */
+  converse(kind: AgentKind, prompt: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", "/api/sessions", { kind, prompt, size, kalfaRole: "conversation" });
   }
 
   /** The main session of a kalfa Agent: the one that lives, else a new one in the main checkout of the Agent's store. */
@@ -1052,6 +1472,31 @@ export class Core {
 
   close(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}`);
+  }
+
+  /** What a restart of every agent's session finds now; renew has the core read the login shell's PATH again. */
+  restartPlan(renew: boolean): Promise<RestartPlan> {
+    return this.call("GET", `/api/restart${renew ? "?renew=1" : ""}`);
+  }
+
+  /** Starts the program of every agent's session again, or only of those that wait for it already: each once nothing would be lost, or now. */
+  restartAgents(now: boolean): Promise<RestartPlan> {
+    return this.call("POST", "/api/restart", { now });
+  }
+
+  /** Leaves the sessions that wait for their restart as they are. */
+  keepAgents(): Promise<void> {
+    return this.call("DELETE", "/api/restart");
+  }
+
+  /** Has the work of the other machines read again; the events bring what changed. */
+  lookElsewhere(): Promise<Elsewhere> {
+    return this.call("GET", "/api/elsewhere?refresh=1");
+  }
+
+  /** Goes on here with a work of another machine. The events say what becomes of it, which can take two minutes. */
+  continueHere(work: Pick<WorkElsewhere, "project" | "id">): Promise<void> {
+    return this.call("POST", "/api/elsewhere/continue", { project: work.project, task: work.id });
   }
 
   /** Takes the row of a finished session out of the Agents tree. */
@@ -1283,12 +1728,17 @@ export class Core {
     return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/ask`)}&${new URLSearchParams({ dir })}`;
   }
 
-  /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */
   /** Says that what a session's agent asks in its last text needs no answer. */
   dropQuestion(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}/question`);
   }
 
+  /** Says that the Operator looks at what a session is about; whether new words come, since those there are old. */
+  async look(id: string): Promise<boolean> {
+    return (await this.call<{ come: boolean }>("POST", `/api/sessions/${id}/brief`)).come;
+  }
+
+  /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */
   deliverNow(id: string): Promise<void> {
     return this.call("POST", `/api/sessions/${id}/deliver`);
   }
@@ -1318,6 +1768,14 @@ export class Core {
     return this.call("GET", `/api/folders/project?${new URLSearchParams({ dir })}`, undefined, signal);
   }
 
+  importPlan(dir: string, signal?: AbortSignal): Promise<ImportPlan> {
+    return this.call("GET", `/api/folders/repositories?${new URLSearchParams({ dir })}`, undefined, signal);
+  }
+
+  importProjects(dir: string, picked: readonly string[]): Promise<ImportReport> {
+    return this.call("POST", "/api/projects/import", { dir, picked });
+  }
+
   /** What a yes to an offer does with a folder; with none, and with no way to reach the host, the core proposes them. */
   offerPlan(key: string, dir: string, reach?: Reach, signal?: AbortSignal): Promise<OfferPlan> {
     return this.call("GET", `/api/offers/plan?${new URLSearchParams({ key, dir, reach: reach ?? "" })}`, undefined, signal);
@@ -1337,6 +1795,111 @@ export class Core {
     return this.call("POST", "/api/offers/away", { key, away });
   }
 
+  /** Whether the window begins with the setup. */
+  setupOpens(): Promise<boolean> {
+    return this.call<{ opens: boolean }>("GET", "/api/setup/first").then((r) => r.opens);
+  }
+
+  /** The state of now; with renew the core asks the login shell for its PATH again when a tool is missing. */
+  setup(renew: boolean): Promise<SetupState> {
+    return this.call("GET", `/api/setup${renew ? "?renew=1" : ""}`);
+  }
+
+  skipSetupStep(step: string, skipped: boolean): Promise<void> {
+    return this.call("POST", "/api/setup/skip", { step, skipped });
+  }
+
+  kalfa(): Promise<KalfaState> {
+    return this.call("GET", "/api/kalfa");
+  }
+
+  agentPlan(project: string, name: string, signal?: AbortSignal): Promise<AgentChange> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/agent?${new URLSearchParams({ name })}`, undefined, signal);
+  }
+
+  makeAgent(project: string, name = ""): Promise<AgentChange> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/agent`, { name });
+  }
+
+  newAgentPlan(place: NewAgentPlace, signal?: AbortSignal): Promise<NewAgentPlan> {
+    return this.call("GET", `/api/folders/agent?${new URLSearchParams({ ...place })}`, undefined, signal);
+  }
+
+  newAgentRunning(signal?: AbortSignal): Promise<NewAgentRunning> {
+    return this.call("GET", "/api/agents/making", undefined, signal);
+  }
+
+  stopNewAgent(): Promise<void> {
+    return this.call("DELETE", "/api/agents/making");
+  }
+
+  gitHubRepositories(signal?: AbortSignal): Promise<GitHubRepositories> {
+    return this.call("GET", "/api/github/repositories", undefined, signal);
+  }
+
+  newAgent(wish: NewAgentWish, size: Size): Promise<NewAgentOutcome> {
+    return this.call("POST", "/api/agents", { ...wish, size });
+  }
+
+  removalPlan(agent: string, signal?: AbortSignal): Promise<AgentChange> {
+    return this.call("GET", `/api/agents/${encodeURIComponent(agent)}/removal`, undefined, signal);
+  }
+
+  removeAgent(agent: string): Promise<AgentChange> {
+    return this.call("DELETE", `/api/agents/${encodeURIComponent(agent)}`);
+  }
+
+  switchPlan(module: string, on: boolean): Promise<ModuleChange> {
+    return this.call("GET", `/api/kalfa/modules/${encodeURIComponent(module)}/switch?on=${on ? 1 : 0}`);
+  }
+
+  switchModule(module: string, on: boolean): Promise<ModuleChange> {
+    return this.call("POST", `/api/kalfa/modules/${encodeURIComponent(module)}/switch`, { on });
+  }
+
+  installKalfa(shown: readonly Harness[]): Promise<KalfaState> {
+    return this.call("POST", "/api/kalfa/install", { shown: shown.map(({ name, changes }) => ({ name, changes })) });
+  }
+
+  /** Says that a window has what blocks the sync before the Operator, who then gets no notification of it. */
+  syncShown({ kind, since }: SyncBlock): Promise<void> {
+    return this.call("POST", "/api/sync/shown", { kind, since });
+  }
+
+  /** Says that the Operator opened what there is to say of the sync, so the core asks the remote again. */
+  syncOpened(): Promise<void> {
+    return this.call("POST", "/api/sync/opened");
+  }
+
+  /** The agent that joins the two texts which block the sync: the one that does it already, else a new one. */
+  joinTexts(size: Size): Promise<SessionInfo> {
+    return this.call("POST", "/api/sync/join", { size });
+  }
+
+  /** Gets the newest kalfa and builds it, in some seconds to minutes, and a sync starts after it; a CoreError says why that is refused. */
+  updateKalfa(): Promise<KalfaState> {
+    return this.call("POST", "/api/kalfa/update");
+  }
+
+  /** Lets the new release, or the version before, take over now. The answer comes at once, and the events say the rest. */
+  changeVersion(way: UpdateWay): Promise<void> {
+    return this.call("POST", way === "new" ? "/api/update" : "/api/update/back");
+  }
+
+  /** Looks for a new release of booster now. */
+  lookForUpdate(): Promise<void> {
+    return this.call("POST", "/api/update/look");
+  }
+
+  /** Says that a window told of the last change of the version. */
+  updateShown({ at }: VersionNews): Promise<void> {
+    return this.call("POST", "/api/update/shown", { at });
+  }
+
+  endSetup(how: "finished" | "away"): Promise<void> {
+    return this.call("POST", "/api/setup/end", { how });
+  }
+
   private filePath(route: string, project: string, dir: string, path: string): string {
     return `/api/projects/${encodeURIComponent(project)}/${route}?${new URLSearchParams({ dir, path })}`;
   }
@@ -1350,17 +1913,25 @@ export class Core {
     return this.call("GET", `/api/agents?${new URLSearchParams({ ...(refresh && { refresh: "1" }), ...(past && { past: "1" }) })}`);
   }
 
+  /** The Agents tree as the core has it from its last read of kalfa, whatever its age, and so at once; null before the first one. */
+  knownAgents(past: boolean): Promise<AgentsTree | null> {
+    return this.call("GET", `/api/agents?${new URLSearchParams({ known: "1", ...(past && { past: "1" }) })}`);
+  }
+
   pastSessions(q: PastQuery, signal?: AbortSignal): Promise<PastList> {
     return this.call("GET", `/api/past?${new URLSearchParams({ text: q.text, agent: q.agent, limit: String(q.limit) })}`, undefined, signal);
   }
 
-  pastSession(id: string, signal?: AbortSignal): Promise<PastDetail> {
-    return this.call("GET", `/api/past/${id}`, undefined, signal);
+  wayBack(id: string, signal?: AbortSignal): Promise<WayBack> {
+    return this.call("GET", `/api/past/${id}/back`, undefined, signal);
   }
 
-  /** A checkout's changes, read once. */
-  changesOf(project: string, dir: string, signal?: AbortSignal): Promise<Changes> {
-    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/changes?${new URLSearchParams({ dir })}`, undefined, signal);
+  bringBack(id: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", `/api/sessions/${id}/back`, { size });
+  }
+
+  pastSession(id: string, signal?: AbortSignal): Promise<PastDetail> {
+    return this.call("GET", `/api/past/${id}`, undefined, signal);
   }
 
   attachURL(id: string): string {

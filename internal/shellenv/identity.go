@@ -29,6 +29,7 @@ var identity = []string{
 	"BOOSTER_SOCKET=",
 	"KALFA_AGENT=",
 	"KALFA_AGENT_ROLE=",
+	"KALFA_PLACE=",
 	"TERM=",
 	"TERM_PROGRAM=",
 	"TERM_PROGRAM_VERSION=",

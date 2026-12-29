@@ -1,0 +1,47 @@
+/* An update of booster: the number of the new version beside booster's name, two jellyfish in the island with the lights of
+   the sessions between them, and the jellyfish with a tick as the word after it. Violet is what is new; amber stays the
+   colour of an agent that waits. */
+:root { --fresh: oklch(0.8 0.115 288); }
+[data-action="update"] { --color-accent: var(--fresh); --color-accent-ink: oklch(0.2 0.06 288); }
+
+.window-strip .new-version {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: color-mix(in oklab, var(--fresh) 26%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fresh) 55%, transparent); color: var(--color-ink); font-size: 12px; font-weight: 640; font-variant-numeric: tabular-nums; letter-spacing: 0;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.window-strip .new-version:hover { background: color-mix(in oklab, var(--fresh) 42%, transparent); }
+:root[data-ground="light"] .window-strip .new-version { --fresh: oklch(0.62 0.17 288); }
+
+/* The island is black in every theme, so its jellyfish is the one for a dark ground. */
+.jelly { display: block; background: url("../logo/mark.dark.svg") 0 0 / 100% 100% no-repeat; }
+
+.update-face { width: min(616px, calc(100vw - 24px)); padding: 20px 24px; }
+.two-versions { position: relative; width: 568px; height: 122px; }
+.two-versions > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-width: 1.5; stroke-linecap: round; }
+.two-versions path { stroke-opacity: 0.42; }
+.two-versions > .jelly { position: absolute; top: 0; width: 64px; height: 102px; }
+.two-versions > .jelly.here { left: 92px; transform-origin: 0 100%; }
+.two-versions > .jelly.there { right: 92px; transform-origin: 100% 100%; }
+.two-versions[data-lit="there"] > .jelly.here, .two-versions[data-lit="here"] > .jelly.there { opacity: 0.38; filter: saturate(0.35); transform: scale(0.81); }
+.two-versions[data-lit="there"] > .jelly.there, .two-versions[data-lit="here"] > .jelly.here { filter: drop-shadow(0 0 16px color-mix(in oklab, var(--fresh) 60%, transparent)); }
+.two-versions > .number { position: absolute; bottom: 0; width: 200px; color: var(--color-muted); font-size: 12.5px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.two-versions > .number.here { left: 18px; }
+.two-versions > .number.there { right: 24px; }
+.two-versions[data-lit="there"] > .number.there, .two-versions[data-lit="here"] > .number.here { color: var(--color-ink); font-weight: 640; }
+/* The light of a session rests on its thread, or goes along it to the version that takes over. */
+.two-versions > .session { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle closest-side, white, var(--c) 30%, transparent); offset-distance: var(--at); offset-rotate: 0deg; }
+.two-versions > .session.runs { animation: session-goes 1.9s cubic-bezier(0.45, 0.05, 0.4, 1) infinite; animation-delay: calc(var(--at) * -0.019s / 1%); }
+@keyframes session-goes { from { offset-distance: 0%; opacity: 0; } 12%, 86% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .two-versions > .session.runs { animation: none; } }
+@media (max-width: 40rem) { .two-versions { zoom: 0.66; margin-inline: auto; } } /* the whole drawing in a very narrow window */
+.update-face > .says { flex-wrap: wrap; justify-content: flex-end; }
+.update-face > .says > div:first-child { flex-basis: 260px; }
+.update-face .why.not { max-height: 30dvh; overflow-y: auto; }
+
+.page-link { color: var(--color-ink-2); text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); text-underline-offset: 3px; }
+.page-link:hover { color: var(--color-ink); text-decoration-color: currentColor; }
+
+/* The jellyfish in the place of a Project's mark. */
+.told.updated > .caller { display: grid; place-items: center; height: 41px; margin-block: -2px; }
+.told.updated .jelly { width: 26px; height: 41px; }
+.told.updated .sign { right: -5px; bottom: -4px; }

@@ -43,7 +43,7 @@ no separate Herdr or ttt window.
 | 20 | How fresh the Board is | The core keeps each Project's answer and runs kalfa again only when a client asks and the answer is older than 60 s or the client forces it, at most 4 kalfa at once, one read for all clients. A full read of 9 Projects took 1.1 s and 5.3 s of CPU, so the window's 2 s poll cannot carry it. Watching kalfa's folders would tie booster to its file layout; a batch command in kalfa may come later behind the same API (2026-12-01) |
 | 21 | The core's environment | A core not started through a terminal runs the login shell once and gives its environment to kalfa and the sessions: the desktop session's PATH has Node 14, on which kalfa does not start. Own code; `haroldadmin/pathfix` (last change 2020) appends the shell's PATH, so the old Node would still win (2026-12-01) |
 | 22 | The rules of the agent state | A single Esc ends waiting; Ctrl+C does not, since Claude Code 2.1.333 keeps a permission and a question open on it. A No by Enter stays waiting until the next prompt. A finished turn with background tasks is idle with their count (the Operator is shown it as working, and one that ends with a question as waiting, since 2026-12-14; see [design.md](design.md)). A new agent session id (`/clear`, `/new`) is saved for the resume. Rejected: the hooks alone (Esc fires none), the title alone (a question and a finished turn look the same), and reading the transcript or the screen (undocumented formats) (2026-12-01) |
-| 23 | The window's shape | The window opens on the Board of every Project. A rail on the left has the Board as its first row, then the Projects in the Operator's own order, each with its strongest agent state, and last Folders, the sessions of folders in no Project (once Elsewhere). The selected Project's sessions are tabs on top, its worktrees included, and its two rooms, agents and code, are one key apart. A tab has the program's title or the Operator's name, which the core saves; the order is the start order, and closing a working or waiting agent asks once. Direct keys (Ctrl+Shift+letter, which xterm.js sends nothing for) and no prefix. A click on a Task on the Board goes to its session, or starts one in its worktree. The full design is [design.md](design.md). Rejected: a tree without tabs, a prefix key, a Board click that sends a prompt (an Action, a later part), a Projects home with terminal previews, Project tabs on top as in Herdr (2026-12-01; the rail, the Board first and Folders 2026-12-02) |
+| 23 | The window's shape | The window opens on the Board of every Project. A rail on the left has the Board as its first row, then the Projects in the Operator's own order, each with its strongest agent state, and last Folders, the sessions of folders in no Project (once Elsewhere). The selected Project's sessions are tabs on top, its worktrees included, and its two rooms, agents and code, are one key apart. A tab has the program's title or the Operator's name, which the core saves; the order is the start order, and closing a working or waiting agent asks once. Direct keys (Ctrl+Shift+letter, which xterm.js sends nothing for) and no prefix. A click on a Task on the Board goes to its session, or starts one in its worktree. The full design is [design.md](design.md). Rejected: a tree without tabs, a prefix key, a Board click that sends a prompt (an Action, a later part), a Projects home with terminal previews, Project tabs on top as in Herdr (2026-12-01; the rail, the Board first and Folders 2026-12-02; Conversations in the place of Folders, see 50, 2026-12-29) |
 | 24 | Notifications | The core sends them over D-Bus (`godbus`, already in the build through Wails) when an agent starts to wait or ends its turn, unless the window shows that session in focus; sound only for waiting; a click opens the session. The core is the only part that sees each change when the window is closed, which Wails' notification service does not cover (2026-12-01) |
 | 25 | The window's terminals and state | Every session stays attached and only the shown terminal has the WebGL renderer, since WebKitGTK keeps 16 WebGL contexts per page; the core pushes the state over one WebSocket; the page's logic is tested with Vitest (2026-12-01) |
 | 26 | What else the day needs | In the window step: copy and paste, OSC 52 (write only), links in the browser, one window per instance, a desktop entry in `make install`. The Action prompt bar and the folder field leave the window, the prompt API stays. Splits, drag and drop and themes stay out (2026-12-01) |
@@ -60,12 +60,18 @@ no separate Herdr or ttt window.
 | 37 | Agent first | The way in is a kalfa Agent's main session, since an Agent then owned several Projects and a list of Projects left open which session to ask (since kalfa's ADR 0005 of 2026-12-12 an Agent has one). The Agents tree takes the rail's place and shows who started what; the agents' room is the main session with the Activity feed beside it and no tab strip, which changes 23; shells leave the tabs for a Shells panel at the bottom, one per checkout and one in `~`. Shaped in a fifth round of the mockup ([design.md](design.md#the-agents-tree), `design/mockup/agents-tree.html`). The tree replaces Part 5's Sessions view; the room, the shells and the Board's groups are Part 6. The Board is the big picture of the work, a row per Project with Done, Now and Next, and leaves the Agents, their threads and the live sessions to the tree ([design.md](design.md#the-places), `design/mockup/board-overview.html`). Rejected: tabs with the main session first, a column of cards, a drawer, a split, the main session docked, and one shell for everything; for the Board, the tree's spine, a time line per Plan, and three columns for all Projects together (2026-12-12) |
 | 38 | The Board of cards | The Operator's notes are work for agents, so they become cards on a board with the columns Inbox, Ready, In work, For you and Done: one place to write, sort, approve and follow them. The cards live in booster's core and agents reach them through `booster card`. Agents read and shape the cards in Inbox without asking, and start only a card that the Operator moved to Ready; that move is the Operator's yes. From In work on, a card's place comes from kalfa and the session, never by hand. Inbox is in groups that open in place (New, a row per topic, To close, Later), sorted by an agent, so that it does not pile up into a list to scroll through. A Project shows by a mark of letters and a colour of its own ("easier to read and differentiate"). A closed card stays in Done for 14 days and then in an archive; only the Operator deletes one. The window opens on this Board, and the Board of 37 becomes the Overview, the big picture one key away. Part 8 built this: the cards took the place of the notes of 28 and 36, and the decisions and steps before this one call the Overview the Board. Shaped in two rounds of a mockup (`design/mockup/board-cards.html`). Rejected: cards in kalfa; in Inbox, a group per Project (most cards can be of one) and a group by age (it only hides); lanes per Project (they hide For you in a narrow window) and Project names in text; a card that opens in a popup or a side panel (both cover columns); sprints, estimates and assignees; every closed Task in Done (116 in 14 days, so Done holds only those that came from a card); and a limit of two cards in work per Project ("i want no limits for now") (2026-12-13) |
 | 39 | The core on macOS | A fork in its own session, the way that Linux keeps for a machine without a user systemd (see 27). macOS has no cgroups, and the children of an app live on after it quits: measured on macOS 26 for an app that was opened as Finder opens it. Its folders are those of Linux, `~/.config/booster` and `~/.local/state/booster`, since kalfa, Claude Code and pi keep theirs in the home folder too and the documents then hold for both systems; the socket is beside the state, since the system empties the temp folder of what nothing used for three days and gives no other runtime folder. Rejected: a launchd agent (its label stays taken after the core ends, so a second start fails until a `bootout`; its property list would hold the whole environment in a file; it runs only in a login window's domain; and macOS lists it as a background item that a click forbids), and `~/Library/Application Support` (2026-12-13) |
-| 40 | The app on macOS | `make install` builds `booster.app` on the Mac that runs it, with an ad hoc signature, into `~/Applications`, and a script `booster` on the `PATH` that starts the program inside it. The app is what Spotlight opens and what macOS' notification service asks for; the script is no link, since a program started through a link does not find its app. CI builds, installs and opens it on a standard `macos-26` runner, which is free for a public repository and has a window session. Rejected: a Developer ID and a notarized download (a yearly payment, and needed only once others install booster without building it), a Homebrew formula (the same build with one more place to keep), and a universal binary (an app is built where it runs) (2026-12-13) |
+| 40 | The app on macOS | `make install` builds `booster.app` on the Mac that runs it, with an ad hoc signature, into `~/Applications`, and a script `booster` on the `PATH` that starts the program inside it. The app is what Spotlight opens and what macOS' notification service asks for; the script is no link, since a program started through a link does not find its app. `make check build` runs on the developer's Mac before a merge. Rejected: the free macOS runners of GitHub, which did this until 2026-12-22 and often came late or not at all; a Developer ID and a notarized download (a yearly payment, and needed only once others install booster without building it), a Homebrew formula (the same build with one more place to keep), and a universal binary (an app is built where it runs; the one of a release is in 48) (2026-12-13, the checks 2026-12-22) |
 | 41 | The keys on macOS | Each system has its own table in `keys.ts`, and every label, the editor's keys and the README's table follow from it or are tested against it. On macOS Cmd stands where Linux has Ctrl, with the same letter, and Ctrl goes to the program: booster takes only Ctrl+Tab and Ctrl+Shift+Tab of it, as macOS' own Terminal does. A key differs from that rule where macOS has another use for it. Cmd+Shift+3 to 6 take pictures of the screen, so the views have Cmd+Option and a digit; Option and a digit type a character on many keyboards, so the sessions have Cmd and a digit; each form of Cmd and the backquote goes to the app's next window, so Shells has Cmd+Option+0; Cmd+Q quits, so the documentation has JetBrains' Ctrl+J. Copy, paste and close are those of every Mac app. Labels are words (`Cmd+Shift+P`), the same in the window and in the docs. Rejected: the symbols of the menu bar, which the docs would have to repeat, and Option as Meta in a terminal, since it would take away the characters that Option types and Claude Code knows them (2026-12-13) |
-| 42 | Notifications on macOS | The core sends them, as on Linux (see 24): a process of the app's bundle with no window may ask for the permission, show, replace and withdraw, and it gets each click while its main thread runs a loop and the window leaves the service alone. macOS itself opens the app at a click, and the core tells the window which session to show. The service takes the ad hoc signature, and the permission held after an update with another one. It knows a program by its bundle, so a build that is not the installed app has none. Without the permission the status bar says so, and a click there opens the system's settings. booster calls the service itself: Wails' own service hides the error, gives up on the question after three minutes and cannot tell a refusal from a question that waits (2026-12-13) |
+| 42 | Notifications on macOS | The core sends them, as on Linux (see 24): a process of the app's bundle with no window may ask for the permission, show, replace and withdraw, and it gets each click while its main thread runs a loop and the window leaves the service alone. macOS itself opens the app at a click, and the core tells the window which session to show. The service takes the ad hoc signature, and the permission held after an update with another one. It knows a program by its bundle, so a build that is not the installed app has none. Without the permission a button at the foot of the left side says so, and a click on it opens the system's settings. booster calls the service itself: Wails' own service hides the error, gives up on the question after three minutes and cannot tell a refusal from a question that waits (2026-12-13) |
 | 43 | Cmd+Q on macOS | A quit is held until the page has saved, three seconds at most, while the main thread serves the page's answer, and then goes on. Wails lets an app answer only yes or no, and a no would cancel a logout (2026-12-13) |
 | 44 | A hidden window on macOS | WebKit's own switch for the timers of a hidden page, `_setHiddenPageDOMTimerThrottlingEnabled:`, is turned off when that WebKit has it. A hidden page otherwise gets one timer a second, so a terminal falls behind its program; `inactiveSchedulingPolicy` and an activity of the process change nothing. The switch is not in WebKit's headers, which only an app in Apple's store may not use. Rejected: a pump of the page's timers through `MessageChannel`, which would replace `setTimeout` for every library (2026-12-13) |
 | 45 | Supervised work | The Operator writes the code and an agent helps, for topics that they do not know yet: the scope and its parts in the session, two keys and a helper beside the code in the editor ([supervised.md](supervised.md), 2026-12-18, after a trial on a real card). Rejected: a tree of intents to read after an agent wrote the code, and a fresh agent for each question |
+| 46 | The look of the window | The island: one pane of glass, a dark well for what is read, and a black pill that says where the window is and becomes what it asks; six themes with Deep water as the standard one, a light one among them; glass on Linux too, which the window draws below its page from the desktop's picture and, on X11, the windows behind it; and motion that shows what came from where ([design.md](design.md#the-look), `design/mockup/whole-ui.html`). It ends 29's tosak theme, dark only and with magenta for the current place, the title, top and status bars, and 36's three presets, and it takes up the light theme that 36 rejected. Rejected: One line, The working model (too near the Operator's home page) and a solid window on Linux (2026-12-22) |
+| 47 | An update of a booster that runs | A takeover: the core becomes the new build in the same process and gives it the terminals, so no program ends and nobody waits until the agents are quiet, which with many sessions almost never comes ([stack.md](stack.md#another-build-takes-over)). Rejected: a holder process for each session, which survives a crash of the core too but adds a process and a second program to update; to wait for quiet agents; and the restart, which cuts off each turn (2026-12-28) |
+| 48 | How a release is made | By a workflow on GitHub, from the newest commit of `main` that passed its checks, for Linux and macOS together ([development.md](development.md#releases)). The app for macOS is built on a Mac of GitHub, and the checks stay on Linux. When no Mac is free GitHub cancels the job after some 15 minutes, so the workflow looks again every three hours. The build for Linux runs in Ubuntu 22.04. Rejected: a release for Linux alone, with the Mac building its source (slower there, and it needs the build tools), and one that gets its app for macOS later (nothing can be added to a release that nobody can change) (2026-12-28) |
+| 49 | How booster gets a release | By code of its own (`internal/updates`): GitHub's API names the newest release and the SHA-256 of its file, and the program that came puts itself in place. Rejected: `creativeprojects/go-selfupdate`, which takes one file out of an archive, so no app of macOS, and brings the clients of GitLab and Gitea; and the updater of Wails, which ends the application for the exchange, against 47, and does not read the SHA-256 that GitHub gives (2026-12-28) |
+| 50 | Conversations | A place for talk of no Project and no Agent, below the Board and the Overview, with a session for each subject, which takes the place of Folders ([design.md](design.md#conversations)). It begins in a prompt bar, as a main session with no words does. It gives work to an Agent as a request, for which kalfa learns the role `conversation`. Rejected: one long session for all subjects, an Agent with no repository, workers that a conversation starts in an Agent's repository, and a pause of all work as a request to a conversation, which has to work when no model answers and is a switch of booster's (2026-12-28) |
+| 51 | The walkthrough | Agents write the code, and one of them shows it to the Operator: a walk that plays by itself like a video, told by a voice, with a drawing and the code beside it, which only a question stops ([walkthrough.md](walkthrough.md), 2026-12-29, after a trial on two real pieces of code). It comes in place of the two keys and the helper of 45, which are not built, since writing the code by hand was too slow for what it taught. Rejected: explanations to read, the session that wrote the code as the one who tells it, and a speech service on the network |
 
 ## 1. Platform spike
 
@@ -220,14 +226,14 @@ The Operator said the part is done on 2026-12-18.
 
 **Done when:** the Operator installs booster on a Mac from the README, the
 window opens, a Claude Code session starts there and survives a closed window, a
-worker that kalfa started shows in the Agents tree, a notice arrives, and CI
-builds and tests booster on macOS.
+worker that kalfa started shows in the Agents tree, a notice arrives, and
+`make check build` passes there.
 
 booster is one program with two systems under it. What differs stands in small
 files with build tags behind one function each, so a change for one system does
-not touch the other, and CI tests both (see 39 and 40): Linux on each pull
-request, macOS after the merge to main and each night, where a red result is
-fixed at once. This part goes on beside Part 8.
+not touch the other, and both are tested (see 39 and 40): Linux by CI on each
+pull request, macOS on the developer's Mac before the merge. This part goes on
+beside Part 8.
 
 - [x] The core, the commands and the build: the core's start, its folders and its socket; the commands of a shell from the system's process list; the watch of a large folder within the limit of open files; `make build`, `make install` and `make check` with the tools that macOS has; `booster.app`; the README's steps; and the CI job, which opens the installed app and proves that the core and a shell's command outlive it.
 - [x] The window as a Mac has it: a table of keys per system, with Cmd for booster's own commands and the editor's and Ctrl left to the program, and every label from it (see 41); the notifications through macOS' service, sent by the core (see 42); Cmd+Q, Quit in the Dock and a logout that save as closing the window does (see 43); the icon, a menu bar with only what booster has, a title bar in the page's colour, and a hidden window that keeps up with its programs (see 44). CI proves it on the installed app with real keys.
@@ -286,15 +292,192 @@ by itself.
 - [x] The repositories of the registry: booster offers those that its Project list does not have, to add where a checkout lies beside the other Projects and to clone where none does. Nothing is cloned, added or started without the Operator's click. One quiet line in the Agents tree and the Projects view leads to them; a clone shows how far it is, can be stopped and leaves no half folder; an offer can be put away on this machine and taken back ([the design](design.md#the-places)).
 - [ ] The Operator's check: the cards that are there now after the install, and a note, a topic and a card of Ready on two machines once kalfa's sync runs there; the faults they name are fixed within this step.
 
+## 11. The island
+
+**Done when:** every place of the window has the look of
+[design.md](design.md#the-look) in each of the six themes, on Linux and on the
+Mac, with the motion of its mockup; the launcher has the new icon; and the
+Operator says the part is done.
+
+Each step goes through the whole window for one thing, and booster can be
+installed after each. `make demo` shows a step before that, with stand-in agents.
+
+- [x] The window: glass with round corners on Linux, the well, the island at rest, the views' buttons on the glass in place of the bars, and the six themes. Seen by changing the theme and dragging the window (2026-12-23, PR #116).
+- [ ] The Mac: the system's glass behind the page with the window's three buttons on it. First the proof that the page can be seen through there. Seen on the Operator's Mac.
+- [x] The island opens: a question with its answer, the search, a note, a new session, and a word when work is done, each in a form of its own. Seen when an agent asks (2026-12-23, PR #118).
+- [x] The Agents tree and Activity as in the mockup: marks, the plate that glides, and the light along the branch. Seen when a worker starts and ends (2026-12-23, PR #119).
+- [x] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key (2026-12-24, PR #120).
+- [x] The card on hover: what the work of a session is for and where it stands, in two sentences of a small model. Seen on a row of the tree and on the map (2026-12-24, PR #121).
+- [x] The Board, the Overview, Settings, the dialogs and the code room in the new look, light in Frost. Seen place by place (2026-12-24, PRs #122 to #129).
+- [x] The icon in the launcher and in the app, the opening, and the end of what only the old look used. Seen at a start (2026-12-25, PRs #131 to #135).
+
+## 12. The syncs between the machines
+
+**Done when:** a Task that stopped on one machine goes on on the other with one click
+and no sync command, in both directions; a sync that is blocked says why in less than a
+minute after a wake; and both are proved on the Operator's two machines.
+
+kalfa does the sync and has the Plan of the whole (`docs/plan-sync-in-booster.md` in its
+repository). These are booster's steps, asked for in the request thread
+`booster-starts-the-memory-syncs-by-itself-shows-their-state`. The Operator picks from
+pictures before a step with a screen is built.
+
+- [x] (a) The syncs start by themselves: at the core's start, a wake, the network, the focus and a card, and every two minutes while a window is open ([design.md](design.md#the-memory-sync)). Seen in `GET /api/sync`, with a stopped core in place of a sleep (2026-12-26, PR #137).
+- [x] (b) The state in the island: in step, syncing, offline, or blocked with its reason; one notification for each block, and "Update kalfa" with one click ([design.md](design.md#what-the-operator-is-told)). Seen with an old kalfa in an instance of its own (2026-12-26, PR #141).
+- [x] (c) Continue here: the work that a session on the other machine holds, with what comes and what stays behind, and one click that goes on with it ([the picked form](design.md#continue-here)). Seen in both directions between two scratch homes with a real core and the real kalfa on each (2026-12-26, PR #143).
+- [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine.
+
+## 13. Releases, updates and the takeover
+
+**Done when:** a release is made by the pipeline and can be got from GitHub; booster
+updates itself from it, by a command and by itself, with a way back; a restart after a
+local build is one action that waits for nobody and ends no program; and what nobody saw
+on a Mac is named.
+
+`main → its checks pass → release → this machine gets it → the running booster takes it over → it stays, or the version before comes back`
+
+1. A version is one build of booster, window, core and command together, and names its commit.
+2. It comes from one of `[release, local]`: the pipeline made it from `main`, for Linux and for macOS together, or `make install` built it on the machine from any branch.
+3. A release is made each time the checks of `main` pass, and nobody changes it later. Its number is `major.minor.patch`: a patch for a fault or a small improvement, which the pipeline raises by itself; a minor for a new feature, which the change that completes it raises on purpose; a major for a large change, on the Operator's word.
+4. In a takeover the running version gives the next one all that it holds, and no program ends.
+5. A takeover waits for no agent, only for booster's own short work, a minute at most, and for the Operator's hands: an open window saves, closes and opens again.
+6. It is started by one of `[command, click, by itself]`. By itself booster looks for a release each hour and takes it over when nobody touched the window for five minutes; a setting turns that off.
+7. A local version is never replaced by itself.
+8. Each new version is on trial. Before the takeover it must be able to read all that it will get; after it, it must hold all sessions for a minute, or the next start takes the version before.
+9. The version before stays on the machine, and the way back is a takeover too. A version that was taken back does not come again by itself.
+10. booster's own files have forms with a number, and a version reads its own form and every older one.
+11. A new form is written only when the version before reads it too, so the way back always finds files that it can read. A session is never lost on it.
+12. A build that cannot read the files is refused before the takeover.
+13. An old kalfa stops no update.
+14. A crash of the core and a reboot are no takeover.
+
+- [x] (a) The takeover, by `booster takeover`: an agent in a turn, one with an open question and a shell with a running command go on. Seen with Claude Code in an instance of its own on Linux.
+- [x] (b) `make install` takes over; the trial, the version before and the way back; the window opens again as the new version. Seen with a version that brings a new form, falls and goes back with all sessions, and with a window on a display of its own.
+- [x] (c) The pipeline, up to the first public release, 0.1.0. Seen on Linux in a closed box with the file from GitHub: the install in an empty home, `booster update` from an older number, and the way back, while a command in a shell ran on. The file for macOS was built and checked on a Mac of GitHub, and its core did the same on a Mac of a person (2026-12-29). On the same day two releases came by themselves there with a window open: the window was connected to the new version within three seconds, and the programs of all sessions ran on.
+- [x] (d) `booster update` from a release. Seen on Linux with two builds in a home of their own and a stand-in for GitHub: a command in a session ran on through the update and the way back.
+- [x] (e) The update by itself, with its setting, which is on since the first real update by command worked. Seen on Linux with a real window on a display of its own: the release waited while the pointer moved, took over once it rested, and the window opened again as the new version while a command in a shell ran on. The page's five minutes were ten seconds there.
+- [x] (f) What the window shows of it, picked from pictures: the number beside booster's name, two jellyfish in the island, the word after it, and the rows in Settings. Seen on Linux in a window on a hidden desktop, with builds of three numbers and a stand-in for GitHub: the update by a click, the way back, a refusal and a version that fell.
+- [x] (g) The docs for people who install booster, and the first update of the daily booster: 0.1.0 took over from a local build with 35 sessions at work in 0.9 s, and no program ended.
+
+## 14. Conversations
+
+**Done when:** the Operator talks about work of no Project in booster: a conversation
+begins in the prompt bar, gives work to an Agent and gets the result, also after it slept;
+a main session with no words begins in the same bar; Folders is gone; and the Operator says
+the part is done.
+
+`the Operator writes → a conversation starts → it works in its folder → what others must do or know leaves it → results come back → the Operator closes it`
+
+1. A conversation is one session of `[Claude Code, pi]` about one subject. The first message starts it and gives it its name.
+2. It is `[open, closed]`. An open one stays in the list until the Operator closes it. A closed one is found by the search and opened again in the same talk.
+3. An open one is `[working, waiting, idle, asleep]`. Asleep: it was idle for an hour, so its program ended. The next message wakes it.
+4. It has one folder, `[own, given]`. Its own is made by booster in the conversations folder, `~/Conversations` at first and a setting; the files that the conversation makes go there and stay after the close. A given one is a folder of no Project that the Operator names. For a folder of a Project booster offers a session of that Project.
+5. It reads `[the Personal memory, its folder, the repositories, what each Agent does now]`.
+6. It changes `[its folder, this machine]`, and asks before a sensitive command as any session does. It changes no repository that an Agent owns and starts no workers.
+7. What must go further leaves it as one of `[memory, card, request, new Agent]`: a fact about the Operator or all projects, an idea for later, work for now, or a subject that becomes a project. A request goes to the Agent that owns the work, one for each Agent, and only after the Operator's word.
+8. A request brings back `[question, result]`. Each comes into the conversation as a prompt once it is idle and nobody types, wakes one that sleeps and opens a closed one.
+9. A conversation is `[Shared, Local]`. With its own folder it is Shared: its memory goes to the Operator's other machines, and it reads no Local Project. With a given folder it is Local and sends no request to a Shared Agent; a switch beside the folder, off at first, makes it Shared. The talk stays on the machine where it began (another machine?).
+10. It begins in the prompt bar, a field in the middle of the empty screen with what runs and the folder below the words. After the first message the bar goes into the terminal. A main session with no words yet begins in the same bar, without the choice of a folder.
+11. The list is on one side and one conversation on the other. One key opens the place from anywhere, and a conversation that waits counts in the amber bead.
+
+kalfa builds its part first, asked for in a request of its own when the work begins: the
+sender with no Agent, the way back into the conversation, `KALFA_PLACE`, and what a
+conversation is told at its start.
+
+- [x] (a) The riskiest slice, with kalfa's part: a conversation that a command starts in a folder of its own sends one request, sleeps, and gets the result back ([agents.md](agents.md#conversations)). Seen in an instance of its own with a real core and the real kalfa, and a stand-in for Claude Code: a question and an answer each woke the conversation and came once, over a takeover and over a restart of the core, and the answer for a closed one stayed in kalfa (2026-12-29).
+- [x] (b) The place in the tree, the list and the prompt bar with its way into the terminal; Folders is gone ([agents.md](agents.md#conversations) says where to find what stood there). Seen in instances of their own: with the real Claude Code a start that asked whether the folder can be trusted and one whose bar went into the terminal, and with a stand-in two conversations, a rename and the close of each. The Operator tried it in a window apart and said yes (2026-12-29).
+- [ ] (c) The prompt bar in a main session with no words yet, with Esc to the terminal. Seen by opening a quiet Agent.
+- [ ] (d) Sleep after an hour, the wake, the close, and the way back from the closed ones and the search. Seen with a short hour in an instance of its own.
+- [ ] (e) A request on the plate over the terminal and under the Agent in the tree; its question and its result wake a conversation. Seen with one request to each of two Agents.
+- [ ] (f) A folder that the Operator names, with the switch Shared, and the setting for the location, which refuses a git repository. Seen with `~/Downloads`.
+- [ ] (g) An idea for later as a card in Inbox, and the dialog New Agent filled in by a conversation. Seen with an idea that becomes an Agent.
+
+## 15. Autonomous cards
+
+**Done when:** the Operator marks a small card in the note box and next touches it in For
+you, with its brief; the two limits hold; a refused decision and an undo are carried out;
+five real cards of booster went that way; and the Operator says the part is done.
+
+`the Operator marks a card → it gets a goal and a proof → it waits for its turn → an agent works and decides → one end, with a brief → the Operator accepts, changes or undoes`
+
+1. A card has a mode, one of `[guided, autonomous]`. Guided is the way of today, and the default.
+2. Only the Operator sets the mode. The mark is their yes to the work, so the card needs no move to Ready. An agent can suggest it.
+3. A Project is `[open, closed]` to the mode, and closed until the Operator opens it. A card of a closed Project, or of no Project, cannot get the mark.
+4. A marked card needs a goal, a kind, and a Done when that a check can prove. The sort writes what is missing. When it cannot, the card stays in Inbox and says what it needs.
+5. A card that has all three stands in Ready and shows its goal. It starts after 15 minutes at the earliest, and a change of its words starts them again. Until the start one move takes it back. The mark also goes when the card is deferred or moves to another Project.
+6. A card can be held by one of `[the 15 minutes, two autonomous cards in work in its Project, five ends that wait, a card that it depends on, the pause, the limit of the plan]`, and says by which. Start now passes all of them.
+7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker.
+8. The agent asks nothing. It takes its own recommendation, and writes down each decision with its alternative. It repairs only what the card asks and what has the same cause. Other finds become guided cards.
+9. The work comes to one end of `[done, design, stopped]`.
+   - Done: the Done when holds, and the change is merged with main green. For research the answer is the result.
+   - Design: the design is ready and nothing is built. Screen and structure work stops here first. After the Operator's yes the same card goes on to done.
+   - Stopped: it needs the Operator, for one of `[payment, infrastructure, install, secret, loss of data, goal not clear, tried and cannot be done]`. Their answer sends it on.
+10. Each end has a brief of one screen: what changed, the decisions, how to see it and in which version, the proof and its gaps, and how to undo it.
+11. An end waits in For you until the Operator does one of `[accept, change, undo]`.
+    - Change: they refuse a decision, and the card goes on before new ones. What is merged stays until then. The refusal goes to memory.
+    - Undo: an agent takes the merge back, and the card is in Inbox again, guided.
+12. The Operator can make a card guided at any time, also in work.
+13. In booster a merge of an autonomous card makes no release of its own. It goes out with the next guided one, or in one release each night. An urgent repair goes out at once: the Operator can call it that, and so can the agent when booster does not work or loses data.
+14. The pause holds each start on this machine, of guided cards too. Work that runs goes on to its end.
+
+The form in the window, the border with kalfa and the reasons are in
+[design.md](design.md#autonomous-cards). The Operator said yes to the statements and to the
+pictures on 2026-12-29.
+
+- [ ] (a) The thinnest way through, with kalfa's part in one request: the switch in the note box, the fifteen minutes, the start, and the brief in the card. Seen in an instance of its own with the real kalfa.
+- [ ] (b) The answers: a decision refused, an undo, and a stopped card with its reason and its question; each goes on before new work. Seen with one card of each in that instance.
+- [ ] (c) What holds a card, and says so: two in work, five ends, a card that it depends on, the pause, the plan's limit; and Start now. Seen with six cards marked at once.
+- [ ] (d) The first real cards: the new kalfa on both machines, the changed words of the rules with the Operator's yes, booster opened. Seen when five small cards of the Board reach For you.
+- [ ] (e) Cards that are there already: the switch on the open card, what the sort writes for a marked one, what it asks, and a closed Project opened from the note box. Seen with a raw card of last week.
+- [ ] (f) Screen and structure work: the end Design, its brief with the pictures, and the same card that goes on after the yes. Seen with one real card of the kind screen.
+- [ ] (g) Releases: a merge of an autonomous card waits for a guided one or the night, and an urgent one does not. Seen in three releases on GitHub, one of each sort.
+
+## 16. The walkthrough
+
+**Done when:** the Operator starts a walk through the last merged work from the code room,
+asks a question in the middle of it, gets the answer on the same stage, and keeps an idea
+from it as a card; that is so on both machines, with the voice; and the Operator says the
+part is done.
+
+`code → one real case → it plays on a stage by itself → the Operator asks, it answers, it goes on → an idea becomes a card`
+
+1. A walk shows one piece of code: `[work that is just done, any part of a system]`.
+2. It follows one case through that code: somebody does something, and something comes back.
+3. The case plays on a stage: `[drawing, real page?]`.
+   - Drawing: a box for each part that works. It comes when the case reaches it.
+   - Real page: the running app, for a change that one can see. Not tried yet.
+4. A voice tells the case as one story. A question opens it, each sentence grows out of the one before, and the end comes back to the first scene. It talks as a calm colleague thinks aloud, and does not read a text.
+5. The story is cut into beats: `[something moves on the stage, words in the code light up]`. A beat begins with its first word, so the picture follows the voice.
+6. The stage shows no sentence while the voice speaks. The sentence stands there at a pause, and when the voice is off.
+7. A beat names its lines of code. A program checks that they exist.
+8. It goes on by itself, with one breath between two parts. A pause inside a part follows the meaning. It never asks the Operator to do something: the agent's own cursor clicks and closes things.
+9. The beats make parts, in this order: the whole, what breaks in it, then the inside of a box beside its code, and what breaks there.
+10. To break means to take a part of the code away and see what goes wrong. That is how a safeguard or an abstraction explains itself.
+11. Only the Operator stops it: `[ask, pause]`.
+    - Ask: typing at any moment, or a click on a box or a line of code. It stops at once.
+    - Pause: Space. At a pause it offers a question that is worth it, and Tab asks it.
+12. An answer is one to three beats, told in the same way on the same stage. Then the walk goes on by itself, from the sentence where it was stopped.
+13. An idea of the Operator is answered in the same way: it is drawn, with an honest verdict and its price.
+14. An idea that they like becomes a card on the Board.
+
+The reasons and what the trial showed are in [walkthrough.md](walkthrough.md). The Operator
+said yes to the statements on 2026-12-29, and expects them to change with use.
+
+- [ ] (a) One walk, on the Mac: a button beside the changes of the last merged work; a run writes it, and it plays beside the real editor, with the voice from a folder there. Seen on a merge of that week.
+- [ ] (b) The question: typing or a click stops the walk, the answer comes on the same stage, and it goes on from the sentence. Seen with three real questions.
+- [ ] (c) The idea: its verdict and its price, and one key that makes the card. Seen with an idea in Inbox. Then it is [measured](walkthrough.md#how-to-tell-that-it-is-used) before the next steps.
+- [ ] (d) The voice on each machine: fetched after a click, its checksum compared, run without network, and the times of the words on Linux. Seen on both machines.
+- [ ] (e) Any part of a system: a walk from a folder, a file or a question. Seen on a part that the Operator picks.
+- [ ] (f) The real page as the stage: first a trial on a change that one sees, then the build. Seen on a change of booster's own window.
+- [ ] (g) Ask about code goes, once the walkthrough answers what it did. Seen when a selected line can be asked about without it.
+
 ## Later parts
 
 Each is shaped when it comes, with its own Done when line: Actions with the
 first default Action ("Generate run configuration"), agentic config, usage
 analytics from kalfa's meter with optional Langfuse export, the classic IDE
 services (debugger, run configurations), the File system view that Part 5's
-mockup draws, a graph of the Agents and their threads on the Overview, pull
-requests in the Activity feed, the plugin API (see 34), version
-control beyond the review, MCP servers, a flow that makes a new Project,
-branding, and Windows. kalfa's booster Module, which reaches
-booster's sessions as the herdr Module reaches Herdr's, is a Plan in the
-kalfa repository (see 35).
+mockup draws, pull requests in the Activity feed, the plugin API (see 34),
+version control beyond the review, MCP servers, a flow that makes a new Project,
+and Windows. kalfa's booster Module, which reaches booster's sessions as the
+herdr Module reaches Herdr's, is a Plan in the kalfa repository (see 35).

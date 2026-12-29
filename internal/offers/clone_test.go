@@ -92,6 +92,64 @@ func failed(list []Offer) bool {
 	return len(list) == 1 && list[0].Clone != nil && list[0].Clone.Failed != ""
 }
 
+// TestSeveralAtOnce: one yes for more clones than run side by side, into folders
+// that are not there; the ones that fail keep no other back and leave nothing.
+func TestSeveralAtOnce(t *testing.T) {
+	b := newBench(t)
+	good := []string{"buoy", "crane", "dock", "pier", "quay"}
+	b.project("app", "git@github.com:acme/app.git")
+	for _, name := range append([]string{"denied", "nowhere"}, good...) {
+		b.agents = append(b.agents, kalfa.Agent{Name: name, Store: "github.com/acme/" + name})
+	}
+	for _, name := range good {
+		b.serve("acme/" + name)
+	}
+	fresh, lost := filepath.Join(b.base, "new", "deep"), filepath.Join(b.base, "lost", "deep")
+	for _, a := range b.agents {
+		parent := fresh
+		if !slices.Contains(good, a.Name) {
+			parent = lost
+		}
+		b.take(a.Store, filepath.Join(parent, a.Name), project.ReachSSH)
+	}
+	list := b.until("end of each clone", func(l []Offer) bool {
+		return len(l) == 2 && l[0].Clone.Failed != "" && l[1].Clone.Failed != ""
+	})
+	for i, want := range []string{"Permission denied (publickey)", "does not appear to be a git repository"} {
+		if got := list[i].Clone.Failed; !strings.Contains(got, want) {
+			t.Errorf("%s: the reason is %q, want %q", list[i].Key, got, want)
+		}
+	}
+	b.Close()
+	if names := entries(t, fresh); !slices.Equal(names, good) {
+		t.Errorf("the checkouts: %v, want %v", names, good)
+	}
+	if _, err := os.Stat(filepath.Join(b.base, "lost")); !os.IsNotExist(err) {
+		t.Errorf("the folders made for the failed ones are there: %v", err)
+	}
+}
+
+func TestAClonePastTheBoundWaitsAndCanBeStopped(t *testing.T) {
+	b := newBench(t)
+	b.project("app", "git@github.com:acme/app.git")
+	const key = "github.com/acme/last"
+	b.agents = []kalfa.Agent{{Name: "last", Store: key}}
+	for range clonesAtOnce {
+		b.slots <- struct{}{}
+	}
+	b.take(key, filepath.Join(b.active, "last"), project.ReachSSH)
+	b.until("wait", func(l []Offer) bool { return l[0].Clone.Progress == waits })
+	if err := b.Stop(key); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.list()[0].Clone.Failed; got != errStopped.Error() {
+		t.Errorf("the reason is %q", got)
+	}
+	if len(b.slots) != clonesAtOnce {
+		t.Errorf("%d slots are held, want the %d of the others", len(b.slots), clonesAtOnce)
+	}
+}
+
 func (b *bench) waitFile(name string) {
 	b.t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
@@ -308,28 +366,9 @@ func TestSweepTakesOnlyWhatNoCoreHas(t *testing.T) {
 	}
 }
 
-func TestSayingTellsProgressFromMessages(t *testing.T) {
-	var lines []string
-	s := &saying{line: func(l string) { lines = append(lines, l) }}
-	for _, part := range []string{
-		"Cloning into '/p/.booster-clone-1/x'...\n", "remote: Counting objects:  50% (1/2)        \rremote: Counting ob", "jects: 100% (2/2), done.        \n",
-		"Receiving objects:  10% (1/10)\rReceiving objects: 100% (10/10), done.\n", "\x1b[31mremote: \x1b[KNo \x07room\x1b[0m\n", "fatal: cannot write /p/.booster-clone-1/x/a", " (disk full)",
-	} {
-		if n, err := s.Write([]byte(part)); n != len(part) || err != nil {
-			t.Fatalf("Write: %d, %v", n, err)
-		}
-	}
-	if want := []string{"remote: Counting objects:  50% (1/2)", "remote: Counting objects: 100% (2/2), done.", "Receiving objects:  10% (1/10)", "Receiving objects: 100% (10/10), done."}; !slices.Equal(lines, want) {
-		t.Errorf("the progress: %q", lines)
-	}
-	if got, want := s.reason("/p/.booster-clone-1/x", "/p/x"), "remote: No room\nfatal: cannot write /p/x/a (disk full)"; got != want {
+func TestTheReasonNamesThePlaceThatTheOperatorKnows(t *testing.T) {
+	said := []string{"Cloning into '/p/.booster-clone-1/x'...", "remote: No room", "fatal: cannot write /p/.booster-clone-1/x/a (disk full)"}
+	if got, want := reasonOf(said, "/p/.booster-clone-1/x", "/p/x"), "remote: No room\nfatal: cannot write /p/x/a (disk full)"; got != want {
 		t.Errorf("the reason: %q, want %q", got, want)
-	}
-	long := &saying{line: func(string) {}}
-	for range 100 {
-		_, _ = long.Write([]byte(strings.Repeat("x", 1000) + "\n"))
-	}
-	if got := long.reason("a", "b"); len(got) > maxMessages*(maxLine+1) {
-		t.Errorf("a host that writes without end gives a reason of %d bytes", len(got))
 	}
 }

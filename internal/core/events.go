@@ -13,17 +13,21 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/stevetosak/booster/internal/changes"
+	"github.com/stevetosak/booster/internal/elsewhere"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
+	"github.com/stevetosak/booster/internal/memsync"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/settings"
 	"github.com/stevetosak/booster/internal/theme"
+	"github.com/stevetosak/booster/internal/updates"
 )
 
 // The events protocol, over one WebSocket per window. The core sends the feed
-// (the Projects and the sessions, whole, at each change), the settings and
-// the themes (at once and at each change) and which session to show. The window says what the Operator looks at, and asks for the Projects
-// to be read again.
+// (the Projects and the sessions, whole, at each change), the settings, the
+// themes, the memory sync, the work of the other machines and the versions of booster
+// (at once and at each change) and which session to show. The window says what the Operator looks at and that
+// they came to it, and asks for the Projects to be read again.
 type (
 	feedMessage struct {
 		Type string `json:"type"` // "feed"
@@ -37,6 +41,18 @@ type (
 		Type string `json:"type"` // "themes"
 		theme.State
 	}
+	syncMessage struct {
+		Type string `json:"type"` // "sync"
+		memsync.View
+	}
+	updateMessage struct {
+		Type string `json:"type"` // "update"
+		updates.View
+	}
+	elsewhereMessage struct {
+		Type string `json:"type"` // "elsewhere"
+		elsewhere.View
+	}
 	showMessage struct {
 		Type    string `json:"type"` // "show"
 		Session string `json:"session"`
@@ -46,9 +62,10 @@ type (
 		files.Changes
 	}
 	windowMessage struct {
-		Type    string `json:"type"`    // "focus", "refresh", "watch" or "changes"
+		Type    string `json:"type"`    // "active" (the window got the desktop's focus), "focus", "rest", "refresh", "watch" or "changes"
 		Session string `json:"session"` // focus: what has the focus, "" for no session
 		Again   bool   `json:"again"`   // focus: it had it already, with the connection before this one
+		Rests   bool   `json:"rests"`   // rest: nobody touched the window for a while, and nothing in it is half done
 		// watch: the checkout of a Project that the code room shows, "" for
 		// none, and its folders whose changes the window wants. changes: the
 		// checkout whose changes the window shows, "" for none.
@@ -76,7 +93,8 @@ type windows struct {
 }
 
 type window struct {
-	show chan string
+	show  chan string
+	rests bool // the Operator's hands are off it; windows.mu guards it
 }
 
 func (ws *windows) add() *window {
@@ -98,6 +116,32 @@ func (ws *windows) remove(w *window) {
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
 	delete(ws.open, w)
+}
+
+// HasWindow says that a window listens for events.
+func (s *Server) HasWindow() bool {
+	s.windows.mu.Lock()
+	defer s.windows.mu.Unlock()
+	return len(s.windows.open) > 0
+}
+
+// HandsRest says that the Operator's hands are on no window: each one that is open
+// says so. One of a booster that cannot say it never does.
+func (s *Server) HandsRest() bool {
+	s.windows.mu.Lock()
+	defer s.windows.mu.Unlock()
+	for w := range s.windows.open {
+		if !w.rests {
+			return false
+		}
+	}
+	return true
+}
+
+func (ws *windows) setRests(w *window, rests bool) {
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	w.rests = rests
 }
 
 func (ws *windows) showAll(session string) {
@@ -165,6 +209,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	defer stopSettings()
 	themes, stopThemes := s.themes.Subscribe()
 	defer stopThemes()
+	syncs, stopSyncs := s.syncs.Subscribe()
+	defer stopSyncs()
+	works, stopWorks := s.elsewhere.Subscribe()
+	defer stopWorks()
+	versions, stopVersions := s.updates.Subscribe()
+	defer stopVersions()
 	var changed <-chan struct{} // none without a watch
 	watch, err := files.NewWatch()
 	if err != nil {
@@ -211,6 +261,12 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			msg = settingsMessage{"settings", st}
 		case st := <-themes:
 			msg = themesMessage{"themes", st}
+		case v := <-syncs:
+			msg = syncMessage{"sync", v}
+		case v := <-works:
+			msg = elsewhereMessage{"elsewhere", v}
+		case v := <-versions:
+			msg = updateMessage{"update", v}
 		case id := <-win.show:
 			msg = showMessage{"show", id}
 		case <-changed:
@@ -258,6 +314,10 @@ func (s *Server) readWindow(ctx context.Context, conn *websocket.Conn, win *wind
 					log.Printf("recent: %v", err)
 				}
 			}
+		case "active":
+			s.syncs.Say(memsync.Focus)
+		case "rest":
+			s.windows.setRests(win, m.Rests)
 		case "refresh":
 			s.feed.Refresh()
 		case "watch":

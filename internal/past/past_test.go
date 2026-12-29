@@ -155,8 +155,13 @@ func TestTheLastEndOfASessionCounts(t *testing.T) {
 	end("m", "c1", 0)             // told late
 	s.Settle("w", kalfa.NotMet, "no review yet")
 	s.Settle("none", kalfa.Holds, "")
+	last := session.Brief{Task: "Draw the shop", Status: "The review comes next", At: noon}
+	s.SetBrief("w", &last)
 	for _, s := range []*Store{s, Open(path)} {
 		check(t, "the sessions", ids(s), "w:c2 m:c3")
+		if one, _ := s.Find("w"); one.Brief == nil || *one.Brief != last {
+			t.Errorf("what it was about: %+v", one.Brief)
+		}
 		if one, _ := s.Find("w"); one.Verdict != kalfa.NotMet || one.Result != "no review yet" {
 			t.Errorf("what came of it: %+v", one)
 		}
@@ -191,5 +196,26 @@ func TestNoStore(t *testing.T) {
 	s.TakeOver([]activity.Session{{ID: "a"}}, nil)
 	if _, ok := s.Find("a"); ok || len(s.All()) != 0 {
 		t.Error("a nil Store has a session")
+	}
+}
+
+func TestWhatIsNotKnownOfAPlaceComesFromTheOneBefore(t *testing.T) {
+	known := Place{Project: "shop", Branch: "feat/cart", Task: "cart"}
+	for name, c := range map[string]struct{ now, want Place }{
+		"nothing is known now":                {Place{}, known},
+		"git is removing the checkout":        {Place{Project: "shop"}, known},
+		"another branch in the same checkout": {Place{Project: "shop", Branch: "feat/rope", Task: "rope"}, Place{Project: "shop", Branch: "feat/rope", Task: "rope"}},
+		"another Project":                     {Place{Project: "pier"}, Place{Project: "pier", Task: "cart"}},
+	} {
+		if got := c.now.Or(known); got != c.want {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
+	}
+}
+
+func TestAPastConversationComesBackWithItsPlace(t *testing.T) {
+	was := session.Info{ID: "c", Kind: session.KindClaude, KalfaRole: kalfa.RoleConversation, KalfaPlace: kalfa.PlaceShared, Started: noon}
+	if got := Of(was, noon).Info(); got.KalfaRole != was.KalfaRole || got.KalfaPlace != was.KalfaPlace {
+		t.Errorf("it comes back as %+v", got)
 	}
 }

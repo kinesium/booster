@@ -1,7 +1,8 @@
 import { describe, expect, it, test } from "vitest";
 import menu from "../../internal/window/system_darwin.go?raw";
-import readme from "../../README.md?raw";
-import { chordOf, clickModifier, commandFor, commandOf, hasClickModifier, isKey, keyOf, keyTables, leaves, windowKey, type KeyName, type KeyPlace, type WindowKey } from "./keys";
+import boardPage from "../../docs/board.md?raw";
+import keysPage from "../../docs/keys.md?raw";
+import { chordOf, commandFor, commandOf, hasClickModifier, isKey, keyOf, keyTables, leaves, windowKey, type KeyName, type KeyPlace, type WindowKey } from "./keys";
 import type { System } from "./system";
 
 // keys.test.ts holds the keys of Linux one by one; here are those of macOS, and
@@ -25,6 +26,7 @@ test.each([
   ["Cmd+Shift+D", { do: "deliver" }],
   ["Cmd+Shift+N", { do: "note" }],
   ["Cmd+Shift+Y", { do: "view", view: "ask" }],
+  ["Cmd+Shift+M", { do: "map" }],
   ["Cmd+Option+1", { do: "view", view: "agents" }],
   ["Cmd+Option+4", { do: "view", view: "activity" }],
   ["Cmd+Option+5", { do: "view", view: "cards" }],
@@ -165,11 +167,10 @@ describe("the keys of one place", () => {
   it("have a click with Ctrl, on macOS with Cmd, where Ctrl and a click is a right click", () => {
     const [ctrl, cmd] = [{ ctrlKey: true, metaKey: false }, { ctrlKey: false, metaKey: true }];
     expect([hasClickModifier(ctrl, "linux"), hasClickModifier(cmd, "linux"), hasClickModifier(ctrl, "macos"), hasClickModifier(cmd, "macos")]).toEqual([true, false, false, true]);
-    expect([clickModifier("linux"), clickModifier("macos")]).toEqual(["Ctrl", "Cmd"]);
   });
 });
 
-describe("the README", () => {
+describe("the pages on the keys", () => {
   /** "Alt+2 to 9, Ctrl+Tab" as each of its keys. */
   const keysIn = (cell: string) =>
     cell.split(", ").flatMap((part) => {
@@ -177,7 +178,7 @@ describe("the README", () => {
       return range ? digitsFrom(Number(range[2]), Number(range[3])).map((d) => range[1] + d) : [part];
     });
   const digitsFrom = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const tables = readme.split("\n\n").filter((block) => block.startsWith("| Linux | macOS |"));
+  const tables = `${keysPage}\n${boardPage}`.split("\n\n").filter((block) => block.startsWith("| Linux | macOS |"));
   const pairs = tables.flatMap((table) =>
     table.split("\n").slice(2).filter((row) => row !== "").flatMap((row) => {
       const [, linux, macos] = row.split("|").map((cell) => cell.trim());

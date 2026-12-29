@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,7 +13,9 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -22,18 +25,27 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
+	"github.com/stevetosak/booster/internal/brief"
+	"github.com/stevetosak/booster/internal/bringback"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
+	"github.com/stevetosak/booster/internal/closings"
+	"github.com/stevetosak/booster/internal/conversations"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/desktop"
+	"github.com/stevetosak/booster/internal/elsewhere"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gitcli"
+	"github.com/stevetosak/booster/internal/github"
 	"github.com/stevetosak/booster/internal/headless"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
+	"github.com/stevetosak/booster/internal/memsync"
 	"github.com/stevetosak/booster/internal/naming"
+	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
@@ -41,13 +53,18 @@ import (
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/results"
+	"github.com/stevetosak/booster/internal/scope"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/settings"
+	"github.com/stevetosak/booster/internal/setup"
 	"github.com/stevetosak/booster/internal/shellenv"
 	"github.com/stevetosak/booster/internal/sorter"
+	"github.com/stevetosak/booster/internal/takeover"
 	"github.com/stevetosak/booster/internal/theme"
 	"github.com/stevetosak/booster/internal/transcript"
+	"github.com/stevetosak/booster/internal/updates"
+	"github.com/stevetosak/booster/internal/versions"
 	"github.com/stevetosak/booster/internal/window"
 
 	// Its init chooses the integrated GPU before Wails reads the environment;
@@ -61,8 +78,16 @@ func runWindow(e env, args []string) error {
 	show := flags.String("session", "", "id of the session to show")
 	x := flags.Int("x", -1, "absolute window x position")
 	y := flags.Int("y", -1, "absolute window y position")
+	stands := flags.String("stands", "", "how the window stood in whose place this one comes, as JSON; that window sets it, and this one waits for its end")
 	if err := parse(flags, args); err != nil {
 		return err
+	}
+	var before *window.Stands
+	if *stands != "" {
+		if err := json.Unmarshal([]byte(*stands), &before); err != nil {
+			return fmt.Errorf("-stands: %w", err)
+		}
+		awaitWindow()
 	}
 	if gpu := webviewgpu.Choice(); gpu != "" {
 		log.Printf("webview GL: %s", gpu)
@@ -71,7 +96,7 @@ func runWindow(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	launch := core.Launch{Self: self, Env: webviewgpu.OriginalEnviron(), Unit: e.inst.CoreUnit()}
+	launch := core.Launch{Self: self, Env: originalEnviron(), Unit: e.inst.CoreUnit()}
 	locate := func() (core.Info, error) { return core.Ensure(e.paths(), launch) }
 	info, err := locate()
 	if err != nil {
@@ -83,44 +108,88 @@ func runWindow(e env, args []string) error {
 			return err
 		}
 	}
-	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y})
+	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y, Stands: before, Again: func(program, session string, stands window.Stands) error {
+		return openAgain(e.inst, program, session, stands)
+	}})
 }
 
+// runCore runs the core until it stops, or until another build of booster takes
+// its place in this process.
 func runCore(e env, args []string) error {
+	taken, err := takeCore() // before anything starts a program
+	if err != nil {
+		return err
+	}
+	var trial trial
+	next, err := serveCore(e, args, taken, &trial)
+	if trial.failed(err) {
+		return trial.back(e, args, taken, err)
+	}
+	if err != nil || next == nil {
+		return err
+	}
+	return next.exec()
+}
+
+func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor, error) {
 	flags := flag.NewFlagSet("core", flag.ContinueOnError)
+	takes := flags.Int(takesFlag, 0, "say whether this build can take over from one that gives what it holds in that form, and end")
+	from := flags.String(fromFlag, "", "the instance that it would take over, for -takes")
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
 	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
+	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
+	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
+	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each conversation gets a folder of its own (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
+	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
+	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
 	if err := parse(flags, args); err != nil {
-		return err
+		return nil, err
 	}
-	if *cardPlaces && !e.inst.OwnsData() {
-		return fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places needs an XDG_DATA_HOME beside the Operator's", e.inst.Name)
+	if *takes != 0 {
+		return nil, canTake(e.inst, *takes, *from)
+	}
+	if (*cardPlaces || *startSyncs) && !e.inst.OwnsData() {
+		return nil, fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places and -syncs need an XDG_DATA_HOME beside the Operator's", e.inst.Name)
 	}
 	config, err := e.inst.ConfigDir()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	state, err := e.inst.StateDir()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	environ := childEnviron(e.inst, webviewgpu.OriginalEnviron())
+	conversationsAt, err := filepath.Abs(cmp.Or(*conversationsDir, filepath.Join(state, "conversations")))
+	if err != nil {
+		return nil, err
+	}
 	self, err := os.Executable()
 	if err != nil {
-		return err
+		return nil, err
 	}
+	doors, err := taken.doors(e.paths())
+	if err != nil {
+		return nil, err
+	}
+	if err := trial.begin(state, self); err != nil {
+		return nil, err
+	}
+	resolved := taken.environ(originalEnviron())
+	environ := childEnviron(e.inst, resolved)
 	files, err := agents.Write(state, self, environ)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	projects := project.NewRegistry(filepath.Join(config, "projects.json"))
+	projects := project.NewRegistry(filepath.Join(config, projectsFile))
 	var host *ptyhost.Host // the feed reads it once it runs
 	var feeds *feed.Feed
 	var sorts *sorter.Sorter
 	var gives *cardwork.Giver
 	var names *naming.Namer
+	var tasks *overview.Overview
+	var briefs *brief.Briefer
 	var notifications *desktop.Notifications
 	kalfaCLI := &kalfa.Client{Env: gitcli.WithoutRepoEnv(environ)}
 	var places cards.Places // none: the cards stay in the state folder
@@ -135,13 +204,32 @@ func runCore(e env, args []string) error {
 	if *cardPlaces {
 		kept.UseNotes(kalfaCLI)
 	}
+	var srv *core.Server // set before the first sync, and before the first click
+	syncing := memsync.Options{
+		Window: func() bool { return srv.HasWindow() },
+		Took: func(paths []string) {
+			kept.Look()
+			tasks.TookIn(paths)
+		},
+		File: filepath.Join(state, "sync-told.json"),
+	}
+	comes := elsewhere.Options{
+		Ended: func(project string) { // the click took in what the machines sent, and says no paths
+			syncing.Took(nil)
+			tasks.TookIn([]string{"projects/" + project + "/tasks"})
+		},
+	}
+	if *startSyncs {
+		syncing.Kalfa, comes.Kalfa = kalfaCLI, kalfaCLI
+	}
+	syncs, away := memsync.New(syncing), elsewhere.New(comes)
+	kept.OnShared(func() { syncs.Say(memsync.Card) })
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var tasks *overview.Overview
 	missing, err := offers.Open(offers.Options{
-		File:     filepath.Join(state, "offers.json"),
+		File:     filepath.Join(state, offersFile),
 		Agents:   func() []kalfa.Agent { return tasks.KnownAgents() },
 		Projects: projects,
 		Home:     homeDir(),
@@ -154,20 +242,20 @@ func runCore(e env, args []string) error {
 		},
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	waiting, err := results.Open(filepath.Join(state, "results.json"), func() { feeds.Changed() })
 	if err != nil {
-		return err
+		return nil, err
 	}
 	prefs, err := settings.Open(filepath.Join(config, "settings.json"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer prefs.Close()
 	themes, err := theme.Open(filepath.Join(config, "themes"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer themes.Close()
 	sorts = sorter.New(sorter.Options{
@@ -184,9 +272,13 @@ func runCore(e env, args []string) error {
 	})
 	did, err := activity.Open(filepath.Join(state, "activity.json"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	did.OnChange = func() { feeds.Changed() }
+	closed, err := closings.Open(filepath.Join(state, "card-results.json"))
+	if err != nil {
+		return nil, err
+	}
 	ended := past.Open(filepath.Join(state, "past-sessions.jsonl"))
 	transcripts := transcript.New(environ)
 	live := func() []session.Info { return host.List() }
@@ -195,6 +287,7 @@ func runCore(e env, args []string) error {
 		Projects: projects.Overview,
 		Sessions: live,
 		Linked:   kept.Linked,
+		Closed:   closed,
 		Plans:    kept.Plans,
 		OnTasks: func() {
 			feeds.Changed()
@@ -212,7 +305,7 @@ func runCore(e env, args []string) error {
 		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: conversationsAt})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -222,8 +315,27 @@ func runCore(e env, args []string) error {
 		Env:       environ,
 		Dir:       e.paths().Names,
 	})
+	briefs = brief.New(brief.Options{
+		Sessions: live,
+		Work: func(s session.Info) brief.Work {
+			all, _ := projects.Overview() // with none known the folder names the repository
+			return brief.WorkIn(tasks.Tasks(live(), all.Projects), all.Projects, s)
+		},
+		Said: func(ctx context.Context, s session.Info) (transcript.End, error) {
+			return transcripts.End(ctx, s.Kind, s.Agent)
+		},
+		Set: func(id string, b *session.Brief) {
+			if !host.SetBrief(id, b) { // it ended meanwhile
+				did.SetBrief(id, b)
+				ended.SetBrief(id, b)
+			}
+		},
+		On:     func() bool { return *briefSessions && settings.Get[bool](prefs, "sessions.briefs") },
+		Limits: func() *agentwork.Limits { return host.Limits() },
+		Env:    environ,
+		Dir:    e.paths().Names,
+	})
 	var keep *keeper.Keeper // set before the first program starts
-	var srv *core.Server    // set before the first click
 	show := func(id string) {
 		if desktop.ClickOpensApp {
 			srv.Show(id)
@@ -232,23 +344,32 @@ func runCore(e env, args []string) error {
 		openWindow(e.inst, self, id)
 	}
 	notifications = desktop.New(e.inst.AppName(), func(about attention.Subject) {
-		if about.Session != "" {
+		switch {
+		case about.Session != "":
 			show(about.Session)
-			return
+		case about.Sync, about.Agent == kalfa.RoleConversation:
+			openWindow(e.inst, self, "") // for the sync its island opens by itself
+		default:
+			go openMain(about.Agent, keep, notifications, show)
 		}
-		go openMain(about.Agent, keep, notifications, show)
 	}, feeds.Changed)
+	scopes := scope.New(e.inst.AppName(), func() int { return settings.Get[int](prefs, "sessions.memoryLimit") })
 	host = ptyhost.New(ptyhost.Options{
 		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
 		Programs:   programs(files),
 		Env:        environ,
 		Socket:     e.paths().Socket,
-		StateFile:  filepath.Join(state, "sessions.json"),
+		StateFile:  filepath.Join(state, sessionsFile),
+		Scopes:     scopes,
+		ConversationFolder: func(prompt string) (string, error) {
+			return conversations.Place{Dir: conversationsAt}.Make(prompt, time.Now())
+		},
 		OnChange: func() {
 			feeds.Changed()
 			gives.Wake()
 		},
-		OnTyped: func(id, key string) { gives.Typed(id, key) },
+		OnTyped:    func(id, key string) { gives.Typed(id, key) },
+		TaskClosed: func(info session.Info) bool { return tasks.TaskClosed(info) },
 		OnEnd: func(info session.Info, closed bool) {
 			tasks.Ended(info, did.Ended(info).Ended)
 			keep.Ended(info, closed)
@@ -261,7 +382,10 @@ func runCore(e env, args []string) error {
 				log.Printf("results: those given to session %s: %v", id, err)
 			}
 		},
-		OnReport: names.Heard,
+		OnReport: func(id string, r agentstate.Report, own bool) {
+			names.Heard(id, r, own)
+			briefs.Heard(id, r)
+		},
 	})
 	keep = keeper.New(keeper.Sources{
 		Agents:   registry(kalfaCLI),
@@ -287,39 +411,104 @@ func runCore(e env, args []string) error {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
-	srv, err = core.Listen(core.Config{
-		Paths:      e.paths(),
-		Backend:    host,
-		Projects:   projects,
-		Offers:     missing,
-		Overview:   tasks,
-		Keeper:     keep,
-		Feed:       feeds,
-		Cards:      deck,
-		Sorter:     sorts,
-		Results:    waiting,
-		Activity:   did,
-		Past:       ended,
-		Recent:     recents,
-		Settings:   prefs,
-		Themes:     themes,
-		ConfigDir:  config,
-		Focus:      watcher.Focus,
-		PageOrigin: window.PageOrigin,
-		Servers:    lsp.NewPool(lsp.Languages(), environ),
-		Asker: ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
-			return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
-		}}),
-		Transcripts: transcripts,
-		BeforeStop:  gives.Stop,
+	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged, Env: environ, Updating: syncs.Updating})
+	tools := setup.NewTools(environ, renewPath)
+	steps, err := setup.Open(setup.Options{
+		File:     filepath.Join(state, setupFile),
+		Projects: projects,
+		Offers:   missing.List,
+		Worked:   func() bool { return anyAgent(host.List(), ended.All()) },
+		Tools:    tools,
+		Kalfa:    kalfas.State,
+		Agents:   tasks.Agents,
 	})
 	if err != nil {
-		return err
+		return nil, err
+	}
+	var endOwnWork func() // set before Serve
+	var given handover
+	var beside ptyhost.Beside
+	maker := newagent.New(newagent.Options{Projects: projects, Kalfa: kalfaCLI, GitHub: &github.Client{Env: environ}, Offers: missing, MakeAgent: kalfas.MakeAgent, Open: keep.OpenNew, Lives: keep.Lives, Env: environ})
+	asker := ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
+		return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
+	}})
+	newer, err := updaterOf(e.inst, state, self, updates.Options{
+		Every: *updatesEvery,
+		On:    func() bool { return settings.Get[bool](prefs, "updates.auto") },
+		Rest:  func() bool { return srv.HandsRest() },
+	})
+	if err != nil {
+		return nil, err
+	}
+	srv, err = core.Listen(core.Config{
+		Paths:       e.paths(),
+		Backend:     host,
+		Projects:    projects,
+		Offers:      missing,
+		Setup:       steps,
+		Kalfa:       kalfas,
+		NewAgent:    maker,
+		Overview:    tasks,
+		Keeper:      keep,
+		Feed:        feeds,
+		Cards:       deck,
+		Sorter:      sorts,
+		Results:     waiting,
+		Activity:    did,
+		Past:        ended,
+		Returns:     bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
+		Recent:      recents,
+		Settings:    prefs,
+		Themes:      themes,
+		ConfigDir:   config,
+		Focus:       watcher.Focus,
+		PageOrigin:  window.PageOrigin,
+		Servers:     lsp.NewPool(lsp.Languages(), environ),
+		Asker:       asker,
+		Transcripts: transcripts,
+		Briefs:      briefs,
+		Syncs:       syncs,
+		Elsewhere:   away,
+		Updates:     newer,
+		BeforeStop:  gives.Stop,
+		Before:      doors,
+		Stayed:      taken.stayed(),
+		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
+		OwnWork: func() string {
+			sync := syncs.View()
+			switch {
+			case missing.Cloning():
+				return "the clone of a repository"
+			case maker.Running().Step != "":
+				return "a new Agent that is being made"
+			case sync.Updating:
+				return "the update of kalfa"
+			case sync.Sync != nil && sync.Sync.Busy:
+				return "the memory sync"
+			case sorts.State().Running:
+				return "the sort of Inbox"
+			case asker.Asking():
+				return "the answer to a question about code"
+			}
+			return ""
+		},
+		EndOwnWork: func() {
+			endOwnWork()
+			given.Silent = time.Now()
+		},
+		GiveOn: func() {
+			given.Host, beside = host.HandOver()
+			given.Told = watcher.Told()
+		},
+		Harnesses: tools.Harnesses,
+	})
+	if err != nil {
+		return nil, err
 	}
 	// After Listen: the core's lock makes this core the only one that writes the
 	// cards.
 	if err := deck.Load(); err != nil {
-		return err
+		return nil, err
 	}
 	// After Listen too, and before a session can end.
 	if added, known := ended.TakeOver(did.Sessions(), func(s past.Session) string {
@@ -331,12 +520,12 @@ func runCore(e env, args []string) error {
 	outliveTerminal()
 	// Restore after Listen: the core's lock makes this core the only one
 	// that starts the saved sessions again.
-	started, errs := host.Restore()
+	started, errs := taken.sessions(host, watcher)
 	for _, err := range errs {
 		log.Printf("restore: %v", err)
 	}
 	for _, s := range started {
-		if s.KalfaRole == kalfa.RoleMain {
+		if taken == nil && s.KalfaRole == kalfa.RoleMain {
 			log.Printf("started %s's main session %s in %s: it was open when the last core stopped", s.KalfaAgent, s.ID, s.Dir)
 		}
 	}
@@ -351,6 +540,12 @@ func runCore(e env, args []string) error {
 	go keep.Run(ctx)         // after Restore, which says which main sessions could not start
 	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
+	go attention.TellSync(ctx, notifications, syncs)
+	go syncs.Run(ctx) // after Listen: only one core of an instance syncs
+	go away.Follow(ctx, syncs)
+	if holdsSleep(e.inst) {
+		go syncs.HoldSleep(ctx)
+	}
 	go deck.Run(ctx)
 	sorted := make(chan struct{})
 	go func() {
@@ -364,21 +559,60 @@ func runCore(e env, args []string) error {
 		defer close(named)
 		names.Run(ctx, toName)
 	}()
+	briefed := make(chan struct{})
+	go func() {
+		defer close(briefed)
+		briefs.Run(ctx) // after Restore: a session with no brief gets one
+	}()
 	go follow(ctx, prefs, func() {
 		sorts.Changed()
 		names.Changed()
+		briefs.Changed()
+		scopes.Renew()
+		newer.Changed()
 	})
 	go notifications.Run(ctx)
+	go newer.Run(ctx) // after Listen: the core's lock
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
+	endOwnWork = sync.OnceFunc(func() {
+		stop()
+		limit := time.After(ownWorkEnds)
+		// A sort that runs ends with the core, and so do a run for a name and a brief.
+		for what, ended := range map[string]chan struct{}{"the sort of Inbox": sorted, "the names of sessions": named, "the briefs": briefed} {
+			select {
+			case <-ended:
+			case <-limit:
+				log.Printf("%s did not end in %v and is left", what, ownWorkEnds)
+				return
+			}
+		}
+	})
+	trial.passAfter(*trialTime)
 	desktop.Main(srv.Serve)
-	stop()
-	<-sorted // a sort that runs ends with the core
-	<-named  // and so does a run for a name
-	log.Printf("core %d stopped", os.Getpid())
-	return nil
+	endOwnWork()
+	if err := trial.running.Pause(); err != nil { // to stop is no fall
+		log.Printf("the trial of this version: %v", err)
+	}
+	next := srv.Successor()
+	if next == nil {
+		log.Printf("core %d stopped", os.Getpid())
+		return nil, nil
+	}
+	given.Environ = shellenv.Current(resolved)
+	return &successor{Successor: next, args: args, given: given, beside: beside, dir: e.paths().Dir, store: versions.In(state), self: self}, nil
+}
+
+// ownWorkEnds is how long the core's own work may take to end once it is told to.
+const ownWorkEnds = 10 * time.Second
+
+// holdsSleep says whether the machine's sleep waits for the instance's core. A trial of
+// another instance than the main one must not keep the Operator's laptop awake, so it
+// needs a system bus of its own.
+func holdsSleep(inst instance.Instance) bool {
+	return inst.Name == instance.Main || os.Getenv("DBUS_SYSTEM_BUS_ADDRESS") != ""
 }
 
 // sortAfter is how long after the last new note an instance sorts Inbox by
@@ -389,6 +623,22 @@ func sortAfter(inst instance.Instance) time.Duration {
 		return 0
 	}
 	return sorter.After
+}
+
+func conversationsIn(inst instance.Instance) string {
+	if inst.Name != instance.Main {
+		return ""
+	}
+	return filepath.Join(homeDir(), "Conversations")
+}
+
+// updatesEvery is how often an instance looks for a release. Another one than the main
+// one is a build of a checkout, or for a test.
+func updatesEvery(inst instance.Instance) time.Duration {
+	if inst.Name != instance.Main {
+		return 0
+	}
+	return updates.Every
 }
 
 // follow calls changed after each change of the settings until ctx ends.
@@ -428,13 +678,55 @@ func outliveTerminal() {
 // the front instead.
 func openWindow(inst instance.Instance, self, id string) {
 	cmd := exec.Command(self, "window", "-session", id)
-	cmd.Env = append(webviewgpu.OriginalEnviron(), inst.ChildEnv()...)
+	cmd.Env = append(originalEnviron(), inst.ChildEnv()...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the window outlives the core
 	if err := cmd.Start(); err != nil {
 		log.Printf("open the window: %v", err)
 		return
 	}
 	go func() { _ = cmd.Wait() }()
+}
+
+// lastWindow is open as long as this process, whose end the window after it waits for.
+var lastWindow *os.File
+
+// lastWindowFD is where that window finds the other end.
+const lastWindowFD = 3
+
+// openAgain starts the window of another build, which comes in the place of this one.
+func openAgain(inst instance.Instance, program, session string, stands window.Stands) error {
+	how, err := json.Marshal(stands)
+	if err != nil {
+		return err
+	}
+	ended, open, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	defer ended.Close()
+	cmd := exec.Command(program, "window", "-session", session, "-stands", string(how))
+	cmd.Env = append(originalEnviron(), inst.ChildEnv()...)
+	cmd.ExtraFiles = []*os.File{ended}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		_ = open.Close()
+		return err
+	}
+	lastWindow = open
+	return cmd.Process.Release()
+}
+
+// awaitWindow returns once the window before has ended: an instance has one window,
+// and a second one only brings the first to the front. That one saves first.
+func awaitWindow() {
+	_ = syscall.SetNonblock(lastWindowFD, true) // else it takes no deadline
+	ended := os.NewFile(lastWindowFD, "the window before")
+	if ended == nil {
+		return
+	}
+	defer ended.Close()
+	_ = ended.SetReadDeadline(time.Now().Add(15 * time.Second))
+	_, _ = io.Copy(io.Discard, ended)
 }
 
 // openMain shows the Agent's main session, and starts that one when none runs. A
@@ -449,17 +741,22 @@ func openMain(agent string, keep *keeper.Keeper, notifier attention.Notifier, sh
 	show(info.ID)
 }
 
+// originalEnviron is the environment that booster was started with. A core that
+// took over was started with one variable more, which is for it alone.
+func originalEnviron() []string { return takeover.Without(webviewgpu.OriginalEnviron()) }
+
 // childEnviron is the environment of the core's children (the sessions, the
-// Ask runs, the language servers, kalfa): the Operator's, and on top of it what
-// the instance adds, whatever the login shell says. git and ripgrep get the
+// Ask runs, the language servers, kalfa): the Operator's, as operatorEnviron
+// gives it, and on top of it what the instance adds, whatever the login shell
+// says. git and ripgrep get the
 // core's own environment, so the addition goes there too.
-func childEnviron(inst instance.Instance, environ []string) []string {
+func childEnviron(inst instance.Instance, resolved []string) []string {
 	added := inst.ChildEnv()
 	for _, kv := range added {
 		name, value, _ := strings.Cut(kv, "=")
 		_ = os.Setenv(name, value)
 	}
-	return append(operatorEnviron(environ), added...)
+	return append(slices.Clone(resolved), added...)
 }
 
 // operatorEnviron is environ, the environment the core got, or the login
@@ -477,6 +774,17 @@ func operatorEnviron(environ []string) []string {
 	log.Printf("not started through a terminal: the core's children get the login shell's environment")
 	_ = os.Setenv("PATH", shellenv.Get(resolved, "PATH"))
 	return resolved
+}
+
+func renewPath() {
+	if err := shellenv.Renew(originalEnviron(), shellenv.Timeout); err != nil {
+		log.Printf("the login shell's PATH, read again: %v", err)
+	}
+}
+
+func anyAgent(live []session.Info, ended []past.Session) bool {
+	return slices.ContainsFunc(live, func(s session.Info) bool { return s.Kind != session.KindShell }) ||
+		slices.ContainsFunc(ended, func(s past.Session) bool { return s.Kind != session.KindShell })
 }
 
 // programs are the session kinds. Claude Code takes a new session id with
@@ -523,35 +831,48 @@ func runList(e env, args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(list)
 	}
+	printSessions(os.Stdout, list, time.Now())
+	return nil
+}
+
+func printSessions(w io.Writer, list []session.Info, now time.Time) {
 	for _, s := range list {
-		fmt.Printf("%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Called())
+		fmt.Fprintf(w, "%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Called())
+		if s.ShortID != "" {
+			fmt.Fprintf(w, "  short id %s", s.ShortID)
+		}
 		if s.Shown != nil {
-			fmt.Printf("  %s", shownText(*s.Shown, time.Now()))
+			fmt.Fprintf(w, "  %s", shownText(*s.Shown, now))
 		}
 		if s.Agent != "" {
-			fmt.Printf("  agent %s", s.Agent)
+			fmt.Fprintf(w, "  agent %s", s.Agent)
 		}
 		if s.KalfaAgent != "" {
-			fmt.Printf("  for %s", s.KalfaAgent)
+			fmt.Fprintf(w, "  for %s", s.KalfaAgent)
 			if s.KalfaRole != "" {
-				fmt.Printf(" (%s)", s.KalfaRole)
+				fmt.Fprintf(w, " (%s)", s.KalfaRole)
 			}
 		}
-		if s.StartedBy != "" {
-			fmt.Printf("  started by %s", s.StartedBy)
+		if s.IsConversation() {
+			fmt.Fprint(w, "  conversation")
 		}
-		fmt.Println()
+		if s.IsAsleep() {
+			fmt.Fprint(w, ", asleep")
+		}
+		if s.StartedBy != "" {
+			fmt.Fprintf(w, "  started by %s", s.StartedBy)
+		}
+		fmt.Fprintln(w)
 	}
-	return nil
 }
 
 func runNew(e env, args []string) error {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	kind := flags.String("kind", string(session.KindShell), "claude, pi or shell")
-	dir := flags.String("dir", homeDir(), "working folder")
+	dir := flags.String("dir", homeDir(), "working folder; a conversation gets one of its own")
 	temporary := flags.Bool("temp", false, "automatically close the session after commands are done")
 	agent := flags.String("agent", "", "the kalfa Agent the session works for")
-	role := flags.String("role", "", "the session's role for its Agent: "+kalfa.RoleNames())
+	role := flags.String("role", "", "the session's role for its Agent: "+kalfa.RoleNames()+"; or, with no Agent, "+kalfa.RoleConversation)
 	prompt := flags.String("prompt", "", "the agent's first prompt")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -559,6 +880,12 @@ func runNew(e env, args []string) error {
 	abs, err := filepath.Abs(*dir)
 	if err != nil {
 		return err
+	}
+	if *role == kalfa.RoleConversation {
+		if isGiven(flags, "dir") {
+			return usageError("a conversation gets a folder of its own: leave -dir out")
+		}
+		abs = ""
 	}
 	info, err := e.client().Create(session.Spec{
 		Kind:       session.Kind(*kind),
@@ -574,6 +901,18 @@ func runNew(e env, args []string) error {
 	}
 	fmt.Println(info.ID)
 	return nil
+}
+
+func isGiven(flags *flag.FlagSet, name string) (given bool) {
+	flags.Visit(func(f *flag.Flag) { given = given || f.Name == name })
+	return given
+}
+
+func runSleep(e env, args []string) error {
+	if len(args) != 1 {
+		return usageError("usage: booster sleep <id>")
+	}
+	return e.client().Sleep(args[0])
 }
 
 func runPrompt(e env, args []string) error {
@@ -619,12 +958,12 @@ func textOf(arg string) (string, error) {
 func runResult(e env, args []string) error {
 	flags := flag.NewFlagSet("result", flag.ContinueOnError)
 	agent := flags.String("agent", "", "the kalfa Agent whose work ended")
-	id := flags.String("session", "", "id of the session that started the work; without it, or when it does not live, the result waits for the Agent's main session")
+	id := flags.String("session", "", "id of the session that started the work, or, with no -agent, of the conversation that sent the request; without it, or when it does not live, the result waits for the Agent's main session")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if flags.NArg() != 1 || *agent == "" {
-		return usageError("usage: booster result -agent <name> [-session <id>] <text | ->")
+	if flags.NArg() != 1 || *agent == "" && *id == "" {
+		return usageError("usage: booster result -agent <name> [-session <id>] <text | ->, or for a conversation booster result -session <id> <text | ->")
 	}
 	text, err := textOf(flags.Arg(0))
 	if err != nil {

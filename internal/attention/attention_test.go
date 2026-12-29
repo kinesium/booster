@@ -2,6 +2,7 @@ package attention
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -209,11 +210,32 @@ func TestRules(t *testing.T) {
 		"a shell": {
 			"view a:shell => ", "wait 5s => ",
 		},
+		"another build takes over while an agent waits": {
+			"view a:working => ", "view a:waiting => ", "wait 1s => +a!", "takeover => ", "view a:waiting => ", "wait 5s => ",
+			"view a:working => ", "view a:waiting => ", "wait 1s => +a!",
+		},
+		"another build takes over while a question stands": {
+			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "takeover => ", "view a:idle?Merge => ", "wait 5s => ",
+			"view a:idle?Start => ", "wait 1s => +a!",
+		},
+		"another build takes over before a notice is due": {
+			"view a:working => ", "view a:waiting => ", "takeover => ", "view a:waiting => ", "wait 1s => +a!",
+		},
+		"another build takes over just after a turn": {
+			"view a:working => ", "view a:idle => ", "takeover => ", "view a:idle => ", "wait 1s => +a",
+		},
+		"another build takes over while an agent works": {
+			"view a:working => ", "takeover => ", "view a:idle => ", "wait 1s => +a",
+		},
+		"another build takes over while results wait": {
+			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "takeover => ", "view a:idle 1=shop/a => ", "wait 5s => ", "view a:idle 1=shop/a 2=shop/a => ", "wait 1s => +shop/a",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 			d := &desktop{}
-			w := newWatcher(d, func(id string) { d.log = append(d.log, "saw "+id) }, func() time.Time { return now })
+			saw := func(id string) { d.log = append(d.log, "saw "+id) }
+			w := newWatcher(d, saw, func() time.Time { return now })
 			for i, step := range steps {
 				d.log = nil
 				do, want, _ := strings.Cut(step, "=>")
@@ -225,6 +247,17 @@ func TestRules(t *testing.T) {
 					w.Focus(f[1], f[2])
 				case "blur":
 					w.Focus(f[1], "")
+				case "takeover":
+					b, err := json.Marshal(w.Told())
+					if err != nil {
+						t.Fatal(err)
+					}
+					var told Told
+					if err := json.Unmarshal(b, &told); err != nil {
+						t.Fatal(err)
+					}
+					w = newWatcher(d, saw, func() time.Time { return now })
+					w.GoOn(told)
 				case "wait":
 					d, err := time.ParseDuration(f[1])
 					if err != nil {
@@ -301,6 +334,8 @@ func TestResultsNotice(t *testing.T) {
 			Notice{Subject{Agent: "shop"}, "shop · main session", "A result waits: Task fix-cart closed", false}},
 		{Subject{Session: "a", Agent: "shop"}, []results.Waiting{one, {Agent: "shop", Text: "Task add-tax closed"}},
 			Notice{Subject{Session: "a", Agent: "shop"}, "app · the shop's orders", "2 results wait, the last: Task add-tax closed", false}},
+		{Subject{Agent: "conversation"}, []results.Waiting{{Agent: "conversation", Text: "the answer"}},
+			Notice{Subject{Agent: "conversation"}, "A closed conversation", "A result waits: the answer", false}},
 	} {
 		if got := resultsNotice(c.about, c.waiting, sessions); got != c.want {
 			t.Errorf("got %+v, want %+v", got, c.want)

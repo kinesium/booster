@@ -6,7 +6,7 @@
  */
 
 /** How a setting is changed. */
-export type Control = "switch" | "choice" | "number" | "text" | "theme" | "layout";
+export type Control = "switch" | "choice" | "number" | "slider" | "text" | "theme" | "layout";
 
 export interface Choice {
   value: string;
@@ -83,7 +83,7 @@ export function readSchema(schema: unknown): SettingDef[] {
 
 function controlOf(p: Property, hasChoices: boolean): Control {
   const named = str(p["x-control"]);
-  if (named === "theme" || named === "layout") return named;
+  if (named === "theme" || named === "layout" || named === "slider") return named;
   if (hasChoices) return "choice";
   if (p.type === "boolean") return "switch";
   if (p.type === "integer" || p.type === "number") return "number";
@@ -115,6 +115,7 @@ export function valueText(def: SettingDef, value: unknown): string {
     case "choice":
       return def.choices.find((c) => c.value === value)?.label ?? String(value ?? "");
     case "number":
+    case "slider":
       return [typeof value === "number" ? value.toLocaleString("en-US") : "", def.unit].filter(Boolean).join(" ");
     case "text":
     case "theme":
@@ -168,11 +169,13 @@ export interface GroupTop {
 }
 
 /**
- * The group that the list shows, for its navigation: the one before while its
- * heading is on the screen, since the last groups cannot reach the top; else
- * the first whose heading is; else the one whose settings fill the screen.
+ * The group that the list shows, for its navigation: the first at the start of
+ * the list; the one before while its heading is on the screen, since the last
+ * groups cannot reach the top; else the first whose heading is; else the one
+ * whose settings fill the screen.
  */
 export function groupOnScreen(before: string, tops: readonly GroupTop[], from: number, height: number): string {
+  if (tops.length > 0 && tops[0].top >= from) return tops[0].group;
   const visible = tops.filter((t) => t.top >= from && t.top < from + height).map((t) => t.group);
   if (visible.includes(before)) return before;
   const above = tops.filter((t) => t.top < from);

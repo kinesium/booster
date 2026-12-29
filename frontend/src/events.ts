@@ -1,4 +1,4 @@
-import type { Changes, Core, Feed, FileChanges, SettingsState, ThemesState } from "./core";
+import type { Changes, Core, Elsewhere, Feed, FileChanges, SettingsState, SyncView, ThemesState, UpdateView } from "./core";
 
 /**
  * How long after a lost connection the page tries again. Each time in a row
@@ -25,6 +25,12 @@ export interface EventHandlers {
   settings(state: SettingsState): void;
   /** The themes: at once, and again at each change of the themes folder. */
   themes(state: ThemesState): void;
+  /** The work of the other machines: at once, and again at each change. */
+  elsewhere(state: Elsewhere): void;
+  /** How this machine stands with the Operator's others: at once, and again at each change. */
+  sync(view: SyncView): void;
+  /** The versions of booster: at once, and again at each change. */
+  update(view: UpdateView): void;
 }
 
 /** A Project's checkout, by its folder. */
@@ -54,6 +60,7 @@ export class Events {
   private focused = "";
   /** The core knows what is focused; one that connects again has it as a look from before, not a new one. */
   private focusTold = false;
+  private rests = false;
   private watched: Watched = { project: "", dir: "", folders: [] };
   private changesOf: Checkout = { project: "", dir: "" };
   private closed = false;
@@ -66,11 +73,22 @@ export class Events {
     this.connect();
   }
 
+  /** Says that the window got the desktop's focus: the Operator came to it. */
+  active(): void {
+    this.send({ type: "active" });
+  }
+
   /** Says which session the Operator looks at, "" for none. */
   focus(session: string): void {
     if (session === this.focused) return;
     this.focused = session;
     this.focusTold = this.send({ type: "focus", session });
+  }
+
+  /** Says whether the Operator's hands are off the window for long, so that booster may update itself. */
+  rest(rests: boolean): void {
+    this.rests = rests;
+    this.send({ type: "rest", rests });
   }
 
   /** Says which folders of a checkout the code room shows, so that the core reports their changes; no dir for none. */
@@ -120,6 +138,7 @@ export class Events {
         this.send({ type: "focus", session: this.focused, ...(this.focusTold && { again: true }) });
         this.focusTold = true;
       }
+      if (this.rests) this.send({ type: "rest", rests: true });
       // A new core watches nothing, and the window may have missed changes meanwhile.
       if (this.watched.dir) {
         this.send({ type: "watch", ...this.watched });
@@ -147,6 +166,15 @@ export class Events {
       } else if (msg.type === "themes") {
         const { type: _, ...state } = msg as ThemesState & { type: string };
         this.handlers.themes(state);
+      } else if (msg.type === "elsewhere") {
+        const { type: _, ...state } = msg as Elsewhere & { type: string };
+        this.handlers.elsewhere(state);
+      } else if (msg.type === "sync") {
+        const { type: _, ...view } = msg as SyncView & { type: string };
+        this.handlers.sync(view);
+      } else if (msg.type === "update") {
+        const { type: _, ...view } = msg as UpdateView & { type: string };
+        this.handlers.update(view);
       }
     };
     ws.onclose = () => {

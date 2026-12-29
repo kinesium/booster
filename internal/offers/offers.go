@@ -70,7 +70,13 @@ type Offers struct {
 	away    map[string]bool
 	clones  map[string]*cloning // by key
 	stopped bool
+
+	slots   chan struct{}
+	folders sync.Mutex
+	made    map[string]bool // folders that clones made, by path; folders guards it
 }
+
+const clonesAtOnce = 3
 
 // file is how Options.File is written.
 type file struct {
@@ -78,19 +84,18 @@ type file struct {
 	Away    []string `json:"away"`
 }
 
-// fileVersion is the version this booster reads and writes.
-const fileVersion = 1
+var form = jsonfile.Form{Reads: 1, Writes: 1}
 
 // Open reads what is put away.
 func Open(opts Options) (*Offers, error) {
-	f := file{Version: fileVersion}
+	f := file{Version: form.Writes}
 	if _, err := jsonfile.Read(opts.File, &f); err != nil {
 		return nil, err
 	}
-	if f.Version != fileVersion {
-		return nil, fmt.Errorf("%s: version %d, this booster reads version %d", opts.File, f.Version, fileVersion)
+	if err := form.Check(opts.File, f.Version); err != nil {
+		return nil, err
 	}
-	o := &Offers{opts: opts, away: map[string]bool{}, clones: map[string]*cloning{}}
+	o := &Offers{opts: opts, away: map[string]bool{}, clones: map[string]*cloning{}, slots: make(chan struct{}, clonesAtOnce), made: map[string]bool{}}
 	for _, key := range f.Away {
 		o.away[key] = true
 	}
@@ -162,7 +167,7 @@ func (o *Offers) PutAway(key string, away bool) error {
 	if c := o.clones[key]; away && c != nil && !c.ended {
 		return fmt.Errorf("%w: %s is cloned now", project.ErrConflict, key)
 	}
-	next := file{Version: fileVersion, Away: []string{}}
+	next := file{Version: form.Writes, Away: []string{}}
 	for k := range o.away {
 		if k != key {
 			next.Away = append(next.Away, k)
@@ -275,5 +280,15 @@ func parents(projects []project.Detail) []string {
 // homeOf is the folder where a new checkout goes: the one that has most of the
 // Projects.
 func (o *Offers) homeOf(projects []project.Detail) string {
-	return most(parents(projects), cmp.Or(o.opts.Home, "/"))
+	var dirs []string
+	for _, p := range projects {
+		dirs = append(dirs, p.Dir)
+	}
+	return project.MostHome(dirs, cmp.Or(o.opts.Home, "/"))
+}
+
+// CanRead says whether this booster can read what another one keeps in Options.File.
+func CanRead(path string) error {
+	var f file
+	return form.CanRead(path, &f, &f.Version)
 }

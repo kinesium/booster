@@ -1,0 +1,89 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, test } from "vitest";
+import { Bringing } from "./bringing";
+import type { Core, ImportPlan } from "./core";
+import { ImportProjects } from "./ImportProjects";
+import { hereAlready, importRows, noResult, pickedIn, resultText, toggled, withAgent, withReport } from "./importRepositories";
+
+const nothing = () => {};
+const at = (name: string) => `/home/op/code/${name}`;
+const plan: ImportPlan = {
+  dir: "/home/op/code",
+  repositories: [
+    { name: "buoy", dir: at("buoy") },
+    { name: "crane", dir: at("crane"), project: "crane" },
+    { name: "dock", dir: at("dock"), refused: "the name dock is in use by /srv/dock" },
+    { name: "pier", dir: at("pier") },
+    { name: "quay", dir: at("quay") },
+  ],
+};
+
+describe("the picked repositories", () => {
+  test("only ticked ones that can be Projects and lie in the folder on the screen are added", () => {
+    const ticked = [at("buoy"), at("crane"), at("dock"), "/home/op/other/reef", at("quay")];
+    expect(pickedIn(plan, ticked)).toEqual([at("buoy"), at("quay")]);
+    expect(pickedIn(plan, [])).toEqual([]);
+    expect(pickedIn(undefined, ticked)).toEqual([]);
+  });
+
+  test("a tick goes on and off", () => {
+    expect(toggled(["a"], "b")).toEqual(["a", "b"]);
+    expect(toggled(["a", "b"], "a")).toEqual(["b"]);
+  });
+
+  test("what can be chosen: the repositories that are no Project yet, then the folders to go into", () => {
+    const folder = (dir: string, repo: boolean) => ({ dir, label: dir, marks: [], repo });
+    const names = (added: string[]) => importRows(plan, [folder(at("buoy"), true), folder(at("old"), false)], added).map((r) => (r.kind === "folder" ? r.folder.dir : r.repository.name));
+    expect(names([])).toEqual(["buoy", "dock", "pier", "quay", at("old")]);
+    expect(hereAlready(plan, [])).toEqual(["crane"]);
+    // One that was added a moment ago keeps its place.
+    expect(names(["crane"])).toEqual(["buoy", "crane", "dock", "pier", "quay", at("old")]);
+    expect(hereAlready(plan, ["crane"])).toEqual([]);
+  });
+
+  test("the result names what was added and counts what was not", () => {
+    const first = withReport(noResult, { added: [{ name: "buoy", dir: at("buoy") }, { name: "quay", dir: at("quay") }], skipped: [{ dir: at("pier"), reason: "gone" }] });
+    expect(resultText(first)).toBe("2 Projects added: buoy, quay. 1 repository was not added.");
+    expect(first.failed).toEqual({ [at("pier")]: "gone" });
+    expect(resultText(withReport(first, { added: [{ name: "pier", dir: at("pier") }], skipped: [] }))).toBe("3 Projects added: buoy, quay, pier.");
+    expect(resultText(noResult)).toBe("");
+  });
+});
+
+test("it opens on its folder with nothing to add yet", () => {
+  const core = { folders: () => new Promise(nothing), recent: () => new Promise(nothing), importPlan: () => new Promise(nothing), kalfa: () => new Promise(nothing) } as unknown as Core;
+  const html = renderToStaticMarkup(<ImportProjects core={core} home="/home/op" first="~/code/" onAdded={nothing} onAgent={nothing} onDismiss={nothing} />);
+  expect(html).toContain('value="~/code/"');
+  expect(html).toContain("Nothing is added before you say so.");
+  expect(html).toMatch(/<button type="button" class="act first" disabled="">Add Projects/);
+});
+
+test("the result names the Agents, and a refusal leaves the Project and says why", () => {
+  const added = withReport(noResult, { added: [{ name: "buoy", dir: at("buoy") }, { name: "pier", dir: at("pier") }], skipped: [] });
+  const made = withAgent(added, "buoy", { written: true, agent: { name: "buoy", store: "git.example/a/buoy", systems: [] }, shared: false, notes: [] });
+  const both = withAgent(made, "pier", { written: false, agent: { name: "", systems: null }, shared: false, notes: [], refused: { reason: "owned", message: "it has an owner already" } });
+  expect(resultText(both)).toBe("2 Projects added: buoy, pier. 1 Agent made: buoy.");
+  expect(both.said).toEqual(["pier is a Project and has no Agent: it has an owner already"]);
+  expect(withAgent(added, "pier", "kalfa did not answer").said).toEqual(["pier is a Project and has no Agent: kalfa did not answer"]);
+});
+
+describe("the opener of a popup that brings repositories in", () => {
+  test("hears once, with what the core named and what the feed brought", () => {
+    const told: string[][] = [];
+    const b = new Bringing();
+    b.begin(["app"], (names) => told.push(names));
+    b.added(["buoy"]);
+    b.end(["app", "buoy", "quay"]);
+    b.end(["app", "buoy", "quay", "reef"]);
+    expect(told).toEqual([["buoy", "quay"]]);
+  });
+
+  test("hears of a close with nothing, and of another popup that takes the place", () => {
+    const told: [string, string[]][] = [];
+    const b = new Bringing();
+    b.begin(["app"], (names) => told.push(["first", names]));
+    b.begin(["app"], (names) => told.push(["second", names]));
+    b.end(["app"]);
+    expect(told).toEqual([["first", []], ["second", []]]);
+  });
+});

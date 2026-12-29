@@ -83,7 +83,7 @@ func (r *Registry) Create(dir, name string) (Project, error) {
 		return Project{}, err
 	}
 	if p.Way == WayInit || p.Way == WayMake {
-		if err := initRepo(p.Dir); err != nil {
+		if err := MakeRepository(p.Dir); err != nil {
 			return Project{}, err
 		}
 	}
@@ -98,7 +98,7 @@ func (f *registryFile) plan(dir string) (Plan, error) {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		// A repository in a repository is a mistake, not a new Project.
-		if root := repoRoot(dir); root != "" {
+		if root := RepoRoot(dir); root != "" {
 			return p, fmt.Errorf("%w: %s is inside the repository %s", ErrInvalid, dir, root)
 		}
 		p.Way = WayMake
@@ -158,8 +158,8 @@ func (f *registryFile) admits(p Project) error {
 	return nil
 }
 
-// initRepo makes dir, with its parents, and a repository in it.
-func initRepo(dir string) error {
+// MakeRepository makes dir, with its parents, and a repository in it.
+func MakeRepository(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

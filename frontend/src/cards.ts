@@ -1,6 +1,6 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
-import type { Card, CardClosed, CardMark, CardNote, Column, Session } from "./core";
+import type { Card, CardClosed, CardMark, CardNote, Column, Session, Topic } from "./core";
 import { findCard, isTopic } from "./joined";
 import { keyOf } from "./keys";
 import { sessionState, tabTitle } from "./model";
@@ -40,6 +40,14 @@ function wordsOf(c: Card): string {
   return words && more > 0 ? `${words} and ${more} more` : words;
 }
 
+/** The name of the card or the topic in a file of kalfa's memory; none for any other file, and for one that is not known here. */
+export function nameInFile(file: string, cards: readonly Card[], topics: readonly Topic[]): string | undefined {
+  const [, ofTopic, id] = /(?:^|\/)notes\/(topic-)?([^/]+)\.json$/.exec(file) ?? [];
+  if (ofTopic) return topics.find((t) => t.id === id)?.name;
+  const card = cards.find((c) => c.id === id);
+  return card && nameOf(card);
+}
+
 /** No agent has shaped it yet: it has the Operator's words alone, at most under a title of theirs. A whole topic has its steps. */
 export function isRaw(c: Card): boolean {
   if (isTopic(c)) return false;
@@ -70,15 +78,6 @@ export const movedOnADay = (c: Card) => (c.closed ? !!c.closed.day : !!c.addedDa
 
 /** When a card was closed, with the time where it is known. */
 export const closedText = (c: CardClosed, now: Date) => (c.day ? dayOf(new Date(c.at), now) : dayAndTime(c.at, now));
-
-/** A card's age, as short as it can be said: "now", "12 min", "3 h", "yesterday", "12 Dec"; with onlyDay never in minutes or hours. */
-export function cardAge(iso: string, now: Date, onlyDay = false): string {
-  const at = new Date(iso);
-  const day = dayOf(at, now);
-  if (day !== "today" || onlyDay) return day;
-  const minutes = Math.max(0, Math.floor((now.getTime() - at.getTime()) / 60_000));
-  return minutes < 1 ? "now" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
-}
 
 /** When a note was written and what was on the screen then. */
 export const noteFoot = (n: CardNote, now: Date) => `${dayAndTime(n.written, now)}${n.context ? `, with ${n.context} on the screen` : ""}`;

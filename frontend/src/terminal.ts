@@ -5,6 +5,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import type { Core, Size } from "./core";
+import type { Found, Line } from "./barWay";
 import { hasClickModifier } from "./keys";
 import type { Platform } from "./platform";
 import { cssColor, tokenColor } from "./theme/colors";
@@ -23,11 +24,11 @@ export interface TerminalLook {
  */
 export function terminalTheme(colors: Readonly<Record<string, string>>): ITheme {
   const theme: ITheme = {
-    background: tokenColor("--color-paper-deep", "#16181c"),
-    foreground: tokenColor("--color-ink", "#e6e8eb"),
-    cursor: tokenColor("--color-accent", "#f06bb0"),
-    cursorAccent: tokenColor("--color-paper-deep", "#16181c"),
-    selectionBackground: tokenColor("--color-accent", "#f06bb0", 0.3),
+    background: tokenColor("--color-paper-deep", "#060f19", 0), // the well's ground shows through
+    foreground: tokenColor("--color-ink", "#f2f6f9"),
+    cursor: tokenColor("--color-accent", "#7defda"),
+    cursorAccent: tokenColor("--color-paper-deep", "#060f19"),
+    selectionBackground: tokenColor("--color-accent", "#7defda", 0.3),
   };
   const named = theme as Record<string, string | undefined>;
   for (const [name, value] of Object.entries(colors)) {
@@ -58,6 +59,14 @@ export function setCurrentLook(l: TerminalLook): void {
 
 /** How long after a lost connection the terminal attaches again. */
 const retryAfter = 1000;
+/** The same after the program ended: the session may keep its place, and a key must reach it. */
+const goesOnAfter = 50;
+/**
+ * How long a hidden terminal keeps its WebGL renderer, in ms. At its end xterm
+ * makes another renderer, which draws at once unless xterm has seen by then that
+ * the terminal is hidden: in the change of sessions that took half of the time.
+ */
+const restsAfter = 500;
 
 const encoder = new TextEncoder();
 
@@ -81,6 +90,7 @@ export class AttachedTerminal {
   private socket: WebSocket | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private webgl: WebglAddon | null = null;
+  private rest: ReturnType<typeof setTimeout> | undefined;
   private shown = false;
   private restoring = false;
   private disposed = false;
@@ -101,6 +111,7 @@ export class AttachedTerminal {
       fontSize: l.fontSize,
       scrollback: l.scrollback,
       theme: l.theme,
+      allowTransparency: true,
       // On macOS the mouse selects text in a program that takes the mouse only with Option; elsewhere Shift does it.
       macOptionClickForcesSelection: true,
       linkHandler: { activate: open }, // OSC 8; xterm's own handler asks with confirm()
@@ -135,7 +146,8 @@ export class AttachedTerminal {
     if (this.shown) return;
     this.shown = true;
     this.host.style.display = "block";
-    this.loadWebgl();
+    clearTimeout(this.rest);
+    if (!this.webgl) this.loadWebgl();
     this.fitToHost();
     this.term.refresh(0, this.term.rows - 1);
   }
@@ -144,12 +156,32 @@ export class AttachedTerminal {
     if (!this.shown) return;
     this.shown = false;
     this.host.style.display = "none";
-    this.webgl?.dispose();
-    this.webgl = null;
+    this.rest = setTimeout(() => {
+      this.webgl?.dispose();
+      this.webgl = null;
+    }, restsAfter);
   }
 
   focus(): void {
     this.term.focus();
+  }
+
+  /** What it is drawn in. */
+  get element(): HTMLElement {
+    return this.host;
+  }
+
+  /** The text of each row on the screen. */
+  rows(): string[] {
+    const { active } = this.term.buffer;
+    return Array.from({ length: this.term.rows }, (_, i) => active.getLine(active.viewportY + i)?.translateToString(true) ?? "");
+  }
+
+  /** Where cells stand in the window. */
+  boxOf({ row, column, rows, width }: Found): Line {
+    const screen = this.host.querySelector(".xterm-screen")!.getBoundingClientRect();
+    const [across, down] = [screen.width / this.term.cols, screen.height / this.term.rows];
+    return { x: screen.x + column * across, y: screen.y + row * down, width: width * across, height: rows * down, rows };
   }
 
   hasKeys(): boolean {
@@ -174,6 +206,7 @@ export class AttachedTerminal {
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.retry);
+    clearTimeout(this.rest);
     this.observer.disconnect();
     this.socket?.close();
     this.term.dispose();
@@ -200,10 +233,12 @@ export class AttachedTerminal {
     ws.binaryType = "arraybuffer";
     this.socket = ws;
     let gotSnapshot = false;
+    let ended = false;
     ws.onmessage = (ev) => {
       if (typeof ev.data === "string") {
         const msg = JSON.parse(ev.data);
         if (msg.type === "hello") this.startRestore(msg.size);
+        if (msg.type === "end") ended = true;
         return; // "end" comes before the close, which attaches again
       }
       const bytes = new Uint8Array(ev.data as ArrayBuffer);
@@ -217,8 +252,8 @@ export class AttachedTerminal {
     ws.onclose = () => {
       if (this.disposed) return;
       this.restoring = false;
-      this.onState("lost");
-      this.retry = setTimeout(() => this.attach(), retryAfter);
+      this.onState(ended ? "attaching" : "lost");
+      this.retry = setTimeout(() => this.attach(), ended ? goesOnAfter : retryAfter);
     };
   }
 

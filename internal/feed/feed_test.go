@@ -3,6 +3,7 @@ package feed
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -26,6 +27,7 @@ type world struct {
 	topics   []cards.Topic
 	results  []results.Waiting
 	finished []activity.Row
+	shortIDs map[string]string
 	err      error
 	looks    int // how often the sessions were read
 	reads    int // how often the Projects were read
@@ -81,6 +83,11 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			return slices.Clone(w.finished)
+		},
+		ShortIDs: func([]session.Info, []project.Detail) map[string]string {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return maps.Clone(w.shortIDs)
 		},
 		Results: func(live []session.Info) []results.Waiting {
 			w.mu.Lock()
@@ -256,6 +263,34 @@ func TestAReadThatFailsKeepsTheProjects(t *testing.T) {
 	until(t, views, "no fault", func(v View) bool { return v.Error == "" })
 }
 
+// TestTheViewSaysWhatWasNotRestored: a window that opens later hears of it too.
+func TestTheViewSaysWhatWasNotRestored(t *testing.T) {
+	const why = "sessions.json: version 99"
+	f := New(Sources{
+		Sessions:    func() []session.Info { return nil },
+		Projects:    func() (project.Overview, error) { return project.Overview{}, nil },
+		NotRestored: func() string { return why },
+	})
+	go f.Run(t.Context())
+	for _, window := range []string{"the first window", "a later one"} {
+		views, stop := f.Subscribe()
+		until(t, views, "why, for "+window, func(v View) bool { return v.NotRestored == why })
+		stop()
+	}
+}
+
+func TestTheViewSaysWhereConversationsGetTheirFolders(t *testing.T) {
+	f := New(Sources{
+		Sessions:      func() []session.Info { return nil },
+		Projects:      func() (project.Overview, error) { return project.Overview{}, nil },
+		Conversations: "/home/me/Conversations",
+	})
+	go f.Run(t.Context())
+	views, stop := f.Subscribe()
+	defer stop()
+	until(t, views, "the folder", func(v View) bool { return v.Conversations == "/home/me/Conversations" })
+}
+
 // TestAStartingAgentIsLookedAt: its state changes by the time alone.
 func TestAStartingAgentIsLookedAt(t *testing.T) {
 	w := &world{sessions: []session.Info{agentIn("a", "/tmp", agentstate.Starting)}}
@@ -335,6 +370,26 @@ func TestViewsFollowTheFinishedSessions(t *testing.T) {
 	w.set(func() { w.finished = nil })
 	f.Changed()
 	until(t, views, "no finished session", func(v View) bool { return v.Finished != nil && len(v.Finished) == 0 })
+}
+
+// TestViewsHaveTheShortIDs: they come with a view of their own once kalfa said
+// them, for a finished session too, and a list of the sessions has the same.
+func TestViewsHaveTheShortIDs(t *testing.T) {
+	w := &world{
+		sessions: []session.Info{agentIn("w", "/p/app", agentstate.Working), agentIn("m", "/p/app", agentstate.Idle)},
+		finished: []activity.Row{{Info: session.Info{ID: "f", Dir: "/p/app"}}},
+	}
+	f, views := w.start(t)
+	until(t, views, "no short id", func(v View) bool { return len(v.Sessions) == 2 && v.Sessions[0].ShortID == "" })
+	w.set(func() { w.shortIDs = map[string]string{"w": "m3e3", "f": "k7p4"} })
+	f.Changed()
+	until(t, views, "the short ids", func(v View) bool {
+		return v.Sessions[0].ShortID == "m3e3" && v.Sessions[1].ShortID == "" && v.Finished[0].ShortID == "k7p4"
+	})
+	got := f.Named([]session.Info{{ID: "m"}, {ID: "w"}, {ID: "new"}})
+	if got[0].ShortID != "" || got[1].ShortID != "m3e3" || got[2].ShortID != "" {
+		t.Errorf("the list: %+v", got)
+	}
 }
 
 func TestSubscribers(t *testing.T) {

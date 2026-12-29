@@ -2,9 +2,11 @@ import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, La
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
+import { draftOf, editOf, fieldNames, isChanged, mayKeep, type FieldName } from "./cardDraft";
 import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
-import type { Card, CardEdit, CardNote, Session } from "./core";
+import type { Card, CardNote, Session } from "./core";
+import type { FieldKeys } from "./fieldKeys";
 import { takeKey } from "./input";
 import { findCard, isTopic, partsOf, progressText } from "./joined";
 import { isKey, keyOf } from "./keys";
@@ -14,6 +16,7 @@ import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 import type { Point } from "./popup";
 import type { BoardWays } from "./useBoard";
+import { putOnGlass, seenWith, useGlass } from "./useGlass";
 
 /** What the sheet of a card is made from. */
 export interface SheetOf {
@@ -34,8 +37,9 @@ interface Props extends SheetOf {
 /** The room between the sheet and its card, and the window's edges, in px. */
 const gap = 8;
 
-/** Puts a sheet beside its card, on the side with room, whole inside the window. */
-function usePlace(sheet: RefObject<HTMLElement>, beside: () => HTMLElement | null) {
+/** Puts the sheet of a card beside it, on the side with room, whole inside the window. It gives the sheet's style. */
+function usePlace(sheet: RefObject<HTMLElement>, { card, beside }: Props) {
+  const picture = useGlass(card.id);
   useLayoutEffect(() => {
     const put = () => {
       const el = sheet.current;
@@ -45,20 +49,20 @@ function usePlace(sheet: RefObject<HTMLElement>, beside: () => HTMLElement | nul
       const left = r ? r.left - gap - el.offsetWidth : right;
       const x = right + el.offsetWidth + gap <= window.innerWidth || left < gap ? right : left;
       const keep = (at: number, size: number, room: number) => Math.max(gap, Math.min(at, room - size - gap));
-      el.style.left = `${keep(x, el.offsetWidth, window.innerWidth)}px`;
-      el.style.top = `${keep(r?.top ?? 96, el.offsetHeight, window.innerHeight)}px`;
+      putOnGlass(el, { left: keep(x, el.offsetWidth, window.innerWidth), top: keep(r?.top ?? 96, el.offsetHeight, window.innerHeight) }, picture);
     };
     put();
     window.addEventListener("resize", put);
     return () => window.removeEventListener("resize", put);
   });
+  return seenWith(picture);
 }
 
 /** A card whole while the pointer rests on it or the keys are on it; it takes no click. */
 export function CardGlance(p: Props & { sheet: RefObject<HTMLElement> }) {
-  usePlace(p.sheet, p.beside);
+  const style = usePlace(p.sheet, p);
   return (
-    <article className="board-sheet passing" role="tooltip" ref={p.sheet}>
+    <article className="board-sheet of-glass on-glass passing" role="tooltip" ref={p.sheet} style={style}>
       <Head {...p} />
       <Told {...p} />
       <p className="board-hint">Click, or Enter, keeps it open</p>
@@ -69,7 +73,7 @@ export function CardGlance(p: Props & { sheet: RefObject<HTMLElement> }) {
 /** A card that stays open beside its place, with the ways out of it. Esc closes it. */
 export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(key: "ArrowUp" | "ArrowDown"): void }) {
   const { card, board, mode } = p;
-  usePlace(board.sheet, p.beside);
+  const style = usePlace(board.sheet, p);
   useEffect(() => {
     if (mode === "read") board.sheet.current?.focus({ preventScroll: true });
   }, [card.id, mode, board.sheet]);
@@ -106,7 +110,7 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
   };
 
   return (
-    <article className="board-sheet" role="dialog" aria-label={nameOf(card)} tabIndex={-1} ref={board.sheet} onKeyDown={onKeyDown}>
+    <article className="board-sheet of-glass on-glass" role="dialog" aria-label={nameOf(card)} tabIndex={-1} ref={board.sheet} style={style} onKeyDown={onKeyDown}>
       <Head {...p} board={board} onClose={close} />
       {mode === "edit" ? <EditForm card={card} board={board} now={p.now} /> : <Told {...p} onOther={() => run("other")}>{mode === "back" && <BackForm card={card} board={board} />}</Told>}
       {mode === "read" && (
@@ -428,36 +432,35 @@ function waitedText(since: string, now: Date): string {
   return !age || age === "now" ? "" : `for ${age}`;
 }
 
-/** The words of a card as fields. What is typed stays with the card until it is saved or cancelled. */
+/** The words of a card as fields, the same ones until it is saved or cancelled, whatever an agent writes on the card meanwhile. */
 function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Date }) {
-  const raw = isRaw(card);
-  const fields = raw ? [field("title", "Title, if you have one", 1), ...(card.notes.length === 1 ? [field("text", "Your words", 6)] : [])] : [field("title", "Title", 1), field("goal", "Goal", 3), field("doneWhen", "Done when", 3)];
-  const was = (name: FieldName) => (name === "text" ? card.notes[0]?.text : card[name]) ?? "";
-  const [values, setValues] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(fields.map((f) => [f.name, was(f.name)])), ...board.drafts.get(card.id) }));
-  const ready = !raw || card.notes.length !== 1 || values.text.trim() !== "";
+  const [draft, setDraft] = useState(() => board.edits.get(card.id) ?? draftOf(card));
+  const ready = mayKeep(draft);
   const leave = () => {
-    board.drafts.delete(card.id);
+    board.edits.delete(card.id);
     board.change({ do: "card", card: card.id });
   };
   const save = () => {
     if (!ready) return;
-    const changed = fields.filter((f) => values[f.name].trim() !== was(f.name).trim()).map((f) => [f.name, values[f.name].trim()]);
-    board.edit(card, Object.fromEntries(changed) as CardEdit);
+    board.edit(card, editOf(draft));
     leave();
   };
   return (
     <>
       <div className="board-body">
         <Fields
-          fields={fields}
-          values={values}
+          keys={board.fieldKeys}
+          fields={fieldNames(draft).map((name) => (draft.raw ? rawFields : shapedFields)[name])}
+          values={draft.typed}
           onSave={save}
-          onChange={(next) => {
-            setValues(next);
-            board.drafts.set(card.id, next);
+          onChange={(typed) => {
+            const next = { ...draft, typed };
+            setDraft(next);
+            if (isChanged(next)) board.edits.set(card.id, next);
+            else board.edits.delete(card.id);
           }}
         />
-        {card.joined ? <Parts card={card} now={now} /> : !(raw && card.notes.length === 1) && <Words notes={card.notes} now={now} />}
+        {card.joined ? <Parts card={card} now={now} /> : draft.typed.text === undefined && <Words notes={card.notes} now={now} />}
       </div>
       <div className="board-ways">
         <button className="btn primary" type="button" title={keyOf("submit")} disabled={!ready} onClick={save}>
@@ -473,18 +476,19 @@ function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Dat
 
 /** What is missing in a result, for the agent's next prompt. */
 function BackForm({ card, board }: { card: Card; board: BoardWays }) {
-  const [words, setWords] = useState(board.drafts.get(card.id)?.back ?? "");
+  const [words, setWords] = useState(board.answers.get(card.id) ?? "");
   const ready = words.trim() !== "";
   const send = () => ready && board.sendBack(card, words.trim());
   return (
     <>
       <Fields
+        keys={board.fieldKeys}
         fields={[{ name: "back", label: "What is missing? The agent gets it as its next prompt.", rows: 3 }]}
         values={{ back: words }}
         onSave={send}
         onChange={({ back }) => {
           setWords(back);
-          board.drafts.set(card.id, { back });
+          board.answers.set(card.id, back);
         }}
       />
       <div className="board-ways">
@@ -495,7 +499,7 @@ function BackForm({ card, board }: { card: Card; board: BoardWays }) {
           className="btn"
           type="button"
           onClick={() => {
-            board.drafts.delete(card.id);
+            board.answers.delete(card.id);
             board.change({ do: "card", card: card.id });
           }}
         >
@@ -506,16 +510,17 @@ function BackForm({ card, board }: { card: Card; board: BoardWays }) {
   );
 }
 
-type FieldName = "title" | "text" | "goal" | "doneWhen";
 interface Field<N extends string = string> {
   name: N;
   label: string;
   rows: number;
 }
 const field = (name: FieldName, label: string, rows: number): Field<FieldName> => ({ name, label, rows });
+const shapedFields = { title: field("title", "Title", 1), text: field("text", "Your words", 6), goal: field("goal", "Goal", 3), doneWhen: field("doneWhen", "Done when", 3) };
+const rawFields = { ...shapedFields, title: field("title", "Title, if you have one", 1) };
 
 /** Text fields with their labels; the first one takes the keys, and the key "submit" saves. */
-function Fields({ fields, values, onChange, onSave }: { fields: Field[]; values: Record<string, string>; onChange(values: Record<string, string>): void; onSave(): void }) {
+function Fields({ keys, fields, values, onChange, onSave }: { keys: FieldKeys; fields: Field[]; values: Record<string, string>; onChange(values: Record<string, string>): void; onSave(): void }) {
   return (
     <div className="board-edit">
       {fields.map((f, i) => (
@@ -525,12 +530,8 @@ function Fields({ fields, values, onChange, onSave }: { fields: Field[]; values:
             rows={f.rows}
             value={values[f.name]}
             spellCheck
-            ref={(el) => {
-              if (!el || i > 0 || el.dataset.began) return;
-              el.dataset.began = "";
-              el.focus();
-              el.setSelectionRange(el.value.length, el.value.length);
-            }}
+            ref={i === 0 ? (el) => keys.begin(el) : undefined}
+            onFocus={(ev) => keys.went(ev.currentTarget)}
             onChange={(ev) => onChange({ ...values, [f.name]: ev.target.value })}
             onKeyDown={(ev) => {
               if (!isKey(ev, "submit")) return;

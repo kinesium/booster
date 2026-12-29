@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
 import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, readyText, startSession, startsElsewhere } from "./cards";
 import type { CardCommand, GroupCommand } from "./cardCommands";
+import type { CardDraft } from "./cardDraft";
 import { startedAgain, startsIn, stepsBack, undoStarts, wordsBack, type BackStep } from "./cardUndo";
 import type { Card, CardEdit, CardPlace, Column, Core, Share, Size, Topic } from "./core";
+import { FieldKeys } from "./fieldKeys";
 import { findCard, isPlan, isTopic, mergeWhy, partsOf, staysText, stepsText } from "./joined";
 import { plural } from "./overview";
 import type { Point } from "./popup";
@@ -90,10 +92,13 @@ export interface BoardWays {
   at: string | null;
   /** With keys, it takes them as soon as it is on the screen. */
   goTo(key: string | null, keys?: boolean): void;
-  /** What an edit or an answer was when its card closed before it was saved, by the card. */
-  drafts: Map<string, Record<string, string>>;
+  /** What an edit was when its card closed before it was saved, by the card. */
+  edits: Map<string, CardDraft>;
+  /** The same of what was missing in a result. */
+  answers: Map<string, string>;
   root: RefObject<HTMLElement>;
   sheet: RefObject<HTMLElement>;
+  fieldKeys: FieldKeys;
   takeKeys: MutableRefObject<boolean>;
   /** Gives the keys to the Board: to the open card, to the card that had them, or to the place. */
   focus(): void;
@@ -120,11 +125,13 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   const [at, setAt] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
   const sheet = useRef<HTMLElement>(null);
+  const [fieldKeys] = useState(() => new FieldKeys());
   const takeKeys = useRef(false);
   const past = useRef<(() => Promise<unknown>)[]>([]);
   /** The cards that an Undo made anew, by the ids that they had: what is older in Undo knows only those. */
   const renewed = useRef(new Map<string, string>());
-  const [drafts] = useState(() => new Map<string, Record<string, string>>());
+  const [edits] = useState(() => new Map<string, CardDraft>());
+  const [answers] = useState(() => new Map<string, string>());
 
   /** The commands read what the Board is when they run. */
   const now = useRef({ state, source, archive, at, renames });
@@ -187,8 +194,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     const { at: key, renames } = now.current;
     if (renames) return; // the menu that opened the topic's name closes, and its field has the keys
     const held = key && root.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
-    (sheet.current ?? (held || root.current))?.focus({ preventScroll: true });
-  }, []);
+    (fieldKeys.lastIn(sheet.current) ?? sheet.current ?? (held || root.current))?.focus({ preventScroll: true });
+  }, [fieldKeys]);
 
   const keepUndo = useCallback((back: () => Promise<unknown>) => {
     past.current = [...past.current, back].slice(-undoDepth);
@@ -586,7 +593,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
 
   const edit = useCallback(
     (card: Card, edit: CardEdit) => {
-      drafts.delete(card.id);
+      const draft = edits.get(card.id);
       if (Object.keys(edit).length === 0) return;
       const was: CardEdit = Object.fromEntries(Object.keys(edit).map((k) => [k, k === "text" ? card.notes[0]?.text : (card[k as "project" | "title" | "goal" | "doneWhen"] ?? "")]));
       asked((yes) => core.editCard(card.id, edit, yes)).then(
@@ -600,21 +607,20 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           });
         },
         (e: unknown) => {
-          const { project: _, ...typed } = edit;
-          const kept = Object.keys(typed).length > 0;
-          if (kept) drafts.set(card.id, { ...typed, ...drafts.get(card.id) }); // what they typed is there at the next Edit
+          const kept = edit.project === undefined && draft !== undefined;
+          if (kept && !edits.has(card.id)) edits.set(card.id, draft); // what they typed is there at the next Edit
           say(e instanceof KeptHere ? `${quoted(card)} stays in ${card.project}, on this machine.` : `${quoted(card)} stays as it was: ${why(e)}${kept ? ". Your text is there when you edit it again" : ""}`);
         },
       );
     },
-    [core, asked, put, drafts, idNow, keepUndo, say],
+    [core, asked, put, edits, idNow, keepUndo, say],
   );
 
   const sendBack = useCallback(
     (card: Card, words: string) => {
       core.sendCardBack(card.id, words, size()).then(
         () => {
-          drafts.delete(card.id);
+          answers.delete(card.id);
           change({ do: "card", card: null });
           goTo(card.id, byKeys.current);
           land([card.id]);
@@ -623,7 +629,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         (e: unknown) => say(`${quoted(card)} is not sent back: ${why(e)}`),
       );
     },
-    [core, drafts, change, goTo, land, say, size, byKeys],
+    [core, answers, change, goTo, land, say, size, byKeys],
   );
 
   const remove = useCallback(
@@ -659,8 +665,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, root, sheet, takeKeys, focus }),
-    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, focus],
+    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, root, sheet, fieldKeys, takeKeys, focus }),
+    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, focus],
   );
 }
 

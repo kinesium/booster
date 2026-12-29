@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"net/http"
@@ -30,6 +31,9 @@ func TestChildEnviron(t *testing.T) {
 	desktop := []string{"SHELL=" + sh, "PATH=" + path, "HOME=/home/op"}
 	terminal := append(slices.Clone(desktop), "TERM=xterm-256color", noUpdates+"=0")
 	broken := []string{"SHELL=/nowhere/zsh", "PATH=" + path}
+	children := func(inst instance.Instance, environ []string) []string {
+		return childEnviron(inst, operatorEnviron(environ))
+	}
 
 	for _, inst := range []instance.Instance{{Name: instance.Main}, {Name: instance.Dev}, {Name: "try"}} {
 		t.Run(inst.Name, func(t *testing.T) {
@@ -39,13 +43,13 @@ func TestChildEnviron(t *testing.T) {
 			if inst.Name == instance.Main {
 				added, own = nil, "core"
 			}
-			if got, want := childEnviron(inst, terminal), slices.Concat(terminal, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
+			if got, want := children(inst, terminal), slices.Concat(terminal, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
 				t.Errorf("from a terminal: %q, the core's PATH %q; want %q and the PATH as it was", got, os.Getenv("PATH"), want)
 			}
-			if got, want := childEnviron(inst, broken), slices.Concat(broken, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
+			if got, want := children(inst, broken), slices.Concat(broken, added); !slices.Equal(got, want) || os.Getenv("PATH") != path {
 				t.Errorf("a shell that fails: %q, the core's PATH %q; want %q and the PATH as it was", got, os.Getenv("PATH"), want)
 			}
-			got := childEnviron(inst, desktop)
+			got := children(inst, desktop)
 			const want = "/opt/node/bin:" + path
 			if shellenv.Get(got, "PATH") != want || os.Getenv("PATH") != want || shellenv.Get(got, "HOME") != "/home/op" {
 				t.Errorf("from the desktop: %q, the core's PATH %q; want the login shell's", got, os.Getenv("PATH"))
@@ -126,38 +130,14 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 	script(t, filepath.Join(gobin, "gopls"), note+"note gopls\nexec cat\n")
 	login := "export PATH=\"" + bin + ":$PATH\""
 	environ := []string{"HOME=" + dir, "PATH=/usr/bin:/bin", "SHELL=" + filepath.Join(dir, "sh"), "XDG_RUNTIME_DIR=" + dir,
-		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=" + inst, "TEST_RUN_BOOSTER=1", "GORACE=atexit_sleep_ms=0"}
+		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=" + inst, "TEST_RUN_BOOSTER=1", "GORACE=atexit_sleep_ms=0"}
 	if set {
 		login += " " + noUpdates + "=login"
 		environ = append(environ, noUpdates+"=core")
 	}
 	script(t, filepath.Join(dir, "sh"), note+"if [ \"$2\" = -i ]; then "+login+"; eval \"$4\"; exit; fi\nnote shell\nexec cat\n")
 
-	var out strings.Builder
-	cmd := exec.Command(os.Args[0], "core")
-	cmd.Env, cmd.Stdout, cmd.Stderr = environ, &out, &out
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	if inst == "" {
-		inst = instance.Dev
-	}
-	folder := "booster"
-	if inst != instance.Main {
-		folder += "-" + inst
-	}
-	paths := core.PathsIn(filepath.Join(dir, folder))
-	client := core.NewClient(paths)
-	t.Cleanup(func() {
-		if client.Shutdown() != nil {
-			_ = cmd.Process.Kill()
-		}
-		_ = cmd.Wait()
-		if t.Failed() {
-			t.Logf("the core said:\n%s", out.String())
-		}
-	})
-	eventually(t, "the core answers", func() bool { return client.Ping() == nil })
+	paths, client := runningCore(t, dir, inst, environ)
 
 	app := filepath.Join(realpath.Or(dir), "app")            // as git, and so the core, names it
 	if _, err := client.CreateProject(app, ""); err != nil { // git
@@ -216,6 +196,38 @@ func childrenOfACore(t *testing.T, inst string, set bool) map[string][]string {
 		return len(got) == 10
 	})
 	return got
+}
+
+// runningCore starts a core of an instance, whose runtime folder is in dir.
+func runningCore(t *testing.T, dir, inst string, environ []string, args ...string) (core.Paths, *core.Client) {
+	t.Helper()
+	return runningCoreOf(t, os.Args[0], dir, inst, environ, args...)
+}
+
+func runningCoreOf(t *testing.T, program, dir, inst string, environ []string, args ...string) (core.Paths, *core.Client) {
+	t.Helper()
+	var out strings.Builder
+	cmd := exec.Command(program, append([]string{"core"}, args...)...)
+	cmd.Env, cmd.Stdout, cmd.Stderr = environ, &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	paths := core.PathsIn(filepath.Join(dir, "booster-"+cmp.Or(inst, instance.Dev)))
+	if inst == instance.Main {
+		paths = core.PathsIn(filepath.Join(dir, "booster"))
+	}
+	client := core.NewClient(paths)
+	t.Cleanup(func() {
+		if client.Shutdown() != nil {
+			_ = cmd.Process.Kill()
+		}
+		err := cmd.Wait()
+		if t.Failed() {
+			t.Logf("the core ended with %v and said:\n%s", err, out.String())
+		}
+	})
+	eventually(t, "the core answers", func() bool { return client.Ping() == nil })
+	return paths, client
 }
 
 // TestOpenWindow: the window, which may start a core, gets what the core's

@@ -8,7 +8,7 @@ import type { Command } from "./keys";
 
 /** Where the window is: it decides which actions work now. */
 export interface ActionPlace {
-  /** A Project or Folders is on the screen, not the Board, the Overview or Settings. */
+  /** A Project or Conversations is on the screen, not the Board, the Overview or Settings. */
   group: boolean;
   /** A Project is on the screen, in either room. */
   project: boolean;
@@ -36,6 +36,15 @@ export interface ActionPlace {
   shellKept: boolean;
   /** A repository of kalfa's Agents is no Project here, put away or not. */
   offers: boolean;
+  owner?: "agent" | "none";
+  /** An agent's session lives, in whatever Project. */
+  agents?: boolean;
+  /** Another machine of the Operator's has work that can go on here. */
+  elsewhere?: boolean;
+  /** A release of booster is out that is newer than this one. */
+  update?: boolean;
+  /** There is another machine of the Operator's, or something that blocks the sync with it. */
+  sync?: boolean;
 }
 
 export interface WindowAction {
@@ -50,8 +59,13 @@ interface Entry extends WindowAction {
 
 const entries: Entry[] = [
   { name: "Switch Project", keys: keyOf("switch"), command: { do: "switch" } },
+  { name: "New Agent", keys: "", command: { do: "newAgent" } },
   { name: "Add a Project", keys: "", command: { do: "addProject" } },
-  { name: "Repositories of your Agents that are not here", keys: "", command: { do: "offers" }, when: (p) => p.offers },
+  { name: "Import Projects", keys: "", command: { do: "importProjects" } },
+  { name: "Clone or add repositories of your Agents that are not here", keys: "", command: { do: "offers" }, when: (p) => p.offers },
+  { name: "Make this Project an Agent", keys: "", command: { do: "makeAgent" }, when: (p) => p.owner === "none" },
+  { name: "Remove this Project's Agent", keys: "", command: { do: "removeAgent" }, when: (p) => p.owner === "agent" },
+  { name: "Set up booster", keys: "", command: { do: "setup" } },
   { name: "The Board of cards", keys: keyOf("board"), command: { do: "board" } },
   { name: "The Overview of every Project", keys: keyOf("overview"), command: { do: "overview" } },
   { name: "Recent sessions and files", keys: keyOf("recent"), command: { do: "recent" } },
@@ -63,8 +77,12 @@ const entries: Entry[] = [
   { name: "Send the picked cards to a session", keys: "", command: { do: "sendCards" }, when: (p) => p.picked > 0 },
   { name: "New session with the picked cards", keys: "", command: { do: "startCards" }, when: (p) => p.picked > 0 },
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
+  { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
+  { name: "New conversation", keys: keyOf("conversations"), command: { do: "conversations" } },
+  { name: "New session in a folder", keys: "", command: { do: "newInFolder" } },
   { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
+  { name: "The map of every Agent", keys: keyOf("map"), command: { do: "map" } },
   { name: "Agents view", keys: keyOf("agents"), command: { do: "view", view: "agents" } },
   { name: "Projects view", keys: "", command: { do: "view", view: "projects" } },
   { name: "Files view", keys: keyOf("files"), command: { do: "view", view: "files" }, when: (p) => p.project },
@@ -90,6 +108,9 @@ const entries: Entry[] = [
   { name: "Rename the session", keys: keyOf("rename"), command: { do: "rename" }, when: (p) => p.session },
   { name: "Deliver the waiting prompt now", keys: keyOf("deliver"), command: { do: "deliver" }, when: (p) => p.prompt },
   { name: "The agent's question needs no answer", keys: "", command: { do: "noAnswer" }, when: (p) => p.question },
+  { name: "Restart all Agent sessions", keys: "", command: { do: "restart" }, when: (p) => !!p.agents },
+  { name: "The memory sync of your machines", keys: "", command: { do: "sync" }, when: (p) => !!p.sync },
+  { name: "Update booster", keys: "", command: { do: "update" }, when: (p) => !!p.update },
   { name: "End the session", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.session },
   { name: "Close the file", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.code && p.file },
 ];

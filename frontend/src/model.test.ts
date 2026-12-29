@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import {
-  afterClose, firstTitle, fullDir, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
+  afterClose, fullDir, groupSays, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
 } from "./model";
 import { project, session, shell } from "./fixtures";
 
@@ -9,12 +9,12 @@ const feed = (projects: string[], ...sessions: string[]) => ({ projects: project
 const ids = (ss: Session[]) => ss.map((s) => s.id);
 
 describe("groupsOf", () => {
-  test("the Projects in their order, then Folders, each with its sessions", () => {
+  test("the Projects in their order, then Conversations, each with its sessions", () => {
     const got = groupsOf(feed(["b", "a"], "x", "s1@a", "s2@b", "s3@a"));
     expect(got.map((g) => [g.key, g.name, ids(g.sessions)])).toEqual([
       ["b", "b", ["s2"]],
       ["a", "a", ["s1", "s3"]],
-      ["", "Folders", ["x"]],
+      ["", "Conversations", ["x"]],
     ]);
     expect(got[0].project?.dir).toBe("/p/b");
     expect(got[2].project).toBeNull();
@@ -40,6 +40,7 @@ test("tabTitle", () => {
   const s = session("a:idle");
   expect(tabTitle(s)).toBe("Claude Code");
   expect(tabTitle({ ...s, title: "Fix it" })).toBe("Fix it");
+  expect(tabTitle({ ...s, title: "Claude Code", first: "Why is the sea salt?" })).toBe("Why is the sea salt?");
   expect(tabTitle({ ...s, title: "Fix it", name: "mine" })).toBe("mine");
   expect(tabTitle({ ...s, title: "me@host: ~/x" })).toBe("me@host: ~/x"); // an agent's own title
   expect(tabTitle({ ...s, title: "Fix it", workName: "Harbor map" })).toBe("Harbor map");
@@ -51,16 +52,6 @@ test("tabTitle", () => {
   expect(tabTitle({ ...zsh, title: "lazygit" })).toBe("lazygit");
   expect(tabTitle({ ...zsh, title: "me@host: ~", name: "mine" })).toBe("mine");
   expect(tabTitle(zsh)).toBe("shell");
-});
-
-test("firstTitle is the older name of a session that the Operator leads", () => {
-  const s = { ...session("a:idle"), title: "Fix it" };
-  expect(firstTitle(s)).toBe("");
-  expect(firstTitle({ ...s, workName: "Harbor map" })).toBe("Fix it");
-  expect(firstTitle({ ...s, workName: "Harbor map", kalfaRole: "main" })).toBe("Fix it");
-  expect(firstTitle({ ...s, workName: "Harbor map", kalfaRole: "worker" })).toBe("");
-  expect(firstTitle({ ...s, workName: "Fix it" })).toBe("");
-  expect(firstTitle({ ...s, title: "", workName: "Harbor map" })).toBe("");
 });
 
 test("statusText", () => {
@@ -101,8 +92,8 @@ test.each([
 });
 
 test.each([
-  ["", ["tosak-docs", "docs", "kalfa", "Folders"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
-  [" fo", ["Folders"]], ["zz", []], ["oo", ["tosak-docs"]], ["s", ["docs", "tosak-docs", "Folders"]], ["f", ["kalfa", "Folders"]],
+  ["", ["tosak-docs", "docs", "kalfa", "Conversations"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
+  [" co", ["Conversations"]], ["zz", []], ["oo", ["tosak-docs", "Conversations"]], ["s", ["docs", "tosak-docs", "Conversations"]], ["f", ["kalfa"]],
 ])("matchGroups %j", (query, want) => {
   const groups = groupsOf({ projects: ["tosak-docs", "docs", "kalfa"].map((p) => project(p)), sessions: [] });
   expect(matchGroups(groups, query).map((m) => m.item.name)).toEqual(want);
@@ -138,16 +129,16 @@ test("stateCounts", () => {
 });
 
 describe("placeOf", () => {
-  const [p, folders] = groupsOf(feed(["p"]));
+  const [p, talks] = groupsOf(feed(["p"]));
   const withTree = { ...p, project: project("p", "feature") };
   test("the shown session's worktree and branch", () => {
     const s = { ...session("a@p:idle"), worktree: "/p/p-feature", branch: "feature" };
     expect(placeOf(withTree, s)).toEqual({ branch: "feature", dir: "/p/p-feature" });
   });
   test("else the main checkout's", () => expect(placeOf(withTree, null)).toEqual({ branch: "main", dir: "/p/p" }));
-  test("Folders: the session's folder and no branch", () => {
-    expect(placeOf(folders, { ...session("x"), dir: "/home/me/scratch" })).toEqual({ branch: "", dir: "/home/me/scratch" });
-    expect(placeOf(folders, null)).toEqual({ branch: "", dir: "" });
+  test("Conversations: the session's folder and no branch", () => {
+    expect(placeOf(talks, { ...session("x"), dir: "/home/me/scratch" })).toEqual({ branch: "", dir: "/home/me/scratch" });
+    expect(placeOf(talks, null)).toEqual({ branch: "", dir: "" });
   });
 });
 
@@ -183,14 +174,21 @@ describe("reachOf", () => {
 
   test("a worktree that is gone, and a folder of no Project, are out of reach", () => {
     expect(reachOf(withWorktree(session("m@p:idle")), "/p/p", "/p/p-gone")).toBeNull();
-    expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], "", "/p/x")).toBeNull(); // Folders has no code room
+    expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], "", "/p/x")).toBeNull(); // Conversations has no code room
   });
 });
 
+test("groupSays", () => {
+  const says = (...sessions: string[]) => groupsOf(feed(["p"], ...sessions)).map(groupSays);
+  expect(says("a@p:waiting", "b@p:working", "c@p:waiting", "d@p:background", "e@p:idle", "x")).toEqual(["5 sessions: 2 wait for you, 2 work", "1 conversation"]);
+  expect(says("a@p:waiting")).toEqual(["1 session: 1 waits for you", "Talk of no Project. None is open."]);
+});
+
 test("groupSummary", () => {
-  const [p, folders] = groupsOf(feed(["p"], "a@p:waiting", "b@p:working", "c@p:waiting", "x"));
+  const [p, talks] = groupsOf(feed(["p"], "a@p:waiting", "b@p:working", "c@p:waiting", "x"));
   expect(groupSummary(p)).toBe("3 sessions, 2 wait");
-  expect(groupSummary(folders)).toBe("1 session outside every Project");
+  expect(groupSummary(talks)).toBe("1 conversation");
+  expect(groupSummary(groupsOf(feed([]))[0])).toBe("none is open");
   expect(groupSummary(groupsOf(feed(["q"]))[0])).toBe("no sessions");
   expect(groupSummary(groupsOf(feed(["q"], "a@q:waiting"))[0])).toBe("1 session, 1 waits");
 });

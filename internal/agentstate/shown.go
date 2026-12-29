@@ -17,7 +17,8 @@ type Shown struct {
 	Since time.Time `json:"since"`
 	// Detail is that of a waiting Status; none where only the text asks.
 	Detail string `json:"detail,omitempty"`
-	// Question is what the agent's last text asks, until the Operator answers.
+	// Question is what the agent's last text asks, or a dialog that ended with
+	// its program, until the Operator answers.
 	Question string `json:"question,omitempty"`
 	// Background counts the background tasks of an idle agent that still run.
 	Background int `json:"background,omitempty"`
@@ -80,6 +81,31 @@ func (t *Tracker) Question() Question {
 	return t.question
 }
 
+// Unanswered is the question that must outlive the program. An open dialog ends
+// with it, and the resumed agent asks nothing, so what the dialog asks stands
+// from then on as a question of its text does. A dialog that opened while the
+// agent works may be answered already, by a rule and not by the Operator.
+func (t *Tracker) Unanswered() Question {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.asks > 0 && t.glyph != spinner && t.dialog != (Question{}) {
+		return t.dialog
+	}
+	return t.question
+}
+
+// opens takes what a dialog that opens now asks. An agent that lost its dialog
+// may ask the same again: the answer to this one is then the answer to both.
+func (t *Tracker) opens(text string) {
+	t.dialog = Question{}
+	if asks := oneline.Of(text, maxQuestion); asks != "" {
+		t.dialog = Question{Text: asks, Asked: t.last}
+	}
+	if t.question.Text == t.dialog.Text {
+		t.question = Question{}
+	}
+}
+
 // SetQuestion puts back the question that stood when the last core stopped, or
 // takes it away with the zero Question: the Operator says that it needs no
 // answer.
@@ -137,6 +163,9 @@ func (t *Tracker) submits() {
 		t.typed = 0
 	}
 }
+
+// Submits reports whether the input ends with an Enter.
+func Submits(input []byte) bool { return enterKey.Match(input) }
 
 // enterKey is an Enter at the end of what was typed, as a terminal sends it and
 // as it does with the kitty keyboard protocol on.

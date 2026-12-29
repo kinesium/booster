@@ -1,12 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { AgentsTool, foldersGroup, hasRow } from "./AgentsTool";
-import type { AgentsTree, Core, FinishedSession, Offer, Session, WaitingResult } from "./core";
-import { agent, finished, past, result, session, shell, tree as shown } from "./fixtures";
+import { AgentsTool, hasRow } from "./AgentsTool";
+import type { AgentsTree, Core, FinishedSession, Offer, Project, Session, WaitingResult } from "./core";
+import { agent, finished, overviewTask, past, project, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
-import { noMain, treeView } from "./tree";
-import { TreeCard, type CardOf } from "./TreeCard";
+import { treeView } from "./tree";
 
 const frame: FrameOf = { side: "left", onFold() {}, onMove() {} } as unknown as FrameOf;
 const core = {} as Core;
@@ -30,24 +29,73 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string };
+type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; asks?: number };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} asks={more.asks ?? 0} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onRefresh={nothing}
+    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
   );
-/** The texts on the screen, in their order. */
-const says = (h: string) => h.replace(/<span class="visually-hidden">[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "|").replace(/&#x27;/g, "'").split("|").map((t) => t.trim()).filter(Boolean);
+test("New Agent stands in the header, also with nothing in the tree, where it is the first way on", () => {
+  const empty = html({ ...tree, agents: [], folders: [], problems: [] });
+  expect(empty).toContain('title="New Agent"');
+  expect(empty).not.toContain("Fold every group");
+  expect(empty).toMatch(/class="btn primary"[^>]*>New Agent</);
+  expect(html(tree)).toContain('title="New Agent"');
+});
+
+/** The texts on the screen, in their order, without the letters that stand where an Agent has no mark. */
+const says = (h: string) => h.replace(/<span class="(?:visually-hidden|pmark plain)"[^>]*>[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "|").replace(/&#x27;/g, "'").split("|").map((t) => t.trim()).filter(Boolean);
 
 describe("the Agents tree", () => {
   test("a group: its header with its main session, the workers, the threads, Yours, the repositories", () => {
     const text = says(html(tree));
-    expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "1 waits", "Mail reports", "DMARC reports", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
-    expect(text.slice(text.indexOf("finki"), text.indexOf("Folders"))).toEqual(["finki", "no store"]);
-    expect(text.slice(text.indexOf("Folders"))).toEqual(["Folders", "1 idle", "Draft", "x", "a thread file is bad", "Read again"]);
+    expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "Mail reports", "DMARC reports", "asks", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
+    expect(text.slice(text.indexOf("finki"))).toEqual(["finki", "no store", "a thread file is bad", "Read again"]);
+  });
+
+  test("a session of no Project and no Agent stands in Conversations, whose row says how many ask", () => {
+    const text = says(html(tree));
+    expect(text).not.toContain("Draft");
+    expect(text.slice(0, 5)).toEqual(["Agents", "Map", "Board", "2 for you", "Overview"]);
+    expect(html(tree)).toMatch(/title="Conversations, for talk of no Project \([^)]*\+K begins one\)"/);
+    expect(says(html(tree, [], null, "", { asks: 1 })).join(" ")).toContain("Conversations 1 asks");
+    expect(says(html(tree, [], null, "", { asks: 2 })).join(" ")).toContain("Conversations 2 ask ");
+  });
+
+  test("a worker, an orchestrator, a request session and a finished one have the short id of their work beside the name; a main one and an older kalfa's have none", () => {
+    const more = {
+      live: [{ ...live[0] }, { ...live[1], shortId: "m3e3" }, { ...session("o@infra:working"), title: "The move", kalfaRole: "orchestrator" as const, shortId: "k7p4" }, { ...session("q@infra:working"), title: "Limits", kalfaRole: "request" as const, shortId: "b5c6" }],
+      finished: [{ ...finished("d@infra"), title: "Old logs", shortId: "h8h9" }],
+    };
+    const [infra] = tree.agents;
+    const t = {
+      ...tree, folders: [],
+      agents: [{ ...infra, yours: [], workers: [...infra.workers, { id: "d", role: "worker" as const, started: [] }], orchestrators: [{ id: "o", role: "orchestrator" as const, started: [], sent: [] }], threads: [{ ...infra.threads[0], session: "q" }] }],
+    };
+    const text = says(html(t, [], null, "", more)).join(" ");
+    for (const named of ["DMARC reports m3e3", "The move k7p4", "raise the limit b5c6", "Old logs h8h9 result of d"]) expect(text).toContain(named);
+    expect(text.match(/\b[a-z]\d[a-z]\d\b/g)).toHaveLength(4);
+    const older = { live: more.live.map((s) => ({ ...s, shortId: undefined })), finished: more.finished.map((s) => ({ ...s, shortId: undefined })) };
+    expect(html(t, [], null, "", older)).not.toContain("short-id");
+  });
+
+  test("a session whose work another machine has: the sign of a machine and its name, and still amber when it asks", () => {
+    const moved = { to: "macbook", session: { host: "booster", id: "w" } };
+    const at = (state: string) => {
+      const worker = { ...tree.agents[0].workers[0], task: overviewTask("feat-dmarc", { moved }) };
+      return html({ ...tree, agents: [{ ...tree.agents[0], workers: [worker] }] }, [], null, "", { live: live.map((s) => (s.id === "w" ? { ...session(`w@infra:${state}`), title: "DMARC reports", kalfaRole: "worker" as const } : s)) });
+    };
+    expect(at("idle")).toMatch(/class="gr[^"]* moved"[^>]*>(?:<[^>]+>)*<svg[^>]*gaway[^]*?DMARC reports[^]*?on macbook/);
+    expect(at("waiting")).toMatch(/class="gr[^"]* waits moved"/);
+    expect(at("waiting")).not.toContain("gaway");
+  });
+
+  test("a group counts its sessions once it is folded, since its rows say it before", () => {
+    const text = says(html(tree, ["infra"]));
+    expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "1 waits", "Mail reports"]);
   });
 
   test("a question in a last text and a background task: the mark, the count, and a word where there is no mark", () => {
@@ -57,29 +105,25 @@ describe("the Agents tree", () => {
       return html({ ...tree, agents: [{ ...tree.agents[0], threads: [thread] }] }, [], null, "", { live: [...sessions, session(q)] });
     };
     expect(at("asks")).toMatch(/class="gr waits[^]*?class="state waiting"[^]*?DMARC reports/);
-    expect(says(at("asks"))).toContain("1 waits");
-    expect(at("background")).toMatch(/class="state background"[^]*?DMARC reports[^]*?1 in background/);
-    expect(says(at("background"))).toContain("1 working");
-    expect(says(html(tree, [], null, "", { live: [{ ...session("m@infra:background"), title: "Mail reports" }] })).join(" ")).toContain("1 working Mail reports 1 in background");
-    expect(says(at("idle", "q@infra:asks"))).toEqual(expect.arrayContaining(["1 waits", "asks you"]));
-    expect(says(at("idle", "q@infra:background"))).toContain("1 in background");
-    expect(says(at("idle"))).not.toContain("asks you");
+    expect(says(at("asks")).join("|")).toContain("DMARC reports|asks");
+    expect(at("background")).toMatch(/class="state background"[^]*?DMARC reports[^]*?1 task/);
+    const main = (state: string, folded: string[]) => says(html(tree, folded, null, "", { live: [{ ...session(`m@infra:${state}`), title: "Mail reports" }] })).join(" ");
+    expect(main("background", [])).toContain("infra Mail reports 1 task");
+    expect(main("background", ["infra"])).toContain("infra 1 working Mail reports 1 task");
+    expect(main("waiting", [])).toContain("infra Mail reports asks");
+    expect(says(at("idle", "q@infra:asks")).join("|")).toContain("raise the limit|asks");
+    expect(says(at("idle", "q@infra:background"))).toContain("1 task");
+    expect(says(at("idle"))).not.toContain("asks");
   });
 
   test("the header of an Agent with no main session says that none runs, and that a click starts one", () => {
     const none = live.filter((s) => s.id !== "m");
     const head = (opening: string[]) => {
       const text = says(html(tree, [], null, "", { live: none, opening }));
-      return text[text.indexOf("infra") + 2];
+      return text[text.indexOf("infra") + 1];
     };
     expect(head([])).toBe("no main session runs");
     expect(head(["infra"])).toBe("its main session starts");
-    const card = (agent: AgentsTree["agents"][number], of: Parameters<typeof noMain>[1]) =>
-      says(renderToStaticMarkup(<TreeCard id="c" of={{ agent, none: noMain(agent, of) }} at={{} as HTMLElement} core={core} tree={tree} live={none} results={[]} home="/home/me" />)).join(" ");
-    expect(card(tree.agents[0], { offered: false, starts: false })).toBe("infra Agent Main no main session runs ; a click starts one Owns infra, charts ; live systems: kluster");
-    expect(card(tree.agents[0], { offered: true, starts: false })).toContain("its repository is not here ; a click adds or clones it");
-    expect(card(tree.agents[0], { offered: false, starts: true })).toContain("Main its main session starts Owns");
-    expect(card(tree.agents[1], { offered: false, starts: false })).toContain("Main no store, so no main session Owns no repository");
   });
 
   describe("the recent past sessions", () => {
@@ -101,11 +145,6 @@ describe("the Agents tree", () => {
       const off = says(html(shown([agent("quay")]), [], null, "", { live: [] }));
       expect(off).not.toContain("All past sessions");
       expect(off).not.toContain("Past");
-    });
-    test("have a card with the Task, what came of it and how long it ran", () => {
-      const of = { past: past("a@quay", { label: "Count the crates", result: "all counted", verdict: "holds", task: { id: "t", goal: "Count every crate", status: "closed" } }) };
-      const text = says(renderToStaticMarkup(<TreeCard id="c" of={of} at={{} as HTMLElement} core={core} tree={tree} live={[]} results={[]} home="/home/me" />)).join(" ");
-      expect(text).toMatch(/^Count the crates quay, worker Result all counted Ran .* \(1 h\) Checkout \/p\/quay Task Count every crate$/);
     });
   });
 
@@ -135,8 +174,9 @@ describe("the Agents tree", () => {
     test("says more on a second line once a session stands under it", () => {
       const y = session("y@quay:idle");
       const h = group(agent("quay", { yours: [{ id: "y", started: [] }] }), { live: [{ ...y, title: "Ports" }] });
-      expect(says(h)).toEqual(["quay", "1 idle", "no main session runs", "Yours", "Ports"]);
-      expect(h).toMatch(/class="state off"/);
+      expect(says(h)).toEqual(["quay", "no main session runs", "Yours", "Ports"]);
+      expect(h).toMatch(/class="tile"/); // no state in the corner of the mark
+      expect(html(tree)).toMatch(/class="tile lit"/);
     });
   });
 
@@ -152,12 +192,12 @@ describe("the Agents tree", () => {
     const away = agent("harbour", { repositories: [{ key: "h/o/harbour" }] });
     const offers: Offer[] = [{ key: "h/o/harbour", agents: ["harbour"] }];
     const offered = html(shown([away]), [], null, "", { offers });
-    expect(says(offered)).toContain("not here");
+    expect(says(offered)).toContain("clone or add");
     expect(offered).toMatch(/class="visually-hidden">its repository is not here</);
-    expect(offered).toMatch(/class="grepo offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
+    expect(offered).toMatch(/class="grepo offered"[^>]*title="h\/o\/harbour is not here: clone or add it"/);
     const several = html(shown([{ ...away, repositories: [...away.repositories, { key: "h/o/pier" }] }]), [], null, "", { offers });
-    expect(several).toMatch(/class="rp offered"[^>]*title="h\/o\/harbour is not here: add or clone it"/);
-    expect(says(offered)).toContain("1 repository is not here");
+    expect(several).toMatch(/class="rp offered"[^>]*title="h\/o\/harbour is not here: clone or add it"/);
+    expect(says(offered)).toContain("Clone or add 1 missing repository");
     const none = html(shown([away]));
     expect(none).toContain("no main session runs");
     expect(none).toMatch(/class="grepo"[^>]*disabled="" title="h\/o\/harbour is not a Project in booster"/);
@@ -168,14 +208,14 @@ describe("the Agents tree", () => {
     const [harbor, quay] = [agent("harbor"), agent("quay", { store: "h/o/pier", repositories: [{ key: "h/o/pier", project: "pier", dir: "/p/pier" }] })];
     const marks = new Map([["harbor", { letters: "ha", colour: 0 }], ["pier", { letters: "pi", colour: 1 }]]);
     const h = renderToStaticMarkup(<ProjectMarks.Provider value={marks}>{tool(shown([harbor, quay, agent("ledger")]))}</ProjectMarks.Provider>);
-    const heads = [...h.matchAll(/class="to-main".*?<\/button>/g)].map(([b]) => /<span class="pmark".*?<\/span>/.exec(b)?.[0]);
+    const heads = [...h.matchAll(/class="to-main".*?<\/button>/g)].map(([b]) => /<span class="pmark.*?<\/span>/.exec(b)?.[0]);
     expect(heads[0]).toMatch(/title="harbor" aria-hidden="true">ha</);
     expect(heads[1]).toMatch(/title="pier" role="img" aria-label="pier">pi</);
-    expect(heads[2]).toBeUndefined();
+    expect(heads[2]).toBe('<span class="pmark plain" aria-hidden="true">le</span>');
   });
 
   test("a folded group keeps its header and what it counts", () => {
-    const text = says(html(tree, ["infra", foldersGroup]));
+    const text = says(html(tree, ["infra"]));
     expect(text).toContain("1 waits");
     expect(text).not.toContain("DMARC reports");
     expect(text).not.toContain("Draft");
@@ -230,7 +270,8 @@ describe("the Agents tree", () => {
     test("marks nothing once the Operator saw it, and stands beside what asks for them", () => {
       expect(marks([result("a@infra:m", { seen: true }), result("b@infra:y", { seen: true })])).toEqual([]);
       const h = html(tree, [], null, "", { results: [result("a@infra:m")] });
-      expect(h).toMatch(/class="gside"><span class="gresult"[^]*?<\/span><span class="gwaits">1 waits/);
+      expect(h).toMatch(/class="gside"><span class="gresult"[^]*?<\/span><\/span><span class="gtopic">/);
+      expect(html(tree, ["infra"], null, "", { results: [result("a@infra:m")] })).toMatch(/class="gside"><span class="gresult"[^]*?<\/span><span class="gwaits">1 waits/);
     });
   });
 
@@ -251,14 +292,14 @@ describe("the Agents tree", () => {
 
     test("stands over its workers and the threads it sent, before the thread its Agent received", () => {
       const text = says(show());
-      expect(text.slice(text.indexOf("DMARC reports"), text.indexOf("Yours"))).toEqual(["DMARC reports", "Move the mail", "The mailbox", "finki", "open a port", "work", "raise the limit"]);
+      expect(text.slice(text.indexOf("DMARC reports"), text.indexOf("Yours"))).toEqual(["DMARC reports", "asks", "Move the mail", "asks", "The mailbox", "finki", "open a port", "work", "raise the limit"]);
       expect(text.slice(text.lastIndexOf("finki"))).toEqual(expect.arrayContaining(["infra", "open a port"])); // the thread stays under its receiver
     });
 
-    test("waits in amber, counts in the header, and has the mark of a result", () => {
+    test("waits in amber, counts in the folded header, and has the mark of a result", () => {
       const h = show(undefined, { results: [result("a@infra:o")] });
-      expect(says(h)).toContain("2 wait");
-      expect(rowWith(h, "Move the mail")).toMatch(/^<button[^>]*class="gr d1 lead waits"[^]*state waiting[^]*class="gresult"/);
+      expect(says(html(with_(), ["infra"], null, "", { live: sessions }))).toContain("2 wait");
+      expect(rowWith(h, "Move the mail")).toMatch(/^<button[^>]*class="gr lead waits"[^]*state waiting[^]*class="gresult"/);
     });
 
     test("has a name that can be a field, as a row has", () => {
@@ -282,7 +323,7 @@ describe("the Agents tree", () => {
     });
   });
 
-  test("only the session on the screen has the ring", () => {
+  test("only the session on the screen has the plate", () => {
     const h = html(tree, [], "w");
     expect(h.match(/class="gr[^"]* here"/g)).toHaveLength(1);
     expect(h).toMatch(/aria-current="true"[^>]*><span class="state waiting"/);
@@ -292,11 +333,71 @@ describe("the Agents tree", () => {
     expect(html(tree)).toMatch(/disabled=""[^>]*title="h\/o\/charts is not a Project in booster"/);
   });
 
-  test("with no Agents in kalfa it opens the Projects view instead", () => {
+  describe("a Project that no Agent owns", () => {
+    const lone = [project("infra"), project("pier"), project("crane")];
+    const start = { ...session("p@pier:idle"), title: "Paint the pier" };
+    const withPier = (more: More = {}, folded: string[] = [], t = tree) => html({ ...t, folders: [...t.folders, { id: "p", started: [] }] }, folded, null, "", { live: [...live, start], projects: lone, ...more });
+    const section = (h: string, name: string) => new RegExp(`<section[^>]*aria-label="The Project ${name},[^]*?</section>`).exec(h)?.[0] ?? "";
+
+    test("has a group of its own after the Agents, also with no session", () => {
+      const text = says(html(tree, [], null, "", { projects: lone }));
+      expect(text.slice(text.indexOf("Projects with no Agent"))).toEqual(["Projects with no Agent", "pier", "crane", "a thread file is bad", "Read again"]);
+      expect(text.indexOf("Projects with no Agent")).toBeGreaterThan(text.indexOf("finki"));
+    });
+
+    test("holds its sessions, and not those in no Project", () => {
+      const text = says(withPier());
+      expect(text.slice(text.indexOf("pier"), text.indexOf("a thread file is bad"))).toEqual(["pier", "Paint the pier", "crane"]);
+    });
+
+    test("has the way to an Agent before the one to a session, and an Agent has none", () => {
+      const h = html(tree, [], null, "", { projects: [project("pier")] });
+      expect(h.indexOf('aria-label="Make pier an Agent"')).toBeGreaterThan(0);
+      expect(h.indexOf('aria-label="Make pier an Agent"')).toBeLessThan(h.indexOf('aria-label="New session in pier"'));
+      expect(h.match(/aria-label="Make /g)).toHaveLength(1);
+    });
+
+    test("shows with no Agent in kalfa, and with no kalfa", () => {
+      const text = says(withPier({}, [], { ...tree, agents: [], problems: [], errors: ["kalfa is not installed"] }));
+      expect(text.filter((t) => ["infra", "pier", "crane"].includes(t))).toEqual(["infra", "pier", "crane"]);
+      expect(text).toContain("Paint the pier");
+      expect(text).not.toContain("No Agents and no Projects yet.");
+    });
+
+    test("folds when it has sessions, and has nothing to fold with none", () => {
+      const folded = withPier({}, ["project pier"]);
+      expect(says(folded)).not.toContain("Paint the pier");
+      expect(section(folded, "pier")).toMatch(/aria-expanded="false"/);
+      expect(section(folded, "crane")).not.toMatch(/aria-expanded|gfold/);
+      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], [], lone), new Set(keys), "p");
+      expect([rows([]), rows(["project pier"])]).toEqual([true, false]);
+    });
+
+    test("starts a session and opens its code from the header, which is marked while the Project is on the screen", () => {
+      const h = section(withPier({ onScreen: "crane" }), "crane");
+      expect(h).toContain('aria-label="New session in crane"');
+      expect(h).toContain('aria-label="Open crane in the code room"');
+      expect(h).toMatch(/class="to-main"[^>]*aria-current="true"/);
+      expect(h).toContain('class="visually-hidden">no Agent<');
+    });
+
+    test("leads to a click for the rest, when many have no session", () => {
+      const many = ["a", "b", "c", "d", "e", "f", "g", "pier", "h"].map((n) => project(n));
+      const names = (h: string) => [...h.matchAll(/aria-label="The Project (\w+),/g)].map((m) => m[1]).join(" ");
+      const h = withPier({ projects: many, onScreen: "h" });
+      expect(names(h)).toBe("a b c d e pier h");
+      expect(says(h)).toContain("2 more Projects");
+      expect(names(withPier({ projects: many.slice(1) }))).toBe("b c d e f pier");
+      expect(names(withPier({ projects: many.slice(2) }))).toBe("c d e f g pier h");
+      expect(names(withPier({ projects: many }, [], { ...tree, agents: [] }))).toBe("a b c d e f g pier h");
+    });
+  });
+
+  test("with no Agents and no Projects it says so, and leads to the Projects view", () => {
     const text = says(html({ ...tree, agents: [], problems: [] }));
-    expect(text).toContain("kalfa has no Agents.");
+    expect(text).toContain("No Agents and no Projects yet.");
     expect(text).toContain("Open Projects");
-    expect(text).toContain("Folders");
+    expect(text).toContain("Conversations");
   });
 
   test("a running shell has no row: it is in the Shells view", () => {
@@ -316,49 +417,10 @@ describe("the Agents tree", () => {
     const all = [...live, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
     const t: AgentsTree = { ...tree, agents: [{ ...tree.agents[0], threads: [{ ...tree.agents[0].threads[0], session: "q" }] }] };
     const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), new Set(folded), s.id)).map((s) => s.id).join("");
-    expect(rows([])).toBe("mwyf");
-    expect(rows(["infra"])).toBe("mf");
-    expect(rows([foldersGroup])).toBe("mwy");
+    expect(rows([])).toBe("mwy");
+    expect(rows(["infra"])).toBe("m");
     expect(hasRow(null, new Set(), "m")).toBe(false);
   });
 
   test("says why there is no tree", () => expect(says(html(null, [], null, "core gone"))).toContain("The Agents cannot be read: core gone"));
-});
-
-test("the card says how many prompts wait, why, and how the first one starts", () => {
-  const row = { session: { ...live[0], waiting: { count: 2, reason: "draft" as const, first: "kalfa worker result" } }, node: { id: "m", started: [] }, end: "", done: false };
-  const text = says(renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
-  expect(text).toContain("Prompts 2 prompts wait: your text is not sent kalfa worker result");
-});
-
-test("the card names the results that wait for the session, as text", () => {
-  const row = { session: live[0], node: { id: "m", started: [] }, end: "", done: false };
-  const results = [result("a@infra:m", { text: "<b>dmarc</b> closed" }), result("b@infra:m", { seen: true }), result("c@infra:y")];
-  const h = renderToStaticMarkup(<TreeCard id="c" of={{ row }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={results} home="/home/me" />);
-  expect(h).toContain("&lt;b&gt;dmarc&lt;/b&gt; closed\nresult b</span>");
-  expect(says(h).join(" ")).toContain("Results 2 results wait: your next prompt brings them");
-});
-
-test("the card of a worker names who started it, what it does and what it used", () => {
-  const worker: Session = {
-    ...live[1], usage: { model: "Opus 5.5", effort: "high", context: { tokens: 104_000, size: 1_000_000, percent: 13 } }, filesWritten: 2,
-    status: { state: "waiting", since: "", detail: "Bash" }, tool: { name: "Bash", detail: "make check", since: "" }, subagents: [{ id: "s", type: "Explore", task: "reads", started: "" }],
-  };
-  const of: CardOf = { row: { session: worker, node: { id: "w", role: "worker", started: [], task: { id: "t", goal: "read the reports", status: "open", record: "/r/t.md", updated: "", sectionTitles: ["the mailbox"] } }, end: "", done: false } };
-  const h = renderToStaticMarkup(<TreeCard id="c" of={of} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />);
-  const text = says(h).join(" ");
-  for (const part of ["Started by infra's main session : Mail reports", "Checkout /p/infra , main", "Task read the reports last Section: the mailbox", "Now waits for you: Bash make check", "Changes …", "it wrote 2 files", "Model Opus 5.5 , high effort", "Context 104k tokens , 13%", "Subagents Explore: reads"]) expect(text).toContain(part);
-});
-
-test("the card of a finished worker says what came of it, when, and where the result is", () => {
-  const card = (more: Partial<FinishedSession>, task?: string) => {
-    const f = finished("w@infra", { title: "DMARC reports", kalfaAgent: "infra", startedBy: "m", for: "m", ended: new Date(Date.now() - 6 * 60_000).toISOString(), finished: { task: "dmarc", text: "merged" }, ...more });
-    const node = { id: "w", role: "worker" as const, started: [], ...(task ? { task: { id: "dmarc", goal: task, status: "closed" as const, record: "/r/t.md", updated: "" } } : {}) };
-    return says(renderToStaticMarkup(<TreeCard id="c" of={{ row: { session: f, node, end: "", done: false, finished: f } }} at={{} as HTMLElement} core={core} tree={tree} live={live} results={[]} home="/home/me" />)).join(" ");
-  };
-  const text = card({}, "read the reports");
-  expect(text).toMatch(/Result merged Finished .+ , 6 min ago Result is in infra's main session : Mail reports Checkout \/p\/infra , main Task read the reports$/);
-  expect(card({})).toContain("Task dmarc");
-  expect(card({ startedBy: "gone" })).toContain("Started by a session that ended");
-  expect(card({ for: undefined })).toContain("Result is in no session now; a click starts infra's main session");
 });

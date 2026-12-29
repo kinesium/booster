@@ -22,9 +22,17 @@ _Avoid_: badge, avatar, icon, tag
 A repository that a kalfa Agent owns and that no Project on this machine has, which booster proposes to add or to clone. The Operator takes it or puts it away; booster never takes one by itself.
 _Avoid_: missing Project (no Project was lost), suggestion, import (which adds what a folder holds)
 
-**Folders**:
-The place in booster of the sessions that no kalfa Agent owns, most of them in a folder of no Project; a new session there asks for its folder.
-_Avoid_: Elsewhere (its old name), other, home, default project
+**Setup**:
+The page that leads a new Operator to their first Agent session: the tools, the Projects, the Offers, an Agent for a Project, the Modules and a session, each a step with its real state. A step can be skipped, and the whole can be put away; both hold on this machine only.
+_Avoid_: onboarding, wizard, first run, install (booster installs no tool)
+
+**Conversation**:
+An Agent session about one subject that belongs to no Project and no kalfa Agent, with a folder of its own or one that the Operator names. It is open until the Operator closes it, and sleeps when it was idle for long: its program has ended, and the next message starts it again in its talk. It changes no repository that a kalfa Agent owns, and gives such work to that Agent as a request, after the Operator's word. As a place of the window, Conversations is where they are listed and begun, and where every other session of no Project and no kalfa Agent stands.
+_Avoid_: Folders and Elsewhere (the old places of such sessions), chat, global session, topic (a group of Cards), thread (a Request thread is meant)
+
+**Prompt bar**:
+The field in the middle of the empty well in which a Conversation, or a main session that has had no prompt yet, begins. After the first prompt it goes into the terminal.
+_Avoid_: composer, chat box, input (the agent's own line in the terminal)
 
 **Agent session**:
 One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in the window's terminal.
@@ -34,20 +42,44 @@ _Avoid_: pane, agent (when the running instance is meant)
 The named owner of one repository, its store, in kalfa's Agent registry (kalfa's ADR 0005), so an Agent has one Project; an Agent session may work for one, in the role main (the Operator's way in to the Agent, which booster starts when the Operator opens the Agent and keeps until they close it), orchestrator (a session that holds one piece of work with several parts together, through workers of its Agent and requests to others), request (one session per request thread, which kalfa starts and which works that thread only) or worker. booster passes both to the session as KALFA_AGENT and KALFA_AGENT_ROLE, keeps them across a core restart and lists them as `kalfaAgent` and `kalfaRole`, since `agent` holds the agent's own session id.
 _Avoid_: Agent alone (an Agent session is meant), owner
 
+**Module**:
+A part of kalfa that does one thing in the Agent sessions, such as memory or sync, and that the Operator turns on or off for the machine. booster shows what a switch would write and has kalfa write it after a yes.
+_Avoid_: plugin, feature, setting (booster's own)
+
 **Agents tree**:
-The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A finished session keeps its place in it for a while.
-_Avoid_: rail (the Projects view), Sessions view (its old name), graph (a later place on the Overview)
+The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own. A finished session keeps its place in it for a while.
+_Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agent at once)
+
+**Map**:
+Every kalfa Agent with its sessions and the request threads between them, all at once over the whole window. The Agents tree unfolds into it and folds back.
+_Avoid_: graph, flow, Overview (which is of the work, not of the sessions)
+
+**Island**:
+The black pill at the top of the window. At rest it names the place and the session on the screen and holds the switch between the two Rooms; it opens for what the window has to ask or to say, and becomes the pill again. The amber bead beside it counts the agents that wait.
+_Avoid_: top bar (what it replaced), notch, toast, popup
+
+**Well**:
+The sheet of smoked glass in the middle of the window for what is read for long: the terminal, the code, or a page such as the Board. It is darker than the Glass round it, but for the pages in a light theme.
+_Avoid_: stage, canvas, main area (its element in the code)
+
+**Glass**:
+The ground of the window, through which what lies behind it shows, blurred and in the theme's colour. On Linux booster makes it from the desktop picture and, on X11, the windows behind.
+_Avoid_: blur, transparency, backdrop (the picture alone)
 
 **Request thread**:
 One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it and as a line under the orchestrator that sent it, and nudges an Agent that has not taken its own.
 _Avoid_: brief, ticket, message (one entry of a thread is meant)
 
 **Finished session**:
-An Agent session that ended because its work, a kalfa Task, is done, as the close that ended it said. Its row stays in the Agents tree, with one line on what came of the work, until the Operator has seen the result in the session that got it or takes the row away. One that the Operator closed or that crashed is none.
+An Agent session that ended because its work, a kalfa Task, is done, as the close that ended it said. Its row stays in the Agents tree, with one line on what came of the work, until the Operator has seen the result in the session that got it or takes the row away. One that the Operator closed is none, nor is an ended session.
 _Avoid_: closed session, done (a session that closed its Task and still lives)
 
+**Ended session**:
+An Agent session whose program ended before its work did, by Ctrl+C twice or a crash for example. It keeps its place in the Agents tree and waits for the Operator, who brings it back in its conversation or closes it.
+_Avoid_: dead session, crashed session (one reason of several), finished session, past session (both have left their place)
+
 **Past session**:
-An Agent session that ended, however it ended, as booster keeps it: with its kalfa Task, what came of that, and the way to its transcript. A finished session is one too, and shows as one once its row is gone from the Agents tree.
+An Agent session that ended and left its place, however it ended, as booster keeps it: with its kalfa Task, what came of that, and the way to its transcript. A finished session is one too, and shows as one once its row is gone from the Agents tree.
 _Avoid_: history, old session, closed session
 
 **Waiting result**:
@@ -74,6 +106,10 @@ _Avoid_: terminal (the widget that draws a session), session
 What booster calls an Agent session by the work that it does now: the title of its Card, the name of its kalfa Task or what its request thread asks, else a name that a small model makes from the Operator's last prompts. A name that the Operator gave the session stands before it, and the program's title after it.
 _Avoid_: title (the program's own), label
 
+**Brief**:
+Two sentences that booster says of an Agent session on its card: what its work is for, and where that stands. A small model writes them when a turn ends or the agent asks something, and when the Operator looks at old ones.
+_Avoid_: summary, recap (Claude Code's own words on a conversation), status (the agent's state)
+
 **Core**:
 The headless booster service that owns Projects, Agent sessions, Actions, agentic config, analytics, the Cards and the Overview; every UI talks to it.
 _Avoid_: backend, server, daemon
@@ -85,6 +121,18 @@ _Avoid_: frontend, shell, editor
 **Instance**:
 One booster core with its own folders and sessions: the main instance is the daily booster, the dev instance is any other build.
 _Avoid_: profile, environment
+
+**Version**:
+One build of booster: the window, the Core and the command together. A release has a number and comes from the pipeline; a local version is built on the machine and has none.
+_Avoid_: package, distribution
+
+**Takeover**:
+The change of the running Core to another build of booster in the same process, while the programs of all sessions run on. A restart ends the Core and starts the sessions again in their conversations.
+_Avoid_: hot reload, live update, restart (the programs would end)
+
+**Trial**:
+The first minute of a version that was just installed. One that falls in it gives way to the version before.
+_Avoid_: canary, health check
 
 **Session host**:
 The part of the Core that owns the PTYs, keeps each screen for reattach and injects input; it implements `SessionBackend`.
@@ -110,6 +158,14 @@ _Avoid_: public, private (which say who may read a repository), synced
 A group of Cards about one thing, with a name, across Projects: all of them Shared ones, or all Local.
 _Avoid_: label, tag, epic, category
 
+**Guided, autonomous**:
+The two modes of a Card. A guided one starts with the move to Ready, and its agent asks the Operator on the way; an autonomous one starts by itself on the Operator's mark, its agent decides alone, and it comes back with a Brief. Designed and not built yet.
+_Avoid_: supervised (work whose code the Operator writes), automatic, manual
+
+**Brief**:
+What an autonomous Card brings back, on one screen: what changed, each decision with its alternative, how to see it, the proof with its gaps, and how to undo it.
+_Avoid_: report, summary, result (which each closed Task has)
+
 **Sort**:
 The Core's own run of an agent over the Cards that are new in Inbox: it gives them a Topic, a title, a goal and a Done when, and marks duplicates and what is already built for the Operator to confirm. It starts no work.
 _Avoid_: triage, grooming, cleanup
@@ -121,6 +177,18 @@ _Avoid_: Overview (it had this name before), Notes (the place before it), kanban
 **Overview**:
 The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.
 _Avoid_: Board (its old name), dashboard
+
+**Walkthrough, Walk**:
+The way an agent shows the Operator code that agents wrote; one telling of it is a walk. It plays by itself, a voice tells it as one story, and only a question or a pause of the Operator's stops it. Designed and not built yet.
+_Avoid_: tour, tutorial, presentation, review (which judges the code), explanation
+
+**Stage**:
+Where a Walk plays: a drawing whose boxes come and move, with the code beside it. Later perhaps the running app itself.
+_Avoid_: Board (the place of the Cards), canvas, diagram
+
+**Beat**:
+The words of a Walk during which one thing moves on the Stage or lights up in the code.
+_Avoid_: step (of a Plan), slide, line
 
 **Supervised work**:
 Work whose code the Operator writes themselves, with an Agent session that helps, because they do not know its topic yet; a topic that they know goes to the autonomous way, where an agent does the work alone.
@@ -135,5 +203,5 @@ One sentence in plain words on what a piece of code is for, said before the code
 _Avoid_: comment, summary (which describe code that is there)
 
 **Helper**:
-The face that the agent of a supervised work has in the editor, made of booster's icon: it sits at the Operator's line, shows what goes on, and its answers come out of it as a popup, only after the Operator asked or said that a part is finished.
+The face that the agent of a supervised work has in the editor: it sits at the Operator's line, shows what goes on, and its answers come out of it as a popup, only after the Operator asked or said that a part is finished.
 _Avoid_: assistant, bot, avatar (in design text), agent (the session behind it)

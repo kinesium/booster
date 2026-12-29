@@ -8,9 +8,7 @@ package activity
 
 import (
 	"errors"
-	"fmt"
 	"log"
-	"os"
 	"slices"
 	"sync"
 	"time"
@@ -43,13 +41,14 @@ type Session struct {
 	Started    time.Time    `json:"started"`
 	Ended      time.Time    `json:"ended"`
 	// Finished is the work it did to its end, while its row stays in the
-	// Agents tree.
+	// Agents tree, and Brief what the row says of it on hover.
 	Finished *session.Finish `json:"finished,omitempty"`
+	Brief    *session.Brief  `json:"brief,omitempty"`
 }
 
 // Info is the session as it was while it lived, without what its agent did.
 func (s Session) Info() session.Info {
-	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Finished: s.Finished}
+	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, Brief: s.Brief, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Finished: s.Finished}
 }
 
 // Move is one move of a request thread.
@@ -83,8 +82,8 @@ type Log struct {
 func Open(path string) (*Log, error) {
 	l := &Log{path: path}
 	if _, err := jsonfile.Read(path, &l.kept); err != nil {
-		aside := fmt.Sprintf("%s.bad-%d", path, time.Now().Unix())
-		if rerr := os.Rename(path, aside); rerr != nil {
+		aside, rerr := jsonfile.SetAside(path)
+		if rerr != nil {
 			return nil, errors.Join(err, rerr)
 		}
 		log.Printf("activity: %v; the file is kept as %s and the log starts empty", err, aside)
@@ -100,8 +99,12 @@ func (l *Log) Ended(s session.Info) Session {
 		l.takeAway(func(of Session) bool { return of.StartedBy == s.ID })
 	}
 	l.mu.Lock()
+	at := l.time()
+	if s.Stopped != nil {
+		at = s.Stopped.At
+	}
 	one := Session{
-		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: l.time(), Finished: s.Finished,
+		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: at, Finished: s.Finished, Brief: s.Brief,
 	}
 	l.kept.Sessions = append(l.kept.Sessions, one)
 	l.save()
@@ -110,6 +113,21 @@ func (l *Log) Ended(s session.Info) Session {
 		l.changed()
 	}
 	return one
+}
+
+// SetBrief gives a session that ended what it was about: its last words became
+// known after its end.
+func (l *Log) SetBrief(id string, b *session.Brief) {
+	l.mu.Lock()
+	i := slices.IndexFunc(l.kept.Sessions, func(s Session) bool { return s.ID == id })
+	if i >= 0 {
+		l.kept.Sessions[i].Brief = b
+		l.save()
+	}
+	l.mu.Unlock()
+	if i >= 0 {
+		l.changed()
+	}
 }
 
 func (l *Log) changed() {

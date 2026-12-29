@@ -304,3 +304,48 @@ func TestFileChangesReachTheWindow(t *testing.T) {
 		return e.Type == "files" && e.Dir == wt && slices.Equal(e.Paths, []string{"src/a.go"})
 	})
 }
+
+// TestAWindowIsOpen while it listens: the memory sync has its timer only then.
+func TestAWindowIsOpen(t *testing.T) {
+	_, srv, info := startCore(t)
+	if srv.HasWindow() {
+		t.Error("a core with no window has one")
+	}
+	l := listen(t, info)
+	l.until("how the sync stands", func(e event) bool { return e.Type == "sync" })
+	if !srv.HasWindow() {
+		t.Error("the window that listens is not there")
+	}
+	_ = l.conn.CloseNow()
+	for end := time.Now().Add(5 * time.Second); srv.HasWindow(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("a window that is gone is still there")
+		}
+	}
+}
+
+// TestTheHandsRest while every open window says so: only then booster updates itself.
+func TestTheHandsRest(t *testing.T) {
+	_, srv, info := startCore(t)
+	is := func(want bool, why string) {
+		t.Helper()
+		for end := time.Now().Add(5 * time.Second); srv.HandsRest() != want; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("the hands rest is not %v: %s", want, why)
+			}
+		}
+	}
+	is(true, "no window is open")
+	one, two := listen(t, info), listen(t, info)
+	for _, l := range []*listener{one, two} {
+		l.until("how the sync stands", func(e event) bool { return e.Type == "sync" })
+	}
+	is(false, "no window said it")
+	one.send(`{"type": "rest", "rests": true}`)
+	two.send(`{"type": "rest", "rests": true}`)
+	is(true, "both said it")
+	two.send(`{"type": "rest", "rests": false}`)
+	is(false, "one is touched again")
+	_ = two.conn.CloseNow()
+	is(true, "that one is gone")
+}

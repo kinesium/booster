@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { agentsFor, cardAge, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameOf, noteFoot, oneLine, projectName, quoted, readyText, startSays, startStuck, startText, theCards, verdictText } from "./cards";
+import { agentsFor, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameInFile, nameOf, noteFoot, oneLine, projectName, quoted, readyText, startSays, startStuck, startText, theCards, verdictText } from "./cards";
 import type { Card, CardMark, Session } from "./core";
 import { card, closedAt, joined, session, shell } from "./fixtures";
+import { ageText } from "./overview";
 
 const now = new Date(2026, 11, 13, 12, 0);
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
@@ -22,6 +23,12 @@ describe("a card's name", () => {
   });
 });
 
+test("the name of what lies in a file of kalfa's memory", () => {
+  const [bell, raw] = [card("bell@harbor", { title: "The bell rings too early" }), card("raw@harbor")];
+  const names = ["projects/github.com/pier/harbor/notes/bell.json", "personal/notes/raw.json", "projects/github.com/pier/harbor/notes/topic-tides.json", "projects/github.com/pier/harbor/notes/gone.json", "projects/github.com/pier/harbor/tasks/bell.md"].map((file) => nameInFile(file, [bell, raw], [{ id: "tides", name: "The tides" }]));
+  expect(names).toEqual(["The bell rings too early", "idea raw", "The tides", undefined, undefined]);
+});
+
 test("a card is raw until an agent gave it more than the Operator's words", () => {
   expect(isRaw(card("t@p", { ...joined("topic"), title: "Parsing", yours: ["title"] }))).toBe(false);
   expect(isRaw(card("1@p"))).toBe(true);
@@ -34,7 +41,7 @@ test("a card is raw until an agent gave it more than the Operator's words", () =
 test("a card's age counts from what it waits since, and is short", () => {
   expect(movedAt(card("1@p", begun({ question })))).toBe(question.since);
   expect(movedAt(card("1@p", closedAt(at(12, 9))))).toBe(at(12, 9));
-  expect([at(13, 12), at(13, 11, 48), at(13, 9, 10), at(12, 23)].map((iso) => cardAge(iso, now))).toEqual(["now", "12 min", "2 h", "yesterday"]);
+  expect([at(13, 12), at(13, 11, 48), at(13, 9, 10), at(12, 23)].map((iso) => ageText(iso, now))).toEqual(["now", "12 min", "2 h", "yesterday"]);
   expect(noteFoot({ text: "x", written: at(13, 9, 5), context: "the Board" }, now)).toBe("today 09:05, with the Board on the screen");
 });
 

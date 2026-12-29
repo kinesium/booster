@@ -24,7 +24,7 @@ func TestPriority(t *testing.T) {
 		StateFile: t.TempDir() + "/sessions.json",
 	}
 	normal := proctest.Nice(t, os.Getpid())
-	lower := min(normal+priority.Step, 19)
+	lower := proctest.Lowered(normal, priority.Step)
 	check := func(h *Host, id string, want int) {
 		t.Helper()
 		a := waitSnapshot(t, h, id, ".")
@@ -37,7 +37,7 @@ func TestPriority(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for who, pid := range map[string]int{"program": s.cmd.Process.Pid, "child": child} {
+		for who, pid := range map[string]int{"program": s.proc.Pid, "child": child} {
 			if got := proctest.Nice(t, pid); got != want {
 				t.Errorf("the %s's %s has nice %d, want %d", s.info.Kind, who, got, want)
 			}

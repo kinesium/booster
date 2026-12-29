@@ -48,6 +48,11 @@ type View struct {
 	// Notices says what keeps the desktop notifications from the Operator; nil
 	// for nothing.
 	Notices *NoticeFault `json:"notices,omitempty"`
+	// NotRestored says why no session of the last core was started again, and
+	// where their list is; "" when they were.
+	NotRestored string `json:"notRestored,omitempty"`
+	// Conversations is the folder in which each conversation gets its own.
+	Conversations string `json:"conversations,omitempty"`
 	// Error says why the Projects cannot be read; the list is then the last
 	// one that could.
 	Error string `json:"error,omitempty"`
@@ -85,6 +90,9 @@ type Sources struct {
 	// without it.
 	Finished func([]session.Info) []activity.Row
 	Projects func() (project.Overview, error)
+	// ShortIDs gives kalfa's short ids of what the sessions work on, by the
+	// session's id, for live and finished ones; none without it.
+	ShortIDs func([]session.Info, []project.Detail) map[string]string
 	// Cards gives the cards, with the work that the sessions do; none without it.
 	Cards  func([]session.Info, []project.Detail) []cardwork.Card
 	Topics func() []cards.Topic // none without it
@@ -95,9 +103,11 @@ type Sources struct {
 	// without it.
 	Results func([]session.Info) []results.Waiting
 	// Offers gives the repositories that no Project has; none without it.
-	Offers  func([]project.Detail) []offers.Offer
-	Limits  func() *agentwork.Limits // none without it
-	Notices func() *NoticeFault      // none without it
+	Offers        func([]project.Detail) []offers.Offer
+	Limits        func() *agentwork.Limits // none without it
+	Notices       func() *NoticeFault      // none without it
+	NotRestored   func() string            // "" without it
+	Conversations string                   // see View.Conversations
 }
 
 const (
@@ -197,7 +207,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), Error: fault})
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.src.Conversations, Error: fault}))
 		}
 
 		var tick <-chan time.Time
@@ -259,6 +269,50 @@ func (f *Feed) finished(sessions []session.Info, projects []project.Detail) []Fi
 	return out
 }
 
+// withShortIDs adds the short ids to the sessions of a view that no subscriber
+// has yet.
+func (f *Feed) withShortIDs(v View) View {
+	if f.src.ShortIDs == nil {
+		return v
+	}
+	var all []*session.Info
+	for i := range v.Sessions {
+		all = append(all, &v.Sessions[i].Info)
+	}
+	for i := range v.Finished {
+		all = append(all, &v.Finished[i].Info)
+	}
+	infos := make([]session.Info, len(all))
+	for i, s := range all {
+		infos[i] = *s
+	}
+	ids := f.src.ShortIDs(infos, v.Projects)
+	for _, s := range all {
+		s.ShortID = ids[s.ID]
+	}
+	return v
+}
+
+// Named are the sessions with the short ids that the last view gave them, so
+// that a list of them says the same as the windows.
+func (f *Feed) Named(sessions []session.Info) []session.Info {
+	f.mu.Lock()
+	last := f.last
+	f.mu.Unlock()
+	if last == nil {
+		return sessions
+	}
+	ids := map[string]string{}
+	for _, s := range last.Sessions {
+		ids[s.ID] = s.ShortID
+	}
+	out := slices.Clone(sessions)
+	for i := range out {
+		out[i].ShortID = ids[out[i].ID]
+	}
+	return out
+}
+
 func (f *Feed) cards(sessions []session.Info, projects []project.Detail) []cardwork.Card {
 	if f.src.Cards == nil {
 		return []cardwork.Card{}
@@ -292,6 +346,13 @@ func (f *Feed) notices() *NoticeFault {
 		return nil
 	}
 	return f.src.Notices()
+}
+
+func (f *Feed) notRestored() string {
+	if f.src.NotRestored == nil {
+		return ""
+	}
+	return f.src.NotRestored()
 }
 
 // publish hands v to the subscribers when it differs from the last view.

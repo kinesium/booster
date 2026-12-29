@@ -25,8 +25,11 @@ const (
 	// what the agent does now: those that can take long, and the question to
 	// the Operator. A read or a search of files ends in milliseconds, so it is
 	// not worth a process.
-	claudeNowTools = claudeWorkTools + "|WebFetch|WebSearch|AskUserQuestion|mcp__.*"
+	claudeNowTools = claudeWorkTools + "|WebFetch|WebSearch|" + askTool + "|mcp__.*"
 )
+
+// askTool is the tool with which the agent asks the Operator a question.
+const askTool = "AskUserQuestion"
 
 // claudeToolEvents are the hooks on claudeNowTools. They run in the
 // background, so that no tool call waits for them.
@@ -97,6 +100,11 @@ type ClaudeHook struct {
 		AgentType   string `json:"agent_type"`
 		Command     string `json:"command"` // of a program: a shell or a monitor
 	} `json:"background_tasks"`
+	// Crons are the wakeups that are planned when a turn ends. A resume brings
+	// the recurring ones back, but not the next one of a loop that paces itself.
+	Crons []struct {
+		Recurring bool `json:"recurring"`
+	} `json:"session_crons"`
 	// Input and Response are a tool's; their shape is the tool's own.
 	Input    json.RawMessage `json:"tool_input"`
 	Response json.RawMessage `json:"tool_response"`
@@ -155,7 +163,7 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 			r.Prompt = h.promptText()
 		}
 	case "PermissionRequest":
-		r = agentstate.Report{Event: agentstate.Asked, Detail: h.Tool}
+		r = agentstate.Report{Event: agentstate.Asked, Detail: h.Tool, Text: h.asks()}
 	case "Elicitation":
 		r = agentstate.Report{Event: agentstate.Asked, Detail: "MCP"}
 		if h.MCPServer != "" {
@@ -174,6 +182,11 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 			}
 			if task.Command != "" {
 				r.Programs++
+			}
+		}
+		for _, cron := range h.Crons {
+			if !cron.Recurring {
+				r.Wakeups++
 			}
 		}
 	default:
@@ -224,6 +237,19 @@ func (h ClaudeHook) toolNow() *agentwork.ToolReport {
 		return &agentwork.ToolReport{Event: agentwork.Ended}
 	}
 	return nil
+}
+
+// asks is what the dialog of a PermissionRequest asks: the agent's own question,
+// or whether it may use a tool.
+func (h ClaudeHook) asks() string {
+	about := h.toolDetail()
+	switch {
+	case h.Tool == askTool:
+		return about
+	case about == "":
+		return "May I use " + h.Tool + "?"
+	}
+	return "May I use " + h.Tool + ": " + about + "?"
 }
 
 // toolDetail is what one of claudeNowTools works on: its command, file,

@@ -70,12 +70,16 @@ type Report struct {
 	// Prompt is the text of the prompt at Prompted, perhaps cut, as far as the
 	// agent says it.
 	Prompt string `json:"prompt,omitempty"`
-	// Text is the agent's last text at Finished, as far as it says it.
+	// Text is the agent's last text at Finished, and at Asked what its dialog
+	// asks, as far as it says them.
 	Text string `json:"text,omitempty"`
 	// Background counts the background tasks that run on after Finished, and
 	// Programs those of them that are programs, which the system shows.
 	Background int `json:"background,omitempty"`
 	Programs   int `json:"programs,omitempty"`
+	// Wakeups counts the wakeups that the agent planned for itself and that a
+	// resume does not bring back.
+	Wakeups int `json:"wakeups,omitempty"`
 	// Subagents says that a subagent runs on, whose question may be open.
 	Subagents bool `json:"subagents,omitempty"`
 	// Woken says that the end of a background task began the turn, and no
@@ -132,6 +136,8 @@ type Tracker struct {
 	asks       int  // open questions
 	detail     string
 	background int
+	wakeups    int
+	down       string // see Down
 	status     Status
 	begun      uint64    // turns and conversations begun (Prompted, Started)
 	last       time.Time // the last report, change of status or input
@@ -139,18 +145,19 @@ type Tracker struct {
 	// What only the Operator is shown (see Shown); no prompt waits for it.
 	shown    Shown
 	question Question
-	programs int // of background
-	ended    int // of programs: those that the system shows no more
-	typed    int // prompts of the core's that began no turn yet
+	dialog   Question // what the last dialog asks, see Unanswered
+	programs int      // of background
+	ended    int      // of programs: those that the system shows no more
+	typed    int      // prompts of the core's that began no turn yet
 	typedAt  time.Time
 }
 
-type glyph int
+type glyph string
 
 const (
-	noGlyph glyph = iota
-	spinner
-	still
+	noGlyph glyph = ""
+	spinner glyph = "spinner"
+	still   glyph = "still"
 )
 
 // NewTracker follows an agent that just started. onChange, when not nil, runs
@@ -187,6 +194,10 @@ type Activity struct {
 	// Last is when the agent last reported, its status changed, or the
 	// Operator typed into it.
 	Last time.Time
+	// Wakeups is that of the agent's last Report.
+	Wakeups int
+	// Heard says that the program showed a sign of its own since it started.
+	Heard bool
 }
 
 // Activity is the agent's activity now.
@@ -194,7 +205,28 @@ func (t *Tracker) Activity() Activity {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.update()
-	return Activity{Status: t.status, Begun: t.begun, Last: t.last}
+	return Activity{Status: t.status, Begun: t.begun, Last: t.last, Wakeups: t.wakeups, Heard: t.heard}
+}
+
+// Down says that the program ended and did not come back, and why; the agent
+// waits for the Operator from then on.
+func (t *Tracker) Down(why string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.down = why
+	t.changed()
+}
+
+// Rests says that the program ended on purpose, with nothing of it lost: the
+// agent is idle until the next one runs, and what its last text asks stands.
+func (t *Tracker) Rests() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.heard, t.down = true, ""
+	t.glyph, t.program = noGlyph, programStatus{}
+	t.turn, t.asks = false, 0
+	t.leaves(0, 0)
+	t.changed()
 }
 
 // Report takes an event of the agent; the caller has checked it. own says that a
@@ -225,11 +257,13 @@ func (t *Tracker) Report(r Report) (own bool) {
 	case Asked:
 		t.asks++
 		t.detail = r.Detail
+		t.opens(r.Text)
 	case Answered:
 		t.asks = max(0, t.asks-1)
 	case Finished:
 		t.turn = false
 		t.leaves(r.Background, r.Programs)
+		t.wakeups = r.Wakeups
 		if !r.Subagents {
 			t.asks = 0
 		}
@@ -243,7 +277,7 @@ func (t *Tracker) Report(r Report) (own bool) {
 
 // leaves takes the background tasks that run on.
 func (t *Tracker) leaves(background, programs int) {
-	t.background, t.programs, t.ended = background, min(programs, background), 0
+	t.background, t.programs, t.ended, t.wakeups = background, min(programs, background), 0, 0
 }
 
 // Title takes a new terminal title of the program.
@@ -329,6 +363,8 @@ func (t *Tracker) update() {
 	switch next.State {
 	case Waiting:
 		switch {
+		case t.down != "":
+			next.Detail = t.down
 		case !t.heard:
 			next.Detail = AtStart
 		case t.program.state == programBlocked:
@@ -349,6 +385,8 @@ func (t *Tracker) update() {
 
 func (t *Tracker) state(now time.Time) State {
 	switch {
+	case t.down != "":
+		return Waiting
 	case !t.heard:
 		if t.source == Titles && now.Sub(t.launched) > startGrace {
 			return Waiting

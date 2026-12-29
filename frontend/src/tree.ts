@@ -1,8 +1,8 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
-import { lastSection, plural } from "./overview";
-import type { AgentsTree, Changes, FinishedSession, PastSession, Session, Subagent, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
-import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts, tabTitle } from "./model";
+import { plural } from "./overview";
+import type { AgentsTree, FinishedSession, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
+import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts } from "./model";
 
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
@@ -14,6 +14,8 @@ export interface TreeRow {
   done: boolean;
   /** The session once it finished its work: it ended, and only its row is left. */
   finished?: FinishedSession;
+  /** Another machine has its work now. */
+  moved?: TreeTask["moved"];
 }
 
 /** A request thread as one line: its heading under the Agent that received it, or the line under the orchestrator that sent it. */
@@ -62,12 +64,24 @@ export interface TreeGroup {
   count: Count | null;
 }
 
+/** A Project that no Agent owns, with its sessions. */
+export interface ProjectGroup {
+  project: Project;
+  rows: TreeRow[];
+  count: Count | null;
+}
+
 export interface TreeView {
   groups: TreeGroup[];
-  folders: { rows: TreeRow[]; count: Count | null };
+  projects: ProjectGroup[];
+  /** The sessions that no group has: those of no Project and no Agent, or of an Agent that is not in the registry. They stand in Conversations. */
+  loose: TreeRow[];
   /** Reads of kalfa that failed, and the registry and thread files it left out. */
   faults: string[];
 }
+
+/** The key of a Project's group among the folded ones; an Agent has its name, which has no space. */
+export const projectGroup = (project: string): string => `project ${project}`;
 
 /** What the agents have done, as their programs' states with their starts: it stays the same while all rest. A background task writes nothing of kalfa's. */
 export function agentMoves(live: readonly Session[]): string {
@@ -90,14 +104,14 @@ export function readDue(live: readonly Session[], { readAt, movedAt }: { readAt:
  * the core's answer is left out, and what it started stays; one that finished
  * its work keeps its row, and is in no count.
  */
-export function treeView(tree: AgentsTree, live: readonly Session[], finished: readonly FinishedSession[] = []): TreeView {
+export function treeView(tree: AgentsTree, live: readonly Session[], finished: readonly FinishedSession[] = [], projects: readonly Project[] = []): TreeView {
   const byId = new Map(live.map((s) => [s.id, s]));
   const ended = new Map(finished.map((s) => [s.id, s]));
   const hasOwnRow = (node: TreeNode) => byId.has(node.id) || ended.has(node.id);
   const rowOf = (node: TreeNode, store: string | undefined): TreeRow[] => {
     const [session, over] = [byId.get(node.id), ended.get(node.id)];
     const own: TreeRow[] = session
-      ? [{ session, node, end: placeName(session, store), done: isDone(session, node) }]
+      ? [{ session, node, ...endOf(session, node, store), done: isDone(session, node) }]
       : over
         ? [{ session: over, node, end: "", done: false, finished: over }]
         : [];
@@ -139,8 +153,31 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
     const alone = past.filter((s) => !branches.some((b) => b.past.includes(s)));
     return { agent, main, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null, count: countOf(main?.session, [...others.values()]) };
   });
-  const folders = tree.folders.flatMap((n) => rowOf(n, undefined));
-  return { groups, folders: { rows: folders, count: countOf(undefined, liveIn(folders)) }, faults: [...tree.errors, ...tree.problems] };
+  const unowned = tree.folders.flatMap((n) => rowOf(n, undefined));
+  const lone = projects.filter((p) => !isOwned(tree, p));
+  const ofProjects = lone.map((project): ProjectGroup => {
+    const rows = unowned.filter((r) => r.session.project === project.name).map((r) => (r.moved ? r : { ...r, end: "" }));
+    return { project, rows, count: countOf(undefined, liveIn(rows)) };
+  });
+  const loose = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
+  return { groups, projects: ofProjects, loose, faults: [...tree.errors, ...tree.problems] };
+}
+
+const isOwned = (tree: AgentsTree, project: Project): boolean => ownerOf(tree, project) !== undefined;
+
+export function ownerOf(tree: AgentsTree, project: Project): TreeAgent | undefined {
+  const key = project.worktrees?.[0]?.key;
+  return tree.agents.find((a) => a.repositories.some((r) => r.project === project.name || (key !== undefined && r.key === key)));
+}
+
+const quietShown = 5;
+
+/** The Projects that the tree lists: beside Agents only the first ones with no session, the one on the screen, and never all but one. */
+export function listedProjects({ groups, projects }: TreeView, onScreen: string | null, all: boolean): { shown: ProjectGroup[]; more: number } {
+  const quiet = projects.filter((p) => p.rows.length === 0 && p.project.name !== onScreen);
+  if (all || groups.length === 0 || quiet.length <= quietShown + 1) return { shown: projects, more: 0 };
+  const left = new Set(quiet.slice(quietShown));
+  return { shown: projects.filter((p) => !left.has(p)), more: left.size };
 }
 
 /** The Project of an Agent: its store, when booster has it. */
@@ -150,6 +187,23 @@ export const projectOfAgent = (agent: TreeAgent): string | undefined => agent.re
 function placeName(s: Session, store: string | undefined): string {
   if (s.project) return s.project === store ? "" : s.project;
   return baseName(s.dir);
+}
+
+/** Where its work went says more than where the session is. */
+function endOf(s: Session, node: TreeNode, store: string | undefined): Pick<TreeRow, "end" | "moved"> {
+  const moved = movedOf(s, node.task);
+  return moved ? { end: `on ${moved.to}`, moved } : { end: placeName(s, store) };
+}
+
+/** Where the work of a session went; undefined for one that has its work still, or had none. */
+export function movedOf(session: Pick<Session, "id">, task: TreeTask | undefined): TreeTask["moved"] {
+  return task?.moved?.session.id === session.id ? task.moved : undefined;
+}
+
+/** The row of a live session, wherever it stands in the tree. */
+export function rowOfSession(view: TreeView | null, id: string): TreeRow | undefined {
+  const rows = view ? [...view.groups.flatMap((g) => [...(g.main ? [g.main] : []), ...g.line, ...g.branches.flatMap(rowsOf)]), ...view.projects.flatMap((g) => g.rows), ...view.loose] : [];
+  return rows.find((r) => r.session.id === id && !r.finished);
 }
 
 function isDone(s: Session, node: TreeNode): boolean {
@@ -177,49 +231,13 @@ export interface NoMain {
 /** offered: its repository is not on this machine; starts: the session is on its way. */
 export function noMain(agent: TreeAgent, { offered, starts }: { offered: boolean; starts: boolean }): NoMain {
   if (!agent.store) return { says: "no store, so no main session", word: "no store" };
-  if (offered) return { says: "its repository is not here", word: "not here", click: "a click adds or clones it" };
+  if (offered) return { says: "its repository is not here", word: "clone or add", click: "a click clones or adds it" };
   if (starts) return { says: "its main session starts", word: "starts" };
   return { says: "no main session runs", word: "", click: "a click starts one" };
 }
 
 /** The thread waits for the Operator's release. */
 export const isHeld = (t: TreeThread) => t.waits === "operator";
-
-/** Who started a session or got its result, and what names that one: its title, or the thread it works on. */
-export interface Starter {
-  who: string;
-  what?: string;
-}
-
-/** Who started a session, as its card says it; live has the shells too. */
-export function starterOf(row: TreeRow, tree: AgentsTree, live: readonly Session[]): Starter {
-  const { session, node } = row;
-  const threads = tree.agents.flatMap((a) => a.threads);
-  if (node.role === "main" && !session.startedBy) return { who: "booster", what: "it keeps the main session of an Agent you opened" };
-  if (node.role === "request") {
-    const t = threads.find((t) => t.session === session.id || t.id === node.thread);
-    if (t) return { who: `the thread from ${t.from.agent} to ${t.to}`, what: t.summary };
-  }
-  if (!session.startedBy) return { who: node.role === "worker" || node.role === "orchestrator" ? "kalfa" : "you" };
-  const starter = live.find((s) => s.id === session.startedBy);
-  if (!starter) return { who: "a session that ended" };
-  return starter.kind === "shell" ? { who: "you", what: "from a shell" } : nameIn(tree, starter);
-}
-
-/** Who got the result of a finished session, as its card says it; null while its Agent has no session for it. */
-export function receiverOf(f: FinishedSession, tree: AgentsTree, live: readonly Session[]): Starter | null {
-  const receiver = live.find((s) => s.id === f.for);
-  return receiver ? nameIn(tree, receiver) : null;
-}
-
-/** An agent's live session by what it is in the tree. */
-function nameIn(tree: AgentsTree, s: Session): Starter {
-  const thread = tree.agents.flatMap((a) => a.threads).find((t) => t.session === s.id);
-  if (thread && s.kalfaRole === "request") return { who: `${thread.to}'s request session`, what: thread.summary };
-  if (s.kalfaRole === "main") return { who: `${s.kalfaAgent}'s main session`, what: tabTitle(s) };
-  if (s.kalfaRole === "orchestrator") return { who: `${s.kalfaAgent}'s orchestrator`, what: tabTitle(s) };
-  return { who: "the session", what: tabTitle(s) };
-}
 
 /** What a session does now: words, then what they are about, as code or as text, and since when. */
 export interface Now {
@@ -266,62 +284,12 @@ export function toolText(t: ToolNow, dir: string, home: string): { words: string
   return { words: t.name, code: t.detail.startsWith(`${dir}/`) ? t.detail.slice(dir.length + 1) : shortDir(t.detail, home) };
 }
 
-/** A context's size, as "104k tokens". */
-export function tokensText(tokens: number): string {
-  if (tokens < 1000) return `${tokens} tokens`;
-  if (tokens < 999_500) return `${Math.round(tokens / 1000)}k tokens`;
-  return `${(tokens / 1_000_000).toFixed(1)}M tokens`;
-}
-
-/** What a checkout changed, as "4 files +133 -12", and since what. */
-export function changesText(c: Changes): { text: string; since: string } {
-  if (c.error) return { text: "cannot be read", since: "" };
-  if (c.files.length === 0) return { text: "none", since: "" };
-  const sum = (key: "added" | "removed") => c.files.reduce((n, f) => n + f[key], 0);
-  return { text: `${plural(c.files.length, "file", "files")} +${sum("added")} -${sum("removed")}`, since: c.since ? `since ${c.since}` : "not committed" };
-}
-
-/** A subagent's line in the card. */
-export interface SubagentLine {
-  id: string;
-  running: boolean;
-  type: string;
-  task: string;
-  /** How long it runs, or how long ago it ended. */
-  age: string;
-}
-
-/** How many ended subagents the card names. */
-const endedShown = 3;
-
-/** The running subagents, then the last ones that ended, the newest first, and how many more ended. */
-export function subagentLines(all: readonly Subagent[] | undefined, now: Date): { lines: SubagentLine[]; more: number } {
-  const line = (s: Subagent): SubagentLine => ({
-    id: s.id, running: !s.ended, type: s.type ?? "subagent", task: s.task ?? "", age: s.ended ? endedAge(s.ended, now) : s.started ? ageOf(s.started, now) : "",
-  });
-  const running = (all ?? []).filter((s) => !s.ended);
-  const ended = (all ?? []).filter((s) => s.ended).sort((a, b) => Date.parse(b.ended!) - Date.parse(a.ended!));
-  return { lines: [...running, ...ended.slice(0, endedShown)].map(line), more: Math.max(0, ended.length - endedShown) };
-}
-
-function endedAge(iso: string, now: Date): string {
-  const age = ageOf(iso, now);
-  return age === "now" ? "just ended" : `ended ${age} ago`;
-}
-
-/** A Task in the card: its goal, and its last Section or that it is closed. */
-export function taskText(t: TreeTask): { goal: string; note: string } {
-  const section = lastSection(t);
-  return { goal: t.goal, note: [t.status === "closed" ? "closed" : "", section ? `last Section: ${section}` : ""].filter(Boolean).join("; ") };
-}
-
-/** A thread in its card: its status, and what happened last with whose move it is. */
-export function threadText(t: TreeThread, now: Date): { status: string; last: string } {
-  const hop = t.hops > 1 ? `, hop ${t.hops}` : "";
-  if (isHeld(t)) return { status: `waits for you${hop}`, last: t.release ?? "" };
+/** What happened last on a thread and whose move it is, or that it waits for the Operator's release. */
+export function threadText(t: TreeThread, now: Date): string {
+  if (isHeld(t)) return ["waits for your release", t.release].filter(Boolean).join(": ");
   const mover = t.status === "question" || t.status === "answered" ? t.from.agent : t.to;
   const age = ageOf(t.last.at, now);
-  return { status: `${t.status}${hop}`, last: `${lastMove(t)}${age && age !== "now" ? ` ${age} ago` : ""}; ${mover}'s move` };
+  return `${lastMove(t)}${age && age !== "now" ? ` ${age} ago` : ""}; ${mover}'s move`;
 }
 
 const moves: Record<string, string> = {
@@ -348,6 +316,12 @@ export function ageOf(iso: string, now = new Date()): string {
   if (s < 3600) return `${Math.floor(s / 60)} min`;
   if (s < 86400) return `${Math.floor(s / 3600)} h`;
   return `${Math.floor(s / 86400)} d`;
+}
+
+/** The same in a sentence: "just now", "6 min ago"; "" for no time. */
+export function ago(iso: string, now: Date): string {
+  const age = ageOf(iso, now);
+  return age === "now" ? "just now" : age && `${age} ago`;
 }
 
 /** A repository's name: its Project in booster, else the last part of its key. */

@@ -18,6 +18,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
@@ -53,6 +54,9 @@ type Sources struct {
 	// Linked are the ids of the Tasks of a Project that a card waits for, so
 	// that how they were closed is read too; none without it.
 	Linked func(project string) []string
+	// Closed keeps how those were closed after kalfa names them no more; nil for one
+	// that ends with the Overview.
+	Closed *closings.Store
 	// Plans are the Tasks of a Project whose card is a Plan, by their ids, with
 	// the card's title; none without it.
 	Plans func(project string) map[string]string
@@ -142,11 +146,13 @@ type Overview struct {
 	settle, gap time.Duration
 
 	mu       sync.Mutex
+	last     *known                   // what the last read gave, whatever its age
 	projects map[string]*projectReads // by main checkout
 	personal *read[work]
 	agents   *read[registry]
-	owners   []kalfa.Agent      // the registry as it was read last
+	owners   []kalfa.Agent
 	threads  []kalfa.Request    // the live threads as they were read last
+	finished []kalfa.Request    // the others, of the same read
 	asked    map[string]*asking // by the Project's name in lower case
 
 	settling sync.Mutex // held while SettlePast runs
@@ -194,6 +200,9 @@ func (r *read[T]) running() bool {
 func New(src Sources) *Overview {
 	if src.Activity == nil {
 		src.Activity = &activity.Log{}
+	}
+	if src.Closed == nil {
+		src.Closed = &closings.Store{}
 	}
 	return &Overview{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), settle: settle, gap: gap, projects: map[string]*projectReads{}, asked: map[string]*asking{}}
 }
@@ -253,6 +262,9 @@ func (o *Overview) read(ctx context.Context, force bool) (known, error) {
 	for i := range rest {
 		k.work = append(k.work, rest[i].value.with(tasks[i].value))
 	}
+	o.mu.Lock()
+	o.last = &k
+	o.mu.Unlock()
 	return k, nil
 }
 
@@ -344,14 +356,17 @@ func (w work) with(t taskList) work {
 
 // beginAgents begins a read of the registry. The lock is held.
 func (o *Overview) beginAgents() {
-	o.agents = begin(func() registry {
+	var this *read[registry]
+	this = begin(func() registry {
 		r := o.readAgents()
 		o.mu.Lock()
-		if len(r.agents) > 0 || len(r.Errors) == 0 {
-			o.owners = r.agents // else they stay as they were read last
-		}
-		if len(r.threads) > 0 || len(r.Errors) == 0 {
-			o.threads = r.threads
+		if o.agents == this {
+			if len(r.agents) > 0 || len(r.Errors) == 0 {
+				o.owners = append([]kalfa.Agent{}, r.agents...)
+			}
+			if len(r.threads)+len(r.finished) > 0 || len(r.Errors) == 0 {
+				o.threads, o.finished = r.threads, r.finished
+			}
 		}
 		o.mu.Unlock()
 		if o.src.OnAgents != nil {
@@ -359,6 +374,7 @@ func (o *Overview) beginAgents() {
 		}
 		return r
 	})
+	o.agents = this
 }
 
 func (o *Overview) readPersonal() work {

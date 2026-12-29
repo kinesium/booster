@@ -5,14 +5,13 @@ import { beside, type Arrow } from "./boardNav";
 import { ageEvery } from "./BoardPage";
 import { cardMenu, groupMenu, type Offer } from "./cardCommands";
 import { CardSheet } from "./CardSheet";
-import { cardsText, nameOf, sentence } from "./cards";
+import { cardsText, nameOf } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { keyOf } from "./keys";
-import { Anchored, Menu, moved, Overlay, useSelectedInView, type MenuItem, type Point } from "./popup";
+import { Anchored, Menu, moved, useSelectedInView, type MenuItem, type Point } from "./popup";
 import { ProjectList } from "./ProjectPicker";
-import { ShareDialog } from "./ShareDialog";
 import type { Dialog } from "./ui";
 import { onScreen, type BoardWays, type Word } from "./useBoard";
 
@@ -151,49 +150,6 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
           }}
         />
       );
-    case "deleteCard": {
-      const card = board.find(dialog.card);
-      if (!card) return null;
-      return (
-        <Overlay className="dialog" label="Delete the card" onDismiss={onDismiss} onKeyDown={(ev) => ev.key === "Enter" && board.remove(card)}>
-          <h3>Delete “{nameOf(card)}” for good?</h3>
-          <p>{card.notes.length > 1 ? `Its ${card.notes.length} notes go` : "Your words go"} with it, and nothing brings {card.notes.length > 1 ? "them" : "it"} back. In the archive it costs nothing to keep.</p>
-          <div className="dialog-actions">
-            <button tabIndex={-1} className="btn" type="button" onClick={onDismiss}>
-              Keep it (Esc)
-            </button>
-            <button tabIndex={-1} className="btn danger" type="button" onClick={() => board.remove(card)}>
-              Delete it (Enter)
-            </button>
-          </div>
-        </Overlay>
-      );
-    }
-    case "share":
-      return <ShareDialog share={dialog.share} onAnswer={board.answerShare} />;
-    case "cardProblems":
-      return (
-        <Anchored className="board-problems" label="Where the cards lie" at={dialog} selectable onDismiss={onDismiss}>
-          <h3>Where the cards lie</h3>
-          <ul>
-            {source.problems.map((text) => (
-              <li key={text}>{sentence(text)}</li>
-            ))}
-            {source.problems.length === 0 && <li>Nothing is wrong now.</li>}
-          </ul>
-          {source.topics.filter((t) => t.mayGo).map((t) => (
-            <div key={t.id} className="board-go">
-              <p>
-                <b>{t.name}</b>
-                {t.about && `: ${t.about}`}
-              </p>
-              <button className="btn" type="button" onClick={() => board.letTopicGo(t)}>
-                Let these words go to your other machines
-              </button>
-            </div>
-          ))}
-        </Anchored>
-      );
     default:
       return null;
   }
@@ -263,7 +219,7 @@ function TopicList({ board, ids, at, onDismiss }: { board: BoardWays; ids: reado
 /** What a command did, at the foot of the window, with Undo where it can be taken back. */
 function WordAtFoot({ word, onUndo, raised }: { word: Word; onUndo(): void; raised: boolean }) {
   return (
-    <div className={raised ? "board-word raised" : "board-word"} role="status" onMouseDown={keepFocus}>
+    <div className={raised ? "foot-island board-word raised" : "foot-island board-word"} role="status" onMouseDown={keepFocus}>
       <span>{word.text}</span>
       {word.undo && (
         <button className="btn sm" type="button" title={`${keyOf("undo")} on the Board`} onClick={onUndo}>

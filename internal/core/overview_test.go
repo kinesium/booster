@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -45,9 +46,22 @@ func TestOverviewOverSocket(t *testing.T) {
 			t.Errorf("kalfa runs %q, %v, want %q", runs, err, wantRuns)
 		}
 	}
+	known := func() (tree *overview.Tree) {
+		t.Helper()
+		if err := c.do(http.MethodGet, "/api/agents?known=1", nil, &tree); err != nil {
+			t.Error(err)
+		}
+		return tree
+	}
+	if tree := known(); tree != nil {
+		t.Errorf("a tree is known before kalfa ran: %+v", tree)
+	}
 	// Three runs for the Project, one for the personal layer, two for the
 	// Agents and their threads; a test core does not nudge.
 	view(false, "......")
+	if tree := known(); tree == nil || len(tree.Agents) != 1 {
+		t.Errorf("the known tree: %+v", tree)
+	}
 	view(false, "......")
 	view(true, "............")
 
@@ -108,5 +122,51 @@ func TestOpenAnAgentOverSocket(t *testing.T) {
 	}
 	if list, err := c.List(); err != nil || len(list) != 1 {
 		t.Errorf("the sessions: %+v, %v", list, err)
+	}
+}
+
+// TestTheListOfTheSessionsHasTheShortIDs that kalfa gives their work, and a main
+// session has none.
+func TestTheListOfTheSessionsHasTheShortIDs(t *testing.T) {
+	gittest.Isolate(t)
+	app := gittest.Repo(t, filepath.Join(gittest.Dir(t), "app"))
+	dir := coreDir(t)
+	p, _, _ := startCoreAt(t, dir, func(any, string) {})
+	c := NewClient(p)
+	if _, err := c.AddProject(app, ""); err != nil {
+		t.Fatal(err)
+	}
+	worker, err := c.Create(session.Spec{Kind: session.KindClaude, Dir: app, KalfaAgent: "kalfa", KalfaRole: kalfa.RoleWorker})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Create(session.Spec{Kind: session.KindClaude, Dir: app, KalfaAgent: "kalfa", KalfaRole: kalfa.RoleMain}); err != nil {
+		t.Fatal(err)
+	}
+	said := `{"schema":2,"tasks":[{"id":"look","shortId":"m3e3","status":"open","session":{"host":"booster","id":"` + worker.ID + `"}}]}`
+	if err := os.WriteFile(filepath.Join(dir, "kalfa-task-list.json"), []byte(said), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Overview(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline) && got[worker.ID] == ""; time.Sleep(20 * time.Millisecond) {
+		list, err := c.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = map[string]string{}
+		for _, s := range list {
+			got[s.ID] = s.ShortID
+		}
+	}
+	if len(got) != 2 || got[worker.ID] != "m3e3" {
+		t.Errorf("got %v", got)
+	}
+	for id, short := range got {
+		if id != worker.ID && short != "" {
+			t.Errorf("the main session has %q", short)
+		}
 	}
 }

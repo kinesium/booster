@@ -223,13 +223,118 @@ restarts the daily core. A holder process per session, the dtach model, would
 keep running turns alive across a core restart, at the cost of a holder
 protocol and more processes; tmux as the backend would do the same with its
 own emulator for the restore. Both stay possible behind `session.Backend`
-(decision of 2026-11-22).
+(decision of 2026-11-22). An upgrade ends nothing any more: see the takeover below.
+
+The same resume moves the sessions onto an updated harness while the core runs
+(2026-12-22). The core holds a restart for whatever a resume does not bring back.
+Claude Code's `--resume` restores the conversation, the model and the recurring
+`CronCreate` tasks, but no background task and no one-shot wakeup, so its `Stop`
+hook's `background_tasks` and the entries of `session_crons` with
+`"recurring": false` hold the restart like a running turn does. One session per
+harness is the trial for the others, because a version that answers `--version` can
+still fail to start a session.
+
+It also brings back a session whose program ended (2026-12-22). Claude Code's
+`--resume` finds a conversation from any folder, its own Project first, so a
+checkout that was removed and made again does not stop it. Its `SessionEnd` hook
+gives one reason for each end at the prompt (`prompt_input_exit`), so the last key
+that the core passed on tells Ctrl+C or Ctrl+D from `/exit`.
+
+### Another build takes over
+
+`booster takeover` lets the build that runs it take the place of the running core
+while the programs of all sessions run on (2026-12-28). The core replaces its own
+image with `execve`, so the new build is the same process: the programs stay its
+children, a systemd unit stays up, and every file that was left open stays open.
+What it needs goes with it (`internal/takeover`): the PTYs, the lock and the Unix
+socket as open files, and what the session host knows as JSON in a file that never
+has a name. A screen goes as terminal output that draws it, the one form that every
+build reads, down to the pen, the margins and an escape sequence that was half read.
+The lines above it stay text, since they are only shown again.
+
+The new build is asked first whether it can take over, by its own command line. An
+older one does not know the question, and one for another instance says no; both
+leave the core as it is. A call that comes in between waits in the socket, and one
+that the old core has accepted gets its answer first: Go's `Shutdown` alone drops a
+request that it reads after it began (seen in 6 of 42 runs under load). The gap
+matters because an agent's hook gives up after 1.5 seconds and its report is then
+lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines each
+0.5 s for the first takeover and 0.15 s for the next. Claude Code 2.1.358 went on in
+the middle of a command and with an open question. The window attaches again by
+itself.
+
+On macOS the core does not use Go's `syscall.Exec`, which waits without a limit until
+each preemption signal that Go sent has arrived (Go issue 41702). One can be lost:
+macOS runs a callback on a dispatch thread that blocks `SIGURG`, and Go lets the signal
+through only while the callback is in Go. In a trial 16,000 such callbacks lost ten. On
+2026-12-29 a core hung in that wait for more than four hours, with its socket still and
+the programs alive; the news of the machine's sleep had come on such a thread six
+minutes before. Go waits because a signal that arrives during `execve` can end
+the new image: 53 % of 3,000 trials under a steady stream of signals. With the handler
+of `SIGURG` set back to the default first, none of 3,000 did, so `takeover.Become` does
+that and calls `execve` itself. A core from before this change that hangs goes on after
+one `kill -URG <its process>`; a stream of them could end it.
+
+Each other wait of a takeover has a limit as well. When the system does not start the new
+version, the core goes on as the version before in the same process, with the sessions,
+an install is undone, and the window and the command say why.
+
+An install and the way back are takeovers with files around them
+(`internal/versions`). The version before lies in the state folder, and the mark of a
+trial is written before the new version is in place, so none runs without a way back.
+Only the core that holds the instance's lock begins a trial, and one that finds its
+trial begun by a core that neither passed nor stopped knows that it fell. A version
+that is still on trial never becomes the version before. Each stored file has a form
+with a number (`jsonfile.Form`): a build reads its own and every older one, and writes
+only one that the version before reads too, so a new form is read one release before
+it is written.
+
+The window is a process of its own with the page inside, so it changes apart from the
+core. `core.json` names the core's program and build; when a page that lost its core
+finds one of another build, the window starts that program, which waits on a pipe for
+the end of the old window, since an instance has one window. On an X11 display the
+new one stood in the same place 0.3 s after the old one was gone (2026-12-28).
+
+The scopes that limit a session's memory stay as they are, since their names hold the
+core's process id. A session that an older build started without one is moved into a
+scope after the takeover, with all that runs in it; the memory that it took before
+stays counted in the core's unit.
+
+A crash of the core or a reboot is no takeover and still ends the programs. A holder
+per session would survive a crash, but the holders would then need an update of
+their own. On macOS a read of a PTY has no deadline, so the core waits with `select`
+before each read; that way is tested on Linux, and a takeover was seen on a Mac with
+shells at work.
+
+### A scope for each session
+
+One unit held the core and all sessions until 2026-12-28, so one command that took all
+memory ended them all: systemd-oomd ends whole units, and a service whose `OOMPolicy`
+is `stop`, the standard, ends when the kernel ends one program in it. The core now
+asks the user's systemd over D-Bus for a transient scope per session
+(`internal/scope`). The program waits behind a small shell until it is in the scope,
+since what it starts before that would stay outside, and starts without a limit when
+no scope can be made. `systemd-run --scope` does the same but fails with the program,
+and an agent whose resume fails is started new. Groups of the core's own below a unit
+with `Delegate=yes` need no call to systemd, but a core that took over keeps the unit
+that an older build made. A new shell takes 10 to 40 ms longer.
+
+- `BindsTo` ties a scope to the unit of the core, so a crash of the core leaves nothing
+  behind. `Before` has an ordered stop, such as a logout, end the core first: it ends
+  the sessions itself, and they stay on its list.
+- From systemd 253 on a scope has an `OOMPolicy` too, and needs `continue`; the 249 of
+  Ubuntu 22.04 refuses the property.
+- There is no `MemoryHigh`: it slows a command down instead of ending it, and the
+  pressure that this makes has systemd-oomd end the whole scope.
 
 ### Measured: many terminals in one page (2026-12-01)
 
 WebKitGTK 2.50.4 keeps at most 16 WebGL contexts per page and drops the oldest
 beyond that: of 25 contexts, 9 were lost. The daily load is 25 sessions, so
-only the shown terminal has xterm.js's WebGL renderer. With 25 terminals
+only the shown terminal has xterm.js's WebGL renderer. A hidden one keeps its
+own for half a second more: at the end of that renderer xterm.js draws with
+another one, unless it has seen by then that the terminal is hidden, and in the
+window that took 58 ms of each switch (2026-12-23). With 25 terminals
 attached, a switch to another one takes 50 ms (p50; 58 ms p95), a frame
 included; a restore of 10,000 lines (1.5 MB) would take 47 ms in the core and
 99 ms in the page. 40 WebSockets are open at once and a request beside them is

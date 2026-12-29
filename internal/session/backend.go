@@ -14,6 +14,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/oneline"
 )
 
@@ -29,15 +30,17 @@ const (
 
 // Spec is what a client asks for when it creates a session.
 type Spec struct {
-	Kind Kind   `json:"kind"`
+	Kind Kind `json:"kind"`
+	// Dir is none for a conversation, which gets a folder of its own.
 	Dir  string `json:"dir"`
 	Size Size   `json:"size"`
 	// Prompt is the first prompt of a new agent. The host does not keep it,
-	// so an agent resumed after a core restart does not get it again.
+	// so an agent resumed after a core restart does not get it again; that of a
+	// conversation it keeps until the agent takes it.
 	Prompt string `json:"prompt,omitempty"`
 	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
-	// its role (main or worker); the program gets both in its environment,
-	// also after a core restart. Only an agent takes them.
+	// its role; the program gets both in its environment, also after a core
+	// restart. Only an agent takes them. A conversation has the role alone.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
 	// StartedBy is the id of the session whose program asks for this one;
@@ -64,14 +67,23 @@ type Info struct {
 	Title string `json:"title"`           // what the program calls itself, an agent's without its state glyph
 	// WorkName is what booster calls an agent's session by the work that it does
 	// now (see package naming); none while booster has no name for it.
-	WorkName string    `json:"workName,omitempty"`
-	Size     Size      `json:"size"`
-	Started  time.Time `json:"started"`
-	Clients  int       `json:"clients"`
+	WorkName string `json:"workName,omitempty"`
+	// ShortID is what kalfa calls the work of a worker, an orchestrator or a
+	// request session by, as m3e3. No Backend knows it and nothing keeps it: the
+	// feed and the core's list of the sessions add it. It is no key, since two
+	// sessions can have the same one.
+	ShortID string `json:"shortId,omitempty"`
+	// Brief says in two sentences what an agent's work is for and where it
+	// stands (see package brief); nil while booster has none.
+	Brief   *Brief    `json:"brief,omitempty"`
+	Size    Size      `json:"size"`
+	Started time.Time `json:"started"`
+	Clients int       `json:"clients"`
 	// KalfaAgent and KalfaRole are the kalfa Agent and role the session was
 	// started with (see Spec); `agent` already holds the agent's session id.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
+	KalfaPlace string `json:"kalfaPlace,omitempty"`
 	// StartedBy is the session that started this one (see Spec), which may
 	// have ended since; none for one the Operator started.
 	StartedBy string `json:"startedBy,omitempty"`
@@ -98,6 +110,9 @@ type Info struct {
 	// none does. In the Info of a session that ended they are the ones it
 	// never got.
 	Waiting *Waiting `json:"waiting,omitempty"`
+	// Restart is why the restart that was asked for has not come yet (see
+	// Backend.RestartAgents); "" when none is due.
+	Restart WaitReason `json:"restart,omitempty"`
 	// Finished is the work of a session that ended because it was done (see
 	// Backend.CloseWhenIdle); nil while a session lives, and for one that ended
 	// for another reason.
@@ -105,7 +120,35 @@ type Info struct {
 	// Temporary tells a shell that ends by itself after its last command (see
 	// Spec).
 	Temporary bool `json:"temporary,omitempty"`
+	// Stopped says that the agent's program ended and the session keeps its
+	// place, for the Operator to bring it back or to close it; nil while the
+	// program runs.
+	Stopped *Stop `json:"stopped,omitempty"`
+	// First is how the first prompt of a conversation starts, until its agent
+	// takes it.
+	First string `json:"first,omitempty"`
 }
+
+// Brief is what a session is about, for whoever rests on its row.
+type Brief struct {
+	Task   string `json:"task,omitempty"`   // what the work is for
+	Status string `json:"status,omitempty"` // where it stands
+	// At is the moment that it speaks of: what the session did later it does not
+	// know.
+	At time.Time `json:"at"`
+}
+
+// Stop is the end of an agent's program in a session that keeps its place.
+type Stop struct {
+	At time.Time `json:"at"`
+	// Why is why it did not start again; none where it only ended.
+	Why    string `json:"why,omitempty"`
+	Asleep bool   `json:"asleep,omitempty"`
+}
+
+func (i Info) IsConversation() bool { return i.KalfaRole == kalfa.RoleConversation }
+
+func (i Info) IsAsleep() bool { return i.Stopped != nil && i.Stopped.Asleep }
 
 // Called is the name of a session: the Operator's, else that of its work, else
 // the program's title; "" where it has none.
@@ -163,7 +206,23 @@ const (
 	// WaitQueue is only why a Prompt that is IfReady was refused: other prompts,
 	// or a close, wait before it.
 	WaitQueue WaitReason = "queue"
+	// WaitAsleep is only why a Prompt that is IfReady was refused.
+	WaitAsleep WaitReason = "asleep"
+
+	// These hold only a restart, which would end what they name.
+	WaitBackground WaitReason = "background" // background tasks run on after the turn
+	WaitWakeup     WaitReason = "wakeup"     // the agent planned to wake itself
+	WaitTrial      WaitReason = "trial"      // the first session on this harness has to come back before the others follow
+	WaitProgram    WaitReason = "program"    // the harness is not found now
 )
+
+// RestartStep is what a restart of one agent's session waits for now; Holds is
+// "" when nothing would be lost.
+type RestartStep struct {
+	Session string     `json:"session"`
+	Kind    Kind       `json:"kind"`
+	Holds   WaitReason `json:"holds,omitempty"`
+}
 
 // Attachment is one client's view of a session: the screen as it is now, then
 // every byte the program writes after it, with no gap and no overlap.
@@ -227,6 +286,14 @@ type Backend interface {
 	Rename(id, name string) error
 	// Close ends the session's program.
 	Close(id string) error
+	// BringBack starts the agent of a session again in its conversation, with
+	// the session's id, Agent, role and starter: one that keeps its place, or one
+	// that left the list, by what is known of it. A session that runs stays as it
+	// is.
+	BringBack(was Info) (Info, error)
+	// Sleep ends the program of a conversation, which keeps its place until the
+	// next prompt starts it again; ErrAwake while something would be lost.
+	Sleep(id string) error
 	// CloseWhenIdle ends the session's program once its agent's turn has
 	// ended, no background task runs and no unsent text stands in its input,
 	// after the prompts that wait in it (see Prompt's WhenIdle); at once for a
@@ -238,6 +305,18 @@ type Backend interface {
 	// that ends before it, by Close or by itself, is none, and neither is one
 	// that the next core starts again, since a close that waits is not kept.
 	CloseWhenIdle(id string, finished *Finish) (Delivery, error)
+	// RestartSteps are the agents' sessions, the first started first, with what
+	// holds a restart of each now.
+	RestartSteps() []RestartStep
+	// RestartAgents starts the program of each agent's session again, in its
+	// conversation: each once nothing holds it, or with now at once, whatever
+	// ends with it. For each kind one session goes first, and when that one does
+	// not come back the others are left as they are. A session that does not come
+	// back stays in the list and waits for the Operator, whose Enter in it tries
+	// again. Shells are left alone.
+	RestartAgents(now bool)
+	// KeepAgents takes back the restarts that have not come yet.
+	KeepAgents()
 	// Shutdown ends every session.
 	Shutdown()
 }
@@ -332,7 +411,9 @@ var (
 	ErrNoInput = errors.New("the session shows a question or a menu and no input: answer it or close it first")
 	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
 	// for a program that is no agent.
-	ErrBadAgent = errors.New("bad kalfa Agent")
+	ErrBadAgent        = errors.New("bad kalfa Agent")
+	ErrBadConversation = errors.New("bad conversation")
+	ErrAwake           = errors.New("the conversation cannot sleep now")
 	// ErrBadFinish refuses a Finish that says nothing, or one of a program that
 	// is no agent.
 	ErrBadFinish = errors.New("bad finish")

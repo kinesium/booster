@@ -10,9 +10,10 @@ import (
 )
 
 // Tree is the Agents tree: kalfa's Agents, each with its sessions by who
-// started what, and last the sessions that no Agent owns. It names a session
-// by its id; the feed has what each one does. A session that finished its work
-// keeps its place after it ended, while its row stays (see package activity).
+// started what, and last the sessions that no Agent owns, in a Project or in
+// none. It names a session by its id; the feed has what each one does. A session
+// that finished its work keeps its place after it ended, while its row stays (see
+// package activity).
 // Shells are not in it: they are the Operator's own and do no Agent's work.
 type Tree struct {
 	Agents  []Group `json:"agents"`  // in the registry's order
@@ -93,6 +94,24 @@ func (o *Overview) Tree(ctx context.Context, force, recent bool) (Tree, error) {
 	if err != nil {
 		return Tree{}, err
 	}
+	return o.treeOf(k, recent), nil
+}
+
+// KnownTree is the Agents tree with the sessions as they are now and all else as
+// kalfa said it last, however long ago. It waits for no kalfa, so a window that
+// starts has a tree at once; there is none before the first answer.
+func (o *Overview) KnownTree(recent bool) *Tree {
+	o.mu.Lock()
+	k := o.last
+	o.mu.Unlock()
+	if k == nil {
+		return nil
+	}
+	t := o.treeOf(*k, recent)
+	return &t
+}
+
+func (o *Overview) treeOf(k known, recent bool) Tree {
 	live := o.src.Sessions()
 	var finished []session.Info
 	for _, r := range o.src.Activity.Finished(live) {
@@ -106,7 +125,7 @@ func (o *Overview) Tree(ctx context.Context, force, recent bool) (Tree, error) {
 			t.Agents[i].Past = past[i]
 		}
 	}
-	return t, nil
+	return t
 }
 
 // spot is a list of the tree: one of an Agent's, the Folders, or the sessions
@@ -249,7 +268,7 @@ func (p *placer) place(s session.Info) {
 	n := Node{ID: s.ID, Role: s.KalfaRole}
 	_, n.Task = p.taskOf(s)
 	if s.Finished != nil {
-		n.Task = p.finishedTask(s.Finished.Task, i)
+		n.Task = p.finishedTask(s.Finished.Task, p.owners, i)
 	}
 	if i == noAgent || p.main[i] != s.ID && p.heads[s.ID] == "" {
 		at := p.spotOf(s, i, &n)
@@ -339,6 +358,9 @@ func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *k
 	}
 	tasks := among(k.work[i])
 	at := slices.IndexFunc(tasks, func(t kalfa.Task) bool { return is(t.Session, s.ID) })
+	if at < 0 {
+		at = slices.IndexFunc(tasks, func(t kalfa.Task) bool { return movedFrom(t, s) })
+	}
 	if branch := k.projects[i].Worktrees[j].Branch; at < 0 && branch != "" && worksOnBranch(s.KalfaRole, j) {
 		at = slices.IndexFunc(tasks, func(t kalfa.Task) bool {
 			return t.Branch == branch && (t.Status == kalfa.StatusOpen || s.KalfaRole == kalfa.RoleWorker)
@@ -349,6 +371,12 @@ func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *k
 	}
 	t := tasks[at]
 	return i, &t
+}
+
+// movedFrom says that s had the Task before it went on on another machine. It still shows
+// the Task, and does not work on it any more.
+func movedFrom(t kalfa.Task, s session.Info) bool {
+	return t.Moved != nil && is(&t.Moved.Session, s.ID)
 }
 
 // worksOnBranch says that a session with a role may work on the branch of its
@@ -362,15 +390,15 @@ func worksOnBranch(role string, worktree int) bool {
 
 // finishedTask is the Task that a session of the Agent finished, by its id: the
 // session's worktree may be gone by now.
-func (p *placer) finishedTask(id string, agent int) *kalfa.Task {
-	for i, d := range p.projects {
+func (k known) finishedTask(id string, owners owners, agent int) *kalfa.Task {
+	for i, d := range k.projects {
 		if len(d.Worktrees) == 0 {
 			continue
 		}
-		if owner, ok := p.owners.repos[d.Worktrees[0].Key]; !ok || owner != agent {
+		if owner, ok := owners.repos[d.Worktrees[0].Key]; !ok || owner != agent {
 			continue
 		}
-		for _, t := range p.work[i].tasks {
+		for _, t := range k.work[i].tasks {
 			if t.ID == id {
 				return &t
 			}

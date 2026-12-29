@@ -20,7 +20,7 @@ describe("a Project's mark", () => {
     const h = html(<ProjectMark project="harbor" />);
     expect(h).toContain(">ha</span>");
     expect(h).toContain('title="harbor" role="img" aria-label="harbor"');
-    expect(h).toContain("background:oklch(0.5 0.125 255)");
+    expect(h).toContain("background-color:oklch(0.5 0.125 255)");
   });
   test("beside the name a screen reader does not say it again", () => {
     const h = html(<ProjectMark project="ledger" named />);
@@ -30,13 +30,14 @@ describe("a Project's mark", () => {
   test("what is no Project has none", () => {
     expect(html(<ProjectMark project={undefined} />)).toBe("");
     expect(html(<ProjectMark project="gone" />)).toBe("");
+    expect(html(<ProjectMark project={undefined} plain="quay" />)).toBe('<span class="pmark plain" aria-hidden="true">qu</span>');
   });
 });
 
-test("Switch Project shows each Project's mark, and none for Folders", () => {
+test("Switch Project shows each Project's mark, and none for Conversations", () => {
   const h = html(<SwitchProject groups={groupsOf({ projects: [project("harbor"), project("ledger")], sessions: [session("a")] })} offers={[]} onSelect={noop} onOffer={noop} onAdd={noop} onDismiss={noop} />);
   expect(h.match(/class="pmark"[^>]*title="\w+"/g)).toHaveLength(2);
-  expect(h).toContain("Folders");
+  expect(h).toContain("Conversations");
 });
 
 describe("the Project picker", () => {

@@ -9,6 +9,7 @@ package ptyhost
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -28,7 +29,9 @@ import (
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/priority"
 	"github.com/stevetosak/booster/internal/realpath"
+	"github.com/stevetosak/booster/internal/scope"
 	"github.com/stevetosak/booster/internal/session"
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 const hangup = syscall.SIGHUP
@@ -68,6 +71,15 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// ConversationFolder makes the folder of a new conversation from its first
+	// prompt; nil for a host that starts none.
+	ConversationFolder func(prompt string) (string, error)
+	// Scopes puts the programs of each session into a group of their own with a
+	// memory limit; nil for none.
+	Scopes *scope.Scopes
+	// TaskClosed reports whether the kalfa Task of a session is known to be
+	// closed; nil for never. It may read git, and may not call the Host.
+	TaskClosed func(session.Info) bool
 
 	// timing paces the prompts that wait for an agent's next turn; the zero
 	// value takes defaultTiming. Only the tests change it.
@@ -81,11 +93,23 @@ type Options struct {
 type Host struct {
 	opts Options
 
-	mu       sync.Mutex
-	sessions map[string]*ptySession
-	due      map[string]record // by kalfa Agent, see DueMains
-	limits   agentwork.Limits
-	stopping bool // Shutdown runs: the saved list stays for the next core
+	mu         sync.Mutex
+	sessions   map[string]*ptySession
+	due        map[string]record // by kalfa Agent, see DueMains
+	limits     agentwork.Limits
+	stopping   bool // Shutdown runs: the saved list stays for the next core
+	restarting bool // restartRound runs until no restart is due
+	trials     map[session.Kind]*trial
+	// notRestored is what NotRestored gives.
+	notRestored string
+
+	starts sync.RWMutex // held for reading while a program starts
+	given  bool         // HandOver has given every session on; starts guards it
+
+	returns sync.Mutex // held while BringBack looks for a session and starts it
+
+	rounds          sync.Mutex // held during a round of restarts, and taken before every other lock
+	restartsStopped bool       // guarded by rounds
 
 	told atomic.Bool // a change of an agent's work is to be told (see workChanged)
 }
@@ -110,14 +134,19 @@ func New(opts Options) *Host {
 	if opts.OnEnd == nil {
 		opts.OnEnd = func(session.Info, bool) {}
 	}
+	if opts.TaskClosed == nil {
+		opts.TaskClosed = func(session.Info) bool { return false }
+	}
 	if opts.timing == (deliveryTiming{}) {
 		opts.timing = defaultTiming
 	}
 	if opts.tasksPoll == 0 {
 		opts.tasksPoll = tasksPoll
 	}
-	return &Host{opts: opts, sessions: map[string]*ptySession{}, due: map[string]record{}}
+	return &Host{opts: opts, sessions: map[string]*ptySession{}, due: map[string]record{}, trials: map[session.Kind]*trial{}}
 }
+
+var defaultSize = session.Size{Cols: 120, Rows: 36}
 
 // defaultScrollback is how many lines a session keeps when the Options name none.
 const defaultScrollback = 10000
@@ -134,7 +163,7 @@ func (h *Host) scrollback() int {
 
 func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if spec.Size.Cols == 0 || spec.Size.Rows == 0 {
-		spec.Size = session.Size{Cols: 120, Rows: 36}
+		spec.Size = defaultSize
 	}
 	prog, known := h.opts.Programs[spec.Kind]
 	if known && spec.Prompt != "" && len(prog.Prompt) == 0 {
@@ -162,17 +191,29 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
-	info, err := h.start(r, false, spec.Prompt)
-	if err == nil {
+	isConversation := known && spec.KalfaRole == kalfa.RoleConversation
+	if isConversation {
+		dir, err := h.conversationFolder(spec)
+		if err != nil {
+			return session.Info{}, err
+		}
+		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, spec.Prompt
+	}
+	info, err := h.start(r, launch{prompt: spec.Prompt})
+	switch {
+	case err == nil:
 		h.save()
+	case isConversation:
+		_ = os.Remove(r.Dir)
 	}
 	return info, err
 }
 
 // Restore starts each session of the list the last core saved again, with
-// the same id and its agent resumed. A session that cannot start leaves the
-// list, but for a main session (see DueMains); Restore returns why. The core
-// calls it once, holding its lock, before any Create.
+// the same id and its agent resumed; a conversation that sleeps sleeps on. A session that cannot start leaves the
+// list, but for a main session (see DueMains); Restore returns why. A list that
+// cannot be read is kept beside its file (see NotRestored). The core calls it
+// once, holding its lock, before any Create.
 func (h *Host) Restore() ([]session.Info, []error) {
 	saved, err := h.load()
 	if err != nil {
@@ -186,7 +227,11 @@ func (h *Host) Restore() ([]session.Info, []error) {
 	var started []session.Info
 	var errs []error
 	for _, r := range saved.Sessions {
-		info, err := h.start(r, true, "")
+		if h.staysAsleep(r) {
+			started = append(started, h.layDown(r))
+			continue
+		}
+		info, err := h.start(r, launch{resume: true})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("session %s (%s in %s): %w", r.ID, r.Kind, r.Dir, err))
 			h.mu.Lock()
@@ -200,9 +245,26 @@ func (h *Host) Restore() ([]session.Info, []error) {
 	return started, errs
 }
 
-// start runs the program of a session: new, with its first prompt when it has
-// one, or with its agent resumed.
-func (h *Host) start(r record, resume bool, prompt string) (session.Info, error) {
+// launch is how the program of a session starts: new, with its first prompt
+// when it has one, or with its agent resumed.
+type launch struct {
+	resume bool
+	prompt string
+	// restarted says that it takes the place of a program that a restart ended,
+	// talks that the conversation of that one had a prompt, and line is what
+	// waited in it.
+	restarted bool
+	talks     bool
+	line      []waitingPrompt
+}
+
+// start runs the program of a session.
+func (h *Host) start(r record, how launch) (session.Info, error) {
+	h.starts.RLock()
+	defer h.starts.RUnlock()
+	if h.given {
+		return session.Info{}, session.ErrStopping
+	}
 	prog, ok := h.opts.Programs[r.Kind]
 	if !ok || len(prog.Argv) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %q", session.ErrUnknownKind, r.Kind)
@@ -213,74 +275,113 @@ func (h *Host) start(r record, resume bool, prompt string) (session.Info, error)
 	// The real path, as git names a worktree, so a session in a linked folder
 	// belongs to the worktree behind it.
 	r.Dir = realpath.Or(r.Dir)
-	argv := prog.command(r.Agent, resume, prompt)
+	if r.First != "" {
+		how.resume, how.prompt = false, r.First
+	}
+	argv := prog.command(r.Agent, how.resume, how.prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	if prog.hasSession() {
 		priority.Lower(cmd) // an agent's program; a shell is the Operator's
 	}
 	cmd.Dir = r.Dir
 	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
-	cmd.Env = childEnv(h.opts.Env, append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
+	cmd.Env = childEnv(shellenv.Current(h.opts.Env), append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole, r.KalfaPlace)...)...)
+	var f *os.File
+	err := h.opts.Scopes.Start(r.ID, cmd, func() (err error) {
+		f, err = pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
+		return err
+	})
+	if errors.Is(err, exec.ErrNotFound) {
+		return session.Info{}, fmt.Errorf("%s is not installed, or your shell does not find it; “Set up booster” says how to get it", argv[0])
+	}
 	if err != nil {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
 	}
 
-	info := r.info()
+	s := h.newSession(r, prog, prog.hasSession())
+	if err := s.runs(cmd.Process, f); err != nil {
+		_ = f.Close() // the program ends with its terminal
+		return session.Info{}, err
+	}
+	s.resumed, s.launched, s.restarted = how.resume, time.Now(), how.restarted
+	s.talks.Store(how.talks || how.prompt != "" || how.resume && !how.restarted)
+	s.delivery.restore(r.Prompts)
+	s.delivery.waiting = append(s.delivery.waiting, how.line...)
+	if how.resume && !prog.hasSession() {
+		s.scr.write(restartNotice(time.Now()))
+	}
+	if s.agent != nil {
+		s.agent.SetQuestion(r.Question)
+		if how.prompt != "" {
+			s.agent.Typed()
+		}
+		s.work = agentwork.NewLog(r.Work)
+	}
+	h.serve(s)
+	h.opts.OnChange()
+	return s.snapshotInfo(), nil
+}
+
+// newSession makes a session that has no program yet.
+func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 	s := &ptySession{
-		info:     info,
-		pty:      f,
-		cmd:      cmd,
-		resumed:  resume,
-		launched: time.Now(),
+		info:     r.info(),
+		first:    r.First,
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
 		left:     make(chan struct{}),
+		quiet:    make(chan struct{}),
+		answered: make(chan struct{}),
 		input:    input{source: prog.Input},
 		aside:    prog.Aside,
 		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
 		tasks:    tasks{poll: h.opts.tasksPoll},
+		scopes:   h.opts.Scopes,
 	}
 	if h.opts.OnTyped != nil {
-		s.delivery.told = func(key string) { h.opts.OnTyped(info.ID, key) }
+		s.delivery.told = func(key string) { h.opts.OnTyped(r.ID, key) }
 	}
-	s.delivery.restore(r.Prompts)
 	if r.Temporary {
 		e := newExpiry(quietTime, func() { _ = s.close() })
 		s.scr.osc.onCommand = e.heard
 	}
-	if resume && !prog.hasSession() {
-		s.scr.write(restartNotice(time.Now()))
-	}
-	if prog.hasSession() {
+	if isAgent {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)
-		s.agent.SetQuestion(r.Question)
-		if prompt != "" {
-			s.agent.Typed()
-		}
+	}
+	return s
+}
+
+// serve puts the session on the list and begins to read its program and to type
+// what waits.
+func (h *Host) serve(s *ptySession) {
+	if s.agent != nil {
 		s.scr.osc.onProgram = s.agent.Program
-		s.work = agentwork.NewLog(r.Work)
 	}
 	s.scr.onTitle = func(title string) {
 		s.called = cmp.Or(agentstate.Label(title), s.called) // under the session's lock, as each write to the screen
 		if s.agent != nil {
+			before := s.agent.Unanswered()
 			s.agent.Title(title)
+			if s.agent.Unanswered() != before {
+				go h.save() // it takes the session's lock
+			}
 		}
 		h.opts.OnChange()
 	}
 	h.mu.Lock()
-	h.sessions[info.ID] = s
-	if isMain(info) {
-		delete(h.due, info.KalfaAgent)
+	h.sessions[s.info.ID] = s
+	if isMain(s.info) {
+		delete(h.due, s.info.KalfaAgent)
 	}
 	h.mu.Unlock()
-	h.opts.OnChange()
-
+	if s.down.Load() {
+		return
+	}
 	s.startDelivering()
+	s.startFollowingTasks()
 	go s.answerQueries()
 	go s.readOutput(func(exitErr error) { h.ended(s, exitErr) })
-	return s.snapshotInfo(), nil
 }
 
 // queueChanged tells of a change in the prompts that wait in a session. The
@@ -299,7 +400,8 @@ func restartNotice(now time.Time) []byte {
 	return fmt.Appendf(nil, "\x1b[2mbooster's core started again on %s; what ran here has ended.\x1b[0m\r\n", now.Format("2 Jan at 15:04"))
 }
 
-// ended takes a session whose program ended off the list; during Shutdown
+// ended takes a session whose program ended off the list, unless it keeps its
+// place for the Operator to bring it back (see keepsPlace); during Shutdown
 // save keeps the file as it was. An agent that could not resume starts new
 // with the same ids, in the same place in the list; a client attached to the
 // failed resume sees it end and attaches again. Close marks a session
@@ -313,13 +415,8 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	if !current {
 		return
 	}
-	if s.resumed && info.Agent != "" && !s.closed.Load() && exitErr != nil && time.Since(s.launched) < resumeGrace {
-		log.Printf("session %s: the agent did not resume (%v); starting it new", info.ID, exitErr)
-		_, err := h.start(s.record(), false, "")
-		if err == nil {
-			return
-		}
-		log.Printf("session %s: %v", info.ID, err)
+	if h.cameBack(s, exitErr) || h.keepsPlace(s, exitErr) {
+		return
 	}
 	h.mu.Lock()
 	if h.sessions[info.ID] == s {
@@ -332,7 +429,7 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	}
 	stopping := h.stopping
 	h.mu.Unlock()
-	h.opts.OnChange()
+	defer h.opts.OnChange() // a look at the list also finds what OnEnd keeps
 	h.save()
 	if stopping {
 		return // the next core has the prompts that wait
@@ -361,10 +458,10 @@ func (h *Host) setDue(r record) {
 
 // DueMains are the main sessions that are to start again, one for each kalfa
 // Agent, the first started first: the Operator did not close them, and their
-// program ended by itself or did not start with this core. List has the
-// running ones only, but the saved list has these too, so a core that stops
-// meanwhile loses none. One goes when a main session of its Agent starts, or
-// with DropMain.
+// program ended by itself with no conversation to go on with, or did not start
+// with this core. List has the running ones only, but the saved list has these
+// too, so a core that stops meanwhile loses none. One goes when a main session
+// of its Agent starts, or with DropMain.
 func (h *Host) DueMains() []session.Info {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -403,19 +500,30 @@ func (h *Host) Attach(id string) (session.Attachment, error) {
 }
 
 func (h *Host) Write(id string, input []byte) error {
-	s, err := h.get(id)
-	if err != nil {
-		return err
-	}
-	if s.agent == nil {
+	return h.on(id, func(s *ptySession) error {
+		if s.agent == nil {
+			return s.write(input)
+		}
+		// Not between a prompt of the core's and its Enter.
+		s.delivery.typing.Lock()
+		defer s.delivery.typing.Unlock()
+		switch {
+		case s.delivery.moved.Load():
+			return errMoved
+		case s.down.Load():
+			if agentstate.Submits(input) {
+				h.tryAgain(s)
+			}
+			return nil
+		}
+		s.input.typed(input, s.agent.Activity(), time.Now())
+		before := s.agent.Unanswered()
+		s.agent.Input(input)
+		if s.agent.Unanswered() != before {
+			h.save()
+		}
 		return s.write(input)
-	}
-	// Not between a prompt of the core's and its Enter.
-	s.delivery.typing.Lock()
-	defer s.delivery.typing.Unlock()
-	s.input.typed(input, s.agent.Activity(), time.Now())
-	s.agent.Input(input)
-	return s.write(input)
+	})
 }
 
 func (h *Host) Resize(id string, size session.Size) error {
@@ -429,29 +537,23 @@ func (h *Host) Resize(id string, size session.Size) error {
 	return s.resize(size)
 }
 
-func (h *Host) Prompt(id string, p session.Prompt) (session.Delivery, error) {
-	s, err := h.get(id)
-	if err != nil {
-		return session.Delivery{}, err
-	}
-	return s.deliver(p)
-}
-
-func (h *Host) Withdraw(id, key string) (bool, error) {
-	s, err := h.get(id)
-	if err != nil {
-		return false, err
-	}
-	return s.withdraw(key), nil
-}
-
-func (h *Host) DeliverNow(id string) error {
-	s, err := h.get(id)
-	if err != nil {
+func (h *Host) Prompt(id string, p session.Prompt) (d session.Delivery, err error) {
+	err = h.on(id, func(s *ptySession) (err error) {
+		d, err = h.deliver(s, p)
 		return err
-	}
-	return s.deliverNow()
+	})
+	return d, err
 }
+
+func (h *Host) Withdraw(id, key string) (found bool, err error) {
+	err = h.on(id, func(s *ptySession) (err error) {
+		found, err = s.withdraw(key)
+		return err
+	})
+	return found, err
+}
+
+func (h *Host) DeliverNow(id string) error { return h.on(id, (*ptySession).deliverNow) }
 
 func (h *Host) ReportDraft(id string, draft bool) error {
 	s, err := h.get(id)
@@ -479,9 +581,12 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	if s.agent == nil {
 		return fmt.Errorf("%w: session %s is no agent", session.ErrBadReport, id)
 	}
-	asked := s.agent.Question()
+	before := s.agent.Unanswered()
 	own := s.report(r)
-	if s.agent.Question() != asked {
+	if r.Event == agentstate.Prompted {
+		s.talks.Store(true)
+	}
+	if r.Event == agentstate.Prompted && s.tookFirst() || s.agent.Unanswered() != before {
 		h.save() // the next core shows it
 	}
 	if h.opts.OnReport != nil {
@@ -492,6 +597,9 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	}
 	if r.Agent != "" && s.setAgentID(r.Agent) {
 		log.Printf("session %s: the agent's session id is now %s", id, r.Agent)
+		if r.Event == agentstate.Started {
+			s.talks.Store(false) // no prompt came in it yet
+		}
 		h.opts.OnChange()
 		h.save()
 	}
@@ -592,17 +700,36 @@ func (h *Host) SetWorkName(id, name string) {
 	h.save()
 }
 
-func (h *Host) Close(id string) error {
+// SetBrief gives a session what it is about, nil to take that away; the next
+// core has it too. It says false for a session that has ended.
+func (h *Host) SetBrief(id string, b *session.Brief) bool {
 	s, err := h.get(id)
 	if err != nil {
-		return err
+		return false
 	}
-	return s.close()
+	s.setBrief(b)
+	h.opts.OnChange()
+	h.save()
+	return true
 }
 
-func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (session.Delivery, error) {
-	s, err := h.get(id)
-	if err != nil {
+func (h *Host) Close(id string) error {
+	return h.on(id, func(s *ptySession) error {
+		if s.down.Load() {
+			return h.dismiss(s)
+		}
+		if err := s.close(); err != nil {
+			return err
+		}
+		if s.delivery.moved.Load() {
+			return errMoved
+		}
+		return nil
+	})
+}
+
+func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (d session.Delivery, err error) {
+	if _, err := h.get(id); err != nil {
 		return session.Delivery{}, err
 	}
 	if finished != nil {
@@ -612,13 +739,28 @@ func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (session.Deliv
 		}
 		finished = &clean
 	}
-	return s.closeWhenIdle(finished)
+	err = h.on(id, func(s *ptySession) (err error) {
+		if s.down.Load() && s.queued() == 0 {
+			s.finished.Store(finished)
+			return h.dismiss(s)
+		}
+		d, err = s.closeWhenIdle(finished)
+		return err
+	})
+	return d, err
 }
 
 // Shutdown ends every session and keeps the saved list for the next core. The
 // lines of prompts stop first: one that was typed after the save would be typed
-// again by the next core.
+// again by the next core. After HandOver there is none left to end.
 func (h *Host) Shutdown() {
+	h.starts.RLock()
+	given := h.given
+	h.starts.RUnlock()
+	if given {
+		return
+	}
+	h.stopRestarting()
 	for _, s := range h.all() {
 		s.delivery.halt()
 	}

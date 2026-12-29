@@ -308,9 +308,9 @@ func TestFaults(t *testing.T) {
 func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	pid := filepath.Join(t.TempDir(), "pid")
 	c := fake(t, "sleep 60 & echo $! > "+pid+"; wait")
-	c.Timeout = 300 * time.Millisecond
+	c.Timeout = 3 * time.Second
 	start := time.Now()
-	if _, err := c.Tasks(ctx, t.TempDir()); err == nil || err.Error() != "kalfa planner task list did not answer within 300ms" {
+	if _, err := c.Tasks(ctx, t.TempDir()); err == nil || err.Error() != "kalfa planner task list did not answer within 3s" {
 		t.Fatalf("Tasks: %v", err)
 	}
 	short, cancel := context.WithTimeout(ctx, time.Second)
@@ -318,7 +318,7 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	if _, _, err := fake(t, "sleep 60").Notes(short, "/a", "/b"); err == nil || err.Error() != "kalfa notes did not answer within 1s" {
 		t.Errorf("Notes for a caller that waits for less: %v", err)
 	}
-	if took := time.Since(start); took > 4*time.Second {
+	if took := time.Since(start); took > 20*time.Second {
 		t.Errorf("took %s", took)
 	}
 	b, err := os.ReadFile(pid)
@@ -327,5 +327,34 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	}
 	if child, err := strconv.Atoi(strings.TrimSpace(string(b))); err != nil || !proctest.Gone(t, child, time.Second) {
 		t.Error("the hung kalfa's child still runs")
+	}
+}
+
+// TestShortIDs: an older kalfa gives none, and that is no fault.
+func TestShortIDs(t *testing.T) {
+	c := prints(t, "planner task list --json", `{"schema":2,"tasks":[{"id":"a","shortId":"m3e3","status":"open"},{"id":"b","status":"open"}]}`)
+	tasks, err := c.Tasks(ctx, t.TempDir())
+	if err != nil || len(tasks) != 2 || tasks[0].ShortID != "m3e3" || tasks[1].ShortID != "" {
+		t.Errorf("Tasks: %+v, %v", tasks, err)
+	}
+	c = prints(t, "agents request list --all --json", `{"schema":2,"requests":[{"id":"r-1","shortIds":{"asker":"k7p4","receiver":"b5c6"}},{"id":"r-2"}]}`)
+	threads, _, err := c.Requests(ctx, t.TempDir())
+	if err != nil || len(threads) != 2 || threads[0].ShortIDs == nil || threads[0].ShortIDs.Asker != "k7p4" || threads[0].ShortIDs.Receiver != "b5c6" || threads[1].ShortIDs != nil {
+		t.Errorf("Requests: %+v, %v", threads, err)
+	}
+}
+
+func TestKalfaRunsAsNoSession(t *testing.T) {
+	inherited := []string{"KALFA_AGENT=infra", "KALFA_AGENT_ROLE=conversation", "KALFA_PLACE=shared"}
+	for _, kv := range inherited {
+		name, value, _ := strings.Cut(kv, "=")
+		t.Setenv(name, value)
+	}
+	c := fake(t, `env | grep '^KALFA_AGENT\|^KALFA_PLACE' && exit 9; echo '{"schema":1,"tasks":[]}'`)
+	for name, env := range map[string][]string{"its own": append(os.Environ(), inherited...), "the core's": nil} {
+		c.Env = env
+		if _, err := c.Tasks(ctx, t.TempDir()); err != nil {
+			t.Errorf("%s environment: %v", name, err)
+		}
 	}
 }

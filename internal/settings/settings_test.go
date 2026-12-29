@@ -147,7 +147,7 @@ func TestUnknownKeyIsNamedWhereItIs(t *testing.T) {
 		}
 	}
 	err := s.Set("layuot", json.RawMessage(`{}`))
-	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'theme', 'layout', 'sessions.kind'") {
+	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'theme', 'window.transparency', 'layout', 'sessions.kind'") {
 		t.Errorf("Set(layuot) = %v; want the keys of the file", err)
 	}
 }
@@ -211,6 +211,27 @@ func TestChangeStartsFromTheFileOnTheDisk(t *testing.T) {
 	}
 	if got := string(s.State().Settings); got != `{"$schema":"x","layout":{}}` {
 		t.Fatalf("Settings = %s", got)
+	}
+}
+
+// TestAKeyOfANewerBooster is no fault after a way back, and is there again for the
+// newer one.
+func TestAKeyOfANewerBooster(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	write(t, path, `{"theme": "ember", "from.tomorrow": {"a": 1}}`)
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if st := s.State(); st.Fault != "" || Get[string](s, "theme") != "ember" {
+		t.Errorf("State = %s %q; want the theme in use", st.Settings, st.Fault)
+	}
+	if err := s.Set("theme", json.RawMessage(`"plum"`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, path); !strings.Contains(got, `"from.tomorrow"`) || !strings.Contains(got, `"plum"`) {
+		t.Errorf("the file is %s", got)
 	}
 }
 
@@ -326,7 +347,7 @@ func TestEachSettingOfTheSchemaHasATitleAGroupAndAValidDefault(t *testing.T) {
 
 func TestAValueOutOfItsChoicesIsRefused(t *testing.T) {
 	s, _ := open(t)
-	for key, v := range map[string]string{"ask.model": `"gpt"`, "terminal.fontSize": `90`, "editor.autosave": `"yes"`, "sessions.kind": `"bash"`} {
+	for key, v := range map[string]string{"window.transparency": `101`, "ask.model": `"gpt"`, "terminal.fontSize": `90`, "editor.autosave": `"yes"`, "sessions.kind": `"bash"`} {
 		if err := s.Set(key, json.RawMessage(v)); !errors.Is(err, ErrInvalid) {
 			t.Errorf("Set(%s, %s) = %v, want ErrInvalid", key, v, err)
 		}

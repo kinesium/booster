@@ -44,9 +44,12 @@ type Session struct {
 	WorkName   string    `json:"workName,omitempty"` // the last name of its work
 	KalfaAgent string    `json:"kalfaAgent,omitempty"`
 	KalfaRole  string    `json:"kalfaRole,omitempty"`
+	KalfaPlace string    `json:"kalfaPlace,omitempty"`
 	StartedBy  string    `json:"startedBy,omitempty"`
 	Started    time.Time `json:"started"`
 	Ended      time.Time `json:"ended"`
+	// Brief is the last that was said of what it was about.
+	Brief *session.Brief `json:"brief,omitempty"`
 	Place
 	// Verdict is how the close of its Task answered the finish line, and Result
 	// its proof, or why not, on one line. Both are empty until that is known: for
@@ -64,11 +67,19 @@ type Place struct {
 	Task    string `json:"task,omitempty"` // the id of its kalfa Task
 }
 
+func (p Place) Or(known Place) Place {
+	if p.Project == "" || p.Project == known.Project {
+		p.Project, p.Branch = known.Project, cmp.Or(p.Branch, known.Branch)
+	}
+	p.Task = cmp.Or(p.Task, known.Task)
+	return p
+}
+
 // Of is a session that ended at that time.
 func Of(s session.Info, ended time.Time) Session {
 	out := Session{
 		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName,
-		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: ended,
+		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, KalfaPlace: s.KalfaPlace, StartedBy: s.StartedBy, Started: s.Started, Ended: ended, Brief: s.Brief,
 	}
 	if s.Finished != nil {
 		out.Task, out.Verdict, out.Result = s.Finished.Task, kalfa.Holds, s.Finished.Text
@@ -78,7 +89,7 @@ func Of(s session.Info, ended time.Time) Session {
 
 // Info is the session as it was while it lived, without what its agent did.
 func (s Session) Info() session.Info {
-	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started}
+	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, KalfaPlace: s.KalfaPlace, StartedBy: s.StartedBy, Started: s.Started}
 }
 
 // Store holds the sessions that ended and appends each to its file. A nil Store
@@ -122,8 +133,8 @@ func Open(path string) *Store {
 }
 
 // put takes a session in its place; the lock is held, or no one else has the
-// Store yet. A main session that ended by itself starts again with its id, so it
-// can end more than once, and its last end counts.
+// Store yet. A session comes back with its id, so it can end more than once, and
+// its last end counts.
 func (s *Store) put(one Session) {
 	if slices.ContainsFunc(s.sessions, func(had Session) bool { return had.ID == one.ID && had.Ended.After(one.Ended) }) {
 		return
@@ -180,6 +191,11 @@ func (s *Store) Placed(id string, at Place) {
 		at.Task = cmp.Or(one.Task, at.Task)
 		one.Place = at
 	})
+}
+
+// SetBrief keeps what a session that ended before was about.
+func (s *Store) SetBrief(id string, b *session.Brief) {
+	s.change(id, func(one *Session) { one.Brief = b })
 }
 
 // Settle keeps what came of the work of a session that ended before.

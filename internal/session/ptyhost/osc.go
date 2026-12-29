@@ -132,3 +132,16 @@ func (f *oscFilter) finish(out, terminator []byte) []byte {
 	out = append(out, f.buf...)
 	return append(out, terminator...)
 }
+
+// held is what the filter keeps back until more output comes.
+func (f *oscFilter) held() []byte {
+	switch f.state {
+	case sawEsc:
+		return []byte{esc}
+	case inOSC:
+		return f.buf
+	case oscEsc:
+		return append(append([]byte(nil), f.buf...), esc)
+	}
+	return nil
+}

@@ -1,10 +1,12 @@
 package project
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/stevetosak/booster/internal/gitcli"
 )
@@ -49,7 +51,7 @@ func MainCheckout(dir string) (string, error) {
 // branch and HEAD, and without its kalfa key. It refuses what MainCheckout
 // refuses.
 func MainWorktree(dir string) (Worktree, error) {
-	if repoRoot(dir) == "" {
+	if RepoRoot(dir) == "" {
 		return Worktree{}, fmt.Errorf("%w: %s", ErrNotRepo, dir)
 	}
 	list, err := listWorktrees(dir)
@@ -77,10 +79,10 @@ func MainLine(dir string) string {
 	return ""
 }
 
-// repoRoot returns the nearest folder at or above dir that holds a .git
+// RepoRoot returns the nearest folder at or above dir that holds a .git
 // entry (a folder, or a file in a linked worktree), as kalfa's repoRootOf
 // finds a project's root; "" when there is none.
-func repoRoot(dir string) string {
+func RepoRoot(dir string) string {
 	for at := filepath.Clean(dir); ; at = filepath.Dir(at) {
 		if _, err := os.Stat(filepath.Join(at, ".git")); err == nil {
 			return at
@@ -134,6 +136,27 @@ func parseWorktrees(out string) []Worktree {
 		}
 	}
 	return list
+}
+
+const checkoutWithin = 2 * time.Minute
+
+func HasBranch(dir, branch string) bool {
+	_, err := git(dir, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+	return err == nil
+}
+
+func AddWorktree(main, dir, branch string) error {
+	if !filepath.IsAbs(dir) || !HasBranch(main, branch) {
+		return fmt.Errorf("%s has no branch %s for %s", main, branch, dir)
+	}
+	if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("something stands at %s", dir)
+	}
+	_, err := gitcli.RunWithin(checkoutWithin, main, nil, "worktree", "add", "--force", "--", dir, branch)
+	if err != nil {
+		_, _ = git(main, "worktree", "remove", "--force", "--", dir)
+	}
+	return err
 }
 
 // git runs git in dir and returns its stdout.

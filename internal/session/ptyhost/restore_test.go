@@ -242,7 +242,7 @@ func TestCloseAfterRestoreDoesNotRestart(t *testing.T) {
 
 func TestRestoreDropsWhatCannotStart(t *testing.T) {
 	opts := restoreOptions(t)
-	err := jsonfile.Write(opts.StateFile, stateFile{Version: stateVersion, Sessions: []record{
+	err := jsonfile.Write(opts.StateFile, stateFile{Version: stateForm.Writes, Sessions: []record{
 		{ID: "gone", Kind: kindShell, Dir: filepath.Join(t.TempDir(), "gone"), Size: testSize},
 		{ID: "odd", Kind: "nosuch", Dir: t.TempDir(), Size: testSize},
 	}})
@@ -256,6 +256,101 @@ func TestRestoreDropsWhatCannotStart(t *testing.T) {
 	}
 	if got := savedIDs(t, opts.StateFile); len(got) != 0 {
 		t.Fatalf("saved %v, want none", got)
+	}
+}
+
+// writeList puts a session list that this booster cannot read where the host
+// looks for it.
+func writeList(t *testing.T, path, text string) {
+	t.Helper()
+	if err := jsonfile.WriteBytes(path, []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func textOf(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestAListThatCannotBeReadIsKept: the next save writes over the session list,
+// and the ids in it are the only way back to the conversations.
+func TestAListThatCannotBeReadIsKept(t *testing.T) {
+	const newer = "version 99, this booster reads version 1"
+	for name, c := range map[string]struct{ list, why string }{
+		"another version":              {`{"version": 99, "sessions": [{"id": "a", "kind": "agent", "agent": "talk-1"}]}`, newer},
+		"another version, other types": {`{"version": 99, "sessions": {"a": {"agent": "talk-1"}}}`, newer},
+		"no version":                   {`{"sessions": []}`, "version 0"},
+		"a broken file":                {`{"version": 1, "sessions": [{"id": "a", "agent": "talk-1"`, "unexpected end"},
+		"an empty file":                {"", "unexpected end"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opts := restoreOptions(t)
+			writeList(t, opts.StateFile, c.list)
+			h := New(opts)
+			started, errs := h.Restore()
+			if len(started) != 0 || len(errs) != 1 {
+				t.Fatalf("Restore: %+v, %v", started, errs)
+			}
+			a := create(t, h, kindAgent, t.TempDir())
+			h.Shutdown()
+
+			kept, _ := filepath.Glob(opts.StateFile + ".bad-*")
+			if len(kept) != 1 {
+				t.Fatalf("kept as %v, want one file", kept)
+			}
+			if got := textOf(t, kept[0]); got != c.list {
+				t.Errorf("the kept list is %q, want %q", got, c.list)
+			}
+			// The error is what the core logs, and NotRestored what the window shows.
+			for where, says := range map[string]string{"the error": errs[0].Error(), "NotRestored": h.NotRestored()} {
+				if !strings.Contains(says, kept[0]) || !strings.Contains(says, c.why) {
+					t.Errorf("%s is %q, want %q and %q in it", where, says, c.why, kept[0])
+				}
+			}
+
+			next := New(opts)
+			t.Cleanup(next.Shutdown)
+			if started, errs := next.Restore(); len(errs) != 0 || len(started) != 1 || started[0].ID != a.ID {
+				t.Errorf("the next core: %+v, %v", started, errs)
+			}
+			if says := next.NotRestored(); says != "" {
+				t.Errorf("the next core still says %q", says)
+			}
+		})
+	}
+}
+
+// TestAListThatCannotBeMovedIsNotReplaced: a host that cannot set the list aside
+// saves none of its own over it.
+func TestAListThatCannotBeMovedIsNotReplaced(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes in every folder")
+	}
+	opts := restoreOptions(t)
+	const list = `{"version": 99}`
+	writeList(t, opts.StateFile, list)
+	dir := filepath.Dir(opts.StateFile)
+	mode := func(m os.FileMode) {
+		if err := os.Chmod(dir, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := New(opts)
+	t.Cleanup(h.Shutdown)
+	mode(0o500)
+	_, errs := h.Restore()
+	mode(0o700)
+	create(t, h, kindAgent, t.TempDir())
+	if got := textOf(t, opts.StateFile); got != list {
+		t.Errorf("the list is now %q", got)
+	}
+	if len(errs) != 1 || !strings.Contains(h.NotRestored(), "no session of now is saved") {
+		t.Errorf("Restore: %v; NotRestored: %q", errs, h.NotRestored())
 	}
 }
 

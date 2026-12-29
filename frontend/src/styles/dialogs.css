@@ -1,38 +1,231 @@
-/* A small box over the window: a note, Send and End. The popups share its overlay. */
+/* The dialogs that open in the island (faces.css has what they share, and what opens there besides them). */
+
+/* A card and those that can take it, with a line to each: the lit one goes from the cream of the card to the light of the
+   action. CardWays.tsx measures the lines, so each place stands here only. */
+.card-ways { position: relative; display: grid; align-items: center; padding: var(--pad-view) var(--pad-view) 0; }
+.card-ways > .way .others { stroke: var(--color-rule-strong); stroke-width: 1.25; stroke-dasharray: none; }
+.card-ways > .way .lit { filter: drop-shadow(0 0 5px color-mix(in oklab, var(--color-accent) 70%, transparent)); }
+.card-ways > .way stop { stop-color: var(--paper); }
+.card-ways > .way stop:last-child { stop-color: var(--color-accent); }
+.send-face { width: min(800px, calc(100vw - 24px)); }
+.send-face > .card-ways { grid-template-columns: minmax(0, 308px) minmax(0, 1fr); column-gap: 74px; }
+.send-face .paper .words { max-height: min(40dvh, 300px); margin-top: 6px; overflow-y: auto; color: var(--color-ink-2); font-size: 13.5px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.send-face .paper .whose { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 11px 0 0; color: var(--color-muted); font-size: 12.5px; }
+.send-face .paper .whose > span { display: inline-flex; align-items: center; gap: 7px; }
+.send-face .takers h2 { height: 34px; padding-left: 12px; font-size: 15px; }
+.send-face .results { position: relative; max-height: min(52dvh, 374px); padding: 0; }
+.send-face .results .row { padding-inline: 12px; font-size: 13.5px; }
+.send-face .results .row > svg { margin-inline: -2px; } /* its words stand under those beside a state */
+.send-face .foot { padding-top: 13px; }
+
+/* What goes to the other machines: all of its text on the card, and the line out to them. */
+.share-face { width: min(800px, calc(100vw - 24px)); }
+.share-face > header { padding: 20px var(--at-text) 0; }
+.share-face > header h2 { font-size: 16px; }
+.share-face > header p { margin: 2px 0 0; color: var(--color-muted); font-size: 13px; }
+.share-face > .card-ways { grid-template-columns: minmax(0, 468px) minmax(0, 1fr); column-gap: 96px; }
+.share-face .paper { max-height: min(56dvh, 440px); overflow-y: auto; outline: none; user-select: text; }
+.share-face .paper section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in oklab, var(--paper) 18%, transparent); }
+.share-face .paper h3 { margin-bottom: 8px; }
+.share-face dl { display: grid; gap: 11px; margin: 0; }
+.share-face dt { color: var(--color-muted); font-size: 12px; }
+.share-face dd { margin: 1px 0 0; color: var(--color-ink); font-size: 14px; line-height: 21px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-face .machines { position: relative; display: grid; place-items: center; width: 74px; height: 74px; margin: 0 auto; border-radius: 22px; background: color-mix(in oklab, var(--paper) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--paper) 40%, transparent), 0 0 34px color-mix(in oklab, var(--paper) 22%, transparent); color: var(--paper); }
+.share-face .machines svg { width: 34px; height: 34px; stroke-width: 1.4; }
+.share-face .machines span { position: absolute; top: calc(100% + 9px); color: var(--color-ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+
+/* The restart of the agents: a ring with one part for each session, lit for one that restarts at once. */
+.restart-face { width: min(780px, calc(100vw - 24px)); background: radial-gradient(310px 210px at 62px 60px, color-mix(in oklab, var(--color-accent) 20%, transparent), transparent); }
+.restart-face > header { display: flex; align-items: center; gap: 22px; padding: 20px 22px 12px; }
+.restart-face .ring { position: relative; display: grid; flex: none; place-items: center; width: 84px; height: 84px; }
+.restart-face .ring svg { position: absolute; inset: 0; fill: none; overflow: visible; }
+.restart-face .ring path { stroke: color-mix(in oklab, var(--color-ink) 20%, transparent); stroke-width: 5; stroke-linecap: round; transition: stroke 260ms; }
+.restart-face .ring path.now { stroke: var(--color-accent); filter: drop-shadow(0 0 5px color-mix(in oklab, var(--color-accent) 60%, transparent)); }
+.restart-face .ring b { font-size: 26px; font-weight: 680; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.restart-face > header h2 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.restart-face > header p { margin: 4px 0 0; color: var(--color-muted); font-size: 13px; line-height: 19px; }
+.restart-rows { display: flex; gap: 14px; max-height: min(52dvh, 420px); padding: 4px var(--pad-view) 0; overflow-y: auto; }
+.restart-rows > section { flex: 5; min-width: 0; padding: 10px 6px 8px 14px; border-radius: 16px; background: color-mix(in oklab, var(--color-ink) 5%, transparent); }
+.restart-rows > section:last-child { flex: 6; }
+.restart-rows h3 { height: 26px; color: var(--color-ink); font-size: 13px; font-weight: 640; }
+.restart-rows h3 span { margin-left: 4px; color: var(--color-muted); font-weight: 450; }
+.restart-rows li { display: flex; align-items: center; gap: 10px; height: 28px; padding-right: 8px; color: var(--color-ink-2); font-size: 13px; white-space: nowrap; }
+.restart-rows .when { flex: none; margin-left: auto; color: var(--color-muted); font-size: 12px; }
+
+/* Recent: one line from now into the past, lit as far as the chosen one. */
+.recent-face { width: min(620px, calc(100vw - 24px)); }
+.recent-face .way-back { max-height: min(62dvh, 456px); padding: 4px var(--pad-view); mask-image: linear-gradient(transparent, black 6px calc(100% - 10px), transparent); }
+.way-back .row { position: relative; gap: 11px; height: 38px; padding-inline: 10px 12px; font-size: 13.5px; }
+.way-back .row::before, .way-back .row::after { content: ""; position: absolute; z-index: 1; left: 16.4px; top: 19px; width: 1.25px; height: 38px; background: var(--color-rule-strong); pointer-events: none; }
+.way-back .row::after { left: 16px; width: 2px; background: linear-gradient(color-mix(in oklab, var(--color-accent) 30%, transparent), var(--color-accent)); box-shadow: 0 0 10px color-mix(in oklab, var(--color-accent) 60%, transparent); transform: scaleY(0); transform-origin: 0 0; transition: transform 200ms var(--ease-glide); }
+.way-back .row:has(~ .row[aria-current="true"])::after { transform: none; }
+.way-back .row:last-of-type::before { content: none; }
+.way-back .stop { position: relative; z-index: 2; display: grid; flex: none; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--black-island); }
+.way-back .stop > .state { grid-area: 1 / 1; margin: 0; }
+.way-back .stop:not(:has(.state))::before { content: ""; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--color-idle); }
+.way-back .stop.modified::before { background: var(--color-git-modified); box-shadow: none; }
+.way-back .stop:is(.added, .untracked)::before { background: var(--color-git-added); box-shadow: none; }
+.way-back .row[aria-current="true"] .stop { background: none; }
+.way-back .row[aria-current="true"] .stop > .state { opacity: 0; }
+.way-back .row[aria-current="true"] .stop::after { content: ""; grid-area: 1 / 1; width: 9px; height: 9px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 25%, transparent), 0 0 16px color-mix(in oklab, var(--color-accent) 60%, transparent); }
+.way-back .row[aria-current="true"] .stop::before { grid-area: 1 / 1; opacity: 0; }
+.way-back .name { flex: none; max-width: 62%; font-weight: 500; }
+.way-back .row[aria-current="true"] .name { font-weight: 640; }
+.way-back .row .name.modified { color: var(--color-git-modified); }
+.way-back .row .name:is(.added, .untracked) { color: var(--color-git-added); }
+.way-back .row .name.removed { color: var(--color-faint); text-decoration: line-through; }
+.way-back .where { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.way-back .end { padding-left: 14px; font-size: 12.5px; }
+
+/* Find in files, and the usages of a name: the lines that hold it, and the code of the chosen one below them. With nothing to
+   find it is only as large as its fields. */
+.find-face { position: relative; display: flex; flex-direction: column; width: min(880px, calc(100vw - 24px)); height: min(760px, calc(100dvh - 60px)); }
+.find-face.bare { height: auto; }
+.find-face.bare :is(.preview, .preview-title, .hits) { display: none; }
+.find-face .field.lit { flex: none; padding-right: 18px; }
+.find-face .options { display: flex; gap: 2px; }
+.find-face .options button { min-width: 34px; height: 28px; padding-inline: 8px; border-radius: 14px; color: var(--color-muted); font-family: var(--font-code); font-size: 12px; }
+.find-face .options button:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.find-face .options button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-ink); }
+.find-face .where-in { position: relative; display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 26px 6px var(--pad-view); color: var(--color-muted); font-size: 12.5px; }
+.find-face .where-in > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-face .field.small { flex: 0 1 300px; height: 30px; margin: 0; border-radius: 15px; background: var(--color-paper-3); box-shadow: none; }
+.find-face .field.small:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.find-face .hits { position: relative; flex: 1 1 45%; margin-right: 4px; padding: 0 calc(var(--pad-view) - 4px) 12px var(--pad-view); mask-image: linear-gradient(black calc(100% - 14px), transparent); }
+.find-face header + .hits { flex: 0 1 auto; max-height: 45%; padding-top: 8px; } /* nobody types here, so the code can follow the last usage */
+.find-face .hits .row { gap: 14px; min-height: 28px; border-radius: 10px; }
+.find-face .hits .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; color: var(--color-ink-2); font-family: var(--font-code); font-size: var(--text-code); text-align: left; }
+.find-face .hits .row[aria-current="true"] .text { color: var(--color-ink); }
+.find-face .hits .where { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+.find-face .preview-title { flex: none; overflow: hidden; padding: 10px 28px 7px; color: var(--color-ink-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.find-face .preview { flex: 1 1 55%; min-height: 120px; margin: 0 var(--pad-view); border-radius: 16px; background: color-mix(in oklab, var(--color-ink) 5%, transparent); overflow: hidden; }
+.find-face .foot { flex: none; padding-top: 13px; }
+.find-line { background: var(--color-paper-3); }
+.find-hit { border-radius: 2px; background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); }
+
+/* What becomes a Project or an Agent: its mark, large, and beside it its place or its name, as it is typed. */
+.becomes { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 20px; padding: 20px 22px 16px; }
+:is(.becomes-face, .new-agent) { background: radial-gradient(330px 210px at 54px 50px, color-mix(in oklab, var(--color-accent) 25%, transparent), transparent); }
+.becomes > .big { width: 64px; height: 64px; border-radius: 19px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-ink) 12%, transparent), 0 0 40px color-mix(in oklab, var(--color-accent) 40%, transparent); }
+.becomes > .big > :is(.pmark, svg) { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; }
+.becomes > .big > .pmark { background-image: linear-gradient(rgb(255 255 255 / 0.16), transparent); font-size: 23px; font-weight: 700; letter-spacing: -0.01em; }
+.becomes > .big > svg { padding: 18px; stroke-width: 1.6; }
+.becomes > .big > :is(svg, .blank) { background-color: color-mix(in oklab, var(--color-accent) 24%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-accent) 60%, transparent); color: var(--color-ink); }
+[data-action="agent"] .becomes > .big > :is(svg, .blank) { background-color: color-mix(in oklab, var(--color-accent) 54%, black); box-shadow: none; }
+.becomes h2 { color: var(--color-muted); font-size: 12.5px; font-weight: 500; }
+.becomes > .ways { align-self: start; }
+.becomes .says { margin: 1px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 19px; overflow-wrap: anywhere; }
+.says :is(strong, input) { color: var(--color-ink-2); font-weight: 600; }
+.says .not { color: var(--color-stop); white-space: pre-line; }
+/* It has two colours, so its text stands a second time over the field's own, which shows only the caret and what is selected. */
+.way-input { position: relative; display: block; height: 31px; font-size: 22px; font-weight: 600; line-height: 31px; letter-spacing: -0.014em; }
+.way-input > input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; outline: none; background: none; color: transparent; font: inherit; letter-spacing: inherit; }
+.way-input > input::placeholder { color: var(--color-faint); font-weight: 450; }
+.way-input > span { position: absolute; inset: 0; overflow: hidden; color: var(--color-ink); white-space: pre; pointer-events: none; }
+.way-input i { color: var(--color-muted); font-style: normal; }
+.way-input > input[aria-invalid="true"] + span { color: var(--color-stop); }
+.way-input.long > input { color: var(--color-ink); }
+.way-input.long > span { visibility: hidden; }
+.word-input { display: inline-grid; max-width: 100%; vertical-align: bottom; }
+.word-input > * { grid-area: 1 / 1; min-width: 0; padding: 0; overflow: hidden; font: inherit; font-weight: 600; white-space: pre; }
+.word-input > i { padding-right: 2px; visibility: hidden; font-style: normal; }
+.word-input > input { width: 0; min-width: 100%; border: 0; outline: none; background: none; box-shadow: 0 1px 0 var(--color-rule-strong); }
+.word-input > input:focus { box-shadow: 0 1px 0 var(--color-accent); color: var(--color-ink); }
+.word-input > input:read-only { box-shadow: none; }
+.word-input > input[aria-invalid="true"] { box-shadow: 0 1px 0 var(--color-stop); color: var(--color-stop); }
+
+/* Add a Project and Make an Agent: the folders to pick from, or what an Agent is, below it. */
+.becomes-face { width: min(660px, calc(100vw - 24px)); }
+.becomes-face .results { max-height: min(46dvh, 340px); padding: 0 var(--pad-view); }
+.becomes-face > footer.take > span { padding-right: 0; }
+.becomes-face .words { display: grid; gap: 6px; padding: 2px var(--at-text) 0; color: var(--color-ink-2); font-size: 13.5px; line-height: 20px; }
+.becomes-face .words > div { min-height: 40px; color: var(--color-muted); font-size: 13px; }
+.becomes-face .words strong { color: var(--color-ink-2); font-weight: 600; }
+
+/* New Agent: what it is for, and beside that what the yes does, as the way to it. The folders stand where the words go while
+   its place has the keys. */
+.new-agent { display: flex; flex-direction: column; width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.new-agent > .becomes { gap: 0 22px; padding: 22px 22px 18px; }
+.new-agent .big { width: 72px; height: 72px; border-radius: 21px; }
+.new-agent .big > .pmark { font-size: 26px; }
+.new-agent > :is(header, footer) { flex: none; }
+.new-agent-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 26px; min-height: 0; padding: 4px 22px 0; overflow-y: auto; }
+.new-agent .for { position: relative; min-height: 236px; border-radius: 16px; background: color-mix(in oklab, var(--color-ink) 6%, transparent); overflow: hidden; }
+.for > label { display: flex; flex-direction: column; height: 100%; padding: 13px 15px; color: var(--color-muted); font-size: 12.5px; line-height: 17px; }
+.for > p { padding: 13px 15px; color: var(--color-muted); font-size: 13px; }
+.for textarea { flex: 1; min-height: 120px; margin: 7px 0 0; padding: 0; border: 0; outline: none; background: none; color: var(--color-ink); font-size: 15px; line-height: 23px; resize: none; }
+.folder-rows.results { position: absolute; inset: 0; padding: 4px 6px 8px; background: color-mix(in oklab, var(--color-ink) 6%, var(--black-island)); opacity: 0; visibility: hidden; transition: opacity 180ms, visibility 180ms; }
+.new-agent:has(.way-input > input:focus) .folder-rows { opacity: 1; visibility: visible; }
+.new-agent .does { max-height: min(52dvh, 420px); padding: 7px 0 0; overflow-y: auto; font-size: 13px; line-height: 19px; }
+.does > p:not(.fault-line) { margin: 0 0 8px; color: var(--color-ink-2); }
+.does > .hint { color: var(--color-muted); }
+.does > .fault-line { margin-bottom: 9px; }
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li { position: relative; padding: 0 0 11px 25px; color: var(--color-ink-2); line-height: 18px; overflow-wrap: anywhere; }
+.steps li::before { content: ""; position: absolute; z-index: 1; left: 5px; top: 4.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--black-island); box-shadow: inset 0 0 0 1.75px var(--color-accent); }
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 14px; bottom: -4px; width: 1.25px; background: color-mix(in oklab, var(--color-accent) 40%, transparent); }
+.steps li:last-child { padding-bottom: 6px; color: var(--color-ink); font-weight: 600; }
+.steps:not(:has(.runs)) li:last-child::before, .steps .runs::before { background: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 22%, transparent), 0 0 18px color-mix(in oklab, var(--color-accent) 55%, transparent); }
+.steps .runs { color: var(--color-ink); font-weight: 600; }
+.steps .runs::before { animation: breathe 1.2s var(--ease-out) infinite; }
+.steps li.done { color: var(--color-muted); font-weight: 450; }
+.steps li.done::before { background: var(--color-accent); box-shadow: none; }
+.steps li.done::after { background: var(--color-accent); }
+.steps li.failed::before { background: var(--color-stop); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-stop) 22%, transparent); }
+.steps :is(i, b, strong) { display: block; font-size: 12px; font-style: normal; font-weight: 450; line-height: 17px; white-space: pre-line; }
+.steps i { color: var(--color-muted); }
+.steps b { display: flex; gap: 6px; color: var(--color-waiting); }
+.steps b svg { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.steps strong { color: var(--color-stop); font-size: 12.5px; }
+.new-agent .gh { flex: 1; min-width: 0; padding-right: 14px; }
+.gh-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.gh-line > .says { color: var(--color-muted); font-size: 12.5px; line-height: 19px; }
+.gh > p { margin: 3px 0 0 46px; color: var(--color-muted); font-size: 12px; line-height: 17px; white-space: pre-line; overflow-wrap: anywhere; }
+.gh > .again { margin: 3px 0 0 46px; color: var(--color-accent); font-size: 12px; font-weight: 600; }
+.gh > .again:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 780px) {
+  .new-agent-body { grid-template-columns: minmax(0, 1fr); }
+  .new-agent .for { min-height: 150px; }
+  .new-agent .does { max-height: none; }
+  .becomes > .ways { grid-column: 2 / -1; justify-self: start; margin-top: 8px; }
+}
+
+/* Import Projects and the missing repositories: marks that wait for their colour, and one place below them for what belongs
+   to the chosen one. */
+.marks-face { width: min(720px, calc(100vw - 24px)); }
+.marks-face .mark-tiles { max-height: min(46dvh, 350px); }
+.marks-face .mark-tiles > div { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); padding-bottom: 6px; outline: none; background: radial-gradient(420px 170px at 40% 0, color-mix(in oklab, var(--color-accent) 17%, transparent), transparent); }
+.marks-face .mark-tiles > div:empty { padding: 0; }
+.marks-face .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 6px var(--at-text) 4px; color: var(--color-muted); font-size: 12.5px; }
+.marks-face .line .pmark { width: 22px; height: 18px; border-radius: 5px; }
+.marks-face .line > span { display: inline-grid; }
+.marks-face .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: color-mix(in oklab, var(--color-ink) 7%, transparent); color: var(--color-ink-2); font-size: 12.5px; }
+.marks-face .chip:hover { background: color-mix(in oklab, var(--color-ink) 12%, transparent); color: var(--color-ink); }
+.marks-face .chip[aria-current="true"] { background: color-mix(in oklab, var(--color-accent) 19%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 36%, transparent); color: var(--color-ink); }
+.marks-face .chip svg { width: 13px; height: 13px; color: var(--color-muted); }
+.marks-face > :is(.says, .fault-line) { margin: 0; padding: 10px var(--at-text) 2px; font-size: 13px; }
+.marks-face > .says { color: var(--color-muted); }
+.one { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 8px var(--pad-view) 0; padding: 7px 14px 7px 16px; border-radius: 16px; background: color-mix(in oklab, var(--color-ink) 6%, transparent); font-size: 13px; }
+.one > b { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-weight: 640; }
+.one > span { flex: 1; min-width: 0; color: var(--color-muted); overflow-wrap: anywhere; }
+.one > .not { color: var(--color-stop); }
+.one.plan { display: block; padding: 12px 14px 13px 16px; color: var(--color-ink-2); line-height: 20px; }
+.one > .place { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.one .field.small { flex: 1; height: 34px; margin: 0 0 0 -2px; padding-inline: 12px; border-radius: 12px; background: color-mix(in oklab, var(--color-ink) 7%, transparent); box-shadow: none; }
+.one .field.small:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.one .field.small input { font-size: 14px; }
+.one .field.small input:read-only { color: var(--color-muted); }
+.one .field.small svg { width: 14px; height: 14px; }
+.one > [role="status"] { min-height: 57px; max-height: 24dvh; overflow-y: auto; overflow-wrap: anywhere; } /* its height stays while the next plan is read, so that no button moves under the pointer */
+.one p { margin: 0; }
+.one code { color: var(--color-ink); font-size: 12.5px; font-variant-ligatures: none; } /* an address, not code */
+.one strong { color: var(--color-ink); font-weight: 640; }
+.one :is(.owners, .progress) { color: var(--color-muted); font-size: 12.5px; }
+.one .progress { font-family: var(--font-code); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* The box over the window that says that a part of it failed (Region.tsx); all else of its kind opens in the island. */
 .modal-overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; justify-content: center; align-items: flex-start; padding-top: 12dvh; background: var(--color-scrim); }
 .dialog {
   width: min(560px, calc(100% - 2 * var(--space-lg))); max-height: 66dvh; display: flex; flex-direction: column; gap: var(--space-xs);
   padding: var(--space-sm); border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); outline: none;
 }
-.dialog:has(.note-input) { width: min(680px, calc(100% - 2 * var(--space-lg))); }
-.dialog h3 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
-.dialog input, .dialog textarea {
-  border: 0; border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); color: var(--color-ink);
-}
-.dialog input { height: 38px; padding-inline: var(--space-sm); font-size: var(--text-md); }
-.dialog input:focus-visible, .dialog textarea:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--color-accent); }
-.dialog input::placeholder, .dialog textarea::placeholder { color: var(--color-faint); }
-.choices { overflow-y: auto; min-height: 0; }
-.choices li { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--h-row); padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-ink-2); cursor: pointer; }
-.choices li.selected { background: var(--color-paper-4); color: var(--color-ink); }
-.choices .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.choices .muted { color: var(--color-muted); font-size: var(--text-xs); max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.choices .path { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
-.ending-commands li { overflow-wrap: anywhere; }
-.ending-commands code { color: var(--color-ink); }
-.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-xs); }
-.dialog .hint { color: var(--color-muted); font-size: var(--text-xs); }
-.note-input { width: 100%; min-height: 140px; resize: vertical; padding: var(--space-sm); font-size: var(--text-md); line-height: 1.5; }
-.dialog h3.note-head { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-md); }
-.note-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
-.note-quote { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow-y: auto; color: var(--color-muted); border-left: 2px solid var(--color-rule-strong); padding-left: var(--space-xs); }
-/* All the text that would go to the other machines: each part under its name, as the card has it. */
-.share-text { overflow-y: auto; min-height: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge); user-select: text; }
-.share-text:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--color-accent); }
-.share-text section + section { margin-top: var(--space-sm); padding-top: var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); }
-.share-text h4 { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); overflow-wrap: anywhere; }
-.share-text dl { margin: 0; }
-.share-text dl > div + div { margin-top: var(--space-xs); }
-.share-text dt { color: var(--color-muted); font-size: var(--text-xs); }
-.share-text dd { margin: 0; color: var(--color-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.dialog .share-stays { color: var(--color-muted); overflow-wrap: anywhere; }

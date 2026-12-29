@@ -43,6 +43,9 @@ function handlers() {
     changes: () => {},
     settings: () => {},
     themes: () => {},
+    elsewhere: () => {},
+    sync: () => {},
+    update: () => {},
     connected: (yes) => seen.connected.push(yes),
     retry: (at) => seen.retry.push(at),
     unreachable: (why) => seen.unreachable.push(why),
@@ -84,6 +87,24 @@ test("a lost core: the window is asked where the core is now, and the events fol
   last().open();
   expect(seen.connected).toEqual([true, false, true]);
   expect(last().sent).toEqual([JSON.stringify({ type: "focus", session: "s1", again: true })]); // the new core does not notify about it, and it is no new look
+  events.close();
+});
+
+test("a new core learns that the hands rest, and nothing when they do not", async () => {
+  const address = { base: "http://127.0.0.1:1", token: "t" };
+  const events = new Events(new Core(address, async () => address), handlers().h);
+  last().open();
+  events.rest(true);
+  expect(last().sent).toEqual([JSON.stringify({ type: "rest", rests: true })]);
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(last().sent).toEqual([JSON.stringify({ type: "rest", rests: true })]);
+  events.rest(false);
+  last().close();
+  await vi.advanceTimersByTimeAsync(1000);
+  last().open();
+  expect(last().sent).toEqual([]);
   events.close();
 });
 
@@ -174,7 +195,7 @@ test("the themes reach the window with the faults of the files", () => {
   new Events(new Core({ base: "http://127.0.0.1:1", token: "t" }, async () => ({ base: "", token: "" })), { ...h, themes: (s) => got.push(s) });
   last().open();
   const state: ThemesState = {
-    themes: [{ id: "tosak-dark", name: "tosak Dark", own: false, colors: { accent: "#f0f" }, terminal: { red: "#f00" }, syntax: { string: "#0f0" } }],
+    themes: [{ id: "deep-water", name: "Deep water", own: false, ground: "dark", colors: { accent: "#f0f" }, glass: { ink: "#fff" }, terminal: { red: "#f00" }, syntax: { string: "#0f0" } }],
     faults: [{ file: "mine.json", fault: "line 1, column 2" }],
   };
   last().onmessage?.({ data: JSON.stringify({ type: "themes", ...state }) });
@@ -259,5 +280,16 @@ test("the changes: asked for each time, again from a new core, and none once the
   last().open();
   expect(FakeSocket.all[FakeSocket.all.length - 2].sent).toEqual([ask, JSON.stringify({ type: "changes", project: "", dir: "" })]);
   expect(last().sent).toEqual([]);
+  events.close();
+});
+
+test("the Operator who comes to the window is told to the core, and not while there is none", async () => {
+  const address = { base: "http://127.0.0.1:1", token: "t" };
+  const events = new Events(new Core(address, async () => address), handlers().h);
+  events.active();
+  last().open();
+  expect(last().sent).toEqual([]);
+  events.active();
+  expect(last().sent).toEqual([JSON.stringify({ type: "active" })]);
   events.close();
 });

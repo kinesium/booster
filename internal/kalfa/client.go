@@ -4,6 +4,7 @@ package kalfa
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/stevetosak/booster/internal/shellenv"
 )
 
 // ErrNotInstalled means the PATH has no kalfa.
@@ -119,6 +122,9 @@ func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, 
 		Problems []string  `json:"problems"`
 	}
 	err = c.run(ctx, dir, &doc, "agents", "request", "list", "--all")
+	if isOff(err, "agents") {
+		return nil, nil, nil
+	}
 	for i, r := range doc.Requests {
 		if r.Waits == WaitsOperator {
 			doc.Requests[i].Release = c.Spell("agents request release " + r.ID)
@@ -132,6 +138,9 @@ func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, 
 // says it reached.
 func (c *Client) Nudge(ctx context.Context, dir string) (out string, err error) {
 	stdout, err := c.exec(ctx, dir, nil, "agents", "request", "nudge")
+	if isOff(err, "agents") {
+		return "", nil
+	}
 	return strings.TrimSpace(string(stdout)), err
 }
 
@@ -204,14 +213,20 @@ type exitError struct {
 	what   string // the command
 }
 
+func isOff(err error, module string) bool {
+	var ended *exitError
+	return errors.As(err, &ended) && strings.Contains(ended.says, "the Module "+module+" is off")
+}
+
 func (e *exitError) Error() string { return fmt.Sprintf("kalfa %s: %s", e.what, e.says) }
 
 // runAs runs `kalfa <args>` in dir and returns what it printed.
 func (c *Client) runAs(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
-	command, timeout := c.command(), c.Timeout
-	if timeout == 0 {
-		timeout = defaultTimeout
-	}
+	return c.runFor(ctx, defaultTimeout, dir, stdin, args...)
+}
+
+func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, stdin []byte, args ...string) ([]byte, error) {
+	command, timeout := c.command(), cmp.Or(c.Timeout, limit)
 	// With no folder, exec would name the program as the missing file.
 	if _, err := os.Stat(dir); err != nil {
 		return nil, err
@@ -223,7 +238,7 @@ func (c *Client) runAs(ctx context.Context, dir string, stdin []byte, args ...st
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, command, args...)
-	cmd.Dir, cmd.Env = dir, c.Env
+	cmd.Dir, cmd.Env = dir, withoutAgentEnv(shellenv.Current(c.Env))
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

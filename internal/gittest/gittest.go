@@ -10,16 +10,23 @@ import (
 	"testing"
 )
 
-// Isolate points git at no global or system configuration and gives it an
-// author, for the rest of the test. A test that calls it cannot run in
-// parallel.
+// cutOff is the environment of a git that knows no global and no system
+// configuration and has an author of its own.
+var cutOff = map[string]string{
+	"GIT_CONFIG_GLOBAL":   os.DevNull,
+	"GIT_CONFIG_NOSYSTEM": "1",
+	"GIT_AUTHOR_NAME":     "booster test",
+	"GIT_AUTHOR_EMAIL":    "test@booster.invalid",
+	"GIT_COMMITTER_NAME":  "booster test",
+	"GIT_COMMITTER_EMAIL": "test@booster.invalid",
+}
+
+// Isolate cuts off the git that the tested code runs too, for the rest of the
+// test. A test that calls it cannot run in parallel.
 func Isolate(t testing.TB) {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	for _, who := range []string{"GIT_AUTHOR", "GIT_COMMITTER"} {
-		t.Setenv(who+"_NAME", "booster test")
-		t.Setenv(who+"_EMAIL", "test@booster.invalid")
+	for name, value := range cutOff {
+		t.Setenv(name, value)
 	}
 }
 
@@ -51,11 +58,19 @@ func Worktree(t testing.TB, repo, dir, branch string) string {
 	return dir
 }
 
-// Run runs git in dir and returns its stdout; a failure ends the test.
+// Run runs git in dir and returns its stdout; a failure ends the test. This git
+// is cut off without Isolate too, so that a parallel test gets the same on each
+// machine. What the test has set itself stays.
 func Run(t testing.TB, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
+	cmd.Env = cmd.Environ()
+	for name, value := range cutOff {
+		if _, set := os.LookupEnv(name); !set {
+			cmd.Env = append(cmd.Env, name+"="+value)
+		}
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)

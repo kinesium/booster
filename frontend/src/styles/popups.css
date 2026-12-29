@@ -1,19 +1,4 @@
-/* The popups over the window: Search Everywhere, Switch Project, Recent, find in files and New session. */
-.popup {
-  width: min(680px, calc(100% - 2 * var(--space-lg))); max-height: 66dvh; display: flex; flex-direction: column;
-  border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); overflow: hidden; outline: none;
-}
-.popup.narrow { width: min(560px, calc(100% - 2 * var(--space-lg))); }
-.popup.wide { width: min(920px, calc(100% - 2 * var(--space-lg))); height: 76dvh; max-height: none; }
-.popup .head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-xs) 0 var(--space-sm); color: var(--color-muted); }
-.popup .head strong { color: var(--color-ink); font-weight: 600; }
-.popup .seg { display: flex; flex-wrap: wrap; gap: var(--space-3xs); padding: var(--space-xs) var(--space-xs) 0; }
-.popup .seg button { height: 28px; padding-inline: var(--space-xs); border-radius: var(--radius-ctl); color: var(--color-muted); }
-.popup .seg button:hover { color: var(--color-ink); background: var(--color-paper-3); }
-.popup .seg button:active { background: var(--color-paper-4); }
-.popup .seg button[aria-pressed="true"] { color: var(--color-ink); background: var(--color-paper-4); }
-.popup .seg kbd { margin-left: auto; align-self: center; padding-right: var(--space-xs); }
-
+/* The fields and the lists, in the island and in what drops from a button, and the menus. */
 .field {
   display: flex; align-items: center; gap: var(--space-xs); margin: var(--space-xs); padding-inline: var(--space-sm); height: 38px; flex: none;
   border-radius: var(--radius-ctl); background: var(--color-paper-deep); box-shadow: inset 0 0 0 1px var(--color-edge);
@@ -34,8 +19,6 @@
 .results .row .where.end { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; } /* the name gives way first */
 .results .row mark { background: none; color: var(--color-accent); font-weight: 600; }
 .results .row kbd { margin-left: var(--space-xs); }
-.results .row.folders, .results .row.add { margin-top: var(--space-2xs); box-shadow: 0 -1px 0 var(--color-rule); }
-.results .row.add > svg { color: var(--color-muted); }
 .results .row .value { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; min-width: 96px; justify-content: flex-end; color: var(--color-ink-2); font-size: var(--text-xs); }
 .results .row .path { direction: rtl; } /* a long path keeps its end */
 .results .row .where:not(.end) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -50,36 +33,17 @@
 .results .row.change .name.untracked { color: var(--color-git-untracked); }
 .results .row.change .name.removed { color: var(--color-faint); text-decoration: line-through; }
 
-.popup footer { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); flex: none; }
-.popup footer .count { margin-left: auto; }
-
-/* Find in files: the query with its options, the file mask, the hits, and the preview of the selected one. */
-.find .options { display: flex; gap: var(--space-3xs); }
-.find .options button {
-  min-width: 28px; height: 26px; padding-inline: var(--space-2xs); border-radius: var(--radius-ctl);
-  font-family: var(--font-code); font-size: var(--text-xs); color: var(--color-muted);
-}
-.find .options button:hover { color: var(--color-ink); background: var(--color-paper-3); }
-.find .options button[aria-pressed="true"] { color: var(--color-accent-ink); background: var(--color-accent); }
-.find .hits { flex: 1 1 45%; }
-.find .hit .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; font-family: var(--font-code); font-size: var(--text-code); }
-.find .hit .where { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
-.find .preview { flex: 1 1 55%; min-height: 120px; border-top: var(--rule-hair) solid var(--color-rule); }
-.find .preview-title { padding: var(--space-2xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
-.find-line { background: var(--color-paper-3); }
-.find-hit { background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); border-radius: 2px; }
-
-/* A box that drops from a point, as a menu: a menu of a session or a view, and New session. Its overlay only catches the click beside it. */
+/* A box that drops from a point, as the menu of a session or of a view: a small sheet of the window's glass (glass.css). The corners of
+   its rows run side by side with its own. Its overlay only catches the click beside it. */
 .menu-overlay { position: fixed; inset: 0; z-index: var(--z-modal); }
 .anchored {
-  position: fixed; display: flex; flex-direction: column; padding: var(--space-3xs); max-height: calc(100dvh - 2 * var(--space-lg));
-  border-radius: var(--radius-pop); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule-strong); outline: none;
+  --radius-ctl: 10px; --clear: var(--clear-sheet); --clear-shade: 0 1px 2px rgb(0 0 0 / 0.22), 0 18px 40px -12px rgb(0 0 0 / 0.6);
+  position: fixed; display: flex; flex-direction: column; padding: 5px; max-height: calc(100dvh - 2 * var(--space-lg));
+  border-radius: 15px; color: var(--color-ink); outline: none;
 }
-/* With no point to drop from, it stands where the popups do. */
-.anchored.centered { left: 50%; top: 12dvh; transform: translateX(-50%); }
 .menu { min-width: 232px; }
 .menu [role^="menuitem"] {
-  display: flex; align-items: center; gap: var(--space-md); height: var(--h-row); padding-inline: var(--space-xs);
+  display: flex; align-items: center; gap: var(--space-md); height: var(--h-row); padding-inline: 10px;
   border-radius: var(--radius-ctl); color: var(--color-ink-2); cursor: default; white-space: nowrap;
 }
 .menu [role^="menuitem"].selected { background: var(--color-paper-4); color: var(--color-ink); }
@@ -89,29 +53,6 @@
 .menu .caption { padding: var(--space-2xs) var(--space-xs) var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); }
 .menu [role^="menuitem"].rule { position: relative; margin-top: calc(var(--space-3xs) * 2 + 1px); }
 .menu [role^="menuitem"].rule::before { content: ""; position: absolute; inset: auto 0 calc(100% + var(--space-3xs)); height: 1px; background: var(--color-rule); }
-
-/* New session, at the top of the window: the checkouts as chips, then what runs. */
-.new-session { width: min(460px, calc(100vw - 2 * var(--space-lg))); }
-.new-session .title { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs); color: var(--color-muted); flex: none; }
-.new-session .title strong { color: var(--color-ink); font-weight: 600; }
-.new-session .where { display: flex; flex-wrap: wrap; gap: var(--space-3xs); max-height: 30dvh; padding: var(--space-2xs); overflow-y: auto; flex: none; }
-.new-session .where .of { color: var(--color-faint); }
-.new-session .where button {
-  display: inline-flex; align-items: center; gap: var(--space-2xs); max-width: 100%; height: 24px; padding-inline: var(--space-xs);
-  border-radius: var(--radius-ctl); color: var(--color-muted); font-size: var(--text-xs);
-}
-.new-session .where button .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.new-session .where button svg { width: 13px; height: 13px; }
-.new-session .where button:hover { color: var(--color-ink); background: var(--color-paper-3); }
-.new-session .where button[aria-pressed="true"] { color: var(--color-ink); background: var(--color-paper-4); }
-.new-session hr { flex: none; height: 1px; margin: var(--space-3xs) 0; border: 0; background: var(--color-rule); }
-.new-session .kinds { display: flex; flex-direction: column; flex: none; }
-.new-session .kinds .row .end { display: inline-flex; align-items: center; gap: var(--space-xs); }
-.new-session .here { color: var(--color-muted); font-size: var(--text-xs); }
-.new-session kbd.key { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding-inline: 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--color-rule-strong); }
-.new-session .hint { flex: none; padding: var(--space-2xs) var(--space-xs) var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); }
-.new-session .field { margin: var(--space-2xs); }
-.new-session .results { max-height: 40dvh; padding: 0; }
 
 /* The code room's checkouts, under the button that names the one on the screen. */
 .checkouts { width: min(380px, calc(100vw - 2 * var(--space-lg))); }
@@ -136,14 +77,3 @@
 .project-list .results { max-height: min(336px, 50dvh); padding: 0; }
 .project-list .row .end { display: inline-flex; }
 .project-list .row .end svg { width: 14px; height: 14px; color: var(--color-accent); }
-
-/* Add Project: the path field, then the line that says what Enter does, from the core's plan. */
-.add-project .head svg { width: 15px; height: 15px; }
-.add-project .plan {
-  display: flex; align-items: flex-start; gap: var(--space-xs); min-height: 1.5em; margin: 0 var(--space-xs) var(--space-xs); padding-inline: var(--space-sm);
-  color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; transition: opacity var(--dur-micro) var(--ease-out);
-}
-.add-project .plan svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--color-accent); }
-.add-project .plan strong { color: var(--color-ink); font-weight: 600; }
-.add-project .plan.refused, .add-project .plan.refused svg { color: var(--color-stop); }
-.add-project .plan.stale { opacity: 0.55; }

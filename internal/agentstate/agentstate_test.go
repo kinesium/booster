@@ -269,7 +269,7 @@ func TestGlyphs(t *testing.T) {
 		"Claude Code": noGlyph, "": noGlyph, "π - work": noGlyph, "~/src": noGlyph, "✳x": noGlyph, "◐◐ x": noGlyph, "\xff x": noGlyph, "- x": noGlyph, "1 x": noGlyph, "$ x": noGlyph, "~ x": noGlyph,
 	} {
 		if got := glyphOf(title); got != want {
-			t.Errorf("glyphOf(%q) = %d, want %d", title, got, want)
+			t.Errorf("glyphOf(%q) = %q, want %q", title, got, want)
 		}
 	}
 }

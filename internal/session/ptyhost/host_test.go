@@ -27,6 +27,15 @@ func newTestHost(t *testing.T, script string) (*Host, session.Info) {
 	return h, info
 }
 
+func TestAProgramThatIsNotThereSaysHowToGetIt(t *testing.T) {
+	h := New(Options{Programs: map[session.Kind]Program{"test": {Argv: []string{"no-such-agent"}}}, Env: os.Environ()})
+	t.Cleanup(h.Shutdown)
+	_, err := h.Create(session.Spec{Kind: "test", Dir: t.TempDir(), Size: session.Size{Cols: 40, Rows: 10}})
+	if err == nil || !strings.HasPrefix(err.Error(), "no-such-agent is not installed") || !strings.Contains(err.Error(), "Set up booster") {
+		t.Errorf("the start says %v", err)
+	}
+}
+
 // waitSnapshot attaches until the snapshot contains want.
 func waitSnapshot(t *testing.T, h *Host, id, want string) session.Attachment {
 	t.Helper()
@@ -141,10 +150,11 @@ func TestPromptRefusesMultilineWithoutBrackets(t *testing.T) {
 }
 
 // TestQueryAnsweredWhileDetached checks that the emulator answers a cursor
-// position query when no client is attached.
+// position query when no client is attached. So the wait may not attach one: the
+// host leaves the answer to a client that is there when the program asks.
 func TestQueryAnsweredWhileDetached(t *testing.T) {
 	h, info := newTestHost(t, `stty -echo; printf 'ab\033[6n'; IFS= read -r -s -d R reply; printf '\ngot %s\n' "${reply:2}"; sleep 30`)
-	waitSnapshot(t, h, info.ID, "got 1;3").Detach()
+	desk{t, h, info.ID}.shows("got 1;3")
 }
 
 // TestSnapshotReplaysModes checks that modes the program set reach the client.
@@ -180,9 +190,9 @@ func TestEndClosesAttachment(t *testing.T) {
 }
 
 func TestChildEnvDropsIdentity(t *testing.T) {
-	env := childEnv([]string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=x", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5", "HERDR_PANE_ID=p", "TERM=screen", "KALFA_AGENT=kalfa", "KALFA_AGENT_ROLE=main"})
+	env := childEnv([]string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=x", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5", "HERDR_PANE_ID=p", "TERM=screen", "KALFA_AGENT=kalfa", "KALFA_AGENT_ROLE=main", "KALFA_PLACE=shared"})
 	got := strings.Join(env, " ")
-	for _, gone := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "HERDR_PANE_ID", "TERM=screen", "KALFA_AGENT"} {
+	for _, gone := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "HERDR_PANE_ID", "TERM=screen", "KALFA_AGENT", "KALFA_PLACE"} {
 		if strings.Contains(got, gone) {
 			t.Errorf("%s reached the child: %s", gone, got)
 		}

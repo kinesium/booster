@@ -9,6 +9,9 @@
 // live it is for the Agent's main session, the live one or the next one that
 // starts. Who that is, is worked out from the live sessions each time, as
 // kalfa does it, so a session that ends in the meantime loses none.
+//
+// The result of a request that a conversation sent is for that conversation
+// alone; in place of an Agent's name it has kalfa's word for one, "conversation".
 package results
 
 import (
@@ -17,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"slices"
 	"sync"
 	"time"
@@ -57,7 +59,7 @@ type Waiting struct {
 	ID    string `json:"id"`
 	Agent string `json:"agent"`
 	// Session is the live session whose next prompt brings it; none while it
-	// waits for a main session to start.
+	// waits for a main session to start, and for a conversation that is closed.
 	Session string `json:"session,omitempty"`
 	// Main says that it waits for the Agent's main session.
 	Main bool   `json:"main"`
@@ -78,7 +80,7 @@ func For(agent, starter string, live []session.Info) (id string, main bool) {
 	if starter != "" && starter != id && slices.ContainsFunc(live, func(s session.Info) bool { return s.ID == starter && s.Kind != session.KindShell }) {
 		return starter, false
 	}
-	return id, true
+	return id, agent != kalfa.RoleConversation
 }
 
 // waiting is r with the one that gets it.
@@ -115,8 +117,8 @@ func Open(path string, onChange func()) (*Store, error) {
 	s := &Store{path: path, onChange: onChange, now: time.Now}
 	var f file
 	if _, err := jsonfile.Read(path, &f); err != nil {
-		aside := fmt.Sprintf("%s.bad-%d", path, time.Now().Unix())
-		if rerr := os.Rename(path, aside); rerr != nil {
+		aside, rerr := jsonfile.SetAside(path)
+		if rerr != nil {
 			return nil, errors.Join(err, rerr)
 		}
 		log.Printf("results: %v; the file is kept as %s and the list starts empty", err, aside)

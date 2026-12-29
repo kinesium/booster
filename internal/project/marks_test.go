@@ -16,7 +16,7 @@ import (
 // each Project as "name" or "name=folder", its checkout not there.
 func listOf(t *testing.T, r *Registry, projects ...string) {
 	t.Helper()
-	f := registryFile{Version: fileVersion}
+	f := registryFile{Version: form.Writes}
 	for _, p := range projects {
 		name, dir, _ := strings.Cut(p, "=")
 		if dir == "" {
@@ -225,7 +225,7 @@ func TestThePageHasEveryColour(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(ts), `{ ground: "`); n != markColours {
+	if n := strings.Count(string(ts), "\n  colour(\""); n != markColours {
 		t.Errorf("the page has %d colours, the core gives %d", n, markColours)
 	}
 }

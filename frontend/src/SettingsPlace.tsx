@@ -1,5 +1,5 @@
 import { ChevronDown, FileJson, Palette, Pencil, Search, TriangleAlert } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { settingsFile, themePath } from "./configFiles";
 import type { Theme, ThemesState } from "./core";
 import { slotOf, type Layout } from "./layout";
@@ -7,6 +7,8 @@ import type { Point } from "./popup";
 import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, stepNumber, valueOf, valueText, type SettingDef } from "./settingDefs";
 import { viewIcons } from "./Slots";
 import { slotNames, views, type ViewId } from "./views";
+import { turned } from "./theme/oklch";
+import { usePlate } from "./usePlate";
 
 interface Props {
   defs: readonly SettingDef[];
@@ -19,6 +21,8 @@ interface Props {
   /** The theme on the screen. */
   theme: Theme | null;
   layout: Layout;
+  /** Rows of a group that are no settings; they stand above its settings. */
+  rows?: Readonly<Record<string, ReactNode>>;
   /** The setting to show first; a new object shows it again. */
   at: { key: string } | null;
   onSet(key: string, value: unknown): void;
@@ -45,6 +49,8 @@ export function SettingsPlace(p: Props) {
   const groups = groupsOf(shown);
   const groupOf = (key: string) => defs.find((d) => d.key === key)?.group;
   const [group, setGroup] = useState(() => (at && groupOf(at.key)) ?? groupsOf(defs)[0] ?? "");
+  const nav = useRef<HTMLElement>(null);
+  const onPress = usePlate(nav);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -76,12 +82,13 @@ export function SettingsPlace(p: Props) {
 
   return (
     <div className="settings">
-      <nav className="set-nav" aria-label="The groups of the settings">
+      <nav className="set-nav" aria-label="The groups of the settings" ref={nav} onPointerDown={onPress}>
         {groups.map((g) => (
           <button
             key={g}
             className="row"
             type="button"
+            data-nav
             aria-current={g === group}
             onClick={() => {
               setGroup(g);
@@ -94,7 +101,7 @@ export function SettingsPlace(p: Props) {
       </nav>
       <div className="set-main">
         <div className="set-head">
-          <label className="field small">
+          <label className="filter">
             <Search />
             <span className="visually-hidden">Search the settings</span>
             <input
@@ -123,13 +130,16 @@ export function SettingsPlace(p: Props) {
           {groups.map((g) => (
             <section key={g} className="set-group" data-group={g} aria-label={g}>
               <h2>{g}</h2>
-              {shown
-                .filter((d) => d.group === g)
-                .map((d) => (
-                  <SettingRow key={d.key} def={d} found={d.key === at?.key} settings={settings} onDefault={p.onDefault}>
-                    <SettingControl def={d} place={p} />
-                  </SettingRow>
-                ))}
+              <div className="sheet">
+                {p.rows?.[g]}
+                {shown
+                  .filter((d) => d.group === g)
+                  .map((d) => (
+                    <SettingRow key={d.key} def={d} found={d.key === at?.key} settings={settings} onDefault={p.onDefault}>
+                      <SettingControl def={d} place={p} />
+                    </SettingRow>
+                  ))}
+              </div>
             </section>
           ))}
         </div>
@@ -183,6 +193,8 @@ function SettingControl({ def, place }: { def: SettingDef; place: Props }) {
       );
     case "number":
       return <ValueField def={def} value={value} read={(t) => parseNumber(def, t)} step={(n, s) => stepNumber(def, n, s)} onSet={set} />;
+    case "slider":
+      return <Slider def={def} value={Number(value)} onSet={set} />;
     case "text":
       return <ValueField def={def} value={value} read={parseText} onSet={set} />;
     case "theme":
@@ -236,6 +248,20 @@ function ValueField({ def, value, read, step, onSet }: { def: SettingDef; value:
   );
 }
 
+/** A number between two ends. Each step of a drag counts at once, so what it does shows while it moves; a mark stands at the default. */
+function Slider({ def, value, onSet }: { def: SettingDef; value: number; onSet(value: number): void }) {
+  const { min = 0, max = 100 } = def;
+  const part = (v: number) => (v - min) / (max - min);
+  const text = valueText(def, value);
+  const places = { "--at": part(value), "--mark": part(Number(def.default)) } as CSSProperties;
+  return (
+    <div className="ctl slide-ctl">
+      <input type="range" min={min} max={max} value={value} style={places} aria-label={def.title} aria-valuetext={text} onChange={(ev) => onSet(ev.target.valueAsNumber)} />
+      <span className="at">{text}</span>
+    </div>
+  );
+}
+
 /** The themes as cards in their own colours, the files that are no theme, and Make a theme from the one on the screen. */
 function ThemeControl({ id, place, onSet }: { id: string; place: Props; onSet(id: string): void }) {
   const { theme, themes, onMakeTheme, onOpen } = place;
@@ -250,7 +276,7 @@ function ThemeControl({ id, place, onSet }: { id: string; place: Props; onSet(id
     <>
       <div className="ctl">
         {theme && name === null && (
-          <button className="btn sm" type="button" onClick={() => setName(`My ${theme.name.replace(/^tosak /, "")}`)}>
+          <button className="btn sm" type="button" onClick={() => setName(`My ${theme.name}`)}>
             <Palette />
             Make a theme from {theme.name}
           </button>
@@ -315,24 +341,32 @@ function ThemeControl({ id, place, onSet }: { id: string; place: Props; onSet(id
   );
 }
 
-/** A theme, drawn as a small window in its own colours; one of the Operator's has a button that opens its file. */
+/** The hues that the card of a theme shows whose glass takes the Agent's colour. */
+const cardHues = [255, 320, 48, 116, 180];
+
+/** A theme, drawn as a small window with its own glass and well; one of the Operator's has a button that opens its file. */
 function ThemeCard({ theme, chosen, onChoose, onEdit }: { theme: Theme; chosen: boolean; onChoose(): void; onEdit(): void }) {
-  const ground = (role: string) => ({ background: theme.colors[role] });
+  const { colors, glass, agent, ground } = theme;
+  const lights = agent?.["light-a"] ? `linear-gradient(90deg, ${cardHues.map((h) => turned(agent["light-a"], h)).join(", ")})` : `radial-gradient(70% 80% at 8% -6%, ${glass["light-a"]}, transparent), radial-gradient(70% 80% at 102% 104%, ${glass["light-b"]}, transparent)`;
   return (
     <div className="theme-card">
       <button type="button" aria-pressed={chosen} onClick={onChoose}>
-        <span className="sw" aria-hidden="true">
-          <i className="bar" style={ground("paper-2")} />
-          <i style={ground("paper-2")} />
-          <i style={ground("paper-deep")} />
-          <i className="page" style={ground("paper")}>
-            <b style={ground("accent")} />
-            <b style={ground("working")} />
-            <b style={ground("waiting")} />
+        <span className={`sw ${ground}`} aria-hidden="true">
+          <i className="tone" style={{ background: `${lights}, ${glass.tint}` }} />
+          <i className="pill" style={{ background: colors.accent }} />
+          <i className="rows">
+            <b style={{ background: glass["ink-2"] }} />
+            <b style={{ background: glass.accent }} />
+            <b style={{ background: glass.muted }} />
+          </i>
+          <i className="page" style={{ background: glass.well }}>
+            <b style={{ background: colors["ink-2"] }} />
+            <b style={{ background: colors.working }} />
+            <b style={{ background: colors.waiting }} />
           </i>
         </span>
         <span className="nm">{theme.name}</span>
-        <span className="ds">{theme.own ? `${theme.id}.json` : "Ships with booster"}</span>
+        {theme.own && <span className="ds">{theme.id}.json</span>}
       </button>
       {theme.own && (
         <button className="icon-btn edit" type="button" title={`Edit ${theme.id}.json`} onClick={onEdit}>

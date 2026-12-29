@@ -60,11 +60,11 @@ export function themeOf(read: TokenReader): Theme {
     return hex;
   };
   const [paper, paper2, paper4, deep] = [c("color-paper"), c("color-paper-2"), c("color-paper-4"), c("color-paper-deep")];
+  const none = "#00000000";
   const [ink, ink2, faint, rule, ruleStrong, edge] = [c("color-ink"), c("color-ink-2"), c("color-faint"), c("color-rule"), c("color-rule-strong"), c("color-edge")];
   const [accent, focus, stop, ok, blue, muted] = [c("color-accent"), c("color-focus"), c("color-stop"), c("color-ok"), c("color-git-modified"), c("color-muted")];
   const diff = { add: c("color-diff-add"), del: c("color-diff-del"), addWord: c("color-diff-add-word"), delWord: c("color-diff-del-word") };
   const syn = { keyword: c("syn-keyword"), string: c("syn-string"), func: c("syn-func"), type: c("syn-type"), comment: c("syn-comment"), number: c("syn-number") };
-  const none = "#00000000";
   return {
     name: themeName,
     type: "dark",
@@ -72,13 +72,16 @@ export function themeOf(read: TokenReader): Theme {
     colors: {
       foreground: ink2,
       focusBorder: focus,
-      "editor.background": paper,
+      // The code lies on the well's glass; what stays while the code scrolls under it is solid.
+      "editor.background": none,
       "editor.foreground": ink,
-      "editorGutter.background": paper,
+      "editorGutter.background": none,
+      "editorStickyScroll.background": paper,
+      "editorStickyScrollHover.background": paper2,
       "editorLineNumber.foreground": faint,
       "editorLineNumber.activeForeground": ink2,
       "editorCursor.foreground": accent,
-      "editor.lineHighlightBackground": paper2,
+      "editor.lineHighlightBackground": alpha(ink, 0.06),
       "editor.lineHighlightBorder": none,
       "editor.selectionBackground": alpha(blue, 0.3),
       "editor.inactiveSelectionBackground": alpha(blue, 0.16),
@@ -94,6 +97,8 @@ export function themeOf(read: TokenReader): Theme {
       "editorWhitespace.foreground": rule,
       "editorRuler.foreground": rule,
       "editorOverviewRuler.border": none,
+      "editorOverviewRuler.findMatchForeground": alpha(blue, 0.6),
+      "editorOverviewRuler.errorForeground": alpha(stop, 0.7),
       "editorError.foreground": stop,
       "editorWidget.background": paper2,
       "editorWidget.border": rule,
@@ -104,11 +109,30 @@ export function themeOf(read: TokenReader): Theme {
       "editorSuggestWidget.highlightForeground": ink,
       "editorHoverWidget.background": paper2,
       "editorHoverWidget.border": rule,
+      // The preview of a definition that has several places.
+      "peekView.border": ruleStrong,
+      "peekViewTitle.background": paper2,
+      "peekViewTitleLabel.foreground": ink,
+      "peekViewTitleDescription.foreground": muted,
+      "peekViewEditor.background": deep,
+      "peekViewEditorGutter.background": deep,
+      "peekViewEditorStickyScroll.background": deep,
+      "peekViewEditorStickyScrollGutter.background": deep,
+      "peekViewEditor.matchHighlightBackground": alpha(blue, 0.3),
+      "peekViewEditor.matchHighlightBorder": none,
+      "peekViewResult.background": paper2,
+      "peekViewResult.fileForeground": ink,
+      "peekViewResult.lineForeground": ink2,
+      "peekViewResult.matchHighlightBackground": alpha(blue, 0.3),
+      "peekViewResult.selectionBackground": paper4,
+      "peekViewResult.selectionForeground": ink,
+      "badge.background": paper4,
+      "badge.foreground": ink2,
       "input.background": deep,
       "input.border": edge,
       "input.foreground": ink,
       "inputOption.activeBorder": focus,
-      "minimap.background": paper,
+      "minimap.background": none,
       "scrollbar.shadow": none,
       "scrollbarSlider.background": alpha(ruleStrong, 0.6),
       "scrollbarSlider.hoverBackground": alpha(edge, 0.7),
@@ -126,9 +150,9 @@ export function themeOf(read: TokenReader): Theme {
       "diffEditorOverview.removedForeground": alpha(stop, 0.6),
       "diffEditor.border": rule,
       "diffEditor.diagonalFill": alpha(rule, 0.45),
-      "diffEditor.unchangedRegionBackground": paper2,
+      "diffEditor.unchangedRegionBackground": alpha(ink, 0.05),
       "diffEditor.unchangedRegionForeground": muted,
-      "diffEditor.unchangedRegionShadow": "#00000066",
+      "diffEditor.unchangedRegionShadow": none,
     },
     tokenColors: [
       { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: syn.comment } },

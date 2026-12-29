@@ -10,12 +10,23 @@
     },
     "theme": {
       "title": "Theme",
-      "description": "The colours of the window, the terminals and the editor: a preset (tosak-dark, tosak-dusk, tosak-contrast) or a theme of your own, a file in the themes folder beside this file, named without .json.",
+      "description": "The colours of the window, the terminals and the editor: one that ships (deep-water, agent-light, smoke, plum, ember, frost) or a theme of your own, a file in the themes folder beside this file, named without .json.",
       "type": "string",
       "minLength": 1,
-      "default": "tosak-dark",
+      "default": "deep-water",
       "x-group": "Appearance",
       "x-control": "theme"
+    },
+    "window.transparency": {
+      "title": "Transparency",
+      "description": "How much of what lies behind the window shows through its glass, the terminals and the code. At 0 the window is solid. Above 50 the glass gets clearer and sharper, and quiet words can be hard to read over something bright.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 50,
+      "x-unit": "%",
+      "x-group": "Appearance",
+      "x-control": "slider"
     },
     "layout": {
       "title": "Where each view sits",
@@ -54,6 +65,23 @@
       "description": "A main session, and one that you opened with no Task, gets the name of the work that you asked it for last, and keeps it while you stay on it. A small model reads your last prompts for that, about once per prompt and for very little of your Claude plan; none runs while a limit of the plan is nearly used. A name that you gave a session stays. Off: such a session has the title that its program gives it. A worker is named by its card or Task either way.",
       "type": "boolean",
       "default": true,
+      "x-group": "Agents"
+    },
+    "sessions.briefs": {
+      "title": "Say what each session is about",
+      "description": "Rest on an agent's row, and a small box says in two sentences what its work is for and where it stands. A small model writes them after each turn of an agent, from its Task and its last words, for very little of your Claude plan; none runs while a limit of the plan is nearly used. Off: the box has the first words of the Task, and what the agent does or asks.",
+      "type": "boolean",
+      "default": true,
+      "x-group": "Agents"
+    },
+    "sessions.memoryLimit": {
+      "title": "Memory of a session",
+      "description": "On Linux: how much of the machine's memory all that one session runs may take together. A command that needs more is ended, alone; the session and the others go on. Running sessions take a change too. At 100 there is no limit, and on macOS there is none.",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 100,
+      "default": 40,
+      "x-unit": "%",
       "x-group": "Agents"
     },
     "ask.model": {
@@ -128,6 +156,13 @@
       ],
       "default": "medium",
       "x-group": "Inbox"
+    },
+    "updates.auto": {
+      "title": "Update by itself",
+      "description": "A new release takes over once nobody touched the window for five minutes. The agents and the commands in the sessions work on. A local build is never replaced by itself. Off: the window says that a release is here, and it comes at your click.",
+      "type": "boolean",
+      "default": true,
+      "x-group": "Updates"
     },
     "files.writtenOrder": {
       "title": "Written order at the start",

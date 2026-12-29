@@ -3,10 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { keepFocus, takeKey } from "./input";
 import { isKey } from "./keys";
 import { parts, type Marks } from "./match";
+import { putOnGlass, seenWith, useGlass } from "./useGlass";
 
-interface OverlayProps {
+interface BoxProps {
   label: string;
-  /** The box's class: "dialog", or "popup" with its width. */
+  /** The class of its form. */
   className: string;
   onDismiss(): void;
   onKeyDown?(ev: KeyboardEvent): void;
@@ -14,40 +15,48 @@ interface OverlayProps {
 }
 
 /**
- * A box over the window: the dialogs and the popups. Esc or a click beside it
- * dismisses it; its first field gets the keys, or the one with data-first.
+ * A box that has the keys: Esc dismisses it, and its first field gets them, or
+ * the one with data-first. It says nothing of where it is: in the open island,
+ * or over the window (Overlay).
  */
-export function Overlay({ label, className, onDismiss, onKeyDown, children }: OverlayProps) {
+export function KeyBox({ label, className, onDismiss, onKeyDown, children }: BoxProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const field = box.current?.querySelector<HTMLElement>("[data-first]") ?? box.current?.querySelector<HTMLElement>("[autofocus], input, textarea");
-    (field ?? box.current)?.focus();
+    (field ?? box.current)?.focus({ preventScroll: true });
   }, []);
+  return (
+    <div
+      ref={box}
+      className={className}
+      role="dialog"
+      aria-label={label}
+      tabIndex={-1}
+      onMouseDown={(ev) => ev.stopPropagation()}
+      onKeyDown={(ev) => {
+        // Enter is a new line in a text box; the box's own keys save it.
+        const newLine = ev.target instanceof HTMLTextAreaElement && !isKey(ev, "submit");
+        if (ev.key === "Escape" || (ev.key === "Enter" && !newLine)) takeKey(ev);
+        if (ev.key === "Escape") onDismiss();
+        else onKeyDown?.(ev);
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A box over the window, for what the island cannot show: a part of the window that failed. A click beside it dismisses it too. */
+export function Overlay(props: Omit<BoxProps, "className">) {
   return (
     <div
       className="modal-overlay"
       onMouseDown={(ev) => {
         keepFocus(ev);
-        onDismiss();
+        props.onDismiss();
       }}
     >
-      <div
-        ref={box}
-        className={className}
-        role="dialog"
-        aria-label={label}
-        tabIndex={-1}
-        onMouseDown={(ev) => ev.stopPropagation()}
-        onKeyDown={(ev) => {
-          // Enter is a new line in a text box; the box's own keys save it.
-          const newLine = ev.target instanceof HTMLTextAreaElement && !isKey(ev, "submit");
-          if (ev.key === "Escape" || (ev.key === "Enter" && !newLine)) takeKey(ev);
-          if (ev.key === "Escape") onDismiss();
-          else onKeyDown?.(ev);
-        }}
-      >
-        {children}
-      </div>
+      <KeyBox {...props} className="dialog" />
     </div>
   );
 }
@@ -84,8 +93,8 @@ export function menuPlace(at: Point, size: Size, room: Size, margin = 4): Point 
 
 interface AnchoredProps {
   label: string;
-  /** The point it drops from; none puts it at the top of the window, in the middle. */
-  at?: Point;
+  /** The point it drops from. */
+  at: Point;
   role?: string;
   className: string;
   /** Its text can be selected, so a press in it takes the keys from its controls. */
@@ -96,21 +105,22 @@ interface AnchoredProps {
 }
 
 /**
- * A box that drops from a point, as a menu: nothing dims the window under it.
+ * A box that drops from a point, as a menu: a small sheet of the window's glass,
+ * and nothing dims the window under it.
  * Esc or a click beside it dismisses it, and its field, else the box, has the
  * keys. It moves in so that all of it stays in the window.
  */
 export function Anchored({ label, at, role = "dialog", className, selectable, onDismiss, onKeyDown, children }: AnchoredProps) {
   const box = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState(at);
+  const picture = useGlass(label);
   // A new point moves it; the same point in a new object does not.
-  const x = at?.x;
-  const y = at?.y;
+  const { x, y } = at;
   useLayoutEffect(() => {
     const b = box.current;
-    if (!b || x === undefined || y === undefined) return;
-    setPlace(menuPlace({ x, y }, { width: b.offsetWidth, height: b.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }));
-  }, [x, y]);
+    if (!b) return;
+    const place = menuPlace({ x, y }, { width: b.offsetWidth, height: b.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
+    putOnGlass(b, { left: place.x, top: place.y }, picture);
+  }, [x, y, picture]);
   useEffect(() => {
     (box.current?.querySelector<HTMLElement>("[autofocus], input") ?? box.current)?.focus();
   }, []);
@@ -128,11 +138,11 @@ export function Anchored({ label, at, role = "dialog", className, selectable, on
     >
       <div
         ref={box}
-        className={place ? `anchored ${className}` : `anchored centered ${className}`}
+        className={`anchored of-glass on-glass ${className}`}
         role={role}
         aria-label={label}
         tabIndex={-1}
-        style={place ? { left: place.x, top: place.y } : undefined}
+        style={seenWith(picture)}
         onMouseDown={(ev) => {
           ev.stopPropagation();
           // A field keeps its own clicks; elsewhere the keys stay where they are.

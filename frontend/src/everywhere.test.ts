@@ -38,7 +38,7 @@ describe("sectionsOf", () => {
 
   test("one scope lists only its own rows", () => {
     expect(titles("notes", "sessions")).toEqual([["Sessions", ["Notes test"]]]);
-    expect(titles("", "projects")).toEqual([["Projects", ["booster", "kalfa", "Folders"]]]);
+    expect(titles("", "projects")).toEqual([["Projects", ["booster", "kalfa", "Conversations"]]]);
   });
 
   test("files show with no query only in their own scope", () => {
@@ -56,7 +56,7 @@ describe("sectionsOf", () => {
     const rows = sectionsOf(sources(), "", "all", now).flatMap((s) => s.rows);
     const where = (label: string) => rows.find((r) => r.label === label)?.where;
     expect(where("booster")).toBe("1 session, 1 waits");
-    expect(where("Folders")).toBe("1 session outside every Project");
+    expect(where("Conversations")).toBe("1 conversation");
     expect(where("Notes test")).toBe("booster, waits for you");
     expect(where("make the notes pane wider")).toBe("booster, Inbox, 09:05");
     expect(where("Board filter")).toBe("booster, archive, yesterday 21:21");
@@ -101,7 +101,7 @@ describe("the settings", () => {
     expect(found("autosave")).toEqual([["Save on its own", "editor.autosave", "On", true]]);
   });
   test("show with no query only in their own scope", () => {
-    expect(found("")).toHaveLength(14);
+    expect(found("")).toHaveLength(18);
     expect(found("", "all")).toEqual([]);
     expect(found("font size", "all")).toHaveLength(1);
   });
@@ -167,8 +167,8 @@ describe("actionsAt", () => {
   });
   test("the repositories that are not here have an action while there are some", () => {
     const here = { group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
-    expect(names(here)).not.toContain("Repositories of your Agents that are not here");
-    expect(names({ ...here, offers: true })).toContain("Repositories of your Agents that are not here");
+    expect(names(here)).not.toContain("Clone or add repositories of your Agents that are not here");
+    expect(names({ ...here, offers: true })).toContain("Clone or add repositories of your Agents that are not here");
   });
   test("a pinned shell can follow again", () => {
     expect(names({ group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, offers: false, picked: 0, unsorted: false })).toContain("Let Shells follow the session");

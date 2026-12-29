@@ -49,7 +49,8 @@ type Work struct {
 	Name   string `json:"name,omitempty"`
 	Status string `json:"status,omitempty"` // kalfa.StatusOpen or kalfa.StatusClosed
 	Branch string `json:"branch,omitempty"`
-	Record string `json:"record,omitempty"` // the path of the Task Record
+	// Record is the path of the Task Record; none once kalfa has archived it.
+	Record string `json:"record,omitempty"`
 	// Started is when the Task was started.
 	Started time.Time `json:"started,omitzero"`
 	// Checkout is the folder with the Task's branch, where a new session for it

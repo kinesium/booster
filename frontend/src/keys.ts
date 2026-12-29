@@ -4,11 +4,14 @@
  * from the same table (keyOf), so it names the key that works.
  */
 
+import type { BringingDone } from "./bringing";
 import { system, type System } from "./system";
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "overview" | "search" | "nextWaiting" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "offers" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" }
+  | { do: "switch" | "new" | "close" | "overview" | "conversations" | "newInFolder" | "search" | "nextWaiting" | "map" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "newAgent" | "setup" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" | "makeAgent" | "removeAgent" | "restart" | "sync" | "elsewhere" | "update" }
+  /** Opens what brings repositories in; onDone runs once when it closes, with the Projects that came. */
+  | { do: "importProjects" | "offers"; onDone?: BringingDone }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
   | { do: "shell" | "followSession" }
   /** In the code room: the list of checkouts. */
@@ -52,6 +55,8 @@ const commands = {
   deliver: { do: "deliver" },
   board: { do: "board" },
   overview: { do: "overview" },
+  conversations: { do: "conversations" },
+  map: { do: "map" },
   agents: { do: "view", view: "agents" },
   files: { do: "view", view: "files" },
   changes: { do: "view", view: "changes" },
@@ -81,7 +86,7 @@ const commands = {
 export type WindowKey = keyof typeof commands;
 
 /** A key that works in one place only, which takes it there (isKey), or the editor's. */
-export type PlaceKey = "submit" | "matchCase" | "words" | "regex" | "addRepository" | "moveUp" | "moveDown" | "moveLeft" | "moveRight" | "cardSession" | "undo" | "definition" | "usages" | "documentation";
+export type PlaceKey = "submit" | "matchCase" | "words" | "regex" | "addRepository" | "tick" | "moveUp" | "moveDown" | "moveLeft" | "moveRight" | "cardSession" | "undo" | "definition" | "usages" | "documentation";
 
 export type KeyName = WindowKey | PlaceKey;
 
@@ -98,6 +103,8 @@ const linux: Record<KeyName, Chords> = {
   deliver: ["Ctrl+Shift+D"],
   board: ["Ctrl+Shift+B"],
   overview: ["Ctrl+Shift+O"],
+  conversations: ["Ctrl+Shift+K"],
+  map: ["Ctrl+Shift+M"],
   agents: ["Ctrl+Shift+1"],
   files: ["Ctrl+Shift+2"],
   changes: ["Ctrl+Shift+3"],
@@ -126,6 +133,7 @@ const linux: Record<KeyName, Chords> = {
   words: ["Alt+W"],
   regex: ["Alt+X"],
   addRepository: ["Alt+A"],
+  tick: ["Alt+T"],
   moveUp: ["Alt+Shift+Up"],
   moveDown: ["Alt+Shift+Down"],
   moveLeft: ["Alt+Shift+Left"],
@@ -159,6 +167,8 @@ const macos: Record<KeyName, Chords> = {
   deliver: ["Cmd+Shift+D"],
   board: ["Cmd+Shift+B"],
   overview: ["Cmd+Shift+O"],
+  conversations: ["Cmd+Shift+K"],
+  map: ["Cmd+Shift+M"],
   agents: ["Cmd+Option+1"],
   files: ["Cmd+Option+2"],
   changes: ["Cmd+Option+3"],
@@ -187,6 +197,7 @@ const macos: Record<KeyName, Chords> = {
   words: ["Cmd+Option+W"],
   regex: ["Cmd+Option+X"],
   addRepository: ["Cmd+Option+A"],
+  tick: ["Cmd+Option+T"],
   moveUp: ["Option+Shift+Up"],
   moveDown: ["Option+Shift+Down"],
   moveLeft: ["Option+Shift+Left"],
@@ -254,11 +265,7 @@ export function isKey(ev: Key & Pick<KeyboardEvent, "key">, name: PlaceKey, on: 
   });
 }
 
-/** The modifier that opens a link and picks a row with a click: Ctrl, on macOS Cmd, where Ctrl and a click is a right click. */
-export function clickModifier(on: System = system): "Ctrl" | "Cmd" {
-  return on === "macos" ? "Cmd" : "Ctrl";
-}
-
+/** A click with the key that opens a link and picks a row: Ctrl, on macOS Cmd, where Ctrl and a click is a right click. */
 export function hasClickModifier(ev: Pick<MouseEvent, "ctrlKey" | "metaKey">, on: System = system): boolean {
   return on === "macos" ? ev.metaKey : ev.ctrlKey;
 }

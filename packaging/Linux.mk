@@ -5,10 +5,17 @@
 # default; `make TAGS=` builds the GTK4 backend.
 TAGS ?= gtk3
 
-# The desktop entry is what the windows and the notifications of the main
-# instance belong to by its name.
-install: page
-	go build -tags '$(TAGS),production' -trimpath $(STAMP_MAIN) -o $(PREFIX)/bin/booster .
-	install -Dm644 packaging/booster.svg $(PREFIX)/share/icons/hicolor/scalable/apps/booster.svg
-	mkdir -p $(PREFIX)/share/applications
-	sed 's|@BIN@|$(PREFIX)/bin/booster|' packaging/booster.desktop > $(PREFIX)/share/applications/booster.desktop
+.PHONY: program
+
+# The program that `make install` puts in place and a release has.
+program: page
+	go build -tags '$(TAGS),production' -trimpath $(STAMP_MAIN) -o bin/install/booster .
+
+release: number program
+	mkdir -p $(dir $(PACKED))
+	tar -C bin/install -czf $(PACKED) booster
+
+# The new build puts itself in place, with its desktop entry and its icons, and lets
+# a core that runs become it (docs/stack.md, "Another build takes over").
+install: program
+	bin/install/booster install $(PREFIX)/bin/booster

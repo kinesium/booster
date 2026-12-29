@@ -2,6 +2,8 @@ package ptyhost
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -170,6 +172,84 @@ func TestAQuestionOutlivesTheCore(t *testing.T) {
 	report(t, next, id, agentstate.Report{Event: agentstate.Started})
 	shows(t, next, id, agentstate.Waiting, agentstate.Idle, mergeIt)
 	shows(t, next, answered, agentstate.Starting, agentstate.Starting, "")
+}
+
+// TestAnOpenDialogOutlivesTheCore: the dialog ends with its program, and the
+// next core shows its question until the Operator answers. One that they
+// answered, or ended with Esc, does not come back. The list is saved at once,
+// since a laptop that loses its power does not shut its core down.
+func TestAnOpenDialogOutlivesTheCore(t *testing.T) {
+	const boat = "Which colour for the boat?"
+	for name, end := range map[string]func(first *Host, saved func() string){
+		"a shutdown": func(first *Host, _ func() string) { first.Shutdown() },
+		"a crash": func(_ *Host, saved func() string) {
+			eventually(t, "the list has the one open question", func() bool { return strings.Count(saved(), boat) == 1 })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := titledOptions(t)
+			first := New(o)
+			t.Cleanup(first.Shutdown)
+			ids := map[string]string{"": "", "w": "", "\x1b": ""} // by the key that ends the dialog, "" for the open one
+			for key := range ids {
+				id := create(t, first, kindTitled, t.TempDir()).ID
+				ids[key] = id
+				eventually(t, "the program runs", func() bool { return stateOf(t, first, id) == agentstate.Idle })
+				report(t, first, id, agentstate.Report{Event: agentstate.Asked, Detail: "AskUserQuestion", Text: boat})
+				shows(t, first, id, agentstate.Waiting, agentstate.Waiting, "")
+				if key != "" {
+					if err := first.Write(id, []byte(key)); err != nil {
+						t.Fatal(err)
+					}
+					eventually(t, "the dialog ended", func() bool { return stateOf(t, first, id) != agentstate.Waiting })
+				}
+			}
+			asked := shownOf(t, first, ids[""]).Since
+			end(first, func() string { return readFile(t, o.StateFile) })
+
+			again := o // the first core may still write its own
+			again.StateFile = filepath.Join(t.TempDir(), "sessions.json")
+			if err := os.WriteFile(again.StateFile, []byte(readFile(t, o.StateFile)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			next := New(again)
+			t.Cleanup(next.Shutdown)
+			if _, errs := next.Restore(); len(errs) != 0 {
+				t.Fatal(errs)
+			}
+			for key, id := range ids {
+				report(t, next, id, agentstate.Report{Event: agentstate.Started})
+				eventually(t, "the program is back", func() bool { return stateOf(t, next, id) == agentstate.Idle })
+				if key != "" {
+					shows(t, next, id, agentstate.Idle, agentstate.Idle, "")
+				}
+			}
+			id := ids[""]
+			shows(t, next, id, agentstate.Waiting, agentstate.Idle, boat)
+			if got := shownOf(t, next, id).Since; got.Sub(asked).Abs() > time.Second { // the title and the hook are two moments
+				t.Errorf("the question is shown since %s, want %s", got, asked)
+			}
+			report(t, next, id, agentstate.Report{Event: agentstate.Prompted})
+			if got := shownOf(t, next, id); got.Question != "" || got.State == agentstate.Waiting {
+				t.Errorf("after the Operator's prompt it is shown %+v", got)
+			}
+		})
+	}
+}
+
+// TestARestartOfTheProgramKeepsItsQuestion: the same core ends the program with
+// the dialog open and starts it again.
+func TestARestartOfTheProgramKeepsItsQuestion(t *testing.T) {
+	h := New(titledOptions(t))
+	defer h.Shutdown()
+	id := create(t, h, kindTitled, t.TempDir()).ID
+	eventually(t, "the program runs", func() bool { return stateOf(t, h, id) == agentstate.Idle })
+	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
+	report(t, h, id, agentstate.Report{Event: agentstate.Asked, Detail: "AskUserQuestion", Text: mergeIt})
+	h.RestartAgents(true)
+	eventually(t, "the program is back, and its question stands", func() bool {
+		return stateOf(t, h, id) == agentstate.Idle && shownOf(t, h, id).Question == mergeIt
+	})
 }
 
 // TestASavedListHasNoOtherTextOfTheAgent: its last text may be long and is

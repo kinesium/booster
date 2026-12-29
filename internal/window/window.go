@@ -5,8 +5,9 @@
 // window finds the core, or starts one. An instance has one window: a second
 // start brings it to the front. The keys the shell takes before the page sees
 // them reach the page as events (shellKeyEvent), and a close, and on macOS a
-// quit, waits for the page to save its files (closeGate). What a system's
-// windows need beyond that is in its system_*.go.
+// quit, waits for the page to save its files (closeGate). With GTK 3 the page
+// draws the window's frame too (frame). What a system's windows need beyond
+// that is in its system_*.go.
 package window
 
 import (
@@ -43,15 +44,26 @@ type Options struct {
 	// X and Y place the window; a negative value leaves it to the window
 	// manager.
 	X, Y int
+	// Stands is how the window stood in whose place this one comes; nil for none.
+	Stands *Stands
+	// Again starts the window of another build, which waits for the end of this
+	// process.
+	Again func(program, session string, stands Stands) error
 }
 
 // Run opens the window and returns when it closes.
 func Run(opts Options) error {
 	var current atomic.Pointer[application.WebviewWindow]
 	gate := newCloseGate(func() { current.Load().EmitEvent(closingEvent) }, func() { current.Load().Close() }, closeLimit)
+	frame := newFrame(func(s frameState) { current.Load().EmitEvent(frameEvent, s) })
+	next := &again{open: opts.Again, close: func() { current.Load().Close() }, stands: func() (Stands, bool) { return howItStands(current.Load()) }}
+	renewed := func(info core.Info) {
+		next.core.Store(&info)
+		current.Load().EmitEvent(newBuildEvent)
+	}
 	app := application.New(application.Options{
 		Name:   "booster",
-		Assets: application.AssetOptions{Handler: assets(opts, application.AssetFileServerFS(opts.Page))},
+		Assets: application.AssetOptions{Handler: assets(opts, frame, renewed, application.AssetFileServerFS(opts.Page))},
 		Linux:  application.LinuxOptions{ProgramName: opts.App},
 		// As on Linux: a closed window ends the app, and the next start makes a
 		// new one. An app with no window would only come to the front.
@@ -68,28 +80,48 @@ func Run(opts Options) error {
 			},
 		},
 	})
-	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	options := application.WebviewWindowOptions{
 		Title:            "booster",
 		Width:            1400,
 		Height:           900,
-		BackgroundColour: application.NewRGB(24, 24, 27),
+		BackgroundColour: windowGround,
 		URL:              pageURL(opts),
 		DevToolsEnabled:  true,
 		Mac:              macWindow,
-	})
+	}
+	var at *point // the middle of the screen, unless a place was asked for
+	if opts.X >= 0 && opts.Y >= 0 {
+		at = &point{X: opts.X, Y: opts.Y}
+	}
+	if s := opts.Stands; s != nil {
+		at = s.At
+		if s.Maximized {
+			options.StartState = application.WindowStateMaximised
+		} else if s.Width > 0 && s.Height > 0 {
+			options.Width, options.Height = s.Width, s.Height
+		}
+	}
+	dress := ownFrame(app, frame, &options, at, opts.Stands)
+	win := app.Window.NewWithOptions(options)
 	current.Store(win)
+	dress(win)
 	fit(app, win)
 	win.RegisterHook(events.Common.WindowClosing, gate.closing)
 	app.Event.On(savedEvent, func(*application.CustomEvent) { gate.saved() })
-	if opts.X >= 0 && opts.Y >= 0 {
-		win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { win.SetPosition(opts.X, opts.Y) })
-	}
+	app.Event.On(openAgainEvent, func(e *application.CustomEvent) {
+		session, _ := e.Data.(string)
+		go next.ask(session) // it asks the main thread how the window stands
+	})
 	return app.Run()
 }
 
-// macWindow is the window's look on macOS: the title bar takes the page's
-// background, which is dark in each of booster's themes. Esc stays in the page,
-// where it stops an agent, and does not end the full screen.
+// windowGround is what shows before the page does: the ground of the theme that
+// booster starts with (internal/theme).
+var windowGround = application.NewRGB(14, 32, 52)
+
+// macWindow is the window's look on macOS: the title bar takes windowGround.
+// Esc stays in the page, where it stops an agent, and does not end the full
+// screen.
 var macWindow = application.MacWindow{
 	TitleBar:                     application.MacTitleBar{AppearsTransparent: true},
 	Appearance:                   application.NSAppearanceNameDarkAqua,

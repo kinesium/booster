@@ -281,14 +281,18 @@ func (d *Deck) backPrompt(c Card, words string) string {
 	if c.Task.Project != c.Project {
 		elsewhere = " -task-project '" + strings.ReplaceAll(c.Task.Project, "'", `'\''`) + "'"
 	}
+	record := d.command("planner task show --handoff --task "+c.Task.ID) + ", in that repository"
+	if c.Work.Record == "" {
+		record = "kalfa has archived its Task Record"
+	}
 	return fmt.Sprintf(`The Operator sends a card of booster's Board back. What is missing, in their words:
 
 %[1]s
 
-The card is %[2]s, of the Project %[3]s (booster card show %[4]s). Its work was the Task %[5]s of the Project %[6]s, whose close says of its Done when: %[7]s — %[8]s (%[10]s, in that repository).
+The card is %[2]s, of the Project %[3]s (booster card show %[4]s). Its work was the Task %[5]s of the Project %[6]s, whose close says of its Done when: %[7]s — %[8]s (%[10]s).
 
 That Task is closed, so start a new one for what is missing and tie the card to it: booster card link -task <the new Task>%[9]s %[4]s. The card is in work, with these words on it, until its Task gives a newer result.`,
-		words, name, c.Project, c.ID, c.Task.ID, c.Task.Project, c.Work.Result.Verdict, c.Work.Result.Proof, elsewhere, d.command("planner task show --handoff --task "+c.Task.ID))
+		words, name, c.Project, c.ID, c.Task.ID, c.Task.Project, c.Work.Result.Verdict, c.Work.Result.Proof, elsewhere, record)
 }
 
 // Shape changes a card as an agent asks. A card whose work has begun takes no

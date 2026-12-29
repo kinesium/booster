@@ -5,24 +5,28 @@ import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, readSc
 const defs = readSchema(schema);
 const def = (key: string) => defs.find((d) => d.key === key)!;
 
-test("the shipped schema gives the fourteen settings in its order, with their controls", () => {
+test("the shipped schema gives the eighteen settings in its order, with their controls", () => {
   expect(defs.map((d) => [d.key, d.control])).toEqual([
     ["theme", "theme"],
+    ["window.transparency", "slider"],
     ["layout", "layout"],
     ["sessions.kind", "choice"],
     ["sessions.names", "switch"],
+    ["sessions.briefs", "switch"],
+    ["sessions.memoryLimit", "number"],
     ["ask.model", "choice"],
     ["ask.effort", "choice"],
     ["inbox.sort", "switch"],
     ["inbox.sortModel", "choice"],
     ["inbox.sortEffort", "choice"],
+    ["updates.auto", "switch"],
     ["files.writtenOrder", "switch"],
     ["editor.autosave", "switch"],
     ["languageServers.idleMinutes", "number"],
     ["terminal.fontSize", "number"],
     ["terminal.scrollback", "number"],
   ]);
-  expect(groupsOf(defs)).toEqual(["Appearance", "Layout", "Agents", "Ask about code", "Inbox", "Files", "Editor", "Terminal"]);
+  expect(groupsOf(defs)).toEqual(["Appearance", "Layout", "Agents", "Ask about code", "Inbox", "Updates", "Files", "Editor", "Terminal"]);
   expect(def("sessions.kind").choices).toEqual([
     { value: "claude", label: "Claude Code" },
     { value: "pi", label: "pi" },
@@ -70,6 +74,7 @@ test("a value shows as Settings names it", () => {
   expect(valueText(def("editor.autosave"), false)).toBe("Off");
   expect(valueText(def("sessions.kind"), "claude")).toBe("Claude Code");
   expect(valueText(def("terminal.scrollback"), 10000)).toBe("10,000 lines");
+  expect(valueText(def("window.transparency"), 50)).toBe("50 %");
   expect(valueText(def("theme"), "mine")).toBe("mine");
   expect(valueText(def("layout"), {})).toBe("");
 });
@@ -91,6 +96,7 @@ test("a text is not empty, and a number steps within its bounds", () => {
 test("the group on the screen stays while its heading shows", () => {
   const tops = [{ group: "a", top: 0 }, { group: "b", top: 500 }, { group: "c", top: 600 }];
   expect(groupOnScreen("a", tops, 0, 400)).toBe("a");
+  expect(groupOnScreen("b", tops, 0, 800)).toBe("a"); // the start of the list
   expect(groupOnScreen("a", tops, 300, 400)).toBe("b");
   expect(groupOnScreen("c", tops, 300, 400)).toBe("c"); // the last one, which cannot reach the top
   expect(groupOnScreen("c", tops, 100, 300)).toBe("a"); // its settings fill the screen

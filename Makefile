@@ -6,16 +6,28 @@
 BIN := bin/booster
 PREFIX ?= $(HOME)/.local
 
-# `make install` stamps the daily booster as the main instance; every other
-# build is the dev instance, with its own core and folders (internal/instance).
-STAMP_MAIN := -ldflags '-X github.com/stevetosak/booster/internal/instance.stamped=main'
+# `make install` and `make release` stamp the daily booster as the main instance;
+# every other build is the dev instance, with its own core and folders
+# (internal/instance). NUMBER is a release's number (internal/versions).
+STAMP_MAIN := -ldflags '-X github.com/stevetosak/booster/internal/instance.stamped=main -X github.com/stevetosak/booster/internal/versions.number=$(NUMBER)'
 
-.PHONY: build install page check test-page fmt vet test-go clean
+# What a release has for one system: the program, or the app of macOS, and nothing
+# beside it. An older booster looks for this name and this content, so they stay.
+PACKED = bin/release/booster-$(shell go env GOOS)-$(shell go env GOARCH).tar.gz
+
+.PHONY: build demo install release number page check test-page fmt vet test-go clean
 
 build: page
 	go build -tags '$(TAGS),production' -trimpath -o $(BIN) .
 
+# The window with stand-in agents, for a look at it beside the daily booster.
+demo: build
+	node frontend/scripts/demo.mjs
+
 include packaging/$(shell uname -s).mk
+
+number:
+	@test -n "$(NUMBER)" || { echo "usage: make release NUMBER=1.2.3"; exit 1; }
 
 # The Go build embeds frontend/dist, so vet and test need the page too.
 page: frontend/node_modules/.package-lock.json
@@ -32,7 +44,7 @@ test-page: frontend/node_modules/.package-lock.json
 	cd frontend && npm test
 
 fmt:
-	@out=$$(gofmt -l main.go internal); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	@out=$$(gofmt -l main.go internal packaging); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 vet: page
 	go vet -tags '$(TAGS)' ./...

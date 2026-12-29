@@ -1,6 +1,7 @@
 package project
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/stevetosak/booster/internal/realpath"
@@ -24,6 +25,14 @@ func Locate(dir string, projects []Detail) (project, worktree int) {
 	return project, worktree
 }
 
+// NameAt is the name of the Project that a folder is in, else the folder's own.
+func NameAt(dir string, projects []Detail) string {
+	if i, _ := Locate(dir, projects); i >= 0 {
+		return projects[i].Name
+	}
+	return filepath.Base(dir)
+}
+
 // WithKey finds the Project whose main checkout has a kalfa project key.
 func WithKey(key string, projects []Detail) (Detail, bool) {
 	for _, p := range projects {
@@ -32,6 +41,15 @@ func WithKey(key string, projects []Detail) (Detail, bool) {
 		}
 	}
 	return Detail{}, false
+}
+
+// MemoryPart is where a home of kalfa's memory has what is about the projects: under it
+// by their keys.
+const MemoryPart = "/projects/"
+
+// HasMemory says whether a file of such a home, by its path in there, is about the Project.
+func (d Detail) HasMemory(path string) bool {
+	return len(d.Worktrees) > 0 && d.Worktrees[0].Key != "" && strings.Contains("/"+path, MemoryPart+d.Worktrees[0].Key+"/")
 }
 
 func within(dir, root string) bool {

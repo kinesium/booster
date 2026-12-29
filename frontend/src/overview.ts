@@ -248,7 +248,7 @@ export interface Line {
   shared: string;
   /** The Plan of the line has a Task that moves. */
   moves: boolean;
-  /** On the one line of a folded Plan, the mark that its Tasks' own lines would show. */
+  /** On a Plan's line, the strongest mark of its Tasks. */
   mark: TaskState;
   /** On the same line, the day one of its Tasks was last touched, where they all stand still. */
   still: string;
@@ -328,7 +328,7 @@ function openLines({ plan, tasks, moves, next, tip }: Entry): Line[] {
     // A Task often names the step that its Plan names beside it.
     line(`${plan?.path ?? ""} ${task.task.id}`, { task, first: !plan && i === 0, under: !!plan, ...(isSameStep(task.next, next) ? {} : { step: task.next, tip: task.task.next }) }),
   );
-  return plan ? [line(plan.path, { plan, moves, step: next, tip }), ...lines] : lines;
+  return plan ? [line(plan.path, { plan, moves, mark: markOf(tasks), step: next, tip }), ...lines] : lines;
 }
 
 const isSameStep = (a: string, b: string) => b !== "" && a.slice(0, 24) === b.slice(0, 24);
@@ -537,6 +537,15 @@ export function dayTime(iso: string, now = new Date()): string {
   const t = new Date(iso);
   const day = dayOf(t, now);
   return day === "today" ? timeOf(t) : day === "yesterday" ? `yesterday ${timeOf(t)}` : day;
+}
+
+/** How long ago a time was, as short as it can be said: "now", "12 min", "3 h", "yesterday", "12 Dec"; with onlyDay never in minutes or hours. */
+export function ageText(iso: string, now: Date, onlyDay = false): string {
+  const at = new Date(iso);
+  const day = dayOf(at, now);
+  if (day !== "today" || onlyDay) return day;
+  const minutes = Math.max(0, Math.floor((now.getTime() - at.getTime()) / 60_000));
+  return minutes < 1 ? "now" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
 }
 
 /** A day with its time: "today 18:20", "2 Dec 16:31". */
