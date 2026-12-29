@@ -162,6 +162,14 @@ _Avoid_: public, private (which say who may read a repository), synced
 A group of Cards about one thing, with a name, across Projects: all of them Shared ones, or all Local.
 _Avoid_: label, tag, epic, category
 
+**Guided, autonomous**:
+The two modes of a Card. A guided one starts with the move to Ready, and its agent asks the Operator on the way; an autonomous one starts by itself on the Operator's mark, its agent decides alone, and it comes back with a Brief. Designed and not built yet.
+_Avoid_: supervised (work whose code the Operator writes), automatic, manual
+
+**Brief**:
+What an autonomous Card brings back, on one screen: what changed, each decision with its alternative, how to see it, the proof with its gaps, and how to undo it.
+_Avoid_: report, summary, result (which each closed Task has)
+
 **Sort**:
 The Core's own run of an agent over the Cards that are new in Inbox: it gives them a Topic, a title, a goal and a Done when, and marks duplicates and what is already built for the Operator to confirm. It starts no work.
 _Avoid_: triage, grooming, cleanup
