@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: autonomous cards</title>
+<meta name="description" content="Three forms for the mode of a card and for the brief of its result, side by side over the Board. ?v=a&amp;state=note|board|brief shows one of them at full size.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/glass.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/island.css">
+<link rel="stylesheet" href="../../frontend/src/styles/rail.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tree.css">
+<link rel="stylesheet" href="../../frontend/src/styles/map.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tabs.css">
+<link rel="stylesheet" href="../../frontend/src/styles/room.css">
+<link rel="stylesheet" href="../../frontend/src/styles/board.css">
+<link rel="stylesheet" href="../../frontend/src/styles/popups.css">
+<link rel="stylesheet" href="../../frontend/src/styles/faces.css">
+<link rel="stylesheet" href="../../frontend/src/styles/dialogs.css">
+<link rel="stylesheet" href="../../frontend/src/styles/states.css">
+<link rel="stylesheet" href="../../frontend/src/styles/sync.css">
+<link rel="stylesheet" href="autonomous/autonomous.css">
+</head>
+<body>
+<script src="autonomous/page.js"></script>
+<script src="autonomous/forms.js"></script>
+<script>
+  const asked = new URLSearchParams(location.search), v = asked.get("v"), forms = window.selfForms;
+  const states = { note: "1. You write a note", board: "2. The Board", brief: "3. You read a result" };
+  document.documentElement.dataset.ground = "dark";
+  document.documentElement.style.cssText = window.boardLook;
+  if (v) document.body.innerHTML = window.drawSelf(v, asked.get("state") ?? "board");
+  else {
+    const shown = (f, s) => `<a class="shown" href="?v=${f}&state=${s}"><iframe src="?v=${f}&state=${s}" title="${f}, ${states[s]}"></iframe></a>`;
+    document.body.className = "sheet";
+    document.body.innerHTML = `<h1>Autonomous cards, in three forms</h1><p>The same cards in each form: two wait for their start, two are in work, one in Inbox needs an answer, and three ends wait for you (stopped, done, design). A click shows a picture at full size. The names are invented.</p><main>`
+      + Object.entries(forms).map(([f, { name, says }]) => `<div><h2>${f.toUpperCase()} · ${name}</h2><p>${says}</p></div>`).join("")
+      + Object.entries(states).map(([s, name]) => `<h3>${name}</h3>` + Object.keys(forms).map((f) => shown(f, s)).join("")).join("")
+      + "<h3>4. The mark alone, at real size and three times as large (form C has none: the group says it)</h3>" + Object.keys(forms).map((f) => `<div class="marks-of">${window.selfMarks[f].map((m, i) => `<div><span class="real">${m || "–"}</span><span class="big-one">${m || "–"}</span>${window.selfMarks.names[i]}</div>`).join("")}</div>`).join("") + "</main>";
+  }
+</script>
+</body>
+</html>
