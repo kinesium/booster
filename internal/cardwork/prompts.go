@@ -14,6 +14,9 @@ import (
 // startPrompt is what the main session of an Agent gets with a card: all that the
 // card says, what the Operator's yes is for, and the way to a Task.
 func (d *Deck) startPrompt(c cards.Card) string {
+	if c.Mode != nil {
+		return d.selfStartPrompt(c)
+	}
 	_, starts := d.Store.Board()
 	var b strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
@@ -54,6 +57,22 @@ func (d *Deck) startPrompt(c cards.Card) string {
 	next("Tie the card to the Task at once: booster card link -task <Task> %s. From then on the card shows where the work stands.", c.ID)
 	line("\nAsk the Operator first only where you cannot understand the card. Where the work needs the result of another card, or changes the same files as work that runs now, it may wait: booster card wait -for <the other card> -reason \"<why>\" %s. You get the card again when the other one has its result or is closed, so keep no note of it.", c.ID)
 	return strings.TrimSpace(b.String())
+}
+
+func (d *Deck) selfStartPrompt(c cards.Card) string {
+	return strings.TrimSpace(fmt.Sprintf(`Start the work of an autonomous card of booster's Board. The Operator marked it so, and its time has come.
+
+The mark is the Operator's yes to this work, and to nothing that asks for a yes of its own: a payment, a change of infrastructure, an install, a secret. It is worked without them, so ask them nothing about it.
+
+%[1]s
+1. Start one session for it now, and write no goal, no Done when and no kind of your own: kalfa reads them from the card, and ties the card to the Task.
+   - A file of the repository is the result: %[2]s --note %[5]s --branch <type>/<name>
+   - No file is, as for research: %[3]s --note %[5]s --name <name>
+   - The work has parts that need each other's results, or changes several repositories: %[4]s --note %[5]s --name <name>
+2. When kalfa refuses the start, start the work in no other way. Put what it said on the card, for the Operator to read: booster card refused -reason "<the words of kalfa>" %[5]s
+
+Then end your turn. The session that you started brings the card to its end, and the Operator reads that on the card.`,
+		d.cardText(c), d.command("agents worker"), d.command("agents worker"), d.command("agents orchestrator"), c.ID))
 }
 
 // command is a command of kalfa, such as "agents worker", by the name that it has here.
@@ -118,12 +137,19 @@ func (d *Deck) cardText(c cards.Card) string {
 
 func shapeText(c cards.Card) string {
 	var b strings.Builder
-	for _, part := range [][2]string{{"Title", c.Title}, {"Goal", c.Goal}, {"Done when", c.DoneWhen}, {"Text", c.Body}} {
+	for _, part := range [][2]string{{"Title", c.Title}, {"Goal", c.Goal}, {"Done when", c.DoneWhen}, {"Kind of work", kindOf(c)}, {"Text", c.Body}} {
 		if part[1] != "" {
 			fmt.Fprintf(&b, "%s: %s\n", part[0], part[1])
 		}
 	}
 	return b.String()
+}
+
+func kindOf(c cards.Card) string {
+	if c.Mode == nil {
+		return ""
+	}
+	return c.Kind
 }
 
 func wordsText(c cards.Card) string {

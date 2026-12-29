@@ -37,7 +37,8 @@ type Card struct {
 	// Work is what is known of the Task of an open card; none without one.
 	Work *Work `json:"work,omitempty"`
 	// Start is what became of a card of Ready that has no Task yet.
-	Start *Start `json:"start,omitempty"`
+	Start *Start       `json:"start,omitempty"`
+	Needs []cards.Part `json:"needs,omitempty"`
 	// In is the card that this one is a part of now; none for one that stands on
 	// the Board or in the archive itself.
 	In string `json:"in,omitempty"`
@@ -76,7 +77,9 @@ type Work struct {
 // Result is what a closed Task gave.
 type Result struct {
 	cards.Result
-	At time.Time `json:"at"` // when the Task was closed
+	At    time.Time    `json:"at"` // when the Task was closed
+	End   *kalfa.End   `json:"end,omitempty"`
+	Brief *kalfa.Brief `json:"brief,omitempty"`
 }
 
 // madeID begins the id of a card that booster made. No id of a stored card has a
@@ -106,18 +109,23 @@ type now struct {
 	starts   cards.Starts
 	troubles map[string]trouble
 	line     map[string]int
+	clock    time.Time
+	after    time.Duration
 }
 
 // show gives a stored card with its work.
 func (n now) show(c cards.Card) Card {
-	out := Card{Card: c, Column: c.Column, Start: n.startOf(c)}
+	out := Card{Card: c, Column: c.Column, Start: n.startOf(c), Needs: c.Needs()}
+	if c.Task == nil && c.StartsItself() {
+		out.Column = cards.Ready
+	}
 	if c.Task == nil || c.Closed != nil {
 		return out
 	}
 	t, err := n.tasks.Find(c.Task.Project, c.Task.ID)
 	switch {
 	case errors.Is(err, overview.ErrNoTask) && n.starts.Elsewhere(c): // and its Record too
-		out.Column, out.Work = InWork, &Work{Problem: "its work is on the machine " + c.ReadyOn}
+		out.Column, out.Work = InWork, &Work{Problem: "its work is on the machine " + c.StartsOn()}
 		return out
 	case errors.Is(err, overview.ErrNoTask):
 		out.Work = &Work{Problem: err.Error()}
@@ -179,7 +187,7 @@ func workOf(t overview.WorkedTask) *Work {
 
 func resultOf(t overview.WorkedTask) *Result {
 	verdict, proof := kalfa.Answer(t.Closing.Text(kalfa.PartDoneWhen))
-	return &Result{At: t.ClosedMoment(), Result: cards.Result{Verdict: string(verdict), Proof: proof, Done: t.Closing.Text(kalfa.PartDone)}}
+	return &Result{At: t.ClosedMoment(), End: t.HowItEnded(), Brief: t.Closing.Brief, Result: cards.Result{Verdict: string(verdict), Proof: proof, Done: t.Closing.Text(kalfa.PartDone)}}
 }
 
 // made gives a card for each open Task with a live session that no open card of
@@ -211,7 +219,7 @@ func makeCard(t overview.WorkedTask) Card {
 }
 
 // list gives the cards of the Board column by column: those of the stored
-// columns in their own order, In work with the last started first, and For you
+// columns in their own order, in Ready after the ones that start by themselves, In work with the last started first, and For you
 // with the questions before the results: the one that waits the longest first,
 // and then the last result first.
 func (n now) list() []Card {
@@ -226,6 +234,8 @@ func (n now) list() []Card {
 			return c
 		}
 		switch a.Column {
+		case cards.Ready:
+			return compareTurns(a.Card, b.Card)
 		case InWork:
 			return b.Work.Started.Compare(a.Work.Started)
 		case ForYou:

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { dirname, extname, join, resolve } from "node:path";
@@ -29,18 +29,23 @@ export function scratchHome(scratch, instance) {
 }
 
 export async function openPage({ at, env, args = [] }) {
-  const started = [];
-  const core = spawn(join(root, "bin/booster"), ["core", ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
-  started.push(core);
   let log = "";
-  for (const s of [core.stdout, core.stderr]) s.on("data", (d) => (log += d));
   const infoFile = at(`run/booster-${env.BOOSTER_INSTANCE}/core.json`);
-  for (let i = 0; !existsSync(infoFile); i++) {
-    if (i > 100) throw new Error(`the core did not start:\n${log}`);
-    await wait(100);
-  }
-  const { addr, token } = JSON.parse(readFileSync(infoFile, "utf8"));
-  const [host, port] = addr.split(":");
+  let core, addr, token, host, port;
+  const ended = (p) => p.exitCode !== null || p.signalCode !== null;
+  const startCore = async () => {
+    rmSync(infoFile, { force: true });
+    core = spawn(join(root, "bin/booster"), ["core", ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
+    for (const s of [core.stdout, core.stderr]) s.on("data", (d) => (log += d));
+    for (let i = 0; !existsSync(infoFile); i++) {
+      if (i > 100 || ended(core)) throw new Error(`the core did not start:\n${log}`);
+      await wait(100);
+    }
+    ({ addr, token } = JSON.parse(readFileSync(infoFile, "utf8")));
+    [host, port] = addr.split(":");
+  };
+  const stop = (p) => new Promise((done) => (ended(p) ? done() : (p.once("exit", done), p.kill("SIGTERM"))));
+  await startCore();
 
   const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".wasm": "application/wasm" };
   const headersOf = (h) => {
@@ -73,7 +78,6 @@ export async function openPage({ at, env, args = [] }) {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${at("chrome")}`, "--no-first-run", "--window-size=1280,860", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-  started.push(chrome);
   const devtools = await new Promise((done, fail) => {
     let text = "";
     chrome.stderr.on("data", (d) => {
@@ -169,8 +173,8 @@ export async function openPage({ at, env, args = [] }) {
       server.close();
       server.closeAllConnections();
       cdp.close();
-      await Promise.all(started.map((p) => new Promise((done) => (p.once("exit", done), p.kill("SIGTERM")))));
+      await Promise.all([core, chrome].map(stop));
     }
   };
-  return { base, send, evaluate, shot, until, click, key, says, isTrue, run };
+  return { base, send, evaluate, shot, until, click, key, says, isTrue, run, startCore, stopCore: () => stop(core) };
 }

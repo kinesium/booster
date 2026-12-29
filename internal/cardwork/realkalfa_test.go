@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -1212,6 +1213,68 @@ func TestThePlaceOfEachFolder(t *testing.T) {
 		if key, _ := n["key"].(string); place != "" && (key != place || n["layer"] != "project") || place == "" && n["layer"] != "machine" {
 			t.Errorf("the Note of %s is %v", name, n)
 		}
+	}
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("the Operator is told %q", p)
+	}
+}
+
+func TestAnAutonomousCardWithARealKalfa(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.kalfa("ledger", "", "agents", "add", ".", "--name", "clerk")
+	agents, _, err := h.client.Agents(context.Background(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || agents[0].Autonomous == nil {
+		t.Skip("this kalfa knows no autonomous work")
+	}
+	s := h.store()
+	draft := cards.Draft{Project: "ledger", Text: "a line for each month", Autonomous: true}
+	if _, err := s.Add(draft); *agents[0].Autonomous || !errors.Is(err, kalfa.ErrRefused) {
+		t.Fatalf("a mark in a closed Project: %v", err)
+	}
+	h.kalfa("", "", "agents", "change", "clerk", "--autonomous", "open")
+	before := time.Now().Add(-time.Second)
+	c := must(s.Add(draft))(t)
+	if c.Mode == nil || c.Mode.Changed.Before(before) || len(c.Needs()) != 3 || c.StartsItself() {
+		t.Fatalf("a marked card: %+v", c)
+	}
+	first := c.Mode.Changed
+	c = must(s.Shape(c.ID, cards.Shape{Title: new("A line for each month"), Goal: new("Show each month."), DoneWhen: new("A test shows twelve."), Kind: new("small")}))(t)
+	if !c.StartsItself() || !c.Mode.Changed.After(first) || c.Column != cards.Inbox {
+		t.Fatalf("with a goal, a Done when and a kind: %+v, %+v", c, c.Mode)
+	}
+	if again := must(h.store().Get(c.ID))(t); !reflect.DeepEqual(again, c) {
+		t.Errorf("the next core reads %+v\nwant %+v", again, c)
+	}
+	last := c.Mode.Changed
+	if c = must(s.Edit(c.ID, cards.Edit{Goal: new("Show each month and the year.")}))(t); !c.Mode.Changed.After(last) {
+		t.Errorf("other words, and the time stays %s", c.Mode.Changed)
+	}
+	if _, err := s.Shape(c.ID, cards.Shape{Mode: new(kalfa.ModeAutonomous)}); !errors.Is(err, cards.ErrMode) {
+		t.Errorf("an agent marks: %v", err)
+	}
+	c = must(s.Place(c.ID, cards.Place{Column: new(cards.Inbox)}))(t)
+	if c.Mode != nil || h.note(c.ID)["mode"] != nil || c.Goal == "" {
+		t.Errorf("taken back: %+v, kalfa has %v", c, h.note(c.ID)["mode"])
+	}
+	for what, change := range map[string]func(id string) (cards.Card, error){
+		"ready":     func(id string) (cards.Card, error) { return s.Place(id, cards.Place{Column: new(cards.Ready)}) },
+		"later":     func(id string) (cards.Card, error) { return s.Place(id, cards.Place{Later: new(true)}) },
+		"elsewhere": func(id string) (cards.Card, error) { return s.Edit(id, cards.Edit{Project: new("orchard")}) },
+	} {
+		one := must(s.Add(draft))(t)
+		if one = must(change(one.ID))(t); one.Mode != nil || h.note(one.ID)["mode"] != nil {
+			t.Errorf("%s: the mark stays: %+v, kalfa has %v", what, one.Mode, h.note(one.ID)["mode"])
+		}
+	}
+	closed := must(s.Add(draft))(t)
+	if closed = must(s.Close(closed.ID, cards.Closing{}))(t); closed.Mode == nil {
+		t.Error("a closed card lost its mark")
+	}
+	if closed = must(s.PutBack(closed.ID, cards.Back{}))(t); closed.Mode != nil {
+		t.Error("a card that came back kept its mark")
 	}
 	if p := s.Problems(); len(p) > 0 {
 		t.Errorf("the Operator is told %q", p)

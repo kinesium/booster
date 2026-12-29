@@ -1,6 +1,7 @@
-import { Ban, Check, Combine, Copy, Inbox, ListChecks, PackageCheck, SendHorizontal, SquareTerminal } from "lucide-react";
+import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck, PenLine, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import { closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
+import { closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -45,7 +46,7 @@ export function tileProps(card: Card, t: TileOf, turn?: number): Props {
     card,
     owner: !t.project,
     age: ageText(movedAt(card), t.now, movedOnADay(card)),
-    aside: card.column === "done" ? endText(card, t.cards) : card.column === "ready" ? startText(card, t.sessions) : markText(card, t.cards),
+    aside: card.column === "done" ? endText(card, t.cards) : card.column === "ready" ? startText(card, t.sessions, t.now) : markText(card, t.cards) || needsText(card),
     doing: card.column === "work" ? doingOf(card, sessionOf(card, t.sessions), t.home, t.now) : null,
     turn,
     picked: t.picked.includes(card.id),
@@ -68,7 +69,7 @@ export const CardTile = memo(function CardTile(p: Props) {
   const raw = isRaw(card);
   return (
     <div
-      className={["board-card", card.column, raw ? "raw" : "shaped", card.column === "you" && card.work?.question && "asks", card.joined?.how === "merge" && "stack", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
+      className={["board-card", card.column, raw ? "raw" : "shaped", card.column === "you" && (card.work?.question || isStopped(card.work?.result)) && "asks", card.joined?.how === "merge" && "stack", picked && "picked", open && "open", landed && "landed"].filter(Boolean).join(" ")}
       data-key={card.id}
       data-card={card.id}
       role="listitem"
@@ -103,6 +104,20 @@ const Owner = ({ card }: { card: Card }) => {
   if (!card.project && projects.length < 2) return <span className="board-none">{projectName(card.project, card.personal)}</span>;
   return projects.length > 1 ? <Marks projects={projects} /> : <ProjectMark project={card.project} named />;
 };
+
+const Self = ({ card }: { card: Card }) =>
+  isAutonomous(card) ? (
+    <span className="on-self" title="Autonomous">
+      <Navigation />
+    </span>
+  ) : null;
+
+const SelfLine = ({ text, needs, stuck }: { text: string; needs?: boolean; stuck?: boolean }) => (
+  <p className={["self-line", needs && "needs", stuck && "stuck"].filter(Boolean).join(" ")} title={text}>
+    <Navigation />
+    <span>{text}</span>
+  </p>
+);
 
 /** What a card was made of, as a line under its name. */
 export function Joined({ card }: { card: Card }) {
@@ -150,7 +165,9 @@ function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
             note
           )}
         </p>
-        {aside ? (
+        {aside && !card.mark ? (
+          <SelfLine text={aside} needs />
+        ) : aside ? (
           <p className="board-aside found">
             {card.mark?.kind === "built" ? <PackageCheck /> : <Copy />}
             <span>{aside}</span>
@@ -160,6 +177,7 @@ function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
         )}
       </div>
       <span className="board-side">
+        {card.mark && <Self card={card} />}
         {owner && <Owner card={card} />}
         {card.mark ? (
           <button className="board-close" type="button" tabIndex={-1} data-do="confirm" title="Yes: it goes to the archive, with your words. Open the card to keep it.">
@@ -205,9 +223,13 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
       {(owner || aside) && (
         <div className="board-foot">
           {owner && <Owner card={card} />}
-          <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
-            {aside}
-          </span>
+          {isAutonomous(card) ? (
+            <SelfLine text={aside} stuck={startStuck(card)} />
+          ) : (
+            <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
+              {aside}
+            </span>
+          )}
         </div>
       )}
     </>
@@ -223,6 +245,7 @@ function WorkBody({ card, owner, doing }: Props) {
       <div className="board-text">
         <div className="board-top">
           <p className="board-name">{nameOf(card)}</p>
+          <Self card={card} />
           {owner && <Owner card={card} />}
         </div>
         <p className="board-now" title={card.work?.problem}>
@@ -262,11 +285,16 @@ function ForYouBody({ card, owner, age }: Props) {
   return (
     <>
       <div className="board-top">
-        {question ? <StateMark state="waiting" bare /> : <Inbox />}
+        {question || isStopped(result) ? <StateMark state="waiting" bare /> : result?.end?.is === "design" ? <PenLine /> : <Inbox />}
         <p className="board-name">{nameOf(card)}</p>
       </div>
       {question && <p className="board-says">{question.code ? <>{question.words} <code>{question.what}</code></> : question.what || question.words}</p>}
-      {result && verdict && (
+      {result?.end && (
+        <p className="board-says">
+          <span className="end-word">{endWord(result.end, result.brief?.decisions?.length ?? 0)}</span> {sentence(oneLine((isStopped(result) && result.brief?.why) || result.brief?.changed || result.done || ""))}
+        </p>
+      )}
+      {result && !result.end && verdict && (
         <p className="board-says">
           {!verdict.met && <b className="board-unmet">{verdict.text} </b>}
           {oneLine(result.done || result.proof || verdict.text)}
@@ -274,6 +302,7 @@ function ForYouBody({ card, owner, age }: Props) {
       )}
       <Progress card={card} short />
       <div className="board-foot">
+        <Self card={card} />
         {owner && <Owner card={card} />}
         <span className="board-age">{age}</span>
         {question && (
@@ -301,6 +330,7 @@ function DoneBody({ card, owner, age, aside }: Props) {
     <>
       <div className="board-top">
         <p className="board-name">{nameOf(card)}</p>
+        <Self card={card} />
         {owner && <Owner card={card} />}
       </div>
       <p className="board-end" title={aside}>

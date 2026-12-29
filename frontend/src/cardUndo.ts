@@ -1,5 +1,6 @@
 /** The steps that bring cards back to where they stood. No DOM, no React. */
 
+import { startsItself } from "./autonomous";
 import { readyText } from "./cards";
 import type { Card, CardPlace, CardWords } from "./core";
 import { isTopic } from "./joined";
@@ -29,7 +30,7 @@ export function stepsBack(was: readonly Card[], now: readonly Card[], ready: rea
       continue;
     }
     const place: CardPlace = {};
-    if (before.column === "ready") Object.assign(place, { ...(column === "ready" ? {} : { column: "ready" }), before: next });
+    if (before.column === "ready" && !startsItself(before)) Object.assign(place, { ...(column === "ready" ? {} : { column: "ready" }), before: next });
     else if (before.column === "inbox" && column !== "inbox") place.column = "inbox";
     if ((before.topic ?? "") !== (after.topic ?? "")) place.topic = before.topic ?? "";
     // A topic takes a card out of Deferred, so that goes with it.
@@ -50,7 +51,7 @@ export function undoStarts(n: number, all: number): string {
 }
 
 /** What an Undo started: n of the cards as they were, of which those of Ready are there again. */
-export const startedAgain = (n: number, was: readonly Card[]) => readyText(was.filter((c) => c.column === "ready").slice(0, n), true);
+export const startedAgain = (n: number, was: readonly Card[]) => readyText(was.filter((c) => c.column === "ready" && !startsItself(c)).slice(0, n), true);
 
 /** What a card said that its new one does not say: the Operator's words as theirs, and an agent's as an agent's. */
 export function wordsBack(was: Card, now: Card): { yours: CardWords; agents: CardWords } {

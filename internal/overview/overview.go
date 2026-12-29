@@ -38,7 +38,7 @@ const (
 // *kalfa.Client is the one that runs kalfa.
 type Kalfa interface {
 	Tasks(ctx context.Context, dir string) ([]kalfa.Task, error)
-	Closing(ctx context.Context, dir, id string) ([]kalfa.Part, error)
+	Closing(ctx context.Context, dir, id string) (kalfa.Close, error)
 	Plans(ctx context.Context, dir string) ([]kalfa.Plan, []string, error)
 	Deferred(ctx context.Context, dir string, layer kalfa.Layer) ([]kalfa.Deferred, []string, error)
 	Agents(ctx context.Context, dir string) ([]kalfa.Agent, []string, error)

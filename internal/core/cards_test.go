@@ -118,6 +118,9 @@ func TestWhatAnAgentMayDo(t *testing.T) {
 		in           any
 	}{
 		{"POST", "/api/cards", addCardRequest{Project: "app", Text: "x"}},
+		{"POST", "/api/cards", addCardRequest{Project: "app", Text: "x", Autonomous: true}},
+		{"POST", path + "/shape", map[string]string{"mode": "autonomous"}},
+		{"POST", path + "/shape", map[string]string{"mode": "autonomous", "goal": "Do it."}},
 		{"PUT", path, map[string]string{"text": "other words"}},
 		{"POST", path + "/place", map[string]string{"column": "ready"}},
 		{"POST", path + "/close", map[string]string{}},

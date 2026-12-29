@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/overview"
@@ -33,7 +34,11 @@ type Sources struct {
 	// Spell gives a command of kalfa as the kalfa of this machine knows it (see
 	// kalfa.Client.Spell).
 	Spell func(command string) string
+	// StartAfter is how long a card waits that starts by itself.
+	StartAfter time.Duration
 }
+
+const StartAfter = 15 * time.Minute
 
 // Deck is the store of the cards, with the work of each. What of the store
 // depends on the work goes through a method of its own here.
@@ -43,10 +48,11 @@ type Deck struct {
 	sending sync.Mutex // one Send back at a time, so that the words go out once
 	book    book
 	wake    func() // has the Giver look; see NewGiver
+	clock   func() time.Time
 }
 
 func New(store *cards.Store, src Sources) *Deck {
-	return &Deck{Store: store, src: src, wake: func() {}}
+	return &Deck{Store: store, src: src, wake: func() {}, clock: time.Now}
 }
 
 // Cards gives the cards of the Board for the sessions and the Projects as the
@@ -65,7 +71,7 @@ func (d *Deck) at(sessions []session.Info, projects []project.Detail) now {
 
 // started is at without the Tasks, which a card with none does not need.
 func (d *Deck) started(sessions []session.Info) now {
-	n := now{sessions: sessions}
+	n := now{sessions: sessions, clock: d.clock(), after: d.src.StartAfter}
 	n.stored, n.starts = d.Store.Board()
 	n.troubles, n.line = d.book.read()
 	return n
@@ -177,6 +183,9 @@ func (d *Deck) free(id string) error {
 func (d *Deck) Place(id string, p cards.Place) (Card, error) {
 	if err := d.free(id); err != nil {
 		return Card{}, err
+	}
+	if c, err := d.Store.Get(id); err == nil && c.StartsItself() && (p.Before != nil || p.Column != nil && *p.Column == cards.Ready) {
+		return Card{}, fmt.Errorf("%w: it starts by itself, and has no place in the order of Ready", cards.ErrInvalid)
 	}
 	return d.shown(d.Store.Place(id, p))
 }
@@ -314,6 +323,13 @@ func (d *Deck) Link(id string, l cards.Links) (Card, error) {
 		return Card{}, err
 	}
 	return d.shown(d.Store.Link(id, l))
+}
+
+func (d *Deck) Refused(id, reason string) (Card, error) {
+	if err := d.own(id); err != nil {
+		return Card{}, err
+	}
+	return d.shown(d.Store.Refused(id, reason))
 }
 
 // PutBack takes a closed card out of Done or the archive.

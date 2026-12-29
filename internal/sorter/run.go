@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/stevetosak/booster/internal/cards"
@@ -37,7 +38,7 @@ func (s *Sorter) sortKind(ctx context.Context, k cards.Kind) (read time.Time, wh
 	places := s.places(r.Fresh)
 	began := time.Now()
 	log.Printf("sort: started, %d new cards, %d others, %d topics", len(r.Fresh), len(r.Others), len(r.Topics))
-	a, cost, why := s.ask(ctx, places, question(r, places))
+	a, cost, why := s.ask(ctx, places, question(r, places), hasMarked(r.Fresh))
 	if why == "" && !a.namesOne(r.Fresh) {
 		why = "its answer has none of the new cards"
 	}
@@ -67,15 +68,19 @@ type place struct {
 
 // runArgs are a run's arguments. The process list shows them, so nothing of a
 // card is in them.
-func runArgs(c headless.Choice, places []place) []string {
+func runArgs(c headless.Choice, places []place, isMarked bool) []string {
+	form, told := answerSchema, system
+	if isMarked {
+		form, told = answerMarked, system+systemForMarked
+	}
 	args := headless.Args(c,
 		// No instructions of the Operator's for their own agents, such as to
 		// keep a memory.
 		"--safe-mode",
 		// No transcript: the cards would stay behind in it.
 		"--no-session-persistence",
-		"--json-schema", answerSchema,
-		"--append-system-prompt", system,
+		"--json-schema", form,
+		"--append-system-prompt", told,
 	)
 	for _, p := range places {
 		args = append(args, "--add-dir", p.Folder)
@@ -85,13 +90,13 @@ func runArgs(c headless.Choice, places []place) []string {
 
 // ask runs Claude Code over a question. why is "" when the answer has the form
 // that was asked for, else a few words without any text of the run's.
-func (s *Sorter) ask(ctx context.Context, places []place, question []byte) (a answer, u headless.Usage, why string) {
+func (s *Sorter) ask(ctx context.Context, places []place, question []byte, isMarked bool) (a answer, u headless.Usage, why string) {
 	var c headless.Choice
 	if s.opts.Choice != nil {
 		c = s.opts.Choice()
 	}
 	res, why := headless.Ask(ctx, headless.Question{
-		Program: s.opts.Program, Dir: s.opts.Dir, Env: s.opts.Env, Args: runArgs(c.Or(Default), places), Input: question, Timeout: s.opts.Timeout,
+		Program: s.opts.Program, Dir: s.opts.Dir, Env: s.opts.Env, Args: runArgs(c.Or(Default), places, isMarked), Input: question, Timeout: s.opts.Timeout,
 	})
 	if why != "" {
 		return a, res.Usage, why
@@ -100,6 +105,10 @@ func (s *Sorter) ask(ctx context.Context, places []place, question []byte) (a an
 		return a, res.Usage, headless.OtherForm
 	}
 	return a, res.Usage, ""
+}
+
+func hasMarked(list []cards.Card) bool {
+	return slices.ContainsFunc(list, func(c cards.Card) bool { return c.Mode != nil })
 }
 
 // places are the main checkouts of the Projects with a new card.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
 import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, readyText, startSession, startsElsewhere } from "./cards";
+import { startsItself } from "./autonomous";
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import type { CardDraft } from "./cardDraft";
 import { startedAgain, startsIn, stepsBack, undoStarts, wordsBack, type BackStep } from "./cardUndo";
@@ -28,6 +29,7 @@ export interface NewNote {
   context: string;
   /** The Project that the window showed; "" for none, or for several. */
   of: string;
+  autonomous: boolean;
 }
 
 interface Parts {
@@ -114,7 +116,7 @@ const landedFor = 1500;
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const noCards: ReadonlySet<string> = new Set();
 const topicAgain = (c: Card) => `${quoted(c)} is a topic of Inbox again, with its ${cardsText(partsOf(c).length)}`;
-const readyIn = (cards: readonly Card[]) => cards.filter((c) => c.column === "ready").length;
+const readyIn = (cards: readonly Card[]) => cards.filter((c) => c.column === "ready" && !startsItself(c)).length;
 
 /** The Board's commands: each calls the core, says what it did and can be taken back; the feed then shows it. */
 export function useBoard({ core, state, source, dispatch, size, asks, onTakenBack }: Parts): BoardWays {
@@ -447,7 +449,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   /** One step up or down in Ready. */
   const shift = useCallback(
     (card: Card, by: 1 | -1) => {
-      const ready = inColumn(now.current.source, "ready").map((c) => c.id);
+      const ready = inColumn(now.current.source, "ready").filter((c) => !startsItself(c)).map((c) => c.id);
       const from = ready.indexOf(card.id);
       const to = from + by;
       if (from < 0 || to < 0 || to >= ready.length) return;
@@ -659,7 +661,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
       goTo(card.id);
       land([card.id, "new"]);
       if (groupOf(card, now.current.source) === "new" && !isOpen("new", now.current.state)) change({ do: "flip", group: "new" });
-      say("Your note is in Inbox.", true);
+      say(note.autonomous ? "Your note is in Inbox. An agent starts it by itself once it has a goal." : "Your note is in Inbox.", true);
     },
     [core, keepUndo, goTo, land, change, say, onTakenBack],
   );
