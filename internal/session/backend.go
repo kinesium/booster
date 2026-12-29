@@ -35,7 +35,8 @@ type Spec struct {
 	Dir  string `json:"dir"`
 	Size Size   `json:"size"`
 	// Prompt is the first prompt of a new agent. The host does not keep it,
-	// so an agent resumed after a core restart does not get it again.
+	// so an agent resumed after a core restart does not get it again; that of a
+	// conversation it keeps until the agent takes it.
 	Prompt string `json:"prompt,omitempty"`
 	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
 	// its role; the program gets both in its environment, also after a core
