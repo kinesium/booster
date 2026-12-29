@@ -161,6 +161,7 @@ func (s *Server) endHelpers() {
 		s.offers.Close()
 		s.servers.Close()
 		s.asker.Close()
+		s.walks.Close()
 	}()
 	select {
 	case <-ended:
