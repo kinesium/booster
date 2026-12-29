@@ -181,7 +181,7 @@ describe("reachOf", () => {
 test("groupSays", () => {
   const says = (...sessions: string[]) => groupsOf(feed(["p"], ...sessions)).map(groupSays);
   expect(says("a@p:waiting", "b@p:working", "c@p:waiting", "d@p:background", "e@p:idle", "x")).toEqual(["5 sessions: 2 wait for you, 2 work", "1 conversation"]);
-  expect(says("a@p:waiting")).toEqual(["1 session: 1 waits for you", "No session runs in it."]);
+  expect(says("a@p:waiting")).toEqual(["1 session: 1 waits for you", "Talk of no Project. None is open."]);
 });
 
 test("groupSummary", () => {
