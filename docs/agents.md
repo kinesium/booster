@@ -191,6 +191,46 @@ a panel that stays open, such as pi-status's sidebar, counts as a prompt there
 and hides every real one. The question of rpiv-ask-user-question is not in the
 status, so the extension reports it.
 
+## Conversations
+
+A conversation is an agent's session about one subject, for no Agent and no Project. A
+command starts one; its place in the window is still to come
+([design.md](design.md#conversations)), and until then it stands in Folders.
+
+```sh
+booster new -kind claude -role conversation -prompt 'Why does the fan run at night?'
+booster sleep <id>
+booster prompt <id> 'And by day?'
+```
+
+The first command prints the id. booster makes the folder,
+`~/Conversations/2026-12-29-why-does-the-fan-run-at-night`, from the day and the first
+words. A name that is taken gets a number, so no two conversations share a folder, and
+the folder stays after the close. The start is refused when the place for these folders
+lies in a git repository, and `-dir` and `-agent` are refused with this role.
+
+At every start the program has `KALFA_AGENT_ROLE=conversation`, `KALFA_PLACE=shared`, no
+`KALFA_AGENT`, and the same `BOOSTER_SESSION_ID` for the whole life of the conversation.
+
+Claude Code asks whether it can trust the new folder. booster does not answer for the
+Operator: the conversation waits, and its first prompt begins the first turn after the
+yes. It is kept until then, also when the core restarts. After a no the program has
+ended, and Enter or a prompt brings the question back.
+
+`booster sleep` ends the program and leaves the session, with its id, its place and its
+talk. It is refused, with the reason on stderr, before the first turn and while
+something would be lost, as with [a new
+harness](#a-new-harness-for-every-session): a turn, a question, unsent text, a menu, a
+background task, a planned wakeup or a prompt that waits. A conversation sleeps on over
+a restart of the core, an update and a restart of all Agent sessions.
+
+A prompt wakes it: booster keeps the prompt, starts the program again in the same talk
+and types the prompt once the agent is free. `booster prompt` exits with 0 as soon as
+booster has the prompt. When the program does not start, and for a conversation that is
+closed or unknown, it exits with 1, says why and keeps nothing. To one that sleeps,
+`-if-ready` answers status 3 with `not ready: asleep`, and `-now` fails. Enter in its
+terminal wakes it with no prompt.
+
 ## The name of a session
 
 The core names each agent's session by the work that it does now, so a main
@@ -320,8 +360,10 @@ Operator learns that it waits:
 booster result -agent shop -session 1a2b3c4d 'Task fix-cart closed by its worker'
 ```
 
-`-agent` (required) is the kalfa Agent whose work ended, and `-session` the
-`BOOSTER_SESSION_ID` of the session that started the work. The text says what
+`-agent` is the kalfa Agent whose work ended, and `-session` the
+`BOOSTER_SESSION_ID` of the session that started the work. Only a result for a
+[conversation](#conversations), open or closed, has no `-agent`: its `-session` is
+required, and since no main session stands behind it, it waits for that one alone. The text says what
 ended; `-` reads it from stdin. It is kept as one line of at most 300
 characters: each run of blank space becomes one space, and a longer text is cut.
 The result waits for that session while an agent lives in it, else for the
@@ -334,7 +376,7 @@ took the result.
 | Status | Meaning |
 |---|---|
 | 0 | The core keeps the result |
-| 1 | It does not, and stderr says why: no core runs, or the core refused the Agent's name or an empty text |
+| 1 | It does not, and stderr says why: no core runs, or the core refused the Agent's name, an empty text, or a call with no Agent for a session that is no conversation |
 | 2 | The command line is wrong; a booster older than the command answers 2 as well (`unknown command`) |
 
 The notification names the text and comes also with no window open. There is one

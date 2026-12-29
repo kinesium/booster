@@ -95,17 +95,9 @@ func (p typedPrompt) taken(a agentstate.Activity, now time.Time, grace time.Dura
 
 // deliver types p at once. When p asks to be the agent's next turn and the
 // agent is not ready or other prompts wait before it, p is kept for that turn,
-// or dropped when it is IfReady.
+// or dropped when it is IfReady. The caller holds d.typing.
 func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 	d := &s.delivery
-	d.typing.Lock()
-	defer d.typing.Unlock()
-	switch {
-	case d.moved.Load():
-		return session.Delivery{}, errMoved
-	case d.halted:
-		return session.Delivery{}, session.ErrStopping
-	}
 	if s.agent == nil {
 		if p.Key != "" {
 			return session.Delivery{}, fmt.Errorf("%w: session %s runs no agent", session.ErrNoPrompt, s.info.ID)
@@ -132,6 +124,17 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 		return session.Delivery{NotReady: reason}, nil
 	}
 	return s.wait(waitingPrompt{text: p.Text, submit: p.Submit})
+}
+
+// takes says why the session takes nothing any more; the caller holds typing.
+func (d *delivery) takes() error {
+	switch {
+	case d.moved.Load():
+		return errMoved
+	case d.halted:
+		return session.ErrStopping
+	}
+	return nil
 }
 
 // notReady says why a new prompt may not be typed as the agent's next turn

@@ -212,3 +212,10 @@ func TestWhatIsNotKnownOfAPlaceComesFromTheOneBefore(t *testing.T) {
 		}
 	}
 }
+
+func TestAPastConversationComesBackWithItsPlace(t *testing.T) {
+	was := session.Info{ID: "c", Kind: session.KindClaude, KalfaRole: kalfa.RoleConversation, KalfaPlace: kalfa.PlaceShared, Started: noon}
+	if got := Of(was, noon).Info(); got.KalfaRole != was.KalfaRole || got.KalfaPlace != was.KalfaPlace {
+		t.Errorf("it comes back as %+v", got)
+	}
+}

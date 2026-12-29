@@ -71,6 +71,9 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// ConversationFolder makes the folder of a new conversation from its first
+	// prompt; nil for a host that starts none.
+	ConversationFolder func(prompt string) (string, error)
 	// Scopes puts the programs of each session into a group of their own with a
 	// memory limit; nil for none.
 	Scopes *scope.Scopes
@@ -178,15 +181,26 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
+	isConversation := known && spec.KalfaRole == kalfa.RoleConversation
+	if isConversation {
+		dir, err := h.conversationFolder(spec)
+		if err != nil {
+			return session.Info{}, err
+		}
+		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, spec.Prompt
+	}
 	info, err := h.start(r, launch{prompt: spec.Prompt})
-	if err == nil {
+	switch {
+	case err == nil:
 		h.save()
+	case isConversation:
+		_ = os.Remove(r.Dir)
 	}
 	return info, err
 }
 
 // Restore starts each session of the list the last core saved again, with
-// the same id and its agent resumed. A session that cannot start leaves the
+// the same id and its agent resumed; a conversation that sleeps sleeps on. A session that cannot start leaves the
 // list, but for a main session (see DueMains); Restore returns why. A list that
 // cannot be read is kept beside its file (see NotRestored). The core calls it
 // once, holding its lock, before any Create.
@@ -203,6 +217,10 @@ func (h *Host) Restore() ([]session.Info, []error) {
 	var started []session.Info
 	var errs []error
 	for _, r := range saved.Sessions {
+		if h.staysAsleep(r) {
+			started = append(started, h.layDown(r))
+			continue
+		}
 		info, err := h.start(r, launch{resume: true})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("session %s (%s in %s): %w", r.ID, r.Kind, r.Dir, err))
@@ -247,6 +265,9 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	// The real path, as git names a worktree, so a session in a linked folder
 	// belongs to the worktree behind it.
 	r.Dir = realpath.Or(r.Dir)
+	if r.First != "" {
+		how.resume, how.prompt = false, r.First
+	}
 	argv := prog.command(r.Agent, how.resume, how.prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	if prog.hasSession() {
@@ -254,7 +275,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	}
 	cmd.Dir = r.Dir
 	extra := append(slices.Clone(prog.Env), agents.EnvSession+"="+r.ID, agents.EnvSocket+"="+h.opts.Socket)
-	cmd.Env = childEnv(shellenv.Current(h.opts.Env), append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole)...)...)
+	cmd.Env = childEnv(shellenv.Current(h.opts.Env), append(extra, kalfa.AgentEnv(r.KalfaAgent, r.KalfaRole, r.KalfaPlace)...)...)
 	var f *os.File
 	err := h.opts.Scopes.Start(r.ID, cmd, func() (err error) {
 		f, err = pty.StartWithSize(cmd, &pty.Winsize{Cols: r.Size.Cols, Rows: r.Size.Rows})
@@ -295,6 +316,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 	s := &ptySession{
 		info:     r.info(),
+		first:    r.First,
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
@@ -503,7 +525,7 @@ func (h *Host) Resize(id string, size session.Size) error {
 
 func (h *Host) Prompt(id string, p session.Prompt) (d session.Delivery, err error) {
 	err = h.on(id, func(s *ptySession) (err error) {
-		d, err = s.deliver(p)
+		d, err = h.deliver(s, p)
 		return err
 	})
 	return d, err
@@ -550,7 +572,7 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	if r.Event == agentstate.Prompted {
 		s.talks.Store(true)
 	}
-	if s.agent.Unanswered() != before {
+	if r.Event == agentstate.Prompted && s.tookFirst() || s.agent.Unanswered() != before {
 		h.save() // the next core shows it
 	}
 	if h.opts.OnReport != nil {

@@ -49,6 +49,7 @@ type ptySession struct {
 	mu      sync.Mutex
 	scr     *screen
 	called  string    // the last title that said something
+	first   string    // record.First
 	drawnAt time.Time // when the program last wrote
 	clients map[*attachment]struct{}
 	ended   bool
@@ -106,10 +107,21 @@ func (s *ptySession) record() record {
 		r.Work = s.work.Save()
 	}
 	r.Prompts = s.delivery.prompts()
+	s.mu.Lock()
+	r.First = s.first
+	s.mu.Unlock()
 	if s.agent != nil {
 		r.Question = s.agent.Unanswered()
 	}
 	return r
+}
+
+func (s *ptySession) tookFirst() (now bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now = s.first != ""
+	s.first = ""
+	return now
 }
 
 // setAgentID keeps the agent's session id and reports whether it changed.

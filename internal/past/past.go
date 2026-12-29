@@ -44,6 +44,7 @@ type Session struct {
 	WorkName   string    `json:"workName,omitempty"` // the last name of its work
 	KalfaAgent string    `json:"kalfaAgent,omitempty"`
 	KalfaRole  string    `json:"kalfaRole,omitempty"`
+	KalfaPlace string    `json:"kalfaPlace,omitempty"`
 	StartedBy  string    `json:"startedBy,omitempty"`
 	Started    time.Time `json:"started"`
 	Ended      time.Time `json:"ended"`
@@ -78,7 +79,7 @@ func (p Place) Or(known Place) Place {
 func Of(s session.Info, ended time.Time) Session {
 	out := Session{
 		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName,
-		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started, Ended: ended, Brief: s.Brief,
+		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, KalfaPlace: s.KalfaPlace, StartedBy: s.StartedBy, Started: s.Started, Ended: ended, Brief: s.Brief,
 	}
 	if s.Finished != nil {
 		out.Task, out.Verdict, out.Result = s.Finished.Task, kalfa.Holds, s.Finished.Text
@@ -88,7 +89,7 @@ func Of(s session.Info, ended time.Time) Session {
 
 // Info is the session as it was while it lived, without what its agent did.
 func (s Session) Info() session.Info {
-	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, StartedBy: s.StartedBy, Started: s.Started}
+	return session.Info{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName, KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, KalfaPlace: s.KalfaPlace, StartedBy: s.StartedBy, Started: s.Started}
 }
 
 // Store holds the sessions that ended and appends each to its file. A nil Store

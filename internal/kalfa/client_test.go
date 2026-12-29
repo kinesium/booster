@@ -343,3 +343,18 @@ func TestShortIDs(t *testing.T) {
 		t.Errorf("Requests: %+v, %v", threads, err)
 	}
 }
+
+func TestKalfaRunsAsNoSession(t *testing.T) {
+	inherited := []string{"KALFA_AGENT=infra", "KALFA_AGENT_ROLE=conversation", "KALFA_PLACE=shared"}
+	for _, kv := range inherited {
+		name, value, _ := strings.Cut(kv, "=")
+		t.Setenv(name, value)
+	}
+	c := fake(t, `env | grep '^KALFA_AGENT\|^KALFA_PLACE' && exit 9; echo '{"schema":1,"tasks":[]}'`)
+	for name, env := range map[string][]string{"its own": append(os.Environ(), inherited...), "the core's": nil} {
+		c.Env = env
+		if _, err := c.Tasks(ctx, t.TempDir()); err != nil {
+			t.Errorf("%s environment: %v", name, err)
+		}
+	}
+}

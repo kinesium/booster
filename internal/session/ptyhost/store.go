@@ -41,7 +41,14 @@ type record struct {
 	// The kalfa Agent and role, so a restored session keeps them.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
+	KalfaPlace string `json:"kalfaPlace,omitempty"`
 	StartedBy  string `json:"startedBy,omitempty"`
+	// First is the first prompt of a conversation until its agent takes it. Until
+	// then there is no talk to resume.
+	First string `json:"first,omitempty"`
+	// Asleep is since when a conversation sleeps. A booster from before it starts
+	// the program again.
+	Asleep time.Time `json:"asleep,omitzero"`
 	// Work is the agent's, of the conversation that the next core resumes.
 	Work *agentwork.Saved `json:"work,omitempty"`
 	// Prompts wait for the agent's next turn; the resumed agent gets them.
@@ -58,11 +65,15 @@ type savedPrompt struct {
 }
 
 func recordOf(i session.Info) record {
-	return record{ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy}
+	var asleep time.Time
+	if i.IsAsleep() {
+		asleep = i.Stopped.At
+	}
+	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy}
 }
 
 func (r record) info() session.Info {
-	return session.Info{ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, WorkName: r.WorkName, Brief: r.Brief, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
+	return session.Info{KalfaPlace: r.KalfaPlace, ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, WorkName: r.WorkName, Brief: r.Brief, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
 }
 
 // save writes the live sessions and the due main ones to the state file. While

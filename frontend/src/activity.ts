@@ -172,7 +172,7 @@ function lineOf(agent: string | undefined, e: ActivityEvent, live: Map<string, S
   }
 }
 
-const roles: Record<AgentRole, string> = { main: "main session", orchestrator: "orchestrator", request: "request session", worker: "worker" };
+const roles: Record<AgentRole, string> = { main: "main session", orchestrator: "orchestrator", request: "request session", worker: "worker", conversation: "conversation" };
 const oneOf = (what: string) => `${/^[aeiou]/.test(what) ? "an" : "a"} ${what}`;
 
 /** A start, by the session that started it; one started from a shell is the Operator's. */
@@ -183,7 +183,7 @@ function startOf(agent: string | undefined, e: ActivityEvent, session: Session |
   if (role === "main") return { sign: "start", title, by: roles.main, tip: tipOf(`${agent === undefined ? "a main session" : "main"} started${place}: ${title}`, gone) };
   const starter = e.by && live.get(e.by.id);
   const ofAgent = e.by && (starter?.kind ?? e.by.kind) !== "shell";
-  const [who, by] = ofAgent ? [whoOf(agent, e.by, starter), byOf(agent, e.by, starter)] : role ? ["kalfa", "kalfa"] : ["you", "you"];
+  const [who, by] = ofAgent ? [whoOf(agent, e.by, starter), byOf(agent, e.by, starter)] : role && role !== "conversation" ? ["kalfa", "kalfa"] : ["you", "you"];
   const what = role ? roles[role] : "session";
   return { sign: role === "orchestrator" ? "lead" : "start", title, by: `${what}, started by ${by}`, tip: tipOf(`${who} started ${oneOf(what)}${place}: ${title}`, gone) };
 }

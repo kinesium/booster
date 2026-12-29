@@ -54,8 +54,9 @@ describe("what the sessions did", () => {
 
   test("a session that the Operator started, also from a shell, and one that kalfa did", () => {
     const start = (more: Partial<ActivityEvent>): ActivityEvent => ({ kind: "start", at: at(12, 9, 0), session: { id: "s", kind: "pi" }, place: "infra", ...more });
-    expect(lines(of([start({}), start({ by: { id: "sh", kind: "shell" } }), start({ session: { id: "q", role: "request", name: "Ports" } })])).slice(1)).toEqual([
+    expect(lines(of([start({}), start({ by: { id: "sh", kind: "shell" } }), start({ session: { id: "q", role: "request", name: "Ports" } }), start({ session: { id: "c", role: "conversation", name: "The fan" } })])).slice(1)).toEqual([
       "09:00 pi (session, started by you) > -", "09:00 pi (session, started by you) > -", "09:00 Ports (request session, started by kalfa) > -",
+      "09:00 The fan (conversation, started by you) > -",
     ]);
   });
 

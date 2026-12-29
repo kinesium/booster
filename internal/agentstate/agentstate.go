@@ -217,6 +217,18 @@ func (t *Tracker) Down(why string) {
 	t.changed()
 }
 
+// Rests says that the program ended on purpose, with nothing of it lost: the
+// agent is idle until the next one runs, and what its last text asks stands.
+func (t *Tracker) Rests() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.heard, t.down = true, ""
+	t.glyph, t.program = noGlyph, programStatus{}
+	t.turn, t.asks = false, 0
+	t.leaves(0, 0)
+	t.changed()
+}
+
 // Report takes an event of the agent; the caller has checked it. own says that a
 // prompt which the Operator typed began a turn.
 func (t *Tracker) Report(r Report) (own bool) {

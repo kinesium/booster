@@ -8,12 +8,14 @@ An instance has one window: a second start brings it to the front.
 
 ```sh
 bin/booster                         # the window; -session <id> shows that session
-bin/booster core                    # the core in the foreground; -updates-every sets how often it looks for a release (1h in the main instance, 0 for never in any other; see An update); -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
+bin/booster core                    # the core in the foreground; -updates-every sets how often it looks for a release (1h in the main instance, 0 for never in any other; see An update); -nudge nudges the kalfa Agents that have not taken a request (on in the main instance); -sort-after sets the wait before a sort of Inbox (5m in the main instance, 0 for never in any other); -kalfa-places keeps the cards in the folders that kalfa names (on in the main instance; see The files of the cards); -syncs starts kalfa's memory sync with your other machines (on in the main instance; see The memory sync); -conversations sets where the conversations get their folders (~/Conversations in the main instance, `conversations` in the state folder of any other); -name-sessions names the main sessions by the Operator's prompts, and -brief-sessions says what each session is about (both on in the main instance, since each run takes a little of the Claude plan)
 bin/booster list                    # the core's sessions, with the short id of the work that each one does (-json for programs)
 bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
+bin/booster new -kind claude -role conversation -prompt 'text'   # a conversation, for no Agent and in a new folder of its own (see Conversations)
+bin/booster sleep <id>              # ends the program of a conversation until its next prompt
 bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -if-ready at once or not at all, -submit=false types it only
-bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for the Agent's main session (see Results that wait)
+bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for the Agent's main session (see Results that wait); with no -agent, -session is a conversation
 bin/booster rename <id> <name>      # an empty name takes it away
 bin/booster close <id>              # -idle ends it once its agent's turn has ended, so a session can close itself; -finished <task> with it keeps its row in the Agents tree (see Finished sessions)
 bin/booster restart                 # starts each agent's session again on the harness that is installed now, once nothing in it would be lost; -now does not wait, -cancel leaves those that still wait (see A new harness for every session)
@@ -32,7 +34,7 @@ bin/booster overview                # every Project's Tasks, Plans and deferred 
 ```
 
 The sections that these comments name are [The files of the cards](board.md#the-files-of-the-cards),
-[The memory sync](machines.md#the-memory-sync), [Results that wait](agents.md#results-that-wait),
+[The memory sync](machines.md#the-memory-sync), [Conversations](agents.md#conversations), [Results that wait](agents.md#results-that-wait),
 [Finished sessions](agents.md#finished-sessions), [A new harness for every session](agents.md#a-new-harness-for-every-session)
 and [The cards for agents](board.md#the-cards-for-agents).
 
@@ -120,7 +122,8 @@ core gives the agent that id at start, and when `/clear` or `/new` begins
 another conversation the agent reports the new one. A Claude Code session that
 got no message has nothing to resume and starts new with the same id. A
 session the Operator closes leaves the list. One whose program ended and that
-keeps its place stays in it, and comes back with the next core too.
+keeps its place stays in it, and comes back with the next core too, except a
+[conversation](agents.md#conversations) that sleeps, which sleeps on.
 
 A core that cannot read the list, since another version of booster wrote it or the
 file is broken, starts none of its sessions and keeps the file beside the new one as

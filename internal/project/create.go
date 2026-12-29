@@ -98,7 +98,7 @@ func (f *registryFile) plan(dir string) (Plan, error) {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		// A repository in a repository is a mistake, not a new Project.
-		if root := repoRoot(dir); root != "" {
+		if root := RepoRoot(dir); root != "" {
 			return p, fmt.Errorf("%w: %s is inside the repository %s", ErrInvalid, dir, root)
 		}
 		p.Way = WayMake

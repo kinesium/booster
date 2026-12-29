@@ -794,7 +794,7 @@ export interface Overview {
 }
 
 /** A session's role for its Agent: its main session, an orchestrator (which holds work with several parts together), a request session (one per thread) or a worker. */
-export type AgentRole = "main" | "orchestrator" | "request" | "worker";
+export type AgentRole = "main" | "orchestrator" | "request" | "worker" | "conversation";
 
 /** kalfa's Agents with their sessions by who started what, then the sessions no Agent owns. It names sessions by id; the feed has what each does. */
 export interface AgentsTree extends Reading {
