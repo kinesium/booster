@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -34,6 +35,10 @@ const variable = "BOOSTER_TAKEOVER"
 
 // checkTimeout bounds the question whether a program can take over.
 const checkTimeout = 20 * time.Second
+
+// forkWait bounds the wait for a child that starts just when this process becomes
+// the next one.
+const forkWait = 5 * time.Second
 
 // state is what goes from one image to the next.
 type state struct {
@@ -116,16 +121,27 @@ func Exec(n Next) error {
 	for _, fd := range s.Files {
 		kept = append(kept, fd)
 	}
-	// No child may start while these files would stay open in it.
-	syscall.ForkLock.Lock()
-	defer syscall.ForkLock.Unlock()
+	// No child may start while these files would stay open in it. One that hangs in
+	// its start must not hold the takeover for good.
+	if lockWithin(forkWait, &syscall.ForkLock) {
+		defer syscall.ForkLock.Unlock()
+	}
 	defer closeOnExec(kept, true)
 	if err := closeOnExec(kept, false); err != nil {
 		return err
 	}
 	env := append(Without(n.Env), variable+"="+strconv.Itoa(number))
-	err = syscall.Exec(n.Program, append([]string{n.Program}, n.Args...), env)
+	err = Become(n.Program, append([]string{n.Program}, n.Args...), env)
 	return fmt.Errorf("start %s in place of this one: %w", n.Program, err)
+}
+
+func lockWithin(limit time.Duration, lock *sync.RWMutex) bool {
+	for deadline := time.Now().Add(limit); !lock.TryLock(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			return false
+		}
+	}
+	return true
 }
 
 // unnamed is an open file that has no name any more, with the bytes and then the

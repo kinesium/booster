@@ -263,6 +263,22 @@ lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines eac
 the middle of a command and with an open question. The window attaches again by
 itself.
 
+On macOS the core does not use Go's `syscall.Exec`, which waits without a limit until
+each preemption signal that Go sent has arrived (Go issue 41702). One can be lost:
+macOS runs a callback on a dispatch thread that blocks `SIGURG`, and Go lets the signal
+through only while the callback is in Go. In a trial 16,000 such callbacks lost ten. On
+2026-12-29 a core hung in that wait for more than four hours, with its socket still and
+the programs alive; the news of the machine's sleep had come on such a thread six
+minutes before. Go waits because a signal that arrives during `execve` can end
+the new image: 53 % of 3,000 trials under a steady stream of signals. With the handler
+of `SIGURG` set back to the default first, none of 3,000 did, so `takeover.Become` does
+that and calls `execve` itself. A core from before this change that hangs goes on after
+one `kill -URG <its process>`; a stream of them could end it.
+
+Each other wait of a takeover has a limit as well. When the system does not start the new
+version, the core goes on as the version before in the same process, with the sessions,
+an install is undone, and the window and the command say why.
+
 An install and the way back are takeovers with files around them
 (`internal/versions`). The version before lies in the state folder, and the mark of a
 trial is written before the new version is in place, so none runs without a way back.

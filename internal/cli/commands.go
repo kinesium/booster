@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -471,6 +472,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Updates:     newer,
 		BeforeStop:  gives.Stop,
 		Before:      doors,
+		Stayed:      taken.stayed(),
 		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
 		OwnWork: func() string {
 			sync := syncs.View()
@@ -575,12 +577,19 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; srv.Stop() }()
 	log.Printf("core %d (instance %s) listening: %s", os.Getpid(), e.inst.Name, srv)
-	endOwnWork = func() {
+	endOwnWork = sync.OnceFunc(func() {
 		stop()
-		<-sorted // a sort that runs ends with the core
-		<-named  // and so do a run for a name
-		<-briefed
-	}
+		limit := time.After(ownWorkEnds)
+		// A sort that runs ends with the core, and so do a run for a name and a brief.
+		for what, ended := range map[string]chan struct{}{"the sort of Inbox": sorted, "the names of sessions": named, "the briefs": briefed} {
+			select {
+			case <-ended:
+			case <-limit:
+				log.Printf("%s did not end in %v and is left", what, ownWorkEnds)
+				return
+			}
+		}
+	})
 	trial.passAfter(*trialTime)
 	desktop.Main(srv.Serve)
 	endOwnWork()
@@ -593,8 +602,11 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		return nil, nil
 	}
 	given.Environ = shellenv.Current(resolved)
-	return &successor{Successor: next, args: args, given: given, beside: beside, dir: e.paths().Dir}, nil
+	return &successor{Successor: next, args: args, given: given, beside: beside, dir: e.paths().Dir, store: versions.In(state), self: self}, nil
 }
+
+// ownWorkEnds is how long the core's own work may take to end once it is told to.
+const ownWorkEnds = 10 * time.Second
 
 // holdsSleep says whether the machine's sleep waits for the instance's core. A trial of
 // another instance than the main one must not keep the Operator's laptop awake, so it
