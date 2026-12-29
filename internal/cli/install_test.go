@@ -32,6 +32,8 @@ const (
 	fallsLater  = "\nfalls later"
 )
 
+const fallNowFile = "fall-now"
+
 // installedAs is an instance as the main one, and not that of a checkout's builds.
 const installedAs = "installed"
 
@@ -66,11 +68,12 @@ func runFaults() {
 		_ = os.RemoveAll(themes)
 		_ = os.WriteFile(themes, nil, 0o600)
 	case strings.HasSuffix(string(program), fallsLater):
-		// Once: the next start puts the version before in its place, and that takes
-		// longer on a busy machine.
-		if os.Mkdir(filepath.Join(os.Getenv("HOME"), "fell"), 0o700) == nil {
-			time.AfterFunc(700*time.Millisecond, func() { os.Exit(3) })
-		}
+		go func() {
+			for os.Remove(filepath.Join(os.Getenv("HOME"), fallNowFile)) != nil {
+				time.Sleep(20 * time.Millisecond)
+			}
+			os.Exit(3)
+		}()
 	}
 }
 
@@ -217,9 +220,15 @@ func TestAVersionThatFallsAtOnceEndsNothing(t *testing.T) {
 }
 
 func TestAVersionThatFallsLaterGivesWayAtTheNextStart(t *testing.T) {
-	i := install(t)
+	i := putInPlace(t)
+	i.args = []string{"-trial", "10m"}
+	i.start()
+	i.works()
 	if out, err := i.run(i.build(fallsLater), "install", i.at); err != nil {
 		t.Fatalf("%v: %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(i.dir, fallNowFile), nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
 	eventually(t, "the new version falls", func() bool { return i.client.Ping() != nil })
 	i.start()
