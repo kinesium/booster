@@ -44,6 +44,10 @@ by keys, and Undo at the foot takes the last change back:
 | Ctrl+Enter | Cmd+Enter | Go to the card's session, also to the one that a card of Ready was given to |
 | Ctrl+Z | Cmd+Z | Undo the last change |
 
+An edit starts in the title. After that the keys stay in the field that you went to, also
+when the card changes or a list over it closes. `node frontend/scripts/note-edit-run.mjs
+<empty folder>` shows this in headless Chrome after a `make build`.
+
 ## Cards together, closed and sent
 
 Picked cards of one Project become one with Merge into one card, or with Make one

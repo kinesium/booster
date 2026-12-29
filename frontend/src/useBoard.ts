@@ -4,6 +4,7 @@ import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, readyText, st
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import { startedAgain, startsIn, stepsBack, undoStarts, wordsBack, type BackStep } from "./cardUndo";
 import type { Card, CardEdit, CardPlace, Column, Core, Share, Size, Topic } from "./core";
+import { FieldKeys } from "./fieldKeys";
 import { findCard, isPlan, isTopic, mergeWhy, partsOf, staysText, stepsText } from "./joined";
 import { plural } from "./overview";
 import type { Point } from "./popup";
@@ -94,6 +95,7 @@ export interface BoardWays {
   drafts: Map<string, Record<string, string>>;
   root: RefObject<HTMLElement>;
   sheet: RefObject<HTMLElement>;
+  fieldKeys: FieldKeys;
   takeKeys: MutableRefObject<boolean>;
   /** Gives the keys to the Board: to the open card, to the card that had them, or to the place. */
   focus(): void;
@@ -120,6 +122,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   const [at, setAt] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
   const sheet = useRef<HTMLElement>(null);
+  const [fieldKeys] = useState(() => new FieldKeys());
   const takeKeys = useRef(false);
   const past = useRef<(() => Promise<unknown>)[]>([]);
   /** The cards that an Undo made anew, by the ids that they had: what is older in Undo knows only those. */
@@ -187,8 +190,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     const { at: key, renames } = now.current;
     if (renames) return; // the menu that opened the topic's name closes, and its field has the keys
     const held = key && root.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
-    (sheet.current ?? (held || root.current))?.focus({ preventScroll: true });
-  }, []);
+    (fieldKeys.lastIn(sheet.current) ?? sheet.current ?? (held || root.current))?.focus({ preventScroll: true });
+  }, [fieldKeys]);
 
   const keepUndo = useCallback((back: () => Promise<unknown>) => {
     past.current = [...past.current, back].slice(-undoDepth);
@@ -659,7 +662,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, root, sheet, takeKeys, focus }),
+    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, root, sheet, fieldKeys, takeKeys, focus }),
     [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, drafts, focus],
   );
 }

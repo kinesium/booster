@@ -5,6 +5,7 @@ import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardC
 import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
 import type { Card, CardEdit, CardNote, Session } from "./core";
+import type { FieldKeys } from "./fieldKeys";
 import { takeKey } from "./input";
 import { findCard, isTopic, partsOf, progressText } from "./joined";
 import { isKey, keyOf } from "./keys";
@@ -451,6 +452,7 @@ function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Dat
     <>
       <div className="board-body">
         <Fields
+          keys={board.fieldKeys}
           fields={fields}
           values={values}
           onSave={save}
@@ -481,6 +483,7 @@ function BackForm({ card, board }: { card: Card; board: BoardWays }) {
   return (
     <>
       <Fields
+        keys={board.fieldKeys}
         fields={[{ name: "back", label: "What is missing? The agent gets it as its next prompt.", rows: 3 }]}
         values={{ back: words }}
         onSave={send}
@@ -517,7 +520,7 @@ interface Field<N extends string = string> {
 const field = (name: FieldName, label: string, rows: number): Field<FieldName> => ({ name, label, rows });
 
 /** Text fields with their labels; the first one takes the keys, and the key "submit" saves. */
-function Fields({ fields, values, onChange, onSave }: { fields: Field[]; values: Record<string, string>; onChange(values: Record<string, string>): void; onSave(): void }) {
+function Fields({ keys, fields, values, onChange, onSave }: { keys: FieldKeys; fields: Field[]; values: Record<string, string>; onChange(values: Record<string, string>): void; onSave(): void }) {
   return (
     <div className="board-edit">
       {fields.map((f, i) => (
@@ -527,12 +530,8 @@ function Fields({ fields, values, onChange, onSave }: { fields: Field[]; values:
             rows={f.rows}
             value={values[f.name]}
             spellCheck
-            ref={(el) => {
-              if (!el || i > 0 || el.dataset.began) return;
-              el.dataset.began = "";
-              el.focus();
-              el.setSelectionRange(el.value.length, el.value.length);
-            }}
+            ref={i === 0 ? (el) => keys.begin(el) : undefined}
+            onFocus={(ev) => keys.went(ev.currentTarget)}
             onChange={(ev) => onChange({ ...values, [f.name]: ev.target.value })}
             onKeyDown={(ev) => {
               if (!isKey(ev, "submit")) return;
