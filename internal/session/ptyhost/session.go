@@ -199,16 +199,20 @@ func (s *ptySession) readOutput(onEnd func(error)) {
 	s.ended = true
 	s.mu.Unlock()
 	s.release()
-	// End answerQueries. Emulator.Close would race with its Read (x/vt
-	// v0.1.0 keeps its closed flag in a plain bool), so close the reply pipe.
-	if pw, ok := s.scr.emu.InputPipe().(*io.PipeWriter); ok {
-		_ = pw.CloseWithError(io.EOF)
-	}
+	s.endAnswers()
 	_ = s.pty.Close()
 	s.out.close()
 	close(s.done)
 	onEnd(exitErr)
 	close(s.left)
+}
+
+// endAnswers ends answerQueries. Emulator.Close would race with its Read (x/vt
+// v0.1.0 keeps its closed flag in a plain bool), so it closes the reply pipe.
+func (s *ptySession) endAnswers() {
+	if pw, ok := s.scr.emu.InputPipe().(*io.PipeWriter); ok {
+		_ = pw.CloseWithError(io.EOF)
+	}
 }
 
 // release ends the output of every client.

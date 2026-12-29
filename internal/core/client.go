@@ -76,6 +76,9 @@ func (c *Client) TakeOver(program string, waits func(what string)) error {
 			continue
 		}
 		if now.Image != before.Image {
+			if now.Stayed != "" {
+				return fmt.Errorf("the version before runs on, with the programs of all sessions: %s", now.Stayed)
+			}
 			return nil
 		}
 		if now.Waits != "" && now.Waits != last && waits != nil {

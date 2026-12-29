@@ -145,6 +145,38 @@ func TestAProgramThatEndsOnTheWay(t *testing.T) {
 	}
 }
 
+func TestAProgramThatReadsNoAnswerGoesOnToo(t *testing.T) {
+	h, info := newTestHost(t, `stty raw -echo; for i in $(seq 20000); do printf '\033[6n'; done & sleep 100`)
+	s, err := h.get(info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for held, end := 0, time.Now().Add(15*time.Second); held < 50; held++ {
+		if s.mu.TryLock() {
+			s.mu.Unlock()
+			held = 0
+		}
+		if time.Now().After(end) {
+			t.Skip("this system takes every answer")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	given := make(chan Handover, 1)
+	go func() {
+		g, _ := h.HandOver()
+		given <- g
+	}()
+	select {
+	case g := <-given:
+		if len(g.Sessions) != 1 || g.Sessions[0].PID != s.proc.Pid || !s.held.Load() {
+			t.Errorf("the next core gets %+v", g.Sessions)
+		}
+	case <-time.After(20 * time.Second):
+		t.Error("the program holds the takeover")
+	}
+	_ = syscall.Kill(-s.proc.Pid, syscall.SIGKILL)
+}
+
 func TestAnAgentGoesOnInItsTurn(t *testing.T) {
 	r := newRig(t)
 	works, asks, idle := r.talked(kindAgent), r.talked(kindAgent), r.talked(kindOther)

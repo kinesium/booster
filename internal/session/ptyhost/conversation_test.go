@@ -90,12 +90,13 @@ func (r *talker) getsOnce(info session.Info, text string) {
 	r.says(info, agentstate.Started)
 	r.shows(info.ID, "got:"+text)
 	r.says(info, agentstate.Prompted, agentstate.Finished)
+	eventually(r.t, "it is awake and no prompt waits", func() bool {
+		got := infoOf(r.t, r.h, info.ID)
+		return got.Stopped == nil && got.Waiting == nil
+	})
 	time.Sleep(200 * time.Millisecond)
 	if got := r.lines("got " + text); len(got) != 1 {
 		r.t.Errorf("%q was typed %d times", text, len(got))
-	}
-	if got := infoOf(r.t, r.h, info.ID); got.Stopped != nil || got.Waiting != nil {
-		r.t.Errorf("awake it has %+v and %+v", got.Stopped, got.Waiting)
 	}
 }
 

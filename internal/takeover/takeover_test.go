@@ -9,7 +9,9 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // The test's own binary is each image: it goes on as the next one until count is
@@ -24,6 +26,9 @@ func TestMain(m *testing.M) {
 	}
 	os.Exit(0)
 }
+
+// losesASignal is set where a lost signal can stop an exec.
+var losesASignal func()
 
 type passed struct {
 	Count int
@@ -54,11 +59,14 @@ func image() error {
 		return errors.New("the variable is still there")
 	}
 	// A child has only what a child gets.
-	open, err := exec.Command("sh", "-c", "ls /dev/fd | wc -l").Output()
+	open, err := exec.Command("sh", "-c", "echo $(ls /dev/fd | wc -l) files, at most $(ulimit -n)").Output()
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "image %d in %v, a child has %s files;", got.Count, got.PID == os.Getpid(), strings.TrimSpace(string(open)))
+	if os.Getenv("TEST_LOSES_SIGNAL") != "" {
+		losesASignal()
+	}
+	fmt.Fprintf(w, "image %d in %v, a child has %s;", got.Count, got.PID == os.Getpid(), strings.TrimSpace(string(open)))
 	if got.Count == 0 {
 		_ = w.Close()
 		_, err := io.Copy(os.Stdout, r)
@@ -72,7 +80,7 @@ func image() error {
 
 func TestAProcessGoesOnAsAnotherImage(t *testing.T) {
 	dir := t.TempDir()
-	cmd := exec.Command(os.Args[0])
+	cmd := exec.Command("sh", "-c", `ulimit -Sn 200; exec "$0"`, os.Args[0])
 	cmd.Env = append(os.Environ(), "TEST_IMAGE=1", "TEST_DIR="+dir)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -83,6 +91,9 @@ func TestAProcessGoesOnAsAnotherImage(t *testing.T) {
 		t.Fatalf("the images say %q", said)
 	}
 	_, files, _ := strings.Cut(said[0], "a child has")
+	if !strings.HasSuffix(files, "at most 200") {
+		t.Errorf("a child of the first image has%s", files)
+	}
 	for i, line := range said {
 		if want := fmt.Sprintf("image %d in true, a child has%s", 3-i, files); line != want {
 			t.Errorf("image %d says %q, want %q", i+1, line, want)
@@ -121,6 +132,18 @@ func TestAnExecThatFailsChangesNothing(t *testing.T) {
 	}
 	if err := Exec(Next{Program: "/bin/true", Files: map[string]*os.File{"none": nil}, Dir: t.TempDir()}); err == nil {
 		t.Error("a file that is not there is given")
+	}
+}
+
+func TestAChildThatHangsInItsStartHoldsNoTakeover(t *testing.T) {
+	var lock sync.RWMutex
+	lock.RLock()
+	if lockWithin(20*time.Millisecond, &lock) {
+		t.Error("it has the lock of another one")
+	}
+	time.AfterFunc(20*time.Millisecond, lock.RUnlock)
+	if !lockWithin(5*time.Second, &lock) {
+		t.Error("it does not get the lock that is free again")
 	}
 }
 

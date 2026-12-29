@@ -391,6 +391,46 @@ conversation is told at its start.
 - [ ] (f) A folder that the Operator names, with the switch Shared, and the setting for the location, which refuses a git repository. Seen with `~/Downloads`.
 - [ ] (g) An idea for later as a card in Inbox, and the dialog New Agent filled in by a conversation. Seen with an idea that becomes an Agent.
 
+## 15. Autonomous cards
+
+**Done when:** the Operator marks a small card in the note box and next touches it in For
+you, with its brief; the two limits hold; a refused decision and an undo are carried out;
+five real cards of booster went that way; and the Operator says the part is done.
+
+`the Operator marks a card → it gets a goal and a proof → it waits for its turn → an agent works and decides → one end, with a brief → the Operator accepts, changes or undoes`
+
+1. A card has a mode, one of `[guided, autonomous]`. Guided is the way of today, and the default.
+2. Only the Operator sets the mode. The mark is their yes to the work, so the card needs no move to Ready. An agent can suggest it.
+3. A Project is `[open, closed]` to the mode, and closed until the Operator opens it. A card of a closed Project, or of no Project, cannot get the mark.
+4. A marked card needs a goal, a kind, and a Done when that a check can prove. The sort writes what is missing. When it cannot, the card stays in Inbox and says what it needs.
+5. A card that has all three stands in Ready and shows its goal. It starts after 15 minutes at the earliest, and a change of its words starts them again. Until the start one move takes it back. The mark also goes when the card is deferred or moves to another Project.
+6. A card can be held by one of `[the 15 minutes, two autonomous cards in work in its Project, five ends that wait, a card that it depends on, the pause, the limit of the plan]`, and says by which. Start now passes all of them.
+7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker.
+8. The agent asks nothing. It takes its own recommendation, and writes down each decision with its alternative. It repairs only what the card asks and what has the same cause. Other finds become guided cards.
+9. The work comes to one end of `[done, design, stopped]`.
+   - Done: the Done when holds, and the change is merged with main green. For research the answer is the result.
+   - Design: the design is ready and nothing is built. Screen and structure work stops here first. After the Operator's yes the same card goes on to done.
+   - Stopped: it needs the Operator, for one of `[payment, infrastructure, install, secret, loss of data, goal not clear, tried and cannot be done]`. Their answer sends it on.
+10. Each end has a brief of one screen: what changed, the decisions, how to see it and in which version, the proof and its gaps, and how to undo it.
+11. An end waits in For you until the Operator does one of `[accept, change, undo]`.
+    - Change: they refuse a decision, and the card goes on before new ones. What is merged stays until then. The refusal goes to memory.
+    - Undo: an agent takes the merge back, and the card is in Inbox again, guided.
+12. The Operator can make a card guided at any time, also in work.
+13. In booster a merge of an autonomous card makes no release of its own. It goes out with the next guided one, or in one release each night. An urgent repair goes out at once: the Operator can call it that, and so can the agent when booster does not work or loses data.
+14. The pause holds each start on this machine, of guided cards too. Work that runs goes on to its end.
+
+The form in the window, the border with kalfa and the reasons are in
+[design.md](design.md#autonomous-cards). The Operator said yes to the statements and to the
+pictures on 2026-12-29.
+
+- [ ] (a) The thinnest way through, with kalfa's part in one request: the switch in the note box, the fifteen minutes, the start, and the brief in the card. Seen in an instance of its own with the real kalfa.
+- [ ] (b) The answers: a decision refused, an undo, and a stopped card with its reason and its question; each goes on before new work. Seen with one card of each in that instance.
+- [ ] (c) What holds a card, and says so: two in work, five ends, a card that it depends on, the pause, the plan's limit; and Start now. Seen with six cards marked at once.
+- [ ] (d) The first real cards: the new kalfa on both machines, the changed words of the rules with the Operator's yes, booster opened. Seen when five small cards of the Board reach For you.
+- [ ] (e) Cards that are there already: the switch on the open card, what the sort writes for a marked one, what it asks, and a closed Project opened from the note box. Seen with a raw card of last week.
+- [ ] (f) Screen and structure work: the end Design, its brief with the pictures, and the same card that goes on after the yes. Seen with one real card of the kind screen.
+- [ ] (g) Releases: a merge of an autonomous card waits for a guided one or the night, and an urgent one does not. Seen in three releases on GitHub, one of each sort.
+
 ## Later parts
 
 Each is shaped when it comes, with its own Done when line: Actions with the
