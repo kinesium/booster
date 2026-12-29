@@ -292,6 +292,7 @@ func (s *Server) Stop() {
 		s.servers.Close()
 		s.asker.Close()
 		s.walks.Close()
+		s.voice.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = s.http.Shutdown(ctx)

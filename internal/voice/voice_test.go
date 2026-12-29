@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 // tone is a sound: a length in ms with something to hear, then one of quiet, and so on.
@@ -122,6 +123,35 @@ func TestSay(t *testing.T) {
 		if _, err := v.Say(context.Background(), name, []string{"One."}); !errors.Is(err, ErrNone) {
 			t.Errorf("Say by %q: %v", name, err)
 		}
+	}
+}
+
+func TestCloseEndsWhatIsSaid(t *testing.T) {
+	home, runs := standIn(t)
+	if err := os.WriteFile(filepath.Join(home, "pocket-tts"), []byte("#!/bin/sh\necho x >> '"+runs+"'\nexec sleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	v := New(Options{Home: home, Sounds: t.TempDir(), Boxed: []string{"/usr/bin/env"}})
+	said := make(chan error, 1)
+	go func() {
+		_, err := v.Say(context.Background(), "alba", []string{"One."})
+		said <- err
+	}()
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(runs); err == nil {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the voice did not start")
+		}
+	}
+	v.Close()
+	v.Close()
+	if err := <-said; err == nil {
+		t.Error("it was said to its end")
+	}
+	if _, err := v.Say(context.Background(), "alba", []string{"One."}); err == nil {
+		t.Error("it says something new")
 	}
 }
 

@@ -20,6 +20,7 @@ import type { Core } from "../core";
 import { replaceText } from "./replace";
 import { FileTexts } from "./files";
 import { isOutside } from "../code";
+import type { CodePane } from "../walk/codePane";
 import type { ShellKey } from "../shellKeys";
 import { connectThrough, type ServerAccess } from "./languages";
 import { setOpener, startEditor } from "./monaco";
@@ -30,6 +31,7 @@ import { FilePreview } from "./preview";
 import { fileScheme, Schemes } from "./schemes";
 import { LanguageServers } from "./servers";
 import { UsageSearch } from "./usageSearch";
+import { WalkCode } from "./walkCode";
 
 interface Open {
   model: monaco.editor.ITextModel;
@@ -348,6 +350,10 @@ export class Editors implements Texts {
 
   preview(host: HTMLElement): Preview {
     return new FilePreview(host);
+  }
+
+  walkCode(host: HTMLElement, kind: "file" | "lines"): CodePane {
+    return new WalkCode(host, kind);
   }
 
   symbols({ project, dir }: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]> {

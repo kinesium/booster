@@ -43,8 +43,11 @@ type Options struct {
 
 // Voice says lines.
 type Voice struct {
-	opts Options
-	turn chan struct{}
+	opts  Options
+	turn  chan struct{}
+	ended context.Context
+	end   context.CancelFunc
+	close sync.Once
 
 	mu   sync.Mutex
 	busy map[string]*sync.Mutex
@@ -73,7 +76,18 @@ func New(opts Options) *Voice {
 	if opts.Boxed == nil {
 		opts.Boxed = noNetwork
 	}
-	return &Voice{opts: opts, turn: make(chan struct{}, sides), busy: map[string]*sync.Mutex{}}
+	ended, end := context.WithCancel(context.Background())
+	return &Voice{opts: opts, turn: make(chan struct{}, sides), ended: ended, end: end, busy: map[string]*sync.Mutex{}}
+}
+
+// Close ends what is being said, and waits for its programs. It says nothing new after it.
+func (v *Voice) Close() {
+	v.close.Do(func() {
+		v.end()
+		for range sides {
+			v.turn <- struct{}{}
+		}
+	})
 }
 
 func (v *Voice) home(name string) string { return filepath.Join(v.opts.Home, name) }
@@ -134,9 +148,12 @@ func (v *Voice) Say(ctx context.Context, name string, beats []string) (Said, err
 		defer func() { <-v.turn }()
 	case <-ctx.Done():
 		return Said{}, ctx.Err()
+	case <-v.ended.Done():
+		return Said{}, v.ended.Err()
 	}
 	ctx, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
+	defer context.AfterFunc(v.ended, cancel)()
 	sound, begins, err := v.make(ctx, name, beats)
 	if err != nil {
 		return Said{}, err
@@ -250,6 +267,7 @@ func (v *Voice) run(ctx context.Context, dir, input, program string, args ...str
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + dir}
 	cmd.Stdin = strings.NewReader(input)
+	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", program, err)
