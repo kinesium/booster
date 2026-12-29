@@ -1,0 +1,197 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/instance"
+	"github.com/stevetosak/booster/internal/proctest"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+const standInClaude = `#!/usr/bin/env bash
+shift 2
+how=$1 talk=$2 first=$3
+[ "$how" = --resume ] && [ ! -e "$HOME/talk-$talk" ] && { echo "No conversation found"; exit 1; }
+[ "$how" = --session-id ] && [ -e "$HOME/talk-$talk" ] && { echo "already in use"; exit 1; }
+note() { printf '%s\n' "$1" >> "$HOME/log"; }
+says() { printf '{"hook_event_name":"%s","session_id":"%s"}' "$1" "$talk" | "$BOOSTER" hook claude; }
+answers() { : >> "$HOME/talk-$talk"; note "got $1"; says UserPromptSubmit; says Stop; }
+trap 'note end; exit 0' HUP
+printf '\033[?2004h'
+note "start $how $talk agent=${KALFA_AGENT-none} role=$KALFA_AGENT_ROLE place=$KALFA_PLACE id=$BOOSTER_SESSION_ID in $PWD"
+says SessionStart
+[ -n "$first" ] && answers "$first"
+while :; do
+	IFS= read -r -t 1 line || continue
+	line=${line//$'\033[200~'/}
+	line=${line//$'\033[201~'/}
+	[ -n "$line" ] && answers "$line"
+done
+`
+
+type conversationRun struct {
+	t       *testing.T
+	dir     string
+	environ []string
+	paths   core.Paths
+	client  *core.Client
+	builds  int
+}
+
+func newConversationRun(t *testing.T) *conversationRun {
+	t.Helper()
+	dir, environ := scratchHome(t)
+	bin := filepath.Join(dir, "bin")
+	if err := os.Mkdir(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(standInClaude), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	script(t, filepath.Join(bin, "kalfa"), `env | grep '^KALFA_AGENT\|^KALFA_PLACE' >> "$HOME/kalfa-env"; echo ran >> "$HOME/kalfa-ran"; echo '{"schema":1}'`+"\n")
+	self, err := filepath.Abs(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &conversationRun{t: t, dir: dir}
+	r.environ = append(slices.DeleteFunc(environ, func(kv string) bool { return strings.HasPrefix(kv, "PATH=") }),
+		"PATH="+bin+":"+os.Getenv("PATH"), "BOOSTER="+self, "KALFA_AGENT=other", "KALFA_AGENT_ROLE=conversation", "KALFA_PLACE=shared")
+	r.starts()
+	return r
+}
+
+func (r *conversationRun) starts() {
+	r.t.Helper()
+	r.paths, r.client = runningCore(r.t, r.dir, instance.Dev, r.environ, "-conversations", filepath.Join(r.dir, "Talks"))
+}
+
+func (r *conversationRun) restarts() {
+	r.t.Helper()
+	info, err := core.ReadInfo(r.paths)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if err := r.client.Shutdown(); err != nil {
+		r.t.Fatal(err)
+	}
+	eventually(r.t, "the core ends", func() bool { return !proctest.Running(r.t, info.PID) || r.client.Ping() != nil })
+	r.starts()
+}
+
+func (r *conversationRun) isTakenOver() {
+	r.t.Helper()
+	r.builds++
+	if err := r.client.TakeOver(copyOf(r.t, filepath.Join(r.dir, fmt.Sprintf("booster-%d", r.builds))), nil); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *conversationRun) runs(want int, args ...string) (stdout, stderr string) {
+	r.t.Helper()
+	status, stdout, stderr := booster(r.t, r.paths.Socket, args...)
+	if status != want {
+		r.t.Fatalf("booster %q ended with %d, want %d: %s%s", args, status, want, stdout, stderr)
+	}
+	return strings.TrimSpace(stdout), stderr
+}
+
+func (r *conversationRun) log(prefix string) []string {
+	b, _ := os.ReadFile(filepath.Join(r.dir, "log"))
+	return slices.DeleteFunc(strings.Split(strings.TrimSpace(string(b)), "\n"), func(l string) bool { return !strings.HasPrefix(l, prefix) })
+}
+
+func (r *conversationRun) session(id string) session.Info {
+	r.t.Helper()
+	list, err := r.client.List()
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	info, ok := find(list, id)
+	if !ok {
+		r.t.Fatalf("%s is not in the list %+v", id, list)
+	}
+	return info
+}
+
+func (r *conversationRun) fallsAsleep(id string) {
+	r.t.Helper()
+	ends := len(r.log("end"))
+	eventually(r.t, "it falls asleep", func() bool {
+		status, _, _ := booster(r.t, r.paths.Socket, "sleep", id)
+		return status == 0
+	})
+	if len(r.log("end")) != ends+1 || !r.session(id).IsAsleep() {
+		r.t.Fatalf("its program does not end: %q, %+v", r.log(""), r.session(id))
+	}
+}
+
+func TestAConversationFromItsStartToItsClose(t *testing.T) {
+	r := newConversationRun(t)
+	id, _ := r.runs(0, "new", "-kind", "claude", "-role", "conversation", "-prompt", "Why does the fan run at night?")
+	eventually(t, "the first prompt comes", func() bool { return len(r.log("got Why does the fan")) == 1 })
+	info := r.session(id)
+	if !strings.HasSuffix(info.Dir, "-why-does-the-fan-run-at-night") || filepath.Base(filepath.Dir(info.Dir)) != "Talks" {
+		t.Errorf("its folder is %s", info.Dir)
+	}
+
+	for i, step := range []struct {
+		answer string
+		while  func()
+	}{
+		{"kalfa request result one", func() {}},
+		{"kalfa request result two", r.restarts},
+		{"kalfa request result three", r.isTakenOver},
+		{"kalfa request result four", func() { r.isTakenOver(); r.restarts() }},
+	} {
+		r.fallsAsleep(id)
+		step.while()
+		if starts := r.log("start "); len(starts) != i+1 || !r.session(id).IsAsleep() {
+			t.Fatalf("%s: it did not sleep on: %q", step.answer, starts)
+		}
+		r.runs(0, "prompt", id, step.answer)
+		eventually(t, step.answer+" is typed", func() bool { return len(r.log("got "+step.answer)) > 0 })
+	}
+	r.fallsAsleep(id)
+
+	starts := r.log("start ")
+	same := info.Agent + " agent=none role=conversation place=shared id=" + id + " in " + info.Dir
+	for i, line := range starts {
+		how := "--resume "
+		if i == 0 {
+			how = "--session-id "
+		}
+		if line != "start "+how+same {
+			t.Errorf("start %d is %q, want %s%s", i, line, how, same)
+		}
+	}
+	if got := r.log("got "); len(starts) != 5 || len(got) != 5 {
+		t.Errorf("%d starts and the prompts %q, want 5 and each one once", len(starts), got)
+	}
+
+	r.runs(0, "result", "-session", id, "an answer that was refused")
+	shell, _ := r.runs(0, "new", "-dir", r.dir)
+	r.runs(1, "result", "-session", shell, "x")
+	r.runs(1, "sleep", shell)
+	r.runs(0, "close", id)
+	if _, stderr := r.runs(1, "prompt", id, "too late"); !strings.Contains(stderr, session.ErrNoSession.Error()) {
+		t.Errorf("a closed one says %q", stderr)
+	}
+	r.runs(0, "result", "-session", id, "an answer to a closed one")
+	if st, err := os.Stat(info.Dir); err != nil || !st.IsDir() {
+		t.Errorf("its folder after the close: %v", err)
+	}
+
+	r.runs(0, "overview", "-refresh")
+	if ran, err := os.ReadFile(filepath.Join(r.dir, "kalfa-ran")); err != nil || len(ran) == 0 {
+		t.Errorf("the core ran no kalfa: %v", err)
+	}
+	if env, _ := os.ReadFile(filepath.Join(r.dir, "kalfa-env")); len(env) != 0 {
+		t.Errorf("the core ran kalfa as a session: %s", env)
+	}
+}
