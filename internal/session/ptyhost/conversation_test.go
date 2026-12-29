@@ -337,3 +337,38 @@ func TestWhichConversationsAreRefused(t *testing.T) {
 		t.Errorf("the refused ones left %v, %v", left, err)
 	}
 }
+
+func TestTheFirstPromptIsKeptUntilTheAgentTakesIt(t *testing.T) {
+	t.Parallel()
+	for name, next := range map[string]func(*talker, session.Info){
+		"a restart of the core": func(r *talker, _ session.Info) { r.nextCore() },
+		"a takeover and a harness update": func(r *talker, _ session.Info) {
+			r.nextBuild()
+			r.h.RestartAgents(true)
+		},
+		"its end and a prompt": func(r *talker, info session.Info) {
+			r.types(info.ID, "crash\r")
+			r.stops(info.ID)
+			r.wakes(info, "more")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTalker(t)
+			info, err := r.h.Create(session.Spec{Kind: kindAgent, Size: testSize, KalfaRole: kalfa.RoleConversation, Prompt: openingWords})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.shows(info.ID, "args:start "+info.Agent)
+			next(r, info)
+			eventually(t, "it starts new with its first prompt", func() bool {
+				return len(r.lines("start start ")) == 2 && len(r.lines("got "+openingWords)) == 2
+			})
+			r.says(info, agentstate.Started, agentstate.Prompted, agentstate.Finished)
+			r.nextCore()
+			eventually(t, "from then on it is resumed", func() bool {
+				return len(r.lines("start resume ")) == 1 && len(r.lines("got "+openingWords)) == 2
+			})
+		})
+	}
+}

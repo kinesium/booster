@@ -43,6 +43,9 @@ type record struct {
 	KalfaRole  string `json:"kalfaRole,omitempty"`
 	KalfaPlace string `json:"kalfaPlace,omitempty"`
 	StartedBy  string `json:"startedBy,omitempty"`
+	// First is the first prompt of a conversation until its agent takes it. Until
+	// then there is no talk to resume.
+	First string `json:"first,omitempty"`
 	// Asleep is since when a conversation sleeps. A booster from before it starts
 	// the program again.
 	Asleep time.Time `json:"asleep,omitzero"`

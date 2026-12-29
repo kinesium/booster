@@ -187,7 +187,7 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 		if err != nil {
 			return session.Info{}, err
 		}
-		r.Dir, r.KalfaPlace = dir, kalfa.PlaceShared
+		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, spec.Prompt
 	}
 	info, err := h.start(r, launch{prompt: spec.Prompt})
 	switch {
@@ -265,6 +265,9 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	// The real path, as git names a worktree, so a session in a linked folder
 	// belongs to the worktree behind it.
 	r.Dir = realpath.Or(r.Dir)
+	if r.First != "" {
+		how.resume, how.prompt = false, r.First
+	}
 	argv := prog.command(r.Agent, how.resume, how.prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	if prog.hasSession() {
@@ -313,6 +316,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 	s := &ptySession{
 		info:     r.info(),
+		first:    r.First,
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),
@@ -568,7 +572,7 @@ func (h *Host) Report(id string, r agentstate.Report) error {
 	if r.Event == agentstate.Prompted {
 		s.talks.Store(true)
 	}
-	if s.agent.Unanswered() != before {
+	if r.Event == agentstate.Prompted && s.tookFirst() || s.agent.Unanswered() != before {
 		h.save() // the next core shows it
 	}
 	if h.opts.OnReport != nil {

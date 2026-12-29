@@ -11,7 +11,7 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-const sleepNotice = "\r\n\x1b[0m\x1b[2mbooster: this conversation sleeps. The next prompt wakes it, and so does Enter.\x1b[0m\r\n"
+const sleepNotice = "\r\n\x1b[0m\x1b[2mbooster: this conversation sleeps. A prompt or Enter wakes it.\x1b[0m\r\n"
 
 var whyAwake = map[session.WaitReason]string{
 	session.WaitTurn:       "its agent works",
