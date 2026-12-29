@@ -218,6 +218,21 @@ The name is the same after a restart of the core. `booster list` shows it, and
 `booster list -json` has it as `workName`, beside the Operator's `name` and the
 program's `title`.
 
+## The short id of a session's work
+
+A worker, an orchestrator and a request session have a short id beside their name,
+such as `m3e3`, by which you can speak of their work with any agent: `kalfa agents find
+m3e3` finds it. It is kalfa's id of the Task, and for a request session that of its
+side of the thread, so it stays the same when the name changes, after a restart and
+after the work is closed. A main session, one that you started yourself and a shell
+have none, and with an older kalfa nobody has one.
+
+A click on the id in the island copies it, and so does "Copy m3e3" in the menu of a
+session's row. Search everywhere finds a session by it. `booster list` shows it, and
+`booster list -json` has it as `shortId`, as soon as the core has read the work from
+kalfa. Two pieces of work can have the same id, though seldom, so a program goes by the
+session's `id`.
+
 ## What a session is about
 
 The card on a session, in the Agents tree and on the map, has two short sentences: what
