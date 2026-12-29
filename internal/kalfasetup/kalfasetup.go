@@ -57,7 +57,7 @@ type Update struct {
 	URL     string `json:"url"`
 }
 
-const page = "https://github.com/tosaknet/kalfa"
+const page = "https://github.com/kinesium/kalfa"
 
 func (s State) InPlace() bool {
 	return s.Stand == Ready && s.Fault == "" &&

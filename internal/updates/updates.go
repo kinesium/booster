@@ -34,14 +34,14 @@ const (
 )
 
 // releasePage and a number are the page of a release for a person.
-const releasePage = "https://github.com/tosaknet/booster/releases/tag/v"
+const releasePage = "https://github.com/kinesium/booster/releases/tag/v"
 
 // ErrNone says that no release is out.
 var ErrNone = errors.New("booster has no release yet")
 
 // api is booster's repository in the API of GitHub. A rehearsal stamps a stand-in
 // with -ldflags -X.
-var api = "https://api.github.com/repos/tosaknet/booster"
+var api = "https://api.github.com/repos/kinesium/booster"
 
 // Source is where the releases are.
 type Source struct {
