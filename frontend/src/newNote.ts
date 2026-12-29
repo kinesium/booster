@@ -34,9 +34,10 @@ export interface Draft {
   context: string;
   /** The Project that the window showed then; "" for none, or for several. Only a note of that one takes the context to other machines. */
   of: string;
+  autonomous: boolean;
 }
 
-export const noDraft: Draft = { project: "", title: "", text: "", context: "", of: "" };
+export const noDraft: Draft = { project: "", title: "", text: "", context: "", of: "", autonomous: false };
 
 /** Whether a draft says something, so that it is kept. */
 export const isWritten = (d: Pick<Draft, "title" | "text">) => d.text.trim() !== "" || d.title.trim() !== "";
@@ -45,7 +46,7 @@ export const isWritten = (d: Pick<Draft, "title" | "text">) => d.text.trim() !==
 export function readDraft(kept: string): Draft {
   try {
     const d = JSON.parse(kept || "null") as Partial<Draft> | null;
-    if (typeof d?.text === "string") return { project: String(d.project ?? ""), title: String(d.title ?? ""), text: d.text, context: String(d.context ?? ""), of: String(d.of ?? "") };
+    if (typeof d?.text === "string") return { project: String(d.project ?? ""), title: String(d.title ?? ""), text: d.text, context: String(d.context ?? ""), of: String(d.of ?? ""), autonomous: d.autonomous === true };
   } catch {
     // nothing that can be read
   }

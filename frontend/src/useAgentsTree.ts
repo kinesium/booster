@@ -23,9 +23,10 @@ export interface AgentsTreeState {
  * while an agent works or after one did, since only that changes what kalfa
  * says; a read runs kalfa a few times per Project, which takes seconds, so a window that starts first shows what the core
  * knows from its last one. An answer that says the same as the last one changes nothing, so a window
- * at rest draws nothing. past asks for the Agents' last past sessions too.
+ * at rest draws nothing. past asks for the Agents' last past sessions too, and asked for one read at once,
+ * by what needs the tree without a view of it.
  */
-export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed: Feed | null, past: boolean, works: string): AgentsTreeState {
+export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed: Feed | null, past: boolean, works: string, asked: boolean): AgentsTreeState {
   const [state, setState] = useState<{ tree: AgentsTree | null; error: string }>({ tree: null, error: "" });
   const last = useRef("");
   const sessions = useRef(feed?.sessions ?? []);
@@ -77,19 +78,23 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
 
   const open = feed ? [...feed.sessions, ...(feed.finished ?? [])].map((s) => s.id).concat(feed.projects.map((p) => p.name)).join("\n") : null;
   const reads = on && connected && open !== null;
+  const readsOnce = asked && connected && open !== null;
   const none = state.tree === null;
   useEffect(() => {
-    if (!reads || !none) return;
+    if (!(reads || readsOnce) || !none) return;
     core.knownAgents(past).then(
       (tree) => {
         if (tree && wanted.current === past) setState((s) => (s.tree ? s : { ...s, tree }));
       },
       () => {}, // the read below says what is wrong
     );
-  }, [reads, none, core, past]);
+  }, [reads, readsOnce, none, core, past]);
   useEffect(() => {
     if (reads) read(false);
   }, [reads, open, works, read]);
+  useEffect(() => {
+    if (readsOnce) read(false);
+  }, [readsOnce, read]);
   useEffect(() => {
     if (!reads) return;
     const t = setInterval(() => readDue(sessions.current, times.current, Date.now()) && read(false), lookEvery);

@@ -235,7 +235,7 @@ export interface CardNote {
 }
 
 /** A part of a card that the Operator can make theirs, so that no agent changes it. */
-export type CardPart = "title" | "goal" | "doneWhen" | "place" | "mark";
+export type CardPart = "title" | "goal" | "doneWhen" | "place" | "mark" | "kind";
 
 /** What an agent found: the card says the same as another one, or its work exists. */
 export interface CardMark {
@@ -278,6 +278,23 @@ export interface CardResult {
   proof?: string;
   done?: string;
   at: string;
+  end?: CardEnd;
+  brief?: CardBrief;
+}
+
+export interface CardEnd {
+  is: "done" | "design" | "stopped";
+  page?: string;
+  for?: string;
+}
+
+export interface CardBrief {
+  changed: string;
+  decisions?: { text: string; alternative?: string }[];
+  see?: string;
+  proof?: string;
+  why?: string;
+  undo?: string;
 }
 
 /** How far the Plan of a card is, by the Plan page of its repository. */
@@ -323,7 +340,7 @@ export interface CardWork {
 /** What became of the yes to a card of Ready, while it has no Task. */
 export interface CardStart {
   /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, or it is another machine's to start. */
-  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere";
+  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere" | "timed";
   /** The session that got it, with its title then, and when; ended when it lives no more. */
   session?: { id: string; title: string };
   at?: string;
@@ -338,6 +355,7 @@ export interface CardStart {
   reason?: string;
   /** The name of the other machine that starts it; none where no machine does. */
   machine?: string;
+  starts?: string;
 }
 
 /** An idea of the Operator's, from the first note to what came of it. */
@@ -381,6 +399,9 @@ export interface Card {
   joined?: CardJoined;
   work?: CardWork;
   start?: CardStart;
+  kind?: string;
+  mode?: { at?: string; changed?: string };
+  needs?: CardPart[];
   /** What the Operator found missing in the last result. */
   sentBack?: { words: string; at: string; session: { id: string; title: string }; task: { project: string; id: string } };
 }
@@ -816,6 +837,7 @@ export interface TreeAgent {
   name: string;
   /** The key of its own repository; none for an Agent with no store, and so no main session. */
   store?: string;
+  autonomous?: boolean;
   systems: string[];
   /** Its main session, when it has one live. */
   main?: string;
@@ -1508,7 +1530,7 @@ export class Core {
   }
 
   /** Writes a note: a card of Inbox, with the Operator's title when they gave one. The context is what the window showed, of the Project of. */
-  addCard(card: { project: string; title?: string; text: string; context: string; of: string }): Promise<Card> {
+  addCard(card: { project: string; title?: string; text: string; context: string; of: string; autonomous?: boolean }): Promise<Card> {
     return this.call("POST", "/api/cards", card);
   }
 

@@ -44,6 +44,9 @@ const hook = (event, more = {}) => {
 };
 const state = (works) => process.stdout.write(isPi ? `\x1b]7501;state=${works ? "working" : "idle"}\x07` : `\x1b]0;${works ? "⠂" : "✳"} stand-in\x07`);
 
+/** What an agent does in its turn, for a run that brings such a file. */
+const { acts } = existsSync(`${home}/acts.mjs`) ? await import(`${home}/acts.mjs`) : {};
+
 let text = "";
 let paste = false;
 let asks = false;
@@ -66,6 +69,7 @@ const turn = (prompt) => {
   state(true);
   hook("UserPromptSubmit", { prompt });
   draw();
+  acts?.(prompt, id);
   if (prompt === "work") {
     const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
   } else if (prompt === "ask") {

@@ -5,6 +5,7 @@
  */
 
 import type { Card, Column, SortState, Topic } from "./core";
+import { startsItself } from "./autonomous";
 import { beforeWork, movedAt, nameOf, newestNote } from "./cards";
 import { allParts, isTopic, projectsIn } from "./joined";
 import { dayAndTime, dayOf, plural } from "./overview";
@@ -175,7 +176,7 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
         return [fresh > 0 && `${fresh} new`, last && `${fresh > 0 ? "last sorted" : "sorted"} ${last}`];
       }
       case "ready":
-        return [list.length > 1 && "in your order"];
+        return [some(list.filter(startsItself).length, "starts by itself", "start by themselves") || (list.length > 1 && "in your order")];
       case "work":
         return [some(working, "agent works", "agents work")];
       case "you":

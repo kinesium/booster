@@ -1,5 +1,6 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
+import { startsIn, startsItself } from "./autonomous";
 import type { Card, CardClosed, CardMark, CardNote, Column, Session, Topic } from "./core";
 import { findCard, isTopic } from "./joined";
 import { keyOf } from "./keys";
@@ -93,7 +94,7 @@ export const mayPlace = (c: Card) => c.column === "inbox" && !c.mark;
 /** The columns that a hand may put it in. */
 export function mayGo(c: Card): Column[] {
   if (c.column === "inbox") return c.mark ? ["done"] : ["ready", "done"];
-  if (c.column === "ready") return ["inbox", "ready", "done"];
+  if (c.column === "ready") return startsItself(c) ? ["inbox", "done"] : ["inbox", "ready", "done"];
   return c.work?.result ? ["done"] : [];
 }
 
@@ -134,7 +135,7 @@ export const startSession = (c: Card) => (c.start && !c.start.ended ? c.start.se
 export const startsElsewhere = (c: Card) => c.start?.state === "elsewhere";
 
 /** A card that its agent may have lost, that waits, that no session could get, or that another machine starts: the Operator can have it given here. */
-export const mayGiveAgain = (c: Card) => startsElsewhere(c) || (!!c.start && ["given", "waits", "failed"].includes(c.start.state));
+export const mayGiveAgain = (c: Card) => (startsElsewhere(c) && !c.mode) || (!!c.start && ["given", "waits", "failed"].includes(c.start.state));
 
 /** The session that a card was given to: by its name of now, or for one that ended by its name of then. */
 function givenTo(c: Card, sessions: readonly Session[]): string {
@@ -143,9 +144,11 @@ function givenTo(c: Card, sessions: readonly Session[]): string {
 }
 
 /** What became of the yes to a card of Ready, on one line; "" for any other card. */
-export function startText(c: Card, sessions: readonly Session[]): string {
+export function startText(c: Card, sessions: readonly Session[], now: Date): string {
   const s = c.start;
   switch (s?.state) {
+    case "timed":
+      return `Starts ${startsIn(s.starts, now) || "by itself"}`;
     case "given":
       return s.ended ? "Its session has ended" : `Given to ${givenTo(c, sessions)}`;
     case "queued":
@@ -164,9 +167,11 @@ export function startText(c: Card, sessions: readonly Session[]): string {
 }
 
 /** The same in sentences, for the open card: what is so, since when, and what comes next. */
-export function startSays(c: Card, sessions: readonly Session[]): { text: string; at?: string; reason?: string; next: string; bad?: boolean } | null {
+export function startSays(c: Card, sessions: readonly Session[], now: Date): { text: string; at?: string; reason?: string; next: string; bad?: boolean } | null {
   const s = c.start;
   switch (s?.state) {
+    case "timed":
+      return { text: `It starts by itself ${startsIn(s.starts, now)}`.trim() + ".", next: "Back to Inbox takes it back. A change of its words starts the time again." };
     case "given":
       return s.ended
         ? { text: `${givenTo(c, sessions)} has ended.`, next: "It had the card, so some work may have begun. Give it again if none runs.", bad: true }
@@ -174,14 +179,14 @@ export function startSays(c: Card, sessions: readonly Session[]): { text: string
     case "queued":
       return { text: `It waits for its turn in ${givenTo(c, sessions)}.`, at: s.at, next: "The agent gets it when it can take a prompt." };
     case "line":
-      return { text: `${startText(c, sessions)}.`, next: "An agent gets one card at a time, in the order of Ready." };
+      return { text: `${startText(c, sessions, now)}.`, next: "An agent gets one card at a time, in the order of Ready." };
     case "waits":
-      return { text: `${startText(c, sessions)}.`, at: s.since, reason: s.reason, next: "It is given again when that card has its result or is closed." };
+      return { text: `${startText(c, sessions, now)}.`, at: s.since, reason: s.reason, next: "It is given again when that card has its result or is closed." };
     case "failed":
-      return { text: "Not given to an agent.", reason: s.reason, next: "It is given by itself once that has changed.", bad: true };
+      return { text: "Not given to an agent.", reason: s.reason, next: s.session ? "Give it again once that has changed." : "It is given by itself once that has changed.", bad: true };
     case "elsewhere":
       return s.machine
-        ? { text: `The machine ${s.machine} starts it.`, next: "You moved it to Ready there. Start it here only when that machine has not begun it." }
+        ? { text: `The machine ${s.machine} starts it.`, next: c.mode ? "You marked it there." : "You moved it to Ready there. Start it here only when that machine has not begun it." }
         : { text: "No machine starts it.", next: "Nothing says on which one you moved it to Ready.", bad: true };
     default:
       return null;

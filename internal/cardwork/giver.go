@@ -40,7 +40,9 @@ type GiverSources struct {
 // else a session gets, as the result of a worker, stands between them and not
 // behind all of them, and no number of cards fills the line.
 //
-// It looks when something changed (Wake) and at no other time. What could not be
+// A card that starts by itself is given in the same way once its time has come.
+//
+// It looks when something changed (Wake) or a card is due, and at no other time. What could not be
 // given waits for a sign that it can be: an Agent in the registry, a main session
 // that lives, room in its line.
 type Giver struct {
@@ -48,6 +50,7 @@ type Giver struct {
 	src  GiverSources
 	wake chan struct{}
 	gap  time.Duration // the least time between two looks
+	next time.Time     // when the next card starts by itself; the looks alone use it
 
 	mu    sync.Mutex
 	typed map[string]bool // the keys of prompts that a session got since the last look
@@ -78,9 +81,19 @@ func (g *Giver) Start() {
 			case <-g.ctx.Done():
 				return
 			case <-g.wake:
+			case <-g.untilNext():
 			}
 		}
 	})
+}
+
+const longestSleep = time.Minute
+
+func (g *Giver) untilNext() <-chan time.Time {
+	if g.next.IsZero() {
+		return nil
+	}
+	return time.After(min(max(g.next.Sub(g.deck.clock()), 0), longestSleep))
 }
 
 // Stop ends the looks, and returns once none runs. It comes before the sessions
@@ -138,6 +151,10 @@ func (g *Giver) look(ctx context.Context) {
 			continue
 		}
 		i := slices.IndexFunc(list, func(c cards.Card) bool { return c.ID == id })
+		if i >= 0 && list[i].Mode != nil && list[i].Task != nil && !given.Begun {
+			logged(id, g.deck.Store.Began(id, given))
+			given.Begun = true
+		}
 		switch {
 		case i < 0 && starts.Unsure && !g.knows(id): // its file cannot be read now
 		case i < 0, !given.For(list[i]), !starts.Here(list[i]):
@@ -175,7 +192,7 @@ func (g *Giver) session(id, key string) (lives, waits bool) {
 // settle finds out how far the prompt of a card came; ok is false when no
 // session has it or will have it.
 func (g *Giver) settle(id string, given cards.Given, typed map[string]bool) (_ cards.Given, ok bool) {
-	if given.State == cards.Taken {
+	if given.State == cards.Taken || given.State == cards.Refused {
 		return given, true
 	}
 	key := keyOf(id, given)
@@ -210,7 +227,7 @@ func (g *Giver) agentOf(project string) string {
 // by telling it why the yes is gone. Where the work has begun there is nothing
 // to take back, and with no why there is nothing to tell.
 func (g *Giver) revoke(id string, given cards.Given, why string) {
-	if given.Begun {
+	if given.Begun || given.State == cards.Refused {
 		logged(id, g.deck.Store.Ungive(id, given))
 		return
 	}
@@ -251,10 +268,12 @@ func (g *Giver) whyGone(id string, given cards.Given, at int, list []cards.Card)
 		return "the Operator sent it to the session " + c.Closed.Session.ID + " by hand"
 	case c.Closed != nil:
 		return "the Operator closed it"
-	case c.Column != cards.Ready:
+	case c.Mode != nil && !given.For(c):
+		return "it changed since, and starts anew by itself"
+	case c.Column != cards.Ready && c.Mode == nil:
 		return "the Operator moved it back to Inbox"
 	case given.For(c):
-		return "the Operator has the machine " + c.ReadyOn + " start it"
+		return "the Operator has the machine " + c.StartsOn() + " start it"
 	}
 	return "the Operator changed what they said yes to, and it is given anew"
 }
@@ -307,21 +326,30 @@ func (g *Giver) release() {
 // before them.
 func (g *Giver) give(ctx context.Context) {
 	list, starts := g.deck.Store.Board()
+	slices.SortStableFunc(list, compareTurns)
+	g.next = time.Time{}
 	troubles, asked := g.deck.book.toTry()
 	line, left := map[string]int{}, map[string]trouble{}
 	before := map[string]int{}     // the cards of each Agent so far
 	broken := map[string]trouble{} // by the Agent, so that each is tried once in a look
 	sessions := g.src.Sessions()
 	for _, c := range list {
-		if c.Column != cards.Ready || c.Closed != nil || c.Task != nil || c.Approved == nil || !starts.Here(c) || starts.Waiting[c.ID] {
+		yes, ok := c.Yes()
+		if !ok || c.Task != nil || !starts.Here(c) || starts.Waiting[c.ID] {
 			continue
 		}
 		if _, waits := starts.WaitsOn(c.ID); waits {
 			continue
 		}
+		if at := dueAt(c, g.deck.src.StartAfter); c.Mode != nil && (at.IsZero() || g.deck.clock().Before(at)) {
+			if g.next.IsZero() {
+				g.next = at
+			}
+			continue
+		}
 		agent, known := g.src.KnownOwner(c.Project)
 		if given, ok := starts.Given[c.ID]; ok {
-			if given.State != cards.Taken {
+			if given.State != cards.Taken && given.State != cards.Refused {
 				before[agent]++
 			}
 			continue
@@ -331,7 +359,7 @@ func (g *Giver) give(ctx context.Context) {
 			continue
 		}
 		if c.Project == "" { // choosing one makes it another card to try
-			left[c.ID] = trouble{yes: *c.Approved, reason: "it has no Project: choose one on the card"}
+			left[c.ID] = trouble{yes: yes, reason: "it has no Project: choose one on the card"}
 			g.deck.book.tried(c.ID)
 			continue
 		}
@@ -340,19 +368,19 @@ func (g *Giver) give(ctx context.Context) {
 			if agent, err = g.src.Owner(ctx, c.Project); ctx.Err() != nil {
 				return
 			} else if err != nil {
-				left[c.ID] = trouble{yes: *c.Approved, project: c.Project, reason: err.Error()}
+				left[c.ID] = trouble{yes: yes, project: c.Project, reason: err.Error()}
 				g.deck.book.tried(c.ID)
 				continue
 			}
 		}
 		if t, ok := broken[agent]; ok {
-			t.yes, t.project = *c.Approved, c.Project
+			t.yes, t.project = yes, c.Project
 			left[c.ID] = t
 			g.deck.book.tried(c.ID)
 			continue
 		}
 		if before[agent] == 0 {
-			t, err := g.giveTo(ctx, agent, c)
+			t, err := g.giveTo(ctx, agent, c, yes)
 			g.deck.book.tried(c.ID)
 			switch {
 			case ctx.Err() != nil:
@@ -396,8 +424,8 @@ var errMoved = errors.New("the card moved")
 
 // giveTo puts a card in the line of an Agent's main session. What is to be given
 // is written down first, so that the next core finds out what became of it.
-func (g *Giver) giveTo(ctx context.Context, agent string, c cards.Card) (trouble, error) {
-	t := trouble{yes: *c.Approved, project: c.Project, agent: agent}
+func (g *Giver) giveTo(ctx context.Context, agent string, c cards.Card, yes time.Time) (trouble, error) {
+	t := trouble{yes: yes, project: c.Project, agent: agent}
 	fail := func(err error) (trouble, error) {
 		t.reason = err.Error()
 		if ctx.Err() == nil {
@@ -410,7 +438,7 @@ func (g *Giver) giveTo(ctx context.Context, agent string, c cards.Card) (trouble
 		return fail(err)
 	}
 	t.session = info.ID
-	given, err := g.deck.Store.Give(c.ID, *c.Approved, cards.Session{ID: info.ID, Title: info.Label()})
+	given, err := g.deck.Store.Give(c.ID, yes, cards.Session{ID: info.ID, Title: info.Label()})
 	switch {
 	case errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrNotFound):
 		return t, errMoved

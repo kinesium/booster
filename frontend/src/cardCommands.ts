@@ -4,6 +4,7 @@
  * keys. No DOM, no React.
  */
 
+import { startsItself } from "./autonomous";
 import type { CardGroup } from "./board";
 import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startsElsewhere, startStuck } from "./cards";
 import type { Card } from "./core";
@@ -86,8 +87,8 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
     c.column === "inbox" && mayGo(c).includes("ready") && { command: "ready", label: "Move to Ready", keys: keyOf("moveRight") },
     mayPlace(c) && { command: "topic", label: "Move to a topic", keys: "T" },
     mayPlace(c) && (c.later ? { command: "outOfLater", label: "Out of Deferred", keys: "L" } : { command: "later", label: "Defer", keys: "L" }),
-    c.column === "ready" && { command: "up", label: "Move up", keys: keyOf("moveUp") },
-    c.column === "ready" && { command: "down", label: "Move down", keys: keyOf("moveDown") },
+    c.column === "ready" && !startsItself(c) && { command: "up", label: "Move up", keys: keyOf("moveUp") },
+    c.column === "ready" && !startsItself(c) && { command: "down", label: "Move down", keys: keyOf("moveDown") },
     c.column === "ready" && { command: "inbox", label: backLabel(c), keys: keyOf("moveLeft") },
     work?.result && { command: "accept", label: "Accept", keys: keyOf("moveRight") },
     work?.result && { command: "sendBack", label: "Send back" },
@@ -135,13 +136,13 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
     ];
   }
   if (c.column === "ready") {
-    const stuck = startStuck(c);
+    const stuck = startStuck(c) && mayGiveAgain(c);
     return [
       ...(stuck ? [{ ...againWay(c), primary: true }] : []),
       { command: "inbox", label: backLabel(c), tip: `No agent starts it (${keyOf("moveLeft")})`, primary: !stuck },
       ...(mayEdit(c) ? [{ command: "edit" as const, label: "Edit", tip: "Change its words (F2)" }] : []),
       ...(maySplit(c) ? [splitWay(c)] : []),
-      ...(c.start?.state === "waits" || (startsElsewhere(c) && !stuck) ? [againWay(c)] : startSession(c) ? [session] : []),
+      ...(c.start?.state === "waits" || (startsElsewhere(c) && mayGiveAgain(c) && !stuck) ? [againWay(c)] : startSession(c) ? [session] : []),
     ];
   }
   if (c.work?.result) {

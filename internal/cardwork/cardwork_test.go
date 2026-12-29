@@ -29,9 +29,10 @@ func at(minutes int) *time.Time { return new(noon.Add(time.Duration(minutes) * t
 
 // fakeKalfa answers with the Tasks of the Project harbor, or fails.
 type fakeKalfa struct {
-	tasks []kalfa.Task
-	close map[string][]kalfa.Part
-	err   error
+	tasks  []kalfa.Task
+	close  map[string][]kalfa.Part
+	briefs map[string]*kalfa.Brief
+	err    error
 }
 
 func (f *fakeKalfa) Tasks(_ context.Context, dir string) ([]kalfa.Task, error) {
@@ -40,8 +41,8 @@ func (f *fakeKalfa) Tasks(_ context.Context, dir string) ([]kalfa.Task, error) {
 	}
 	return slices.Clone(f.tasks), f.err
 }
-func (f *fakeKalfa) Closing(_ context.Context, _, id string) ([]kalfa.Part, error) {
-	return f.close[id], nil
+func (f *fakeKalfa) Closing(_ context.Context, _, id string) (kalfa.Close, error) {
+	return kalfa.Close{Parts: f.close[id], Brief: f.briefs[id]}, nil
 }
 func (f *fakeKalfa) Plans(context.Context, string) ([]kalfa.Plan, []string, error) {
 	return nil, nil, nil

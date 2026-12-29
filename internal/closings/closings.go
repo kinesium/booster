@@ -32,6 +32,7 @@ var form = jsonfile.Form{Reads: 1, Writes: 1}
 type Closed struct {
 	Task  kalfa.Task   `json:"task"`
 	Parts []kalfa.Part `json:"parts"`
+	Brief *kalfa.Brief `json:"brief,omitempty"`
 }
 
 // Store keeps them by the Project's name in lower case and the Task's id. The zero

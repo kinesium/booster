@@ -25,6 +25,7 @@ const (
 	// StartElsewhere is for a card that got its yes on another machine: that one
 	// starts it.
 	StartElsewhere StartState = "elsewhere"
+	StartTimed     StartState = "timed"
 )
 
 // Start says what became of the Operator's yes to a card of Ready that has no
@@ -45,7 +46,8 @@ type Start struct {
 	// Reason is why it waits, or why no session could get it.
 	Reason string `json:"reason,omitempty"`
 	// Machine is the name of the other machine that starts it.
-	Machine string `json:"machine,omitempty"`
+	Machine string    `json:"machine,omitempty"`
+	Starts  time.Time `json:"starts,omitzero"`
 }
 
 // Text is the Start in one line.
@@ -72,6 +74,11 @@ func (s Start) Text() string {
 			return "no machine starts it: give it again to have this one do so"
 		}
 		return "starts on the machine " + s.Machine
+	case StartTimed:
+		if s.Starts.IsZero() {
+			return "starts by itself once kalfa has its mark"
+		}
+		return "starts by itself at " + s.Starts.Local().Format("15:04")
 	}
 	if s.Before == 1 {
 		return "goes to its Agent after the card before it"
@@ -96,7 +103,8 @@ type trouble struct {
 }
 
 func (t trouble) of(c cards.Card) bool {
-	return c.Approved != nil && c.Approved.Equal(t.yes) && c.Project == t.project
+	yes, ok := c.Yes()
+	return ok && yes.Equal(t.yes) && c.Project == t.project
 }
 
 // book is what the Giver knows of the cards of Ready beside what the store keeps.
@@ -119,17 +127,20 @@ func (b *book) read() (map[string]trouble, map[string]int) {
 // startOf gives the Start of a card; nil for one that stands elsewhere than in
 // Ready, or whose work has begun.
 func (n now) startOf(c cards.Card) *Start {
-	if c.Column != cards.Ready || c.Closed != nil || c.Task != nil {
+	if _, ok := c.Yes(); !ok || c.Task != nil {
 		return nil
 	}
 	if !n.starts.Here(c) {
-		return &Start{State: StartElsewhere, Machine: c.ReadyOn}
+		return &Start{State: StartElsewhere, Machine: c.StartsOn()}
 	}
 	s := &Start{State: StartLine}
 	if g, ok := n.starts.Given[c.ID]; ok && g.For(c) {
 		s.State, s.Session, s.At, s.Ended = StartQueued, &g.Session, g.At, !n.lives(g.Session.ID)
-		if g.State == cards.Taken {
+		switch g.State {
+		case cards.Taken:
 			s.State = StartGiven
+		case cards.Refused:
+			s.State, s.Reason = StartFailed, g.Reason
 		}
 	}
 	if w, ok := n.starts.WaitsOn(c.ID); ok {
@@ -139,12 +150,35 @@ func (n now) startOf(c cards.Card) *Start {
 	if s.Session != nil {
 		return s
 	}
+	if at := dueAt(c, n.after); c.Mode != nil && (at.IsZero() || n.clock.Before(at)) {
+		s.State, s.Starts = StartTimed, at
+		return s
+	}
 	if t, ok := n.troubles[c.ID]; ok && t.of(c) {
 		s.State, s.Reason = StartFailed, t.reason
 		return s
 	}
 	s.Before = n.line[c.ID]
 	return s
+}
+
+func dueAt(c cards.Card, after time.Duration) time.Time {
+	if c.Mode == nil || c.Mode.Changed.IsZero() {
+		return time.Time{}
+	}
+	return c.Mode.Changed.Add(after)
+}
+
+func compareTurns(a, b cards.Card) int {
+	switch {
+	case a.Mode != nil && b.Mode != nil:
+		return a.Mode.Changed.Compare(b.Mode.Changed)
+	case a.Mode != nil:
+		return -1
+	case b.Mode != nil:
+		return 1
+	}
+	return 0
 }
 
 // nameOf names a card of the Board, also one that booster made.

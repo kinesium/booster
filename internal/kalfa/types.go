@@ -52,7 +52,56 @@ type Task struct {
 	// Moved says that the Task went on on another machine of the Operator's; nil for any
 	// other one, and from an older kalfa.
 	Moved *Moved `json:"moved,omitempty"`
+	Mode  string `json:"mode,omitempty"`
+	End   *End   `json:"end,omitempty"`
 }
+
+const ModeAutonomous = "autonomous"
+
+func (t Task) IsAutonomous() bool { return t.Mode == ModeAutonomous }
+
+type End struct {
+	Is   string `json:"is"`
+	Page string `json:"page,omitempty"`
+	For  string `json:"for,omitempty"`
+}
+
+const (
+	EndDone    = "done"
+	EndDesign  = "design"
+	EndStopped = "stopped"
+)
+
+func (t Task) HowItEnded() *End {
+	switch {
+	case !t.IsAutonomous() || t.Status != StatusClosed:
+		return nil
+	case t.End == nil:
+		return &End{Is: EndDone}
+	}
+	return t.End
+}
+
+type Brief struct {
+	Changed   string     `json:"changed"`
+	Decisions []Decision `json:"decisions"`
+	See       string     `json:"see,omitempty"`
+	Proof     string     `json:"proof,omitempty"`
+	Why       string     `json:"why,omitempty"`
+	Undo      string     `json:"undo,omitempty"`
+}
+
+type Decision struct {
+	Text        string `json:"text"`
+	Alternative string `json:"alternative"`
+}
+
+type Close struct {
+	Parts []Part `json:"close"`
+	Brief *Brief `json:"brief"`
+}
+
+var WorkKinds = []string{"small", "screen", "structure", "direction", "research"}
 
 // Moved is where a Task is now that a session here had.
 type Moved struct {
@@ -135,6 +184,8 @@ type Agent struct {
 	// document without the key, Client.Agents gives the Store as the only one.
 	Repositories []string `json:"repositories"`
 	Systems      []string `json:"systems"` // the live systems it owns
+	// Autonomous is nil for a kalfa that knows no autonomous work.
+	Autonomous *bool `json:"autonomous,omitempty"`
 }
 
 // HostSession is a session in its host, as a request thread names it.

@@ -139,6 +139,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	from := flags.String(fromFlag, "", "the instance that it would take over, for -takes")
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
+	startAfter := flags.Duration("autonomous-after", cardwork.StartAfter, "how long an autonomous card waits before it starts by itself; only an instance that is not main takes another time")
 	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
@@ -154,6 +155,9 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	}
 	if (*cardPlaces || *startSyncs) && !e.inst.OwnsData() {
 		return nil, fmt.Errorf("the instance %s has no data folder of its own: -kalfa-places and -syncs need an XDG_DATA_HOME beside the Operator's", e.inst.Name)
+	}
+	if *startAfter != cardwork.StartAfter && e.inst.Name == instance.Main {
+		return nil, errors.New("-autonomous-after is for a trial: the main instance gives the Operator the whole time to take a card back")
 	}
 	config, err := e.inst.ConfigDir()
 	if err != nil {
@@ -306,7 +310,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Activity: did,
 		Past:     ended,
 	})
-	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell})
+	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
 	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: conversationsAt})
 	names = naming.New(naming.Options{
 		Sessions:  live,
@@ -401,7 +405,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Owner:      tasks.Owner,
 		KnownOwner: tasks.KnownOwner,
 		Open: func(ctx context.Context, agent string) (session.Info, error) {
-			return keep.OpenFor(ctx, agent, session.Size{}, "the Operator moved a card to Ready")
+			return keep.OpenFor(ctx, agent, session.Size{}, "a card of the Board is to start")
 		},
 		Sessions: host.List,
 		Prompt:   host.Prompt,

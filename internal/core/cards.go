@@ -20,7 +20,8 @@ var errOperator = errors.New("only the Operator does this, in booster's window")
 //
 // The window has the core's token and speaks for the Operator; a program on the
 // Unix socket, such as booster card, is an agent's. An agent reads, shapes and
-// links cards, and says that one waits. What says yes to work, makes cards one,
+// links cards, and says that one waits or was refused its start. What says yes to
+// work, also by the mark of an autonomous card, makes cards one,
 // ends a card or writes the Operator's words is refused on the socket, so that
 // no agent gets to it past the command.
 //
@@ -32,7 +33,8 @@ type (
 		Text    string `json:"text"`
 		Context string `json:"context"` // what the window shows
 		// Of is the Project that it shows; "" for none, or for several.
-		Of string `json:"of"`
+		Of         string `json:"of"`
+		Autonomous bool   `json:"autonomous"`
 	}
 	// topicRequest is a topic's name and what it is about; on a change, one that
 	// is left out stays as it is. A new one is for the card Card, or for any.
@@ -56,6 +58,9 @@ type (
 	// waitRequest names the card that another one waits for; "" for none.
 	waitRequest struct {
 		For    string `json:"for"`
+		Reason string `json:"reason"`
+	}
+	refusedRequest struct {
 		Reason string `json:"reason"`
 	}
 	topicReadyRequest struct {
@@ -100,6 +105,12 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 				return s.cards.Unwait(id)
 			}
 			return s.cards.Wait(id, req.For, req.Reason)
+		})
+	})
+
+	route("POST /api/cards/{id}/refused", func(w http.ResponseWriter, r *http.Request) {
+		changeCard(s, w, r, func(id string, req refusedRequest) (cardwork.Card, error) {
+			return s.cards.Refused(id, req.Reason)
 		})
 	})
 
@@ -208,7 +219,7 @@ func (s *Server) handleAddCard(w http.ResponseWriter, r *http.Request) {
 	name, err := s.projectName(req.Project)
 	var c cards.Card
 	if err == nil {
-		c, err = s.cards.Add(cards.Draft{Project: name, Title: req.Title, Text: req.Text, Context: req.Context, Of: req.Of})
+		c, err = s.cards.Add(cards.Draft{Project: name, Title: req.Title, Text: req.Text, Context: req.Context, Of: req.Of, Autonomous: req.Autonomous})
 	}
 	s.reply(w, err, c)
 }

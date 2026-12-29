@@ -110,7 +110,9 @@ func bodiesOf(list []Card) string {
 func (s *state) takeOff(ids []string) []Card {
 	out := make([]Card, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, s.board[indexOf(s.board, id)])
+		c := s.board[indexOf(s.board, id)]
+		c.Mode = nil
+		out = append(out, c)
 	}
 	s.board = slices.DeleteFunc(s.board, func(c Card) bool { return slices.Contains(ids, c.ID) })
 	return out
@@ -164,7 +166,7 @@ func (s *state) topicToReady(id, before string, now time.Time) (string, error) {
 	}
 	var ids []string
 	for _, c := range s.listed() {
-		if c.waits() && c.Topic == id && !c.Later && c.Mark == nil {
+		if c.waits() && c.Topic == id && !c.Later && c.Mark == nil && c.Mode == nil {
 			ids = append(ids, c.ID)
 		}
 	}
