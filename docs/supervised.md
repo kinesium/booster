@@ -14,6 +14,11 @@ what automation is for. Supervised work is therefore chosen by what the Operator
 does not know yet, not by its size or its risk, and it is a small part of all
 code.
 
+Only the agent's skill is built. The two keys and the helper are not, and wait: writing
+by hand turned out too slow for what it taught (2026-12-23), so the agents write and one
+of them shows the code in a [walkthrough](walkthrough.md). This page stays for the work
+that the Operator still wants to write themselves.
+
 The design comes from a trial on real work (2026-12-18), with nothing built for
 it: the Operator wrote temporary shells for booster in Go, with an agent in a
 session beside the code room. The helper is drawn in

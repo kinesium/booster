@@ -71,6 +71,7 @@ no separate Herdr or ttt window.
 | 48 | How a release is made | By a workflow on GitHub, from the newest commit of `main` that passed its checks, for Linux and macOS together ([development.md](development.md#releases)). The app for macOS is built on a Mac of GitHub, and the checks stay on Linux. When no Mac is free GitHub cancels the job after some 15 minutes, so the workflow looks again every three hours. The build for Linux runs in Ubuntu 22.04. Rejected: a release for Linux alone, with the Mac building its source (slower there, and it needs the build tools), and one that gets its app for macOS later (nothing can be added to a release that nobody can change) (2026-12-28) |
 | 49 | How booster gets a release | By code of its own (`internal/updates`): GitHub's API names the newest release and the SHA-256 of its file, and the program that came puts itself in place. Rejected: `creativeprojects/go-selfupdate`, which takes one file out of an archive, so no app of macOS, and brings the clients of GitLab and Gitea; and the updater of Wails, which ends the application for the exchange, against 47, and does not read the SHA-256 that GitHub gives (2026-12-28) |
 | 50 | Conversations | A place for talk of no Project and no Agent, below the Board and the Overview, with a session for each subject, which takes the place of Folders ([design.md](design.md#conversations)). It begins in a prompt bar, as a main session with no words does. It gives work to an Agent as a request, for which kalfa learns the role `conversation`. Rejected: one long session for all subjects, an Agent with no repository, workers that a conversation starts in an Agent's repository, and a pause of all work as a request to a conversation, which has to work when no model answers and is a switch of booster's (2026-12-28) |
+| 51 | The walkthrough | Agents write the code, and one of them shows it to the Operator: a walk that plays by itself like a video, told by a voice, with a drawing and the code beside it, which only a question stops ([walkthrough.md](walkthrough.md), 2026-12-29, after a trial on two real pieces of code). It comes in place of the two keys and the helper of 45, which are not built, since writing the code by hand was too slow for what it taught. Rejected: explanations to read, the session that wrote the code as the one who tells it, and a speech service on the network |
 
 ## 1. Platform spike
 
@@ -430,6 +431,45 @@ pictures on 2026-12-29.
 - [ ] (e) Cards that are there already: the switch on the open card, what the sort writes for a marked one, what it asks, and a closed Project opened from the note box. Seen with a raw card of last week.
 - [ ] (f) Screen and structure work: the end Design, its brief with the pictures, and the same card that goes on after the yes. Seen with one real card of the kind screen.
 - [ ] (g) Releases: a merge of an autonomous card waits for a guided one or the night, and an urgent one does not. Seen in three releases on GitHub, one of each sort.
+
+## 16. The walkthrough
+
+**Done when:** the Operator starts a walk through the last merged work from the code room,
+asks a question in the middle of it, gets the answer on the same stage, and keeps an idea
+from it as a card; that is so on both machines, with the voice; and the Operator says the
+part is done.
+
+`code → one real case → it plays on a stage by itself → the Operator asks, it answers, it goes on → an idea becomes a card`
+
+1. A walk shows one piece of code: `[work that is just done, any part of a system]`.
+2. It follows one case through that code: somebody does something, and something comes back.
+3. The case plays on a stage: `[drawing, real page?]`.
+   - Drawing: a box for each part that works. It comes when the case reaches it.
+   - Real page: the running app, for a change that one can see. Not tried yet.
+4. A voice tells the case as one story. A question opens it, each sentence grows out of the one before, and the end comes back to the first scene. It talks as a calm colleague thinks aloud, and does not read a text.
+5. The story is cut into beats: `[something moves on the stage, words in the code light up]`. A beat begins with its first word, so the picture follows the voice.
+6. The stage shows no sentence while the voice speaks. The sentence stands there at a pause, and when the voice is off.
+7. A beat names its lines of code. A program checks that they exist.
+8. It goes on by itself, with one breath between two parts. A pause inside a part follows the meaning. It never asks the Operator to do something: the agent's own cursor clicks and closes things.
+9. The beats make parts, in this order: the whole, what breaks in it, then the inside of a box beside its code, and what breaks there.
+10. To break means to take a part of the code away and see what goes wrong. That is how a safeguard or an abstraction explains itself.
+11. Only the Operator stops it: `[ask, pause]`.
+    - Ask: typing at any moment, or a click on a box or a line of code. It stops at once.
+    - Pause: Space. At a pause it offers a question that is worth it, and Tab asks it.
+12. An answer is one to three beats, told in the same way on the same stage. Then the walk goes on by itself, from the sentence where it was stopped.
+13. An idea of the Operator is answered in the same way: it is drawn, with an honest verdict and its price.
+14. An idea that they like becomes a card on the Board.
+
+The reasons and what the trial showed are in [walkthrough.md](walkthrough.md). The Operator
+said yes to the statements on 2026-12-29, and expects them to change with use.
+
+- [ ] (a) One walk, on the Mac: a button beside the changes of the last merged work; a run writes it, and it plays beside the real editor, with the voice from a folder there. Seen on a merge of that week.
+- [ ] (b) The question: typing or a click stops the walk, the answer comes on the same stage, and it goes on from the sentence. Seen with three real questions.
+- [ ] (c) The idea: its verdict and its price, and one key that makes the card. Seen with an idea in Inbox. Then it is [measured](walkthrough.md#how-to-tell-that-it-is-used) before the next steps.
+- [ ] (d) The voice on each machine: fetched after a click, its checksum compared, run without network, and the times of the words on Linux. Seen on both machines.
+- [ ] (e) Any part of a system: a walk from a folder, a file or a question. Seen on a part that the Operator picks.
+- [ ] (f) The real page as the stage: first a trial on a change that one sees, then the build. Seen on a change of booster's own window.
+- [ ] (g) Ask about code goes, once the walkthrough answers what it did. Seen when a selected line can be asked about without it.
 
 ## Later parts
 
