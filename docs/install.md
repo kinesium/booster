@@ -76,9 +76,10 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile   # once: macOS does 
 ```
 
 booster opens from Spotlight, from Finder or with `booster` in a new terminal.
-An update is the same here. Neither the install of a release, nor a takeover, nor
-`booster update` was seen on a Mac yet; where the takeover fails, `booster stop` starts
-the installed version.
+An update is the same here: the install of a release, `booster update`, the way back and
+a version that fell in its trial were seen on a Mac with shells at work, but not yet with
+a window open. A booster from before the takeover needs `booster stop` once after
+the install, and `booster update -back` goes back to it only while no core runs.
 
 The app is signed ad hoc, which needs no Apple Developer account: macOS stops such an app
 when a browser downloaded it. The

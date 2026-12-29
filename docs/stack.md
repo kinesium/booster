@@ -287,7 +287,8 @@ stays counted in the core's unit.
 A crash of the core or a reboot is no takeover and still ends the programs. A holder
 per session would survive a crash, but the holders would then need an update of
 their own. On macOS a read of a PTY has no deadline, so the core waits with `select`
-before each read; that way is tested on Linux, and no takeover was seen on a Mac yet.
+before each read; that way is tested on Linux, and a takeover was seen on a Mac with
+shells at work.
 
 ### A scope for each session
 

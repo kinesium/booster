@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"syscall"
@@ -247,6 +248,11 @@ func TestAStoppedReadTakesNothing(t *testing.T) {
 			}
 			defer master.Close()
 			defer terminal.Close()
+			raw := exec.Command("stty", "raw")
+			raw.Stdin = terminal
+			if out, err := raw.CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
 			const count = 20000
 			go func() {
 				for i := range count {
@@ -254,7 +260,7 @@ func TestAStoppedReadTakesNothing(t *testing.T) {
 				}
 			}()
 			var got strings.Builder
-			for stopped := 0; stopped < 20 || !strings.HasSuffix(got.String(), fmt.Sprintf("\n%d\r\n", count-1)); stopped++ {
+			for stopped := 0; stopped < 20 || !strings.HasSuffix(got.String(), fmt.Sprintf("\n%d\n", count-1)); stopped++ {
 				out, err := open(master)
 				if err != nil {
 					t.Fatal(err)
@@ -283,7 +289,7 @@ func TestAStoppedReadTakesNothing(t *testing.T) {
 				}
 				out.close()
 			}
-			lines := strings.Split(got.String(), "\r\n")
+			lines := strings.Split(got.String(), "\n")
 			for i := range count {
 				if lines[i] != fmt.Sprint(i) {
 					t.Fatalf("line %d is %q", i, lines[i])
