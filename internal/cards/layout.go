@@ -2,6 +2,7 @@ package cards
 
 import (
 	"context"
+	"os"
 	"slices"
 	"strings"
 
@@ -167,6 +168,30 @@ func (w where) folders() []Folder {
 		}
 	}
 	return out
+}
+
+func (w where) lyingHere() map[string]string {
+	out := map[string]string{}
+	for _, f := range w.folders() {
+		if !f.Shared {
+			out[f.Dir] = lyingIn(f.Dir)
+		}
+	}
+	return out
+}
+
+func lyingIn(dir string) string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fault(err)
+	}
+	names := []string{"."}
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), ".") {
+			names = append(names, e.Name())
+		}
+	}
+	return strings.Join(names, "/")
 }
 
 // weight says which of two files with the same card lies where it belongs.

@@ -1283,7 +1283,10 @@ answers. An instance that is not main has its cards there unless it is told othe
 and has a data folder of its own, so a build that is tried out cannot reach the
 Operator's. The core asks at its start, when the Project
 list changes and when a folder is gone, and again after a while when kalfa failed or
-told of a problem. It makes a folder only right after an answer: `kalfa sync add` takes a Project's files to the shared folder while booster
+told of a problem. It also asks when the folder that a Project has left holds other files
+than at the last question: kalfa can answer between its copy and its removal, and the core
+itself takes the old file of a card away once it sees both, so no later change of kalfa's
+would show that the answer is old. It makes a folder only right after an answer: `kalfa sync add` takes a Project's files to the shared folder while booster
 runs, and a card that is written to the old one would come to life there.
 
 **What may lie where.** A file in the folder of a Project has no word of another
