@@ -45,7 +45,8 @@ by keys, and Undo at the foot takes the last change back:
 | Ctrl+Z | Cmd+Z | Undo the last change |
 
 An edit starts in the title. After that the keys stay in the field that you went to, also
-when the card changes or a list over it closes. `node frontend/scripts/note-edit-run.mjs
+when the card changes or a list over it closes. The form keeps its fields when an agent
+shapes the card meanwhile, and Save changes only what you wrote in it. `node frontend/scripts/note-edit-run.mjs
 <empty folder>` shows this in headless Chrome after a `make build`.
 
 ## Cards together, closed and sent
