@@ -24,7 +24,8 @@ type Kind struct {
 	// what a run writes on a card can have a word of all that it read.
 	Shared bool
 	// ByHand says that the Operator asked for the sort. It also takes the new cards
-	// of their other machines, which sort their own by themselves.
+	// of their other machines, which sort their own by themselves, but no autonomous
+	// one: kalfa cannot join two changes of its words.
 	ByHand bool
 }
 
@@ -70,7 +71,9 @@ func (c Card) Alone() bool {
 func (c Card) waits() bool { return c.Column == Inbox && c.Task == nil }
 
 // Takes says that a sort may change a card of the Reading.
-func (r Reading) Takes(c Card) bool { return r.ByHand || c.Machine == r.machine }
+func (r Reading) Takes(c Card) bool {
+	return (r.ByHand || c.Machine == r.machine) && !c.markedElsewhere(r.machine)
+}
 
 // Read gives what a sort works on. A note that is written from then on is for the
 // next one.
@@ -120,7 +123,7 @@ func (s *Store) News() News {
 	defer s.mu.Unlock()
 	out := News{Sorted: s.state.sorted}
 	for _, c := range s.state.board {
-		if !s.state.fresh(c) {
+		if !s.state.fresh(c) || c.markedElsewhere(s.state.machine) {
 			continue
 		}
 		out.All++
@@ -148,11 +151,11 @@ func (s *state) fresh(c Card) bool {
 }
 
 // sortedNow says that a sort read the cards of one kind at that moment. What was
-// new of the other kind then stays so.
+// new of the other kind then stays so, and what another machine is to start.
 func (s *state) sortedNow(shared bool, at time.Time) {
 	missed := map[string]bool{}
 	for _, c := range s.board {
-		if c.Machine == s.machine && s.fresh(c) && !c.since().After(at) && s.shared(c) != shared {
+		if c.Machine == s.machine && s.fresh(c) && !c.since().After(at) && (s.shared(c) != shared || c.markedElsewhere(s.machine)) {
 			missed[c.ID] = true
 		}
 	}
@@ -233,7 +236,7 @@ func (s *state) inInbox(id string) (*Card, error) {
 // in the meantime: what the sort says can have a word of the others.
 func (s *state) ofKind(id string, k Kind) error {
 	c, err := s.card(id)
-	if err == nil && (s.shared(*c) != k.Shared || !k.ByHand && c.Machine != s.machine) {
+	if err == nil && (s.shared(*c) != k.Shared || !k.ByHand && c.Machine != s.machine || c.markedElsewhere(s.machine)) {
 		return errOtherKind
 	}
 	return nil

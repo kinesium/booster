@@ -58,6 +58,14 @@ func (c Card) StartsOn() string {
 	return c.ReadyOn
 }
 
+func (c Card) markedElsewhere(machine string) bool {
+	return c.Mode != nil && c.Mode.Machine != machine
+}
+
+func (sh Shape) hasWords() bool {
+	return sh.Title != nil || sh.Goal != nil || sh.DoneWhen != nil || sh.Kind != nil
+}
+
 func (c *Card) putOff(later bool) {
 	c.Later = later
 	if later {

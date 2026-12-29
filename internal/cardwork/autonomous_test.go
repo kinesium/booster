@@ -429,17 +429,96 @@ func (d *autonomousDesk) mergeAndSplit(id string) error {
 func TestACardMarkedOnAnotherMachine(t *testing.T) {
 	d := newAutonomousDesk(t)
 	id := d.shaped("the map")
-	d.home.edit(id, func(n map[string]any) {
-		mode := maps.Clone(n["mode"].(map[string]any))
-		mode["machine"] = "laptop"
-		n["mode"] = mode
-	})
-	d.core()
+	d.markIsOf(id, "laptop")
 	d.later(time.Hour)
 	d.waiting("marked elsewhere", "m1", 0)
 	d.says("marked elsewhere", id, "starts on the machine laptop")
 	if _, err := d.GiveAgain(id); !errors.Is(err, cards.ErrInvalid) {
 		t.Errorf("start it here: %v", err)
+	}
+}
+
+func (d *autonomousDesk) markIsOf(id, machine string) {
+	d.home.edit(id, func(n map[string]any) {
+		mode := maps.Clone(n["mode"].(map[string]any))
+		mode["machine"] = machine
+		n["mode"] = mode
+	})
+	d.core()
+}
+
+func TestASortLeavesACardMarkedOnAnotherMachine(t *testing.T) {
+	d := newAutonomousDesk(t)
+	id := d.marked("the map")
+	byHand := cards.Kind{ByHand: true}
+	isFresh := func() bool {
+		r := d.Read(byHand)
+		at := slices.IndexFunc(r.Fresh, func(c cards.Card) bool { return c.ID == id })
+		return at >= 0 && r.Takes(r.Fresh[at])
+	}
+	sort := func(found cards.Found) ([]error, error) {
+		return d.Sort(cards.Sorting{Kind: byHand, At: time.Now().Add(time.Minute), Cards: []cards.Found{found}})
+	}
+	words := cards.Found{Card: id, Title: "T", Goal: "G", DoneWhen: "D", Kind: "small", Topic: "Maps"}
+	built := cards.Found{Card: id, Mark: &cards.Mark{Kind: cards.Built, Reason: "r", Proof: "p"}}
+	leaves := func(when string) {
+		t.Helper()
+		before := d.get(id)
+		for _, found := range []cards.Found{words, built} {
+			if refused, err := sort(found); err != nil || len(refused) != 1 {
+				t.Errorf("%s: refused %v, %v", when, refused, err)
+			}
+		}
+		if now := d.get(id); now.Title != "" || now.Goal != "" || now.Kind != "" || now.Topic != "" || now.Mark != nil || !now.Mode.Changed.Equal(before.Mode.Changed) {
+			t.Errorf("%s: the sort changed it: %+v", when, now.Card)
+		}
+	}
+	if !isFresh() || d.News().Own != 1 {
+		t.Fatal("a card marked here is not for the sort")
+	}
+	d.home.clock = d.home.clock.Add(time.Minute)
+	d.markIsOf(id, "laptop")
+	leaves("marked there during the run")
+	if n := d.News(); isFresh() || n.All != 0 || n.Own != 0 {
+		t.Errorf("a card marked elsewhere is for the sort: %+v", n)
+	}
+	leaves("marked there before the run")
+
+	d.markIsOf(id, "desk")
+	if !isFresh() || d.News().Own != 1 {
+		t.Error("no sort read it, and it is not new once its mark is of this machine")
+	}
+	if refused, err := sort(words); err != nil || len(refused) > 0 || d.get(id).Goal != "G" {
+		t.Errorf("a card marked here: %v, %v", refused, err)
+	}
+}
+
+func TestAnAgentLeavesTheWordsOfACardMarkedOnAnotherMachine(t *testing.T) {
+	d := newAutonomousDesk(t)
+	id := d.marked("the map")
+	d.markIsOf(id, "laptop")
+	for name, sh := range map[string]cards.Shape{
+		"title": {Title: new("T")}, "goal": {Goal: new("G")}, "Done when": {DoneWhen: new("D")}, "kind": {Kind: new("small")},
+		"the mark away with a goal": {Mode: new("guided"), Goal: new("G")},
+	} {
+		if _, err := d.Shape(id, sh); !errors.Is(err, cards.ErrInvalid) || !strings.Contains(err.Error(), "laptop") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := d.Shape(id, cards.Shape{Mode: new("guided")}); err != nil || d.get(id).Mode != nil {
+		t.Errorf("the mark away: %v", err)
+	}
+	if _, err := d.Shape(id, cards.Shape{Goal: new("G")}); err != nil {
+		t.Errorf("a guided card: %v", err)
+	}
+}
+
+func TestTheOperatorChangesTheWordsOfACardMarkedOnAnotherMachine(t *testing.T) {
+	d := newAutonomousDesk(t)
+	id := d.marked("the map")
+	d.markIsOf(id, "laptop")
+	if c, err := d.Edit(id, cards.Edit{Goal: new("Mine")}); err != nil || c.Goal != "Mine" {
+		t.Errorf("%q, %v", c.Goal, err)
 	}
 }
 

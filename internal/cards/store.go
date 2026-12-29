@@ -466,6 +466,9 @@ func (s *Store) Shape(id string, sh Shape) (Card, error) {
 }
 
 func (s *state) shape(c *Card, sh Shape) error {
+	if c.markedElsewhere(s.machine) && sh.hasWords() {
+		return fmt.Errorf("%w: the machine %s starts it by itself, so an agent changes its words only there", ErrInvalid, c.Mode.Machine)
+	}
 	if err := c.setWords(Agent, sh.Title, sh.Goal, sh.DoneWhen); err != nil {
 		return err
 	}

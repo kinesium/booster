@@ -1378,6 +1378,13 @@ takes the goal, the Done when and the kind from it. When kalfa refuses, the sess
 kalfa's words on the card and starts nothing in another way. The card then waits for the
 Operator, who can have it given again.
 
+Only the machine of the mark writes the words of a marked card. kalfa keeps the time of
+their last change in the mark, so two machines that change them would both write it, and
+the sync stops until a person has repaired the card. So a sort leaves a card alone whose
+mark is of another machine, also one that gets the mark while the sort runs, and an agent
+there is refused its title, goal, Done when and kind. An edit by the Operator's own hand
+on the other machine stays allowed, and is the one way left into that stop.
+
 Back to Inbox takes the mark away as well as the card. An Undo of that move brings neither
 back, since a mark is a yes and only the Operator's own click gives one.
 
