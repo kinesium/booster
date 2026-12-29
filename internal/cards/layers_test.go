@@ -675,6 +675,39 @@ func TestWhatKalfaTellsGoesAway(t *testing.T) {
 	}
 }
 
+func TestAnAnswerFromTheMiddleOfAMoveGoesAway(t *testing.T) {
+	h := newHomes(t)
+	s := h.store("state")
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	h.add(s, "ledger", "one")
+	old := h.of("ledger")
+	h.syncAdd("ledger", func(step string) {
+		if step != "copied" {
+			return
+		}
+		h.says = []string{"its Notes are still in the Local home"}
+		h.projects = append(h.projects, homeProject{"mill", "github.com/desk/mill", false})
+		look(t, s)
+		if p := s.Problems(); !slices.Equal(p, h.says) {
+			t.Fatalf("problems in the middle: %v", p)
+		}
+		if files := filesIn(t, old.Dir); len(files) != 0 {
+			t.Fatalf("booster left %v, so this is not the case", files)
+		}
+	})
+	h.says = nil
+	look(t, s)
+	if p := s.Problems(); len(p) != 0 {
+		t.Errorf("problems after the move: %v", p)
+	}
+	asks := h.asks
+	look(t, s)
+	if h.asks != asks {
+		t.Error("it asks again with nothing changed")
+	}
+}
+
 // TestTheOperatorSaysYesToWhatGoes: a card of a Project that stays goes to a
 // shared one only with the yes to the text that it has then.
 func TestTheOperatorSaysYesToWhatGoes(t *testing.T) {
