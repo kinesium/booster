@@ -9,7 +9,7 @@ export const ProjectMarks = createContext<ReadonlyMap<string, Mark>>(new Map());
 /**
  * A Project's mark: its letters on its colour, the same wherever the Project
  * shows, with its name on hover. Where the name stands beside it, named keeps
- * a screen reader from saying it twice. What is no Project, as Folders, has
+ * a screen reader from saying it twice. What is no Project, as Conversations, has
  * none, or the first letters of plain without a colour, where a mark must stand.
  */
 export function ProjectMark({ project, named, plain }: { project: string | undefined; named?: boolean; plain?: string }) {

@@ -38,7 +38,7 @@ describe("sectionsOf", () => {
 
   test("one scope lists only its own rows", () => {
     expect(titles("notes", "sessions")).toEqual([["Sessions", ["Notes test"]]]);
-    expect(titles("", "projects")).toEqual([["Projects", ["booster", "kalfa", "Folders"]]]);
+    expect(titles("", "projects")).toEqual([["Projects", ["booster", "kalfa", "Conversations"]]]);
   });
 
   test("files show with no query only in their own scope", () => {
@@ -56,7 +56,7 @@ describe("sectionsOf", () => {
     const rows = sectionsOf(sources(), "", "all", now).flatMap((s) => s.rows);
     const where = (label: string) => rows.find((r) => r.label === label)?.where;
     expect(where("booster")).toBe("1 session, 1 waits");
-    expect(where("Folders")).toBe("1 session outside every Project");
+    expect(where("Conversations")).toBe("1 conversation");
     expect(where("Notes test")).toBe("booster, waits for you");
     expect(where("make the notes pane wider")).toBe("booster, Inbox, 09:05");
     expect(where("Board filter")).toBe("booster, archive, yesterday 21:21");

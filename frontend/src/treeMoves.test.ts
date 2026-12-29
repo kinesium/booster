@@ -30,10 +30,10 @@ describe("what changed in the tree", () => {
     ]);
   });
 
-  test("sees the sessions of an orchestrator, on a thread, of a Project and in a folder", () => {
-    const all = [main, worker("o"), worker("ow", "working", "o"), { ...session("r@quay:idle") }, session("y@quay:idle"), session("f:idle")];
-    const t = { ...quay({ orchestrators: [orchestrator("o", { started: [node("ow")] })], threads: [thread("t", { to: "quay", session: "r" })], yours: [node("y")] }), folders: [node("f")] };
-    expect([...at(t, all).keys()].sort()).toEqual(["f", "m", "o", "ow", "r", "y"]);
+  test("sees the sessions of an orchestrator, on a thread, and of a Project", () => {
+    const all = [main, worker("o"), worker("ow", "working", "o"), { ...session("r@quay:idle") }, session("y@quay:idle")];
+    const t = quay({ orchestrators: [orchestrator("o", { started: [node("ow")] })], threads: [thread("t", { to: "quay", session: "r" })], yours: [node("y")] });
+    expect([...at(t, all).keys()].sort()).toEqual(["m", "o", "ow", "r", "y"]);
   });
 
   test("a tree that comes back after a fault tells no starts", () => {

@@ -88,7 +88,7 @@ test("a row of Switch Project opens the Agent whose store it is, while that one 
   expect(opens("infra", [worker, main])).toBeUndefined();
   expect(opens("doma")).toBeUndefined(); // its main session would be in another Project
   expect(opens("finki")).toBeUndefined(); // no store
-  expect(opens("")).toBeUndefined(); // Folders
+  expect(opens("")).toBeUndefined(); // Conversations
 });
 
 test("a new session starts under the mark of its Agent's own Project, and names each other one", () => {

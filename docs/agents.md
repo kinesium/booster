@@ -193,9 +193,28 @@ status, so the extension reports it.
 
 ## Conversations
 
-A conversation is an agent's session about one subject, for no Agent and no Project. A
-command starts one; its place in the window is still to come
-([design.md](design.md#conversations)), and until then it stands in Folders.
+A conversation is an agent's session about one subject, for no Agent and no Project. The
+row Conversations in the tree opens their place ([design.md](design.md#conversations)), and
+Ctrl+Shift+K (Cmd+Shift+K on macOS) leads from anywhere to its prompt bar: type what you
+want to talk about, Tab chooses Claude Code or pi, and Enter starts it. The words stay in
+the bar until the program takes them and then go to their line in the terminal. When the
+program first asks something by itself, or after Esc, the terminal shows at once. A start
+that does not work leaves the words in the bar, with the reason.
+
+The column beside the terminal lists the open conversations, today's over the earlier
+ones, each with its state and when it last moved. A right click renames or closes one, and
+Closed at the foot lists the closed ones. Every session of no Project and no Agent has its
+row there, whoever started it. The place took over from Folders, and what stood in
+Folders is reached so:
+
+| What | Where it is now |
+| --- | --- |
+| An open session of an agent | The list of Conversations; under its Agent in the tree when it works for one |
+| A closed one | Closed at the foot of the list, which opens [the past sessions](#past-sessions) of no Agent |
+| A shell | [Shells](window.md#shells) |
+| A new session in a folder that you name | "New session in a folder" in Search Everywhere |
+
+A command starts one too:
 
 ```sh
 booster new -kind claude -role conversation -prompt 'Why does the fan run at night?'
@@ -214,7 +233,9 @@ At every start the program has `KALFA_AGENT_ROLE=conversation`, `KALFA_PLACE=sha
 
 Claude Code asks whether it can trust the new folder. booster does not answer for the
 Operator: the conversation waits, and its first prompt begins the first turn after the
-yes. It is kept until then, also when the core restarts. After a no the program has
+yes. It is kept until then, also when the core restarts. The yes holds for the folders
+below, so a yes for `~/Conversations` itself, given once in a Claude Code that runs there,
+ends the question for all later ones. After a no the program has
 ended, and Enter or a prompt brings the question back.
 
 `booster sleep` ends the program and leaves the session, with its id, its place and its

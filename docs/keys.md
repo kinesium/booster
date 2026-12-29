@@ -17,6 +17,7 @@ this document names the keys of Linux.
 | Ctrl+Shift+D | Cmd+Shift+D | Deliver the prompt that waits in the session now |
 | Ctrl+Shift+B | Cmd+Shift+B | The Board, and back to the Project |
 | Ctrl+Shift+O | Cmd+Shift+O | The Overview, and back to the Project |
+| Ctrl+Shift+K | Cmd+Shift+K | [Conversations](agents.md#conversations) from anywhere, at the bar that begins a new one |
 | Ctrl+Shift+M | Cmd+Shift+M | The map: the tree unfolds into every Agent with its sessions and threads, and folds again |
 | Ctrl+Shift+1 | Cmd+Option+1 | The Agents tree: opens it with the keys, and folds it from there |
 | Ctrl+Shift+2 to 5 | Cmd+Option+2 to 5 | Show or hide Files, Changes, Activity, Cards |

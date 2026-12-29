@@ -3,7 +3,7 @@
 import type { FinishedSession, Session } from "./core";
 import { isEnded } from "./ended";
 import { keyOf } from "./keys";
-import { folders } from "./model";
+import { conversations } from "./model";
 
 export type SessionCommand = "bringBack" | "copyId" | "rename" | "close" | "new" | "removeAgent";
 
@@ -41,7 +41,7 @@ export function finishedMenu(f: FinishedSession): SessionMenuEntry<FinishedComma
   return [...(open ? [{ command: "open" as const, label: open }] : []), ...copyId(f), { command: "takeAway", label: "Take away", keys: "Delete", ruleAbove: open !== "" || !!f.shortId }];
 }
 
-/** Where a new session beside this one starts: its group, and its checkout, or in Folders its folder. */
+/** Where a new session beside this one starts: its group, and its checkout, or in no Project its folder. */
 export function beside(session: Session): { group: string; dir?: string } {
-  return session.project ? { group: session.project, dir: session.worktree } : { group: folders, dir: session.dir };
+  return session.project ? { group: session.project, dir: session.worktree } : { group: conversations, dir: session.dir };
 }

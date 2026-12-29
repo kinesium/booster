@@ -121,7 +121,7 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
                   </span>
                   <span className="name">{tabTitle(row.session)}</span>
                   <ShortId of={row.session} />
-                  <Where project={row.session.project}>{row.session.project ?? "Folders"}</Where>
+                  <Where project={row.session.project}>{row.session.project ?? "Conversations"}</Where>
                 </>
               ) : (
                 <>

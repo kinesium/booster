@@ -14,7 +14,7 @@ import { StateMark } from "./StateMark";
 
 interface Props extends PlaceRowsProps, OfferLineProps {
   frame: FrameOf;
-  /** The Projects in the Operator's order, then Folders; none before the first feed. */
+  /** The Projects in the Operator's order, among the groups; none before the first feed. */
   groups: Group[] | null;
   /** The key of the group on the screen; null in a place of every Project. */
   current: string | null;
@@ -36,12 +36,11 @@ interface Press {
 }
 
 /**
- * The Project rail: the Board and the Overview, then the Projects in the Operator's own order,
- * each with its strongest agent state and its open cards, then Folders under a
- * rule. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
+ * The Project rail: the places of every Project, then the Projects in the Operator's own order,
+ * each with its strongest agent state and its open cards. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ frame, groups, current, cards, place, forYou, onPlace, offers, onOffer, onSelect, onMove, onAdd, onImport }: Props) {
+export function Rail({ frame, groups, current, cards, place, forYou, asks, onPlace, offers, onOffer, onSelect, onMove, onAdd, onImport }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -57,7 +56,6 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
   });
 
   const projects = groups?.filter((g) => g.project) ?? [];
-  const folders = groups?.find((g) => !g.project);
 
   const middles = () => [...(list.current?.children ?? [])].map((li) => {
     const r = li.getBoundingClientRect();
@@ -120,7 +118,7 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
       }
     >
       <div className="scroll" onMouseDown={keepFocus}>
-        <PlaceRows place={place} forYou={forYou} onPlace={onPlace} />
+        <PlaceRows place={place} forYou={forYou} asks={asks} onPlace={onPlace} />
         {groups === null && <Skeleton />}
         {groups !== null && projects.length === 0 && (
           <div className="empty-state">
@@ -171,23 +169,6 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
                 </button>
               </li>
             ))}
-          </ul>
-        )}
-        {folders && (
-          <ul className="rail">
-            <li>
-              <button
-                className="row"
-                type="button"
-                aria-current={current === folders.key}
-                title="The sessions in folders outside every Project"
-                onClick={() => onSelect(folders.key)}
-              >
-                <StateMark state={folders.state} />
-                <span className="name">{folders.name}</span>
-                {folders.sessions.length > 0 && <span className="end">{folders.sessions.length}</span>}
-              </button>
-            </li>
           </ul>
         )}
         <OfferLine offers={offers} onOffer={onOffer} />

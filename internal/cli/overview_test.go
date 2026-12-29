@@ -69,7 +69,7 @@ func TestPrintOverview(t *testing.T) {
 	want := `waiting for you
   app  a1 claude waiting 3m: Bash
   app  c4 claude waiting 1m, asks: Merge it?, 1 background task
-  folders  d4 pi waiting 30s: Tea?
+  in no project  d4 pi waiting 30s: Tea?
   thread  r-2 work → infra (hop 4): kalfa request release r-2
 
 agents
@@ -100,7 +100,7 @@ app
 broken
   error     git failed
 
-folders
+in no project
   session   d4 pi waiting 30s: Tea?
 
 personal

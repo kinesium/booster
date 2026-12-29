@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, BotMessageSquare, Check, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, CloudDownload, FolderInput, FolderPlus, RefreshCw, SquareTerminal, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Bot, BotMessageSquare, Check, ChevronDown, Circle, CircleCheck, CircleDashed, CircleDot, CloudDownload, FolderInput, FolderPlus, MessagesSquare, RefreshCw, SquareTerminal, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import type { Harness, KalfaState, ModuleChange, Offer, SetupState, SetupTool } from "./core";
@@ -423,8 +423,8 @@ function SessionBody(p: BodyProps) {
       <div className="setup-acts">
         {projects.length === 0 && (
           <button type="button" className={primary(now)} onClick={() => onStart()}>
-            <Bot />
-            Start in a folder
+            <MessagesSquare />
+            Start a conversation
           </button>
         )}
         {projects.slice(0, projectsShown).map((name, i) => (

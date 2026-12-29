@@ -75,7 +75,8 @@ click on its name shows it, and opens New session when it has no session; the + 
 its end does so always, and the button before it makes the Project an Agent
 ([Agents and Modules from the window](agents.md#agents-and-modules-from-the-window)). Beside Agents, only the first five with no session show,
 and a line opens the others. Without kalfa the tree lists every Project so.
-Folders follows, folded at first, with the sessions in no Project. A click on a row opens its session and leaves the keys
+Sessions of no Project and no Agent stand in [Conversations](agents.md#conversations), a row at
+the top of the tree that says how many of them ask for you. A click on a row opens its session and leaves the keys
 where they are; a click on a thread, also on a sent one, goes to the session on
 it, else to the main one of the Agent that received it. A session is named by
 what the Operator called it, else by its work ([The name of a session](agents.md#the-name-of-a-session)),
@@ -109,11 +110,10 @@ go anywhere, with Esc, and with the key again.
 ## The Projects
 
 The Projects view, the button after the tree's, is the rail of Projects, and
-the place to put them in order. It lists the Board and the Overview, as the
+the place to put them in order. It lists the Board, the Overview and Conversations, as the
 tree does, then the Projects in the Operator's own order, each with the
 strongest state of its agents (waiting, working, working in the background,
-idle) and its open cards, then
-Folders under a rule. A row moves by drag, or by Alt+Shift+Up and Down when it
+idle) and its open cards. A row moves by drag, or by Alt+Shift+Up and Down when it
 has the focus; the core keeps the order. Add a Project (the + in the rail's
 header, Add one… in Switch Project, or Search Everywhere) takes the path of a
 folder, with the folder completion of New session; a line under the path
@@ -124,8 +124,7 @@ use, a file or a new folder inside another repository is refused there. The new
 Project opens with New session.
 
 A repository that kalfa's Agent registry names and that no Project has is
-[offered](machines.md#repositories-that-are-not-here) at the foot of both views. Folders holds the sessions in a folder outside
-every Project, for work that belongs to no code base. When the core is lost, the
+[offered](machines.md#repositories-that-are-not-here) at the foot of both views. When the core is lost, the
 island says so, while a banner counts down to the next try to reach it.
 
 ### Import Projects
@@ -158,8 +157,8 @@ its request threads, each with its time. What waits for the Operator stands on
 top, with the question, until it is answered; a button in its head narrows the
 list to one kind, and a click opens the session while it lives. Where no Agent owns the
 Project or the folder, the room shows its sessions one at a time, the same keys
-move between them, and Activity lists what the sessions of that Project, or of
-Folders, did.
+move between them, and Activity lists what the sessions of that Project, or the
+conversations, did.
 
 ## Shells
 
@@ -260,7 +259,8 @@ it, and a lit line goes through the chosen one (Tab picks the next) to a text
 that says what the session should do. The text is its first prompt and may stay
 empty. Enter starts the marked agent, a click either; while the text is empty, 1
 and 2 start Claude Code or pi at once, Up and Down pick the checkout, and Left and
-Right what runs. In Folders a folder field takes the place of the text and the
+Right what runs. For a session in a folder of no Project, "New session in a folder" in
+Search Everywhere opens it with a folder field in the place of the text and the
 checkouts: it completes the folder as it is typed, lists the folders used before,
 and adds a repository as a Project with Alt+A; Tab turns what runs and Enter
 starts it.

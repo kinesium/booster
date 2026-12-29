@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { basename } from "node:path";
 
@@ -47,7 +47,10 @@ const state = (works) => process.stdout.write(isPi ? `\x1b]7501;state=${works ? 
 let text = "";
 let paste = false;
 let asks = false;
+/** The folder is new to it, and it asks before anything else, with no hook; only in a home that has the file asks-trust. */
+let trusts = !existsSync(`${home}/asks-trust`) || existsSync(".trusted");
 const draw = () => {
+  if (!trusts) return void process.stdout.write("\x1b[?2026h\x1b[H\x1b[2J Trust this folder?\r\n\r\n ❯ Yes, I trust this folder\r\n   No, exit\x1b[?2026l");
   if (asks) return void process.stdout.write("\x1b[?2026h\x1b[H\x1b[2JIn the old charts too?\r\n\r\n❯ 1. Yes\r\n  2. No\x1b[?2026l");
   const said = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
   const rule = "─".repeat(process.stdout.columns ?? 80);
@@ -75,13 +78,24 @@ const turn = (prompt) => {
 
 process.stdin.setRawMode(true);
 process.stdout.write("\x1b[?2004h");
-state(false);
+if (trusts) state(false);
 draw();
-hook("SessionStart", { source: resumed ? "resume" : "startup" });
-if (args.length % 2) turn(args.at(-1)); // each option has a value, and the first prompt stands after them
+const start = () => {
+  hook("SessionStart", { source: resumed ? "resume" : "startup" });
+  if (args.length % 2) turn(args.at(-1)); // each option has a value, and the first prompt stands after them
+};
+if (trusts) start();
 process.stdout.on("resize", draw);
 let interrupted = 0;
 process.stdin.on("data", (data) => {
+  if (!trusts) {
+    if (data.toString() !== "\r") return;
+    trusts = true;
+    writeFileSync(".trusted", "");
+    state(false);
+    draw();
+    return start();
+  }
   for (const part of data.toString().split(/(\x1b\[[0-?]*[ -/]*[@-~]|\r|\x03)/)) {
     if (part === "\x03") {
       if (text === "" && Date.now() - interrupted < 1000) process.exit();

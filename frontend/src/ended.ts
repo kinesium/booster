@@ -3,7 +3,7 @@ import type { Session, WayBack } from "./core";
 import { kindNames } from "./model";
 import { rowOfSession, type TreeView } from "./tree";
 
-export const isEnded = (s: Pick<Session, "stopped">): boolean => !!s.stopped;
+export const isEnded = (s: Pick<Session, "stopped">): boolean => !!s.stopped && !s.stopped.asleep;
 
 export interface EndedText {
   title: string;

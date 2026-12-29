@@ -118,6 +118,9 @@ type Info struct {
 	// place, for the Operator to bring it back or to close it; nil while the
 	// program runs.
 	Stopped *Stop `json:"stopped,omitempty"`
+	// First is how the first prompt of a conversation starts, until its agent
+	// takes it.
+	First string `json:"first,omitempty"`
 }
 
 // Brief is what a session is about, for whoever rests on its row.

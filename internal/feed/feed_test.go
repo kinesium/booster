@@ -279,6 +279,18 @@ func TestTheViewSaysWhatWasNotRestored(t *testing.T) {
 	}
 }
 
+func TestTheViewSaysWhereConversationsGetTheirFolders(t *testing.T) {
+	f := New(Sources{
+		Sessions:      func() []session.Info { return nil },
+		Projects:      func() (project.Overview, error) { return project.Overview{}, nil },
+		Conversations: "/home/me/Conversations",
+	})
+	go f.Run(t.Context())
+	views, stop := f.Subscribe()
+	defer stop()
+	until(t, views, "the folder", func(v View) bool { return v.Conversations == "/home/me/Conversations" })
+}
+
 // TestAStartingAgentIsLookedAt: its state changes by the time alone.
 func TestAStartingAgentIsLookedAt(t *testing.T) {
 	w := &world{sessions: []session.Info{agentIn("a", "/tmp", agentstate.Starting)}}

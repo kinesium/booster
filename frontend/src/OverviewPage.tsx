@@ -15,7 +15,7 @@ const readEvery = 60_000;
 
 interface Props {
   core: Core;
-  /** The Projects in the rail's order, then Folders; none before the first feed. */
+  /** The Projects in the rail's order, then Conversations; none before the first feed. */
   groups: Group[] | null;
   /** The Agents tree, which says which session works on which Task. */
   tree: AgentsTree | null;

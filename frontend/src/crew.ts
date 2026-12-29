@@ -1,6 +1,7 @@
 /** The sessions of the agents' room: whose room it is, and the order in which the keys move among them. No DOM, no React. */
 
 import type { AgentsTree, Project, Session, TreeAgent } from "./core";
+import { conversationsOf } from "./conversations";
 import { checkoutName, placesOf, type Group, type Place } from "./model";
 import { liveIn, projectOfAgent, rowsOf, type TreeGroup, type TreeView } from "./tree";
 
@@ -9,7 +10,7 @@ export interface Crew {
   agent?: TreeAgent;
   /** The Agent's main session, while it has one. */
   main?: Session;
-  /** Its other sessions in the tree's order; with no Agent, the sessions of the Project or of Folders. */
+  /** Its other sessions in the tree's order; with no Agent, the sessions of the Project, or the conversations in the order of their list. */
   others: Session[];
 }
 
@@ -27,6 +28,7 @@ export function crewOf(view: TreeView | null, group: Group | null, session: Sess
 
 function ofNoAgent(view: TreeView | null, group: Group | null): Session[] {
   const inGroup = group?.sessions ?? [];
+  if (group && !group.project) return conversationsOf(inGroup, view);
   const own = view?.projects.find((p) => p.project.name === group?.project?.name);
   if (!view || !own) return inGroup;
   const rows = liveIn(own.rows);
@@ -37,7 +39,7 @@ function ofNoAgent(view: TreeView | null, group: Group | null): Session[] {
 function ownerOf(view: TreeView | null, group: Group | null, session: Session | null): TreeGroup | undefined {
   if (!view) return undefined;
   if (session) {
-    if ([...view.projects, view.folders].some((g) => g.rows.some((r) => r.session.id === session.id))) return undefined;
+    if ([...view.projects.flatMap((g) => g.rows), ...view.loose].some((r) => r.session.id === session.id)) return undefined;
     const placed = view.groups.find((g) => sessionsOf(g).some((s) => s.id === session.id));
     const named = session.kalfaAgent && view.groups.find((g) => g.agent.name === session.kalfaAgent);
     if (placed || named) return placed || named || undefined;
@@ -84,7 +86,7 @@ export interface StartPlaces {
 /**
  * Where a new session of a group can start: in the checkouts of every
  * repository of its Agent, the group's own first, or in those of a Project that
- * no Agent owns. Null for Folders, which asks for a folder.
+ * no Agent owns. Null for no Project, which asks for a folder.
  */
 export function startPlaces(group: Group | null, agent: TreeAgent | undefined, projects: readonly Project[], preferred: string | undefined): StartPlaces | null {
   const own = group?.project;

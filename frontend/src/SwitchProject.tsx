@@ -1,4 +1,4 @@
-import { CloudDownload, Folder, LayoutGrid, Plus } from "lucide-react";
+import { CloudDownload, LayoutGrid, MessagesSquare, Plus } from "lucide-react";
 import { useContext, useRef, useState, type ReactNode } from "react";
 import type { Offer } from "./core";
 import { colourOf } from "./marks";
@@ -11,7 +11,7 @@ import { ProjectMark, ProjectMarks } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
 interface Props {
-  /** The Projects in the Operator's order, then Folders. */
+  /** The Projects in the Operator's order, then Conversations. */
   groups: Group[];
   onSelect(key: string): void;
   /** Opens Add a Project with what was typed. */
@@ -37,7 +37,7 @@ interface Choice {
 }
 
 /**
- * Opens a Project by its mark or its name; Folders stays last, then the way to
+ * Opens a Project by its mark or its name; Conversations stays last, then the way to
  * a repository of kalfa's Agents that is not here, when there is one with that
  * name, and Add a Project. With no Project of the name, the first of these two
  * is chosen. The island takes the light of the chosen one's mark.
@@ -54,7 +54,7 @@ export function SwitchProject({ groups, offers, onSelect, onOffer, onAdd, onDism
     const mark = g.project && marks.get(g.project.name);
     return {
       key: `group ${g.key}`,
-      mark: mark ? <ProjectMark project={g.name} named /> : <Folder />,
+      mark: mark ? <ProjectMark project={g.name} named /> : <MessagesSquare />,
       sign: g.state !== "none" && <StateMark state={g.state} bare />,
       name: <Marked text={g.name} marks={label} />,
       title: g.name,
