@@ -91,7 +91,7 @@ jobs:
         run: |
           build() {
             git init -q "$1" && cd "$1"
-            git fetch -q --depth 1 https://github.com/stevetosak/kalfa "$2"
+            git fetch -q --depth 1 https://github.com/tosaknet/kalfa "$2"
             git checkout -q FETCH_HEAD
             npm ci --no-audit --no-fund
             node scripts/build.ts
