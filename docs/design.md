@@ -401,8 +401,9 @@ Some talk belongs to no Project: a fan that runs at night, two offers for a heat
 idea that may become an app, or one change that several Agents have to make. Such talk had
 no place in booster. A main session knows one repository and stays free for its work,
 and Folders asked for a folder before a word was said. **Conversations** is the place for
-it, designed with the Operator on 2026-12-28 and not built yet; what it is made of stands
-as statements in [plan.md](plan.md#14-conversations). The mockup
+it, designed with the Operator on 2026-12-28. So far a command starts one
+([agents.md](agents.md#conversations)), and its place in the window is not built. What it
+is made of stands as statements in [plan.md](plan.md#14-conversations). The mockup
 [`design/mockup/conversations.html`](../design/mockup/conversations.html) has the
 pictures, with `?sheet=bar` for the ones that were picked.
 
