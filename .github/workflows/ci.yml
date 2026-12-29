@@ -69,24 +69,22 @@ jobs:
           job: build
       - run: make fmt vet build
 
-  # The Board with a real kalfa: one that keeps the cards as Notes, and one from
-  # before it had them or its new command names. Elsewhere these tests are
-  # skipped. They measure how soon a change shows, so no other test runs beside
-  # them. A newer kalfa is a change of its commit here.
+  # The Board and a conversation with a real kalfa: one that keeps the cards as
+  # Notes and knows conversations, and for the Board also one from before it had
+  # Notes or its new command names. Elsewhere these tests are skipped. Those of the
+  # Board measure how soon a change shows, so no other test runs beside them. A
+  # newer kalfa is a change of its commit here.
   kalfa:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       BOOSTER_TEST_KALFA: /tmp/kalfa/dist/kalfa.mjs
       BOOSTER_TEST_KALFA_OLD: /tmp/kalfa-old/dist/kalfa.mjs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: ./.github/actions/linux-go
         with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
+          job: kalfa
       - name: The two kalfas
         run: |
           build() {
@@ -96,6 +94,7 @@ jobs:
             npm ci --no-audit --no-fund
             node scripts/build.ts
           }
-          (build /tmp/kalfa f875d76f0e062cb5c6ef00ccad50d9078b9926a5)
+          (build /tmp/kalfa 7f40670bd3523f7ec90f2b96fa3a74114a63d0fb)
           (build /tmp/kalfa-old b20b181db39813a7b2b9466886437ea31d88eb38)
       - run: go test -v -count=1 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cardwork/realkalfa_test.go internal/cardwork/wayback_test.go | paste -sd '|')" ./internal/cardwork
+      - run: go test -v -count=1 -tags gtk3 -run "$(sed -n 's/^func \(Test[A-Za-z]*\)(.*/^\1$/p' internal/cli/realkalfa_test.go | paste -sd '|')" ./internal/cli

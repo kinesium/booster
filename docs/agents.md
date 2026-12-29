@@ -231,6 +231,14 @@ closed or unknown, it exits with 1, says why and keeps nothing. To one that slee
 `-if-ready` answers status 3 with `not ready: asleep`, and `-now` fails. Enter in its
 terminal wakes it with no prompt.
 
+Work that an Agent owns leaves a conversation as a request, `kalfa agents request new --to
+<agent>`, and kalfa starts the Agent's request session in booster. The question and the
+answer come back as prompts of kalfa, so each wakes a conversation that sleeps, and the
+conversation ends the request itself. An answer for one that is closed stays in kalfa, which
+tells the core so ([Results that wait](#results-that-wait)). This needs a kalfa from
+2026-12-29 or later. `BOOSTER_TEST_KALFA=<kalfa.mjs> go test -run WithARealKalfa
+./internal/cli` runs all of it with a real core and that kalfa.
+
 ## The name of a session
 
 The core names each agent's session by the work that it does now, so a main
