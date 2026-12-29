@@ -244,7 +244,7 @@ function Brief({ end, brief }: { end: CardEnd; brief: CardBrief }) {
           <div>
             <p>The design is ready. Nothing is built yet.</p>
             {end.page && <p className="dim board-address">{end.page}</p>}
-            {brief.why && <p className="dim">{oneLine(brief.why)}</p>}
+            {brief.why && <p className="dim">{sentence(oneLine(brief.why))}</p>}
           </div>
         </div>
       )}
@@ -253,7 +253,7 @@ function Brief({ end, brief }: { end: CardEnd; brief: CardBrief }) {
           <StateMark state="waiting" bare />
           <div>
             <p>{endWord(end, 0)}</p>
-            {brief.why && <p className="dim board-told">{brief.why}</p>}
+            {brief.why && <p className="dim board-told">{sentence(brief.why)}</p>}
           </div>
         </div>
       )}
@@ -272,7 +272,7 @@ function Brief({ end, brief }: { end: CardEnd; brief: CardBrief }) {
         </>
       )}
       <Part title="How to see it" text={brief.see} />
-      <Part title="The proof" text={brief.proof} />
+      <Part title="The proof" text={brief.proof && sentence(brief.proof)} />
       <Part title="To undo it" text={brief.undo} />
     </>
   );

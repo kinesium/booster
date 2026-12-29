@@ -1,7 +1,7 @@
 import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck, PenLine, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
-import { closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -291,7 +291,7 @@ function ForYouBody({ card, owner, age }: Props) {
       {question && <p className="board-says">{question.code ? <>{question.words} <code>{question.what}</code></> : question.what || question.words}</p>}
       {result?.end && (
         <p className="board-says">
-          <span className="end-word">{endWord(result.end, result.brief?.decisions?.length ?? 0)}</span> {oneLine((isStopped(result) && result.brief?.why) || result.brief?.changed || result.done || "")}
+          <span className="end-word">{endWord(result.end, result.brief?.decisions?.length ?? 0)}</span> {sentence(oneLine((isStopped(result) && result.brief?.why) || result.brief?.changed || result.done || ""))}
         </p>
       )}
       {result && !result.end && verdict && (
