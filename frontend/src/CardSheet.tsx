@@ -2,9 +2,10 @@ import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, La
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
+import { draftOf, editOf, fieldNames, isChanged, mayKeep, type FieldName } from "./cardDraft";
 import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
-import type { Card, CardEdit, CardNote, Session } from "./core";
+import type { Card, CardNote, Session } from "./core";
 import type { FieldKeys } from "./fieldKeys";
 import { takeKey } from "./input";
 import { findCard, isTopic, partsOf, progressText } from "./joined";
@@ -431,21 +432,17 @@ function waitedText(since: string, now: Date): string {
   return !age || age === "now" ? "" : `for ${age}`;
 }
 
-/** The words of a card as fields. What is typed stays with the card until it is saved or cancelled. */
+/** The words of a card as fields, the same ones until it is saved or cancelled, whatever an agent writes on the card meanwhile. */
 function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Date }) {
-  const raw = isRaw(card);
-  const fields = raw ? [field("title", "Title, if you have one", 1), ...(card.notes.length === 1 ? [field("text", "Your words", 6)] : [])] : [field("title", "Title", 1), field("goal", "Goal", 3), field("doneWhen", "Done when", 3)];
-  const was = (name: FieldName) => (name === "text" ? card.notes[0]?.text : card[name]) ?? "";
-  const [values, setValues] = useState<Record<string, string>>(() => ({ ...Object.fromEntries(fields.map((f) => [f.name, was(f.name)])), ...board.drafts.get(card.id) }));
-  const ready = !raw || card.notes.length !== 1 || values.text.trim() !== "";
+  const [draft, setDraft] = useState(() => board.edits.get(card.id) ?? draftOf(card));
+  const ready = mayKeep(draft);
   const leave = () => {
-    board.drafts.delete(card.id);
+    board.edits.delete(card.id);
     board.change({ do: "card", card: card.id });
   };
   const save = () => {
     if (!ready) return;
-    const changed = fields.filter((f) => values[f.name].trim() !== was(f.name).trim()).map((f) => [f.name, values[f.name].trim()]);
-    board.edit(card, Object.fromEntries(changed) as CardEdit);
+    board.edit(card, editOf(draft));
     leave();
   };
   return (
@@ -453,15 +450,17 @@ function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Dat
       <div className="board-body">
         <Fields
           keys={board.fieldKeys}
-          fields={fields}
-          values={values}
+          fields={fieldNames(draft).map((name) => (draft.raw ? rawFields : shapedFields)[name])}
+          values={draft.typed}
           onSave={save}
-          onChange={(next) => {
-            setValues(next);
-            board.drafts.set(card.id, next);
+          onChange={(typed) => {
+            const next = { ...draft, typed };
+            setDraft(next);
+            if (isChanged(next)) board.edits.set(card.id, next);
+            else board.edits.delete(card.id);
           }}
         />
-        {card.joined ? <Parts card={card} now={now} /> : !(raw && card.notes.length === 1) && <Words notes={card.notes} now={now} />}
+        {card.joined ? <Parts card={card} now={now} /> : draft.typed.text === undefined && <Words notes={card.notes} now={now} />}
       </div>
       <div className="board-ways">
         <button className="btn primary" type="button" title={keyOf("submit")} disabled={!ready} onClick={save}>
@@ -477,7 +476,7 @@ function EditForm({ card, board, now }: { card: Card; board: BoardWays; now: Dat
 
 /** What is missing in a result, for the agent's next prompt. */
 function BackForm({ card, board }: { card: Card; board: BoardWays }) {
-  const [words, setWords] = useState(board.drafts.get(card.id)?.back ?? "");
+  const [words, setWords] = useState(board.answers.get(card.id) ?? "");
   const ready = words.trim() !== "";
   const send = () => ready && board.sendBack(card, words.trim());
   return (
@@ -489,7 +488,7 @@ function BackForm({ card, board }: { card: Card; board: BoardWays }) {
         onSave={send}
         onChange={({ back }) => {
           setWords(back);
-          board.drafts.set(card.id, { back });
+          board.answers.set(card.id, back);
         }}
       />
       <div className="board-ways">
@@ -500,7 +499,7 @@ function BackForm({ card, board }: { card: Card; board: BoardWays }) {
           className="btn"
           type="button"
           onClick={() => {
-            board.drafts.delete(card.id);
+            board.answers.delete(card.id);
             board.change({ do: "card", card: card.id });
           }}
         >
@@ -511,13 +510,14 @@ function BackForm({ card, board }: { card: Card; board: BoardWays }) {
   );
 }
 
-type FieldName = "title" | "text" | "goal" | "doneWhen";
 interface Field<N extends string = string> {
   name: N;
   label: string;
   rows: number;
 }
 const field = (name: FieldName, label: string, rows: number): Field<FieldName> => ({ name, label, rows });
+const shapedFields = { title: field("title", "Title", 1), text: field("text", "Your words", 6), goal: field("goal", "Goal", 3), doneWhen: field("doneWhen", "Done when", 3) };
+const rawFields = { ...shapedFields, title: field("title", "Title, if you have one", 1) };
 
 /** Text fields with their labels; the first one takes the keys, and the key "submit" saves. */
 function Fields({ keys, fields, values, onChange, onSave }: { keys: FieldKeys; fields: Field[]; values: Record<string, string>; onChange(values: Record<string, string>): void; onSave(): void }) {
