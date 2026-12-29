@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -22,13 +23,12 @@ how=$1 talk=$2 first=$3
 note() { printf '%s\n' "$1" >> "$HOME/log"; }
 says() { printf '{"hook_event_name":"%s","session_id":"%s"}' "$1" "$talk" | "$BOOSTER" hook claude; }
 answers() { : >> "$HOME/talk-$talk"; note "got $1"; says UserPromptSubmit; says Stop; }
-trap 'note end; exit 0' HUP
 printf '\033[?2004h'
 note "start $how $talk agent=${KALFA_AGENT-none} role=$KALFA_AGENT_ROLE place=$KALFA_PLACE id=$BOOSTER_SESSION_ID in $PWD"
+note "pid $$"
 says SessionStart
 [ -n "$first" ] && answers "$first"
-while :; do
-	IFS= read -r -t 1 line || continue
+while IFS= read -r line; do
 	line=${line//$'\033[200~'/}
 	line=${line//$'\033[201~'/}
 	[ -n "$line" ] && answers "$line"
@@ -121,13 +121,17 @@ func (r *conversationRun) session(id string) session.Info {
 
 func (r *conversationRun) fallsAsleep(id string) {
 	r.t.Helper()
-	ends := len(r.log("end"))
+	pids := r.log("pid ")
+	pid, err := strconv.Atoi(strings.TrimPrefix(pids[len(pids)-1], "pid "))
+	if err != nil || !proctest.Running(r.t, pid) {
+		r.t.Fatalf("its program does not run: %q, %v", pids, err)
+	}
 	eventually(r.t, "it falls asleep", func() bool {
 		status, _, _ := booster(r.t, r.paths.Socket, "sleep", id)
 		return status == 0
 	})
-	if len(r.log("end")) != ends+1 || !r.session(id).IsAsleep() {
-		r.t.Fatalf("its program does not end: %q, %+v", r.log(""), r.session(id))
+	if proctest.Running(r.t, pid) || !r.session(id).IsAsleep() {
+		r.t.Fatalf("it does not sleep, or its program runs on: %q, %+v", r.log(""), r.session(id))
 	}
 }
 
