@@ -52,6 +52,10 @@
 .island .who .lost { color: var(--color-stop); }
 .island .who .lost + strong { color: var(--color-stop); }
 
+.island > button.short-id { height: 24px; margin-inline: -9px -3px; padding-inline: 6px; border-radius: 12px; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.island > button.short-id:hover { background: rgb(255 255 255 / 0.12); color: var(--color-ink); }
+.island > button.short-id:active { background: rgb(255 255 255 / 0.24); }
+
 /* The agent and its code: the plate lies under the one on the screen. */
 .room-switch { position: relative; display: flex; flex: none; height: 28px; border-radius: 14px; background: rgb(255 255 255 / 0.1); }
 .room-switch::before { content: ""; position: absolute; left: 0; top: 0; width: 36px; height: 28px; border-radius: 14px; background: rgb(255 255 255 / 0.22); transition: transform 420ms var(--ease-spring); }

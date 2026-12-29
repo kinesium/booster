@@ -79,9 +79,10 @@ Folders follows, folded at first, with the sessions in no Project. A click on a 
 where they are; a click on a thread, also on a sent one, goes to the session on
 it, else to the main one of the Agent that received it. A session is named by
 what the Operator called it, else by its work ([The name of a session](agents.md#the-name-of-a-session)),
-else by the program's title:
+else by the program's title, and after the name stands
+the [short id](agents.md#the-short-id-of-a-sessions-work) of its work:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
-Esc the old one, and an empty one gives it back to booster), and a right click opens its menu: Rename, Close (asked about
+Esc the old one, and an empty one gives it back to booster), and a right click opens its menu: the copy of the short id, Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
 same checkout. "asks" at a row's end is an agent that waits for you, and "prompt
 waits" says that a prompt is held back by text the Operator has not sent there, or

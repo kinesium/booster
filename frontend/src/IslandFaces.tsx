@@ -6,6 +6,7 @@ import { endedText, isEnded } from "./ended";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import { tabTitle } from "./model";
+import { ShortId } from "./ShortId";
 import { ProjectMark, ProjectMarks } from "./ProjectMark";
 
 /** What a session that waits asks, in the island's words: a sentence, and the command or the file that it is about. With `own` it is the session's own question. */
@@ -54,6 +55,7 @@ export function AskFace({ session, of, home, more, onGo, onLater }: AskProps) {
       <div className="says">
         <h2>
           <span className="name">{tabTitle(session)}</span>
+          <ShortId of={session} />
           {of && <span className="of">{of}</span>}
           {more > 0 && <span className="more">{more === 1 ? "1 more asks" : `${more} more ask`}</span>}
           <kbd title="This key goes to it">{keyOf("nextWaiting")}</kbd>
@@ -84,7 +86,8 @@ export function DoneFace({ session }: { session: FinishedSession }) {
       </Caller>
       <p>
         <strong>
-          <span className="name">{tabTitle(session)}</span> is done
+          <span className="name">{tabTitle(session)}</span>
+          <ShortId of={session} /> is done
         </strong>
         <span className="came">{session.finished.text}</span>
       </p>

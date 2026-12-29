@@ -148,6 +148,7 @@ type Overview struct {
 	agents   *read[registry]
 	owners   []kalfa.Agent
 	threads  []kalfa.Request    // the live threads as they were read last
+	finished []kalfa.Request    // the others, of the same read
 	asked    map[string]*asking // by the Project's name in lower case
 
 	settling sync.Mutex // held while SettlePast runs
@@ -356,8 +357,8 @@ func (o *Overview) beginAgents() {
 			if len(r.agents) > 0 || len(r.Errors) == 0 {
 				o.owners = append([]kalfa.Agent{}, r.agents...)
 			}
-			if len(r.threads) > 0 || len(r.Errors) == 0 {
-				o.threads = r.threads
+			if len(r.threads)+len(r.finished) > 0 || len(r.Errors) == 0 {
+				o.threads, o.finished = r.threads, r.finished
 			}
 		}
 		o.mu.Unlock()

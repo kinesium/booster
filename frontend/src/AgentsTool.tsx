@@ -18,6 +18,7 @@ import { PastMark } from "./PastMark";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
 import { newIn, newOf, type Results } from "./results";
+import { ShortId } from "./ShortId";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
@@ -250,6 +251,7 @@ export function AgentsTool(p: AgentsToolProps) {
       >
         {r.moved && state === "idle" ? <Laptop className="gaway" /> : <StateMark state={state} bare />}
         <span className="name">{tabTitle(r.session)}</span>
+        <ShortId of={r.session} />
         <ResultMark of={newIn(results, r.session.id)} />
         {endWord(r.session) ?? (r.end && <span className="end">{r.end}</span>)}
       </button>
@@ -271,7 +273,10 @@ export function AgentsTool(p: AgentsToolProps) {
     >
       <FinishedMark />
       <span className="name-first">
-        <span className="name">{tabTitle(f)}</span>
+        <span className="named">
+          <span className="name">{tabTitle(f)}</span>
+          <ShortId of={f} />
+        </span>
         <span className="came">{f.finished.text}</span>
       </span>
       <span className="end">{clockOf(f.ended, today)}</span>
@@ -343,6 +348,7 @@ export function AgentsTool(p: AgentsToolProps) {
         <span className="t">
           <b>{thread.from.agent}</b> {thread.summary}
         </span>
+        <ShortId of={session} />
         {thread.session && <ResultMark of={newIn(results, thread.session)} />}
         {isHeld(thread) ? held : session && endWord(session)}
       </>,

@@ -15,8 +15,11 @@ const (
 
 // Task is one Task Record.
 type Task struct {
-	ID   string `json:"id"`
-	Goal string `json:"goal"`
+	ID string `json:"id"`
+	// ShortID is what the Operator calls the Task by in a chat, as m3e3. Two Tasks
+	// can have the same one, so it is no key; an older kalfa gives none.
+	ShortID string `json:"shortId,omitempty"`
+	Goal    string `json:"goal"`
 	// DoneWhen is its finish line; none for a Task from before kalfa asked for
 	// one.
 	DoneWhen string    `json:"doneWhen,omitempty"`
@@ -163,6 +166,12 @@ type Request struct {
 		Asker    *HostSession `json:"asker,omitempty"`
 		Receiver *HostSession `json:"receiver,omitempty"`
 	} `json:"sessions,omitempty"`
+	// ShortIDs are what the Operator calls the work of each side by, as a Task's
+	// ShortID; an older kalfa gives none.
+	ShortIDs *struct {
+		Asker    string `json:"asker,omitempty"`
+		Receiver string `json:"receiver,omitempty"`
+	} `json:"shortIds,omitempty"`
 	Created time.Time `json:"created"`
 	// Last is what happened last, by whom and when, without its text.
 	Last struct {

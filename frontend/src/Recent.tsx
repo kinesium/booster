@@ -8,6 +8,7 @@ import { ageText } from "./overview";
 import { KeyBox, moved, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { changedRows, recentRows, startAt, type Here } from "./recentRows";
+import { ShortId } from "./ShortId";
 import { StateMark } from "./StateMark";
 
 /** A file in a checkout of a Project. */
@@ -119,6 +120,7 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
                     <StateMark state={sessionState(row.session)} bare />
                   </span>
                   <span className="name">{tabTitle(row.session)}</span>
+                  <ShortId of={row.session} />
                   <Where project={row.session.project}>{row.session.project ?? "Folders"}</Where>
                 </>
               ) : (

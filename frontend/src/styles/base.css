@@ -29,6 +29,10 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .name-first { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; align-content: start; column-gap: 8px; min-width: 0; height: 1lh; overflow: hidden; }
 .name-first > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .name-first > :nth-child(2) { flex: 1 0 60px; }
+/* The short id of a session's work, beside its name: the name gives way, and the id stays whole. */
+.named { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.named > .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.short-id { flex: none; color: var(--color-muted); font-size: var(--text-xs); font-weight: 450; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; white-space: nowrap; user-select: text; }
 
 /* An agent's state, in the shape of the state, the same wherever it shows. The mark of a working one breathes: down and
    up again in 1.2 s, then a rest. It goes in 56 small steps along an even curve, and no step comes in the rest, since

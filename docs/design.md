@@ -781,6 +781,22 @@ until there is room again. A run that fails leaves the name as it is and says
 nothing, since the next prompt brings the next one. The names are made from the
 Operator's prompts, so the core's log has neither.
 
+### The short id of a session's work
+
+A name says what a session does, but it is long and it changes, so it is a poor word
+for a worker in a talk with an agent. Kalfa gives each piece of work a short id, and the
+window shows it after the name in the quiet colour of a second word. Where the row is
+narrow the name is cut and the id is not, since a part of an id says nothing. It stands
+in the tree, on the map, in the island, in Recent and in Search everywhere. The dialogs
+and Activity go by the name alone: they tell of one session at a time, or have no room.
+The rows are buttons, in which no text can be selected, so the id is copied with a click
+in the island or from the menu of the row.
+
+The core joins the id to the sessions each time it tells of them and writes it nowhere,
+because kalfa owns it. Only the three roles that have work of their own get one. A
+session of the Operator's on the branch of a Task would else show the id of the worker
+beside it.
+
 ### What a session is about
 
 The card on a session says in one sentence what its work is for, and in another

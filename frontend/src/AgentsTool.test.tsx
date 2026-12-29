@@ -57,6 +57,23 @@ describe("the Agents tree", () => {
     expect(text.slice(text.indexOf("Folders"))).toEqual(["Folders", "Draft", "x", "a thread file is bad", "Read again"]);
   });
 
+  test("a worker, an orchestrator, a request session and a finished one have the short id of their work beside the name; a main one and an older kalfa's have none", () => {
+    const more = {
+      live: [{ ...live[0] }, { ...live[1], shortId: "m3e3" }, { ...session("o@infra:working"), title: "The move", kalfaRole: "orchestrator" as const, shortId: "k7p4" }, { ...session("q@infra:working"), title: "Limits", kalfaRole: "request" as const, shortId: "b5c6" }],
+      finished: [{ ...finished("d@infra"), title: "Old logs", shortId: "h8h9" }],
+    };
+    const [infra] = tree.agents;
+    const t = {
+      ...tree, folders: [],
+      agents: [{ ...infra, yours: [], workers: [...infra.workers, { id: "d", role: "worker" as const, started: [] }], orchestrators: [{ id: "o", role: "orchestrator" as const, started: [], sent: [] }], threads: [{ ...infra.threads[0], session: "q" }] }],
+    };
+    const text = says(html(t, [], null, "", more)).join(" ");
+    for (const named of ["DMARC reports m3e3", "The move k7p4", "raise the limit b5c6", "Old logs h8h9 result of d"]) expect(text).toContain(named);
+    expect(text.match(/\b[a-z]\d[a-z]\d\b/g)).toHaveLength(4);
+    const older = { live: more.live.map((s) => ({ ...s, shortId: undefined })), finished: more.finished.map((s) => ({ ...s, shortId: undefined })) };
+    expect(html(t, [], null, "", older)).not.toContain("short-id");
+  });
+
   test("a session whose work another machine has: the sign of a machine and its name, and still amber when it asks", () => {
     const moved = { to: "macbook", session: { host: "booster", id: "w" } };
     const at = (state: string) => {

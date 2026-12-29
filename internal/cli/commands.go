@@ -291,7 +291,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -787,26 +787,33 @@ func runList(e env, args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(list)
 	}
+	printSessions(os.Stdout, list, time.Now())
+	return nil
+}
+
+func printSessions(w io.Writer, list []session.Info, now time.Time) {
 	for _, s := range list {
-		fmt.Printf("%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Called())
+		fmt.Fprintf(w, "%s  %-6s  %3dx%-3d  clients %d  %s  %q", s.ID, s.Kind, s.Size.Cols, s.Size.Rows, s.Clients, s.Dir, s.Called())
+		if s.ShortID != "" {
+			fmt.Fprintf(w, "  short id %s", s.ShortID)
+		}
 		if s.Shown != nil {
-			fmt.Printf("  %s", shownText(*s.Shown, time.Now()))
+			fmt.Fprintf(w, "  %s", shownText(*s.Shown, now))
 		}
 		if s.Agent != "" {
-			fmt.Printf("  agent %s", s.Agent)
+			fmt.Fprintf(w, "  agent %s", s.Agent)
 		}
 		if s.KalfaAgent != "" {
-			fmt.Printf("  for %s", s.KalfaAgent)
+			fmt.Fprintf(w, "  for %s", s.KalfaAgent)
 			if s.KalfaRole != "" {
-				fmt.Printf(" (%s)", s.KalfaRole)
+				fmt.Fprintf(w, " (%s)", s.KalfaRole)
 			}
 		}
 		if s.StartedBy != "" {
-			fmt.Printf("  started by %s", s.StartedBy)
+			fmt.Fprintf(w, "  started by %s", s.StartedBy)
 		}
-		fmt.Println()
+		fmt.Fprintln(w)
 	}
-	return nil
 }
 
 func runNew(e env, args []string) error {
