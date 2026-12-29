@@ -68,7 +68,7 @@ func printOverview(w io.Writer, v overview.View, now time.Time) {
 		printBlock(w, p.Name, lines)
 	}
 	if lines := sessionLines(v.Folders, now); len(lines) > 0 {
-		printBlock(w, "folders", lines)
+		printBlock(w, "in no project", lines)
 	}
 	if lines := append(deferredLines(v.Personal.Deferred), faultLines(v.Personal.Reading)...); len(lines) > 0 {
 		printBlock(w, "personal", lines)
@@ -95,7 +95,7 @@ func waitingLines(v overview.View, now time.Time) []string {
 	for _, p := range v.Projects {
 		add(p.Name, p.Sessions)
 	}
-	add("folders", v.Folders)
+	add("in no project", v.Folders)
 	for _, t := range v.Agents.Threads {
 		if t.Waits == kalfa.WaitsOperator {
 			lines = append(lines, fmt.Sprintf("thread  %s %s → %s (hop %d): %s", t.ID, t.From.Agent, t.To, t.Hops, t.Release))

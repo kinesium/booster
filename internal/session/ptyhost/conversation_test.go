@@ -57,7 +57,14 @@ func (r *talker) begins() session.Info {
 		r.t.Fatal(err)
 	}
 	r.shows(info.ID, "args:start "+info.Agent)
-	r.says(info, agentstate.Started, agentstate.Prompted, agentstate.Finished)
+	r.says(info, agentstate.Started)
+	if got := infoOf(r.t, r.h, info.ID).First; got != openingWords {
+		r.t.Errorf("before its agent took the first prompt it says %q", got)
+	}
+	r.says(info, agentstate.Prompted, agentstate.Finished)
+	if got := infoOf(r.t, r.h, info.ID).First; got != "" {
+		r.t.Errorf("after its agent took the first prompt it still says %q", got)
+	}
 	return info
 }
 
