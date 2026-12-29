@@ -1,7 +1,8 @@
 import { Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+import type { ProjectMode } from "./autonomous";
 import type { Session, ShellCommand } from "./core";
 import { DeleteCard } from "./DeleteCard";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
@@ -74,7 +75,30 @@ test("a yes that cannot be given yet is off", () => {
 });
 
 test("in a new note the words have the keys, and not the title above them", () => {
-  const html = renderToStaticMarkup(<NoteDialog initial={{ project: "p", title: "", text: "" }} projects={["p"]} onChange={noop} onSave={noop} onDismiss={noop} />);
+  const html = renderToStaticMarkup(<NoteDialog initial={{ project: "p", title: "", text: "", autonomous: false }} projects={["p"]} modeOf={() => "none"} onChange={noop} onSave={noop} onDismiss={noop} />);
   expect(html.match(/<(\w+)[^>]*data-first/)?.[1]).toBe("textarea");
   expect(html.indexOf('aria-label="Title"')).toBeLessThan(html.indexOf('aria-label="The note"'));
+});
+
+describe("the switch of the note box", () => {
+  const box = (mode: ProjectMode, autonomous = false) => renderToStaticMarkup(<NoteDialog initial={{ project: "ledger", title: "", text: "the sums", autonomous }} projects={["ledger"]} modeOf={() => mode} onChange={noop} onSave={noop} onDismiss={noop} />);
+
+  test("is not there while no Project is open to autonomous cards", () => {
+    expect(box("none", true)).not.toContain("Autonomous");
+    expect(box("none", true)).toContain("It goes to Inbox. Esc keeps the draft.");
+  });
+
+  test("begins as Guided, and says what Autonomous does", () => {
+    expect(box("open")).toMatch(/aria-pressed="true"[^>]*>.*?Guided.*aria-pressed="false"[^>]*>.*?Autonomous/);
+    expect(box("open")).toContain("It goes to Inbox. Esc keeps the draft.");
+    expect(box("open", true)).toMatch(/aria-pressed="false"[^>]*>.*?Guided.*aria-pressed="true"[^>]*>.*?Autonomous/);
+    expect(box("open", true)).toContain("An agent starts it by itself, 15 minutes after it has a goal, and brings you a brief.");
+  });
+
+  test("cannot be chosen for a closed Project, also not by a draft that had it", () => {
+    for (const had of [false, true]) {
+      expect(box("closed", had)).toMatch(/class="is-self" aria-pressed="false" disabled=""/);
+      expect(box("closed", had)).toContain("ledger is closed for autonomous cards.");
+    }
+  });
 });

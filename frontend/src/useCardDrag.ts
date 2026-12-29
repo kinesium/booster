@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from "react";
+import { startsItself } from "./autonomous";
 import { groupOf, topicCards, topicGroup } from "./board";
 import { fixedWhy, mayGo, mayPlace } from "./cards";
 import type { LetGo } from "./CardGlide";
@@ -153,7 +154,8 @@ export function useCardDrag(board: BoardWays) {
     const el = under?.closest<HTMLElement>("[data-column]");
     const column = el?.dataset.column as Column | undefined;
     if (!el || !column || !d.may.includes(column)) return null;
-    const below = column === "ready" ? [...el.querySelectorAll<HTMLElement>("[data-card]")].filter((x) => !d.ids.includes(x.dataset.card!)) : [];
+    const ordered = new Set(source.cards.filter((c) => !startsItself(c) && !d.ids.includes(c.id)).map((c) => c.id));
+    const below = column === "ready" ? [...el.querySelectorAll<HTMLElement>("[data-card]")].filter((x) => ordered.has(x.dataset.card!)) : [];
     const next = below.find((x) => {
       const r = x.getBoundingClientRect();
       return d.at.y < r.top + r.height / 2;

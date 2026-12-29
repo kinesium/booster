@@ -1,5 +1,6 @@
-import { FilePen, Inbox, Square, SquareTerminal, X } from "lucide-react";
+import { FilePen, Hand, Inbox, Navigation, Square, SquareTerminal, X } from "lucide-react";
 import { useRef, useState } from "react";
+import type { ProjectMode } from "./autonomous";
 import { endAsks } from "./closing";
 import type { Session, ShellCommand } from "./core";
 import { islandQuestion } from "./IslandFaces";
@@ -92,11 +93,13 @@ export interface NoteDraft {
   project: string;
   title: string;
   text: string;
+  autonomous: boolean;
 }
 
 interface NoteProps {
   initial: NoteDraft;
   projects: string[];
+  modeOf(project: string): ProjectMode;
   /** Each change, so that the draft outlives the box. */
   onChange(draft: NoteDraft): void;
   onSave(draft: NoteDraft): void;
@@ -108,7 +111,7 @@ interface NoteProps {
  * have the keys; a title is a line above them that may stay empty. The key
  * "submit" saves; Esc closes, and the draft stays.
  */
-export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: NoteProps) {
+export function NoteDialog({ initial, projects, modeOf, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
   const words = useRef<HTMLTextAreaElement>(null);
   const change = (d: NoteDraft) => {
@@ -116,7 +119,9 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
     onChange(d);
   };
   const ready = isWritten(draft) && draft.project !== "";
-  const save = () => ready && onSave(draft);
+  const mode = modeOf(draft.project);
+  const autonomous = draft.autonomous && mode === "open";
+  const save = () => ready && onSave({ ...draft, autonomous });
   return (
     <KeyBox
       label="New note"
@@ -130,11 +135,18 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
       <div className="note-card">
         <input value={draft.title} maxLength={200} spellCheck autoComplete="off" aria-label="Title" placeholder="Title, if you have one" onChange={(ev) => change({ ...draft, title: ev.target.value })} />
         <textarea ref={words} data-first value={draft.text} rows={4} spellCheck aria-label="The note" placeholder="What should not get lost?" onChange={(ev) => change({ ...draft, text: ev.target.value })} />
-        <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
+        <div className="note-line">
+          <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
+          {mode !== "none" && <ModeSwitch autonomous={autonomous} closed={mode === "closed"} onSwitch={(autonomous) => change({ ...draft, autonomous })} />}
+        </div>
       </div>
       <footer>
         {projects.length === 0 ? (
           <span className="hint">A note needs a Project; booster has none yet.</span>
+        ) : autonomous ? (
+          <span className="note-says">An agent starts it by itself, 15 minutes after it has a goal, and brings you a brief.</span>
+        ) : mode === "closed" ? (
+          <span className="note-says">{draft.project} is closed for autonomous cards.</span>
         ) : (
           <span className="hint">
             <Inbox />
@@ -147,5 +159,20 @@ export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: N
         </button>
       </footer>
     </KeyBox>
+  );
+}
+
+function ModeSwitch({ autonomous, closed, onSwitch }: { autonomous: boolean; closed: boolean; onSwitch(autonomous: boolean): void }) {
+  return (
+    <div className="ways" role="group" aria-label="Who starts it">
+      <button type="button" aria-pressed={!autonomous} onMouseDown={keepFocus} onClick={() => onSwitch(false)}>
+        <Hand />
+        Guided
+      </button>
+      <button type="button" className="is-self" aria-pressed={autonomous} disabled={closed} onMouseDown={keepFocus} onClick={() => onSwitch(true)}>
+        <Navigation />
+        Autonomous
+      </button>
+    </div>
   );
 }

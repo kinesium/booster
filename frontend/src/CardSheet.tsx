@@ -1,11 +1,12 @@
-import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, Laptop, PackageCheck, Pencil, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, Laptop, Navigation, PackageCheck, Pencil, PenLine, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { endWord, isAutonomous, needsSays } from "./autonomous";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
 import { draftOf, editOf, fieldNames, isChanged, mayKeep, type FieldName } from "./cardDraft";
-import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
+import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, oneLine, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
-import type { Card, CardNote, Session } from "./core";
+import type { Card, CardBrief, CardEnd, CardNote, Session } from "./core";
 import type { FieldKeys } from "./fieldKeys";
 import { takeKey } from "./input";
 import { findCard, isTopic, partsOf, progressText } from "./joined";
@@ -170,6 +171,12 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
           <span className="board-topic dim">{group}</span>
         )}
         {card.task && <span className="board-task dim" title={card.work?.record}>Task {card.task.id}</span>}
+        {isAutonomous(card) && (
+          <span className="on-self says-self">
+            <Navigation />
+            Autonomous
+          </span>
+        )}
         {onClose && (
           <button className="icon-btn" type="button" title="Close (Esc)" onClick={onClose}>
             <X />
@@ -190,6 +197,15 @@ function placeName(card: Card, source: BoardSource): string {
 
 /** What the card says: what it needs from the Operator now, its goal, what was done, and the Operator's own words. */
 function Told({ card, cards, sessions, home, now, onOther, children }: Props & { onOther?(): void; children?: ReactNode }) {
+  const { end, brief } = card.work?.result ?? {};
+  if (end && brief)
+    return (
+      <div className="board-body">
+        <Brief end={end} brief={brief} />
+        {card.joined ? <Parts card={card} now={now} /> : <Words notes={card.notes} now={now} />}
+        {children}
+      </div>
+    );
   const raw = isRaw(card);
   const done = card.work?.result?.done ?? card.closed?.done;
   const written = !raw && card.notes.length > 0 && card.column === "inbox" && writtenParts(card); // without a note, anybody can have written it with kalfa
@@ -213,6 +229,52 @@ function Told({ card, cards, sessions, home, now, onOther, children }: Props & {
       {mayPlace(card) && card.yours?.includes("place") && <p className="dim board-yours">You put it here, so the agent leaves it here.</p>}
       {children}
     </div>
+  );
+}
+
+const changedTitle: Record<CardEnd["is"], string> = { done: "What changed", design: "What it will be", stopped: "Done so far" };
+
+function Brief({ end, brief }: { end: CardEnd; brief: CardBrief }) {
+  const decisions = brief.decisions ?? [];
+  return (
+    <>
+      {end.is === "design" && (
+        <div className="board-lead">
+          <PenLine />
+          <div>
+            <p>The design is ready. Nothing is built yet.</p>
+            {end.page && <p className="dim board-address">{end.page}</p>}
+            {brief.why && <p className="dim">{oneLine(brief.why)}</p>}
+          </div>
+        </div>
+      )}
+      {end.is === "stopped" && (
+        <div className="board-lead stopped">
+          <StateMark state="waiting" bare />
+          <div>
+            <p>{endWord(end, 0)}</p>
+            {brief.why && <p className="dim board-told">{brief.why}</p>}
+          </div>
+        </div>
+      )}
+      <Part title={changedTitle[end.is]} text={brief.changed} />
+      {decisions.length > 0 && (
+        <>
+          <h4>Decided for you</h4>
+          <ul className="decided" role="list">
+            {decisions.map((d, i) => (
+              <li key={i}>
+                <b>{d.text}</b>
+                {d.alternative && <span>Or: {d.alternative}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Part title="How to see it" text={brief.see} />
+      <Part title="The proof" text={brief.proof} />
+      <Part title="To undo it" text={brief.undo} />
+    </>
   );
 }
 
@@ -383,11 +445,23 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
       </div>
     );
   }
-  const start = startSays(card, sessions);
-  if (start) {
-    const Icon = start.bad ? CircleAlert : startsElsewhere(card) ? Laptop : card.start?.state === "waits" ? Hourglass : SendHorizontal;
+  const needs = needsSays(card);
+  if (needs) {
     return (
-      <div className="board-lead">
+      <div className="board-lead self">
+        <Navigation />
+        <div>
+          <p>{needs.text}</p>
+          <p className="dim">{needs.next}</p>
+        </div>
+      </div>
+    );
+  }
+  const start = startSays(card, sessions, now);
+  if (start) {
+    const Icon = start.bad ? CircleAlert : startsElsewhere(card) ? Laptop : card.start?.state === "timed" ? Navigation : card.start?.state === "waits" ? Hourglass : SendHorizontal;
+    return (
+      <div className={card.start?.state === "timed" ? "board-lead self" : "board-lead"}>
         <Icon />
         <div>
           <p className={start.bad ? "board-unmet" : undefined}>
