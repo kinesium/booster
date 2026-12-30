@@ -1,7 +1,7 @@
 /** The sessions of the agents' room: whose room it is, and the order in which the keys move among them. No DOM, no React. */
 
 import type { AgentsTree, Project, Session, TreeAgent } from "./core";
-import { conversationsOf } from "./conversations";
+import { deskTabs } from "./desk";
 import { checkoutName, placesOf, type Group, type Place } from "./model";
 import { liveIn, projectOfAgent, rowsOf, type TreeGroup, type TreeView } from "./tree";
 
@@ -10,7 +10,7 @@ export interface Crew {
   agent?: TreeAgent;
   /** The Agent's main session, while it has one. */
   main?: Session;
-  /** Its other sessions in the tree's order; with no Agent, the sessions of the Project, or the conversations in the order of their list. */
+  /** Its other sessions in the tree's order; with no Agent, the sessions of the Project, or the tabs of the Desk. */
   others: Session[];
 }
 
@@ -28,7 +28,7 @@ export function crewOf(view: TreeView | null, group: Group | null, session: Sess
 
 function ofNoAgent(view: TreeView | null, group: Group | null): Session[] {
   const inGroup = group?.sessions ?? [];
-  if (group && !group.project) return conversationsOf(inGroup, view);
+  if (group && !group.project) return deskTabs(inGroup, view);
   const own = view?.projects.find((p) => p.project.name === group?.project?.name);
   if (!view || !own) return inGroup;
   const rows = liveIn(own.rows);

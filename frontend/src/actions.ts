@@ -8,10 +8,11 @@ import type { Command } from "./keys";
 
 /** Where the window is: it decides which actions work now. */
 export interface ActionPlace {
-  /** A Project or Conversations is on the screen, not the Board, the Overview or Settings. */
+  /** A Project or the Desk is on the screen, not the Board, the Overview or Settings. */
   group: boolean;
   /** A Project is on the screen, in either room. */
   project: boolean;
+  desk?: boolean;
   /** The code room is on the screen. */
   code: boolean;
   /** A session is on the screen. */
@@ -59,6 +60,8 @@ interface Entry extends WindowAction {
   when?(p: ActionPlace): boolean;
 }
 
+const hasSides = (p: ActionPlace) => !p.desk;
+
 const entries: Entry[] = [
   { name: "Switch Project", keys: keyOf("switch"), command: { do: "switch" } },
   { name: "New Agent", keys: "", command: { do: "newAgent" } },
@@ -80,19 +83,20 @@ const entries: Entry[] = [
   { name: "New session with the picked cards", keys: "", command: { do: "startCards" }, when: (p) => p.picked > 0 },
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
   { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
-  { name: "New conversation", keys: keyOf("conversations"), command: { do: "conversations" } },
+  { name: "The Desk", keys: keyOf("desk"), command: { do: "desk" } },
+  { name: "New tab on the Desk", keys: "", command: { do: "newTab" } },
   { name: "New session in a folder", keys: "", command: { do: "newInFolder" } },
   { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
   { name: "The map of every Agent", keys: keyOf("map"), command: { do: "map" } },
-  { name: "Agents view", keys: keyOf("agents"), command: { do: "view", view: "agents" } },
-  { name: "Projects view", keys: "", command: { do: "view", view: "projects" } },
+  { name: "Agents view", keys: keyOf("agents"), command: { do: "view", view: "agents" }, when: hasSides },
+  { name: "Projects view", keys: "", command: { do: "view", view: "projects" }, when: hasSides },
   { name: "Files view", keys: keyOf("files"), command: { do: "view", view: "files" }, when: (p) => p.project },
   { name: "Changes view", keys: keyOf("changes"), command: { do: "view", view: "changes" }, when: (p) => p.project },
   { name: "Written order", keys: "", command: { do: "writtenOrder" }, when: (p) => p.project },
   { name: "Number another session's writes", keys: "", command: { do: "orderSession" }, when: (p) => p.project && p.ordered },
-  { name: "Activity view", keys: keyOf("activity"), command: { do: "view", view: "activity" } },
-  { name: "Cards view", keys: keyOf("cards"), command: { do: "view", view: "cards" } },
+  { name: "Activity view", keys: keyOf("activity"), command: { do: "view", view: "activity" }, when: hasSides },
+  { name: "Cards view", keys: keyOf("cards"), command: { do: "view", view: "cards" }, when: hasSides },
   { name: "Ask about code", keys: keyOf("ask"), command: { do: "view", view: "ask" }, when: (p) => p.project },
   { name: "Shells view", keys: keyOf("shells"), command: { do: "view", view: "shells" } },
   { name: "Open a shell here", keys: "", command: { do: "shell" } },

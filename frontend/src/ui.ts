@@ -4,8 +4,8 @@ import { changeBoard, firstBoard, followBoard, type BoardChange, type BoardSourc
 import { beforeWork } from "./cards";
 import type { CloseQuestion } from "./closing";
 import type { Card, Feed, Session, Share, SortState } from "./core";
-import { conversationsOf } from "./conversations";
-import { afterClose, conversations, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
+import { arranged, deskTabs } from "./desk";
+import { afterClose, desk, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import type { PastAt } from "./past";
 import { moveItem } from "./railOrder";
 import type { TranscriptAt } from "./transcriptText";
@@ -112,7 +112,7 @@ export interface UI {
   back: Exclude<View, "settings">;
   /** The setting that Settings opened at; a new object each time, so that the same one is found again. */
   setting: { key: string } | null;
-  /** The room a Project shows; Conversations has only the agents' room. */
+  /** The room a Project shows; the Desk has only the agents' room. */
   room: Room;
   /** The checkout the code room shows, and not the chosen session's, until the room or the group changes. */
   at: PickedCheckout | null;
@@ -132,13 +132,24 @@ export interface UI {
   wanted: string;
   /** The main session of the Agent whose room it is, which takes the place of a session that ends; "" for none. */
   main: string;
+  agentsSide: AgentsSide | null;
+}
+
+/** What the Desk covers, and leads back to. */
+interface AgentsSide {
+  view: Exclude<View, "settings">;
+  group: string;
+  session?: string;
+  room: Room;
+  at: PickedCheckout | null;
 }
 
 export type Action =
   | { type: "feed"; feed: Feed }
   | { type: "group"; key: string }
-  /** Opens Conversations at its prompt bar, for a new one. */
-  | { type: "begin" }
+  | { type: "desk"; open: boolean }
+  | { type: "newTab" }
+  | { type: "arrange"; tabs: readonly string[] }
   | { type: "session"; id: string }
   /** Says which session is the main one of the Agent whose room it is; "" for none. */
   | { type: "main"; id: string }
@@ -175,8 +186,8 @@ export type Action =
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
-export function initial(group: string, wanted: string): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: firstBoard, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "" };
+export function initial(group: string, wanted: string, tab = ""): UI {
+  return { feed: null, shells: [], shell: null, group, chosen: tab ? { [desk]: tab } : {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: firstBoard, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "", agentsSide: null };
 }
 
 export function groups(ui: UI): Group[] {
@@ -219,7 +230,7 @@ export function boardSource(feed: Feed | null, group: string): BoardSource {
 
 const sourceOf = (ui: UI) => boardSource(ui.feed, ui.group);
 
-/** The room on the screen: none on the Board, on the Overview and in Settings; Conversations has only the agents' room. */
+/** The room on the screen: none on the Board, on the Overview and in Settings; the Desk has only the agents' room. */
 export function roomOf(ui: UI): Room | null {
   if (ui.view !== "sessions") return null;
   return currentGroup(ui)?.project ? ui.room : "agents";
@@ -278,7 +289,7 @@ export function escapeOf(ui: UI): Action | null {
 }
 
 /** The actions that go to a place, which the past sessions and the map then cover no more; a session does it once it shows. */
-const toPlace: readonly Action["type"][] = ["group", "begin", "view", "card", "settings", "setup", "room", "code"];
+const toPlace: readonly Action["type"][] = ["group", "desk", "newTab", "view", "card", "settings", "setup", "room", "code"];
 
 export function reduce(ui: UI, a: Action): UI {
   const went = change(ui, a);
@@ -286,9 +297,36 @@ export function reduce(ui: UI, a: Action): UI {
   const next = withLastPicked(changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed);
   // The Board, the Overview and Settings cover the code room, which stays as it was.
   const left = next.at !== null && next.view === "sessions" && (roomOf(next) !== "code" || next.group !== next.at.group);
-  if (!left) return next;
+  if (!left) return withAgentsSide(ui, next);
   const back = a.type === "room" && groups(next).some((g) => g.key === next.at!.back) ? next.at!.back! : next.group;
-  return { ...next, at: null, group: back };
+  return withAgentsSide(ui, { ...next, at: null, group: back });
+}
+
+export function onDesk(ui: UI): boolean {
+  return ui.view === "sessions" && ui.group === desk && !currentSession(ui)?.kalfaAgent;
+}
+
+function withAgentsSide(was: UI, ui: UI): UI {
+  const view = was.view === "settings" ? was.back : was.view === "setup" ? "board" : was.view;
+  if (!onDesk(ui) || onDesk({ ...was, view })) return ui;
+  return { ...ui, agentsSide: { view, group: was.group, session: was.chosen[was.group], room: was.room, at: was.at } };
+}
+
+function openDesk(ui: UI): UI {
+  const kept = ui.feed?.sessions.find((s) => s.id === ui.chosen[desk]);
+  const chosen = kept?.kalfaAgent ? { ...ui.chosen, [desk]: undefined } : ui.chosen;
+  return { ...ui, group: desk, chosen, at: null, view: "sessions", search: false, dialog: null };
+}
+
+function leaveDesk(ui: UI): UI {
+  const board: UI = { ...ui, view: "board", search: false, dialog: null };
+  const side = ui.agentsSide;
+  const group = side && groups(ui).find((g) => g.key === side.group);
+  if (!side || !group) return board;
+  const at = side.at && group.project && hasCheckout(group.project, side.at.dir) ? side.at : null;
+  const chosen = group.project ? ui.chosen : { ...ui.chosen, [desk]: side.session };
+  const back: UI = { ...board, view: side.view, group: side.group, room: side.room, at, chosen };
+  return onDesk(back) ? board : back;
 }
 
 function withLastPicked(ui: UI): UI {
@@ -317,11 +355,18 @@ function change(ui: UI, a: Action): UI {
   switch (a.type) {
     case "feed":
       return takeFeed(ui, a.feed);
+    case "desk":
+      return a.open ? openDesk(ui) : leaveDesk(ui);
+    case "newTab": {
+      const open = openDesk(ui);
+      return { ...open, chosen: { ...open.chosen, [desk]: undefined } };
+    }
+    case "arrange":
+      return ui.feed ? { ...ui, feed: { ...ui.feed, sessions: arranged(ui.feed.sessions, a.tabs) } } : ui;
     case "group":
+      if (a.key === desk) return openDesk(ui);
       // The Operator chose this Project, so the room switch stays in it.
       return { ...ui, group: a.key, at: ui.at && { group: ui.at.group, dir: ui.at.dir }, view: "sessions", search: false, dialog: null };
-    case "begin":
-      return { ...change(ui, { type: "group", key: conversations }), chosen: { ...ui.chosen, [conversations]: undefined } };
     case "session":
       return show(ui, a.id);
     case "main":
@@ -406,7 +451,7 @@ function show(ui: UI, id: string): UI {
 
 /** A session's group, with the session chosen in it. */
 function chosenIn(ui: UI, s: Session): Pick<UI, "group" | "chosen"> {
-  const group = s.project ?? conversations;
+  const group = s.project ?? desk;
   return { group, chosen: { ...ui.chosen, [group]: s.id } };
 }
 
@@ -419,15 +464,15 @@ function takeFeed(ui: UI, all: Feed): UI {
   const chosen: UI["chosen"] = {};
   for (const g of now) {
     const old = before.find((b) => b.key === g.key);
-    const listed = (sessions: Session[] | undefined) => idsOf(g.project ? sessions : conversationsOf(sessions ?? [], null));
-    // With none chosen Conversations shows its prompt bar, and it stays so.
+    const listed = (sessions: Session[] | undefined) => idsOf(g.project ? sessions : deskTabs(sessions ?? [], null));
+    // With none chosen the Desk shows its prompt bar, and it stays so.
     const bar = !g.project && ui.chosen[g.key] === undefined;
     chosen[g.key] = bar ? undefined : afterClose(listed(old?.sessions), listed(g.sessions), ui.chosen[g.key]);
   }
   // A selected group stays, also an empty one. One that the registry does not
   // have (any more) gives way to the first one with sessions.
   const known = now.some((g) => g.key === ui.group);
-  const keep = known && (ui.feed !== null || ui.group !== conversations);
+  const keep = known && (ui.feed !== null || ui.group !== desk);
   const group = keep ? ui.group : (now.find((g) => g.sessions.length > 0) ?? now[0]).key;
   const own = ui.at && now.find((g) => g.key === ui.at!.group)?.project;
   const at = own && hasCheckout(own, ui.at!.dir) ? ui.at : null;
@@ -438,7 +483,7 @@ function takeFeed(ui: UI, all: Feed): UI {
   const main = was !== undefined && !still && feed.sessions.find((s) => s.id === ui.main);
   if (main) next = { ...next, ...chosenIn(next, main) };
   // One in a new checkout gets its Project only with the next read of the Projects.
-  if (still?.project && ui.group === conversations) next = { ...next, ...chosenIn(next, still) };
+  if (still?.project && ui.group === desk) next = { ...next, ...chosenIn(next, still) };
   if (shownSession(next)?.id !== shownSession(ui)?.id) next.search = false;
   next.board = followBoard(ui.board, sourceOf(next));
   return next.wanted && all.sessions.some((s) => s.id === next.wanted) ? show(next, next.wanted) : next;

@@ -424,7 +424,7 @@ function SessionBody(p: BodyProps) {
         {projects.length === 0 && (
           <button type="button" className={primary(now)} onClick={() => onStart()}>
             <MessagesSquare />
-            Start a conversation
+            Start a talk on the Desk
           </button>
         )}
         {projects.slice(0, projectsShown).map((name, i) => (

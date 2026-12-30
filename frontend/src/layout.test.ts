@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { defaults, isOpen, layoutSetting, move, openIn, readLayout, resize, slotOf, toggle, type Layout } from "./layout";
+import { defaults, isOpen, layoutSetting, move, openIn, readLayout, resize, slotOf, toggle, withShellsAlone, type Layout } from "./layout";
 
 /** The views of each slot that has any, as "slot: a b". */
 const slotsOf = (l: Layout) =>
@@ -70,6 +70,19 @@ describe("reading the settings' layout", () => {
     expect(l.open.board).toMatchObject({ leftTop: null, bottom: "shells" });
     expect(layoutSetting(l)).toEqual(old);
     expect(Object.keys((layoutSetting(defaults) as typeof old).open).sort()).toEqual(["agents", "board", "code", "notes", "settings"]);
+  });
+});
+
+describe("the layout of the Desk", () => {
+  const openViews = (l: Layout) => (["agents", "activity", "cards", "shells"] as const).filter((id) => isOpen(l, "agents", id, false));
+  test("has Shells alone, open or folded as it was", () => {
+    expect(openViews(withShellsAlone(defaults, "agents"))).toEqual(["shells"]);
+    expect(openViews(withShellsAlone(toggle(defaults, "agents", "shells", false), "agents"))).toEqual([]);
+  });
+  test("has Shells at the bottom, wherever the Operator put it", () => {
+    const beside = withShellsAlone(toggle(move(defaults, "agents", "shells", "rightTop"), "agents", "shells", true), "agents");
+    expect(openIn(beside, "agents", "bottom", false)).toBe("shells");
+    expect(openIn(beside, "agents", "rightTop", false)).toBeNull();
   });
 });
 

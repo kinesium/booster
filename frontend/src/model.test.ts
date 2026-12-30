@@ -9,12 +9,12 @@ const feed = (projects: string[], ...sessions: string[]) => ({ projects: project
 const ids = (ss: Session[]) => ss.map((s) => s.id);
 
 describe("groupsOf", () => {
-  test("the Projects in their order, then Conversations, each with its sessions", () => {
+  test("the Projects in their order, then the Desk, each with its sessions", () => {
     const got = groupsOf(feed(["b", "a"], "x", "s1@a", "s2@b", "s3@a"));
     expect(got.map((g) => [g.key, g.name, ids(g.sessions)])).toEqual([
       ["b", "b", ["s2"]],
       ["a", "a", ["s1", "s3"]],
-      ["", "Conversations", ["x"]],
+      ["", "Desk", ["x"]],
     ]);
     expect(got[0].project?.dir).toBe("/p/b");
     expect(got[2].project).toBeNull();
@@ -92,8 +92,8 @@ test.each([
 });
 
 test.each([
-  ["", ["tosak-docs", "docs", "kalfa", "Conversations"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
-  [" co", ["Conversations"]], ["zz", []], ["oo", ["tosak-docs", "Conversations"]], ["s", ["docs", "tosak-docs", "Conversations"]], ["f", ["kalfa"]],
+  ["", ["tosak-docs", "docs", "kalfa", "Desk"]], ["docs", ["docs", "tosak-docs"]], ["KAL", ["kalfa"]], ["td", ["tosak-docs"]],
+  [" de", ["Desk"]], ["zz", []], ["oo", ["tosak-docs"]], ["s", ["docs", "tosak-docs", "Desk"]], ["f", ["kalfa"]],
 ])("matchGroups %j", (query, want) => {
   const groups = groupsOf({ projects: ["tosak-docs", "docs", "kalfa"].map((p) => project(p)), sessions: [] });
   expect(matchGroups(groups, query).map((m) => m.item.name)).toEqual(want);
@@ -136,7 +136,7 @@ describe("placeOf", () => {
     expect(placeOf(withTree, s)).toEqual({ branch: "feature", dir: "/p/p-feature" });
   });
   test("else the main checkout's", () => expect(placeOf(withTree, null)).toEqual({ branch: "main", dir: "/p/p" }));
-  test("Conversations: the session's folder and no branch", () => {
+  test("the Desk: the session's folder and no branch", () => {
     expect(placeOf(talks, { ...session("x"), dir: "/home/me/scratch" })).toEqual({ branch: "", dir: "/home/me/scratch" });
     expect(placeOf(talks, null)).toEqual({ branch: "", dir: "" });
   });
@@ -174,20 +174,20 @@ describe("reachOf", () => {
 
   test("a worktree that is gone, and a folder of no Project, are out of reach", () => {
     expect(reachOf(withWorktree(session("m@p:idle")), "/p/p", "/p/p-gone")).toBeNull();
-    expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], "", "/p/x")).toBeNull(); // Conversations has no code room
+    expect(reachOf(groupsOf({ projects: [], sessions: [session("x")] })[0], "", "/p/x")).toBeNull(); // the Desk has no code room
   });
 });
 
 test("groupSays", () => {
   const says = (...sessions: string[]) => groupsOf(feed(["p"], ...sessions)).map(groupSays);
-  expect(says("a@p:waiting", "b@p:working", "c@p:waiting", "d@p:background", "e@p:idle", "x")).toEqual(["5 sessions: 2 wait for you, 2 work", "1 conversation"]);
-  expect(says("a@p:waiting")).toEqual(["1 session: 1 waits for you", "Talk of no Project. None is open."]);
+  expect(says("a@p:waiting", "b@p:working", "c@p:waiting", "d@p:background", "e@p:idle", "x")).toEqual(["5 sessions: 2 wait for you, 2 work", "1 tab"]);
+  expect(says("a@p:waiting")).toEqual(["1 session: 1 waits for you", "Talks of no Project. None is open."]);
 });
 
 test("groupSummary", () => {
   const [p, talks] = groupsOf(feed(["p"], "a@p:waiting", "b@p:working", "c@p:waiting", "x"));
   expect(groupSummary(p)).toBe("3 sessions, 2 wait");
-  expect(groupSummary(talks)).toBe("1 conversation");
+  expect(groupSummary(talks)).toBe("1 tab");
   expect(groupSummary(groupsOf(feed([]))[0])).toBe("none is open");
   expect(groupSummary(groupsOf(feed(["q"]))[0])).toBe("no sessions");
   expect(groupSummary(groupsOf(feed(["q"], "a@q:waiting"))[0])).toBe("1 session, 1 waits");
