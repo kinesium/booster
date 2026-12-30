@@ -29,15 +29,20 @@ const frameEvent = "booster:frame"
 type frameState struct {
 	// N counts the changes: of two states, the page keeps the newer one.
 	N int `json:"n"`
-	// Own is false where the system draws the frame. Nothing else counts then.
+	// Own is false where the system draws the frame and its buttons.
 	Own bool `json:"own"`
 	// Glass says that the window draws what lies behind it below the page, whose
 	// ground is clear then.
 	Glass bool `json:"glass"`
+	// Water says that the glass can be blurred and bent as the settings say.
+	Water bool `json:"water,omitempty"`
 	// Round says that the page rounds its corners: the window has room round it,
 	// and what lies behind shows through them.
 	Round     bool `json:"round"`
 	Maximized bool `json:"maximized"`
+	// SystemKeys is how far the system's own buttons reach into the page from its
+	// left edge, in px; 0 where they are not on the page.
+	SystemKeys int `json:"systemKeys,omitempty"`
 	// Left and Right are the window's buttons at each end: "minimize", "maximize" and "close".
 	Left  []string `json:"left,omitempty"`
 	Right []string `json:"right,omitempty"`

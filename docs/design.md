@@ -2509,9 +2509,32 @@ The glass is what lies behind the window, blurred and in the theme's tone, under
 a soft light from two corners and a fine grain. The Operator wants it on every
 system, and each has its own way there.
 
-On macOS the window lies on the system's own material, so other windows shine
-through as well. A page that can be seen through needs a switch that WebKit does
-not document, which is no loss to an app outside Apple's store (decision 44).
+On macOS (from 26 on) the system draws what lies behind the window, so other windows shine
+through as well, and it keeps that in step with a move. Apple documents none of the parts:
+WebKit's switch for a page that can be seen through, the layer with what lies behind
+(`CABackdropLayer`) and its filters (`CAFilter`). That is no loss to an app outside Apple's
+store (decision 44). On a macOS without the layer or its filters the window has a plain
+ground and the title bar of the system; a macOS that changes what they do is noticed only on
+the screen.
+
+Apple's own glass (`NSGlassEffectView`) was built first, and the Operator saw a window that
+is "just transparent, not a glass effect". Its blur is weak, and it bends light only at its
+edge. The older material (`NSVisualEffectView`) puts a grey of its own over what lies behind.
+So booster sets the blur itself, and lays water on the glass: the picture of a surface of
+waves says for each point how far what lies behind it moves. A soft picture has little left
+to bend, so what makes it water to the eye is the light. Rays that fall evenly on the same
+waves gather in lines, and where they do, what lies behind is brighter, and darker between
+them. The light adds nothing of its own: over black it is black. Two waters flow over each
+other, by a tile in a minute, so that the whole never looks the same.
+
+Over all of it lies the tone of the theme as one see-through colour. Whatever the water does,
+what lies below the tone is between black and white, so the tone alone decides whether a
+word can be read, and the test of the themes' contrast holds it as on Linux.
+
+The sliders Blur and Refraction go in steps that look alike. The eye sees a blur by its
+share, so the radius grows with the square of the slider: with equal steps the first tenth
+made a third of the whole change, and the rest seemed dead. The bend grows with the blur too,
+since a soft picture hides a small one.
 
 GNOME blurs nothing behind a window, so on Linux booster makes the glass itself.
 On X11 the desktop keeps each window whole, also where another one covers it, so
@@ -2551,7 +2574,7 @@ glass, with no ground of their own.
 How much shows through is the Operator's to set, on one scale for every theme. At
 50, the standard, the window looks as told above. Down to 0 the band closes and
 the well fills, until the window is solid and booster looks at nothing behind it.
-Up to 100 the glass gets sharper, a dark window behind it stays as dark as it is,
+Up to 100 the glass gets sharper on Linux, a dark window behind it stays as dark as it is,
 the theme's tint fades, and the well has a third less smoke. That end is for a
 dark desktop: over a white window a quiet word has only 3:1 there, which the same
 test holds. The well of Frost gets no clearer than its own. A window with no glass
@@ -2579,7 +2602,9 @@ picture until then. It is a picture of one moment, and what changes behind the
 window while the box is open does not show in it. The box has light of its own, less
 of it where it is read for longer, so the window darkens the picture where the
 desktop is bright, and the words keep their 4:1 there too. In a window with no glass
-it has the plain ground.
+it has the plain ground. So it has on macOS, where the system gives a program a picture of
+the windows behind only with the permission to record the screen, which booster does not
+ask for.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and

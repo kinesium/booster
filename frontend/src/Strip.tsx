@@ -19,6 +19,9 @@ interface Props {
   children: ReactNode;
 }
 
+/** The room between the system's own buttons and booster's mark, in px. */
+const besideKeys = 16;
+
 /**
  * The strip along the top of the window: booster's mark, the island in the
  * middle, and the buttons at the right. Between them it is the window's title
@@ -44,7 +47,7 @@ export function Strip({ frame, actions, island, ways, update, children }: Props)
         actions.windowMenu();
       }}
     >
-      <div className="start on-glass">
+      <div className="start on-glass" style={look.systemKeys ? { paddingLeft: look.systemKeys + besideKeys } : undefined}>
         <WindowKeys keys={look.left} maximized={look.maximized} actions={actions} />
         <span className="home">
           <i className="mark" aria-hidden="true" />

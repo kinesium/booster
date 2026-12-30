@@ -303,7 +303,7 @@ Each step goes through the whole window for one thing, and booster can be
 installed after each. `make demo` shows a step before that, with stand-in agents.
 
 - [x] The window: glass with round corners on Linux, the well, the island at rest, the views' buttons on the glass in place of the bars, and the six themes. Seen by changing the theme and dragging the window (2026-12-23, PR #116).
-- [ ] The Mac: the system's glass behind the page with the window's three buttons on it. First the proof that the page can be seen through there. Seen on the Operator's Mac.
+- [x] The Mac: the system's glass behind the page with the window's three buttons on it, blurred and bent by slow water, with sliders for each. First the proof that the page can be seen through there. Seen on the Operator's Mac (2026-12-30, PR #203).
 - [x] The island opens: a question with its answer, the search, a note, a new session, and a word when work is done, each in a form of its own. Seen when an agent asks (2026-12-23, PR #118).
 - [x] The Agents tree and Activity as in the mockup: marks, the plate that glides, and the light along the branch. Seen when a worker starts and ends (2026-12-23, PR #119).
 - [x] The map: the tree unfolds into every Agent with its sessions and threads, and folds again. Seen with one key (2026-12-24, PR #120).

@@ -12,9 +12,13 @@ export interface FrameLook {
   own: boolean;
   /** The window draws what lies behind it below the page, whose ground is clear then. */
   glass: boolean;
+  /** The glass can be blurred and bent as the settings say. */
+  water?: boolean;
   /** The page rounds its corners: the window has room round it, and shows what lies behind. */
   round: boolean;
   maximized: boolean;
+  /** How far the system's own buttons reach into the page from its left edge, in px; none where they are not on the page. */
+  systemKeys?: number;
   left?: WindowKey[];
   right?: WindowKey[];
   doubleClick?: "maximize" | "minimize" | "none";

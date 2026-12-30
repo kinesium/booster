@@ -61,7 +61,7 @@ export const toneEvent = "booster:tone";
 export const drawnEvent = "booster:drawn";
 export const windowMenuEvent = "booster:window-menu";
 
-const sendTone = newest(({ light, tint, through }: GlassTone) => Events.Emit(toneEvent, { light, tint: cssHex(tint, "#00000000"), through }));
+const sendTone = newest(({ light, tint, through, water }: GlassTone) => Events.Emit(toneEvent, { light, tint: cssHex(tint, "#00000000"), through, ...water }));
 
 /** A browser has no window that answers what the page says and asks by itself. */
 const noWindow = () => {};

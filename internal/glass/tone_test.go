@@ -126,6 +126,51 @@ func TestHowMuchShowsThrough(t *testing.T) {
 	}
 }
 
+// over lays c on an opaque ground, as a screen mixes them.
+func over(c color.NRGBA, ground color.RGBA) color.RGBA {
+	part := func(own, below uint8) uint8 {
+		return uint8(math.Round((float64(own)*float64(c.A) + float64(below)*float64(255-c.A)) / 255))
+	}
+	return color.RGBA{part(c.R, ground.R), part(c.G, ground.G), part(c.B, ground.B), 255}
+}
+
+func TestOneColourOverABlurKeepsTheBandWhereWordsAreHardest(t *testing.T) {
+	const near = 0.02
+	for name, tone := range tones() {
+		on := func(grey uint8) float64 {
+			return oklab.From(linear(over(tone.Over(), color.RGBA{grey, grey, grey, 255}))).L
+		}
+		hardest, want := on(255), tone.Of(color.White)
+		if tone.Bright() {
+			hardest, want = on(0), tone.Of(color.Black)
+		}
+		if l := oklab.From(linear(want)).L; math.Abs(hardest-l) > near {
+			t.Errorf("%s has the lightness %.3f, want %.3f", name, hardest, l)
+		}
+		if on(0) >= on(255) {
+			t.Errorf("%s is as bright over black as over white", name)
+		}
+	}
+}
+
+func TestOneColourOverABlurGetsClearer(t *testing.T) {
+	const rounding, step = 1, 4
+	tint := color.NRGBA{0, 38, 68, 128}
+	for _, bright := range []bool{false, true} {
+		if solid := NewTone(bright, tint, 0).Over(); solid.A != 255 {
+			t.Errorf("at 0 something shows through %v", solid)
+		}
+		last := 255
+		for per := 1; per <= 100; per++ {
+			now := int(NewTone(bright, tint, float64(per)/100).Over().A)
+			if now > last+rounding || last > now+step {
+				t.Errorf("at %d the alpha is %d, and one step before %d", per, now, last)
+			}
+			last = min(last, now)
+		}
+	}
+}
+
 func TestTonesOfOneTheme(t *testing.T) {
 	tint := color.NRGBA{0, 38, 68, 128}
 	of := NewTone(false, tint, 0.2)

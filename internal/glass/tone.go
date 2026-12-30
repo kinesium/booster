@@ -96,6 +96,33 @@ func (t *Tone) Of(c color.Color) color.RGBA {
 	return color.RGBA{part(r[0]), part(r[1]), part(r[2]), 255}
 }
 
+// Over is the tone as one see-through colour, for a window behind which the
+// system draws the blur: black and white behind it become what Of makes of them,
+// or lie between the two.
+func (t *Tone) Over() color.NRGBA {
+	black, white := t.of(linear(color.Black)), t.of(linear(color.White))
+	grey := func(c oklab.RGB) float64 { return oklab.Encoded(0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]) }
+	shows := max(0, grey(white)-grey(black))
+	hardest, behind := white, 1.0 // where a word has the least contrast
+	if t.theme.bright {
+		hardest, behind = black, 0
+	}
+	for _, v := range hardest { // no part of the colour can be below 0 or above 1
+		if t.theme.bright {
+			shows = min(shows, 1-oklab.Encoded(v))
+		} else {
+			shows = min(shows, oklab.Encoded(v))
+		}
+	}
+	part := func(v float64) uint8 {
+		return uint8(math.Round(255 * min(1, max(0, (oklab.Encoded(v)-behind*shows)/(1-shows)))))
+	}
+	return color.NRGBA{part(hardest[0]), part(hardest[1]), part(hardest[2]), uint8(math.Round(255 * (1 - shows)))}
+}
+
+// Bright says that the glass is for dark words.
+func (t *Tone) Bright() bool { return t.theme.bright }
+
 // underCard is how light a dark theme's glass may be below a card, in OKLab. A
 // card of clear glass has light of its own, and over a bright desktop its words
 // would lose their contrast (internal/theme holds them to it). Most of a dark

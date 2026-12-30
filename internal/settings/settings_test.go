@@ -147,7 +147,7 @@ func TestUnknownKeyIsNamedWhereItIs(t *testing.T) {
 		}
 	}
 	err := s.Set("layuot", json.RawMessage(`{}`))
-	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'theme', 'window.transparency', 'layout', 'sessions.kind'") {
+	if err == nil || !strings.Contains(err.Error(), "additional properties 'layuot' not allowed; a key here is one of '$schema', 'theme', 'window.transparency', 'window.blur', 'window.refraction', 'layout', 'sessions.kind'") {
 		t.Errorf("Set(layuot) = %v; want the keys of the file", err)
 	}
 }
