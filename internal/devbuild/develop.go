@@ -235,6 +235,34 @@ func startsNoRun(files []string) bool {
 	return true
 }
 
+// Branch gets the newest commit of a branch, for a try of it, and says whether develop has
+// it already.
+func (s *Source) Branch(ctx context.Context, name string) (c Commit, inDevelop bool, err error) {
+	if _, err := s.git(ctx, "", "check-ref-format", "refs/heads/"+name); err != nil {
+		return Commit{}, false, fmt.Errorf("%q is no name of a branch", name)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	hash, err := s.at(ctx, name)
+	if err != nil {
+		return Commit{}, false, err
+	}
+	free, err := s.lock(ctx)
+	if err != nil {
+		return Commit{}, false, err
+	}
+	defer free()
+	for _, b := range []string{branch, name} {
+		if err := s.fetch(ctx, b); err != nil {
+			return Commit{}, false, err
+		}
+	}
+	if !s.has(ctx, hash) {
+		return Commit{}, false, fmt.Errorf("%s changed just now: try it again", name)
+	}
+	return Commit{Hash: hash, Title: s.title(ctx, hash)}, s.contains(ctx, develop, hash), nil
+}
+
 // tip is the newest commit of develop. The question counts not against the limit of
 // GitHub's API.
 func (s *Source) tip(ctx context.Context) (string, error) {

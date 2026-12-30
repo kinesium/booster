@@ -306,7 +306,8 @@ Only the core that holds the instance's lock begins a trial, and one that finds 
 trial begun by a core that neither passed nor stopped knows that it fell. A version
 that is still on trial never becomes the version before. The core ends a trial while the
 command of an install or of the way back may write the same file, so each change of it
-holds a lock. Each stored file has a form
+holds a lock. A second lock lets one install go on at a time, since the core starts one by
+itself and the Operator another in a terminal. Each stored file has a form
 with a number (`jsonfile.Form`): a build reads its own and every older one, and writes
 only one that the version before reads too, so a new form is read one release before
 it is written.
