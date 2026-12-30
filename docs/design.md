@@ -456,12 +456,20 @@ first words, in `~/Conversations`, where it is found without booster; booster's 
 would have hidden it. The files that the talk makes stay there after the close. The location
 is a setting, and a new one counts for new talks only, because Claude Code finds a talk by
 its folder. It must lie in no git repository, or kalfa would take the talk for a session of
-that repository; the setting refuses such a place. Work has a folder that the Operator
-chooses, from those used before or by its path. A repository that an Agent owns is not taken:
-there the bar leads to that Agent, since its rules have the Operator's session give the work
-away, and supervised work in it goes on in the session of its worker. A tab stands on the
-Desk alone, also when booster has the repository as a Project; the code room of that Project
-is reached as always.
+that repository; the setting refuses such a place, and one where nothing can be written.
+Work has a folder that the Operator chooses, from those used before or by its path. The Desk
+keeps its own list of these, since the general one fills with the worktrees of the workers.
+The choice counts for one tab, and the next one begins with a folder of its own again, so
+that no talk lands in a repository by accident.
+
+A repository that an Agent owns is not taken: there the bar says so and Enter leads to that
+Agent's main session, since its rules have the Operator's session give the work away, and
+supervised work in it goes on in the session of its worker. The words stay in the bar. The
+owner is that of the whole repository, so a linked worktree and a folder below the root
+count too. The core decides it, at the choice and again at the start, and takes the folder
+when kalfa gives no answer: a Desk that stands still with kalfa would be worse than a tab
+that kalfa's own rules still hold back. A tab stands on the Desk alone, also when booster has
+the repository as a Project; the code room of that Project is reached as always.
 
 **What the agent does** is what the Operator types. It starts no worker and takes no card,
 nothing types into its tab, and booster sets no mode for its permissions, so Claude Code asks
@@ -479,7 +487,8 @@ Personal memory nor to a thread of a Shared Agent. booster's core runs kalfa wit
 variables, since it reads both homes. A tab in a chosen folder starts without the role. For a
 conversation kalfa leaves out what it remembers of the repository, which work on code needs.
 Without the role it is a session as in any terminal: kalfa refuses it workers, and requests
-too. That a session stands on the Desk is therefore a mark of booster's own.
+too. That a session stands on the Desk is therefore a mark of booster's own. Only the window
+can set it, so no agent opens a tab in a folder of its choice.
 
 ## Threads, owners and reports
 

@@ -201,11 +201,19 @@ macOS). On the Desk the left side and the views at the right are away. [Shells](
 opens below, in the folder of the tab.
 
 A new tab (Ctrl+Shift+T, or the + in the row) begins at the prompt bar: type what you
-want to talk about, Tab chooses Claude Code or pi, and Enter starts it. The words stay in
-the bar until the program takes them and then go to their line in the terminal. When the
-program first asks something by itself, or after Esc, the terminal shows at once. A start
-that does not work leaves the words in the bar, with the reason. Words that were not sent
-are still there when you come back.
+want to talk about, Tab chooses Claude Code or pi, Shift+Tab the folder, and Enter starts
+it. The words stay in the bar until the program takes them and then go to their line in the
+terminal. When the program first asks something by itself, or after Esc, the terminal shows
+at once. A start that does not work leaves the words in the bar, with the reason. Words that
+were not sent are still there when you come back.
+
+The folder is one of its own, for [a talk](#a-talk), until you choose another one: Shift+Tab
+or a click on it lists those that you used before, and "Another folder…" takes a path and
+completes it (Alt+A there adds a repository as a Project). The choice counts for this tab
+only. An agent in a chosen folder starts as in any terminal, with no role of kalfa's.
+"New tab in this folder" in the menu of a tab begins one more beside it. When a kalfa Agent
+owns the repository around the folder, the bar names that Agent, and Enter opens its main
+session in place of a tab.
 
 | To | Do this |
 | --- | --- |
@@ -224,8 +232,8 @@ with a stand-in for Claude Code.
 
 ### A talk
 
-What begins in the prompt bar is a talk: a session with the role `conversation`, in a
-folder of its own. A command starts one too:
+A tab with a folder of its own is a talk: a session with the role `conversation`. A command
+starts one too:
 
 ```sh
 booster new -kind claude -role conversation -prompt 'Why does the fan run at night?'
@@ -235,8 +243,9 @@ booster prompt <id> 'And by day?'
 The first command prints the id. booster makes the folder,
 `~/Conversations/2026-12-29-why-does-the-fan-run-at-night`, from the day and the first
 words. A name that is taken gets a number, so no two talks share a folder, and
-the folder stays after the close. The start is refused when the place for these folders
-lies in a git repository, and `-dir` and `-agent` are refused with this role.
+the folder stays after the close. "Place of the talks" in Settings (`desk.talks`) names
+another place than `~/Conversations`, for new talks only; it takes none in a git repository
+and none where you cannot write. `-dir` and `-agent` are refused with this role.
 
 At every start the program has `KALFA_AGENT_ROLE=conversation`, `KALFA_PLACE=shared`, no
 `KALFA_AGENT`, and the same `BOOSTER_SESSION_ID` for the whole life of the talk.
@@ -244,7 +253,7 @@ At every start the program has `KALFA_AGENT_ROLE=conversation`, `KALFA_PLACE=sha
 Claude Code asks whether it can trust the new folder. booster does not answer for the
 Operator: the talk waits, and its first prompt begins the first turn after the
 yes. It is kept until then, also when the core restarts. The yes holds for the folders
-below, so a yes for `~/Conversations` itself, given once in a Claude Code that runs there,
+below, so a yes for the place of the talks itself, given once in a Claude Code that runs there,
 ends the question for all later ones. After a no the program has
 ended, and Enter or a prompt brings the question back.
 

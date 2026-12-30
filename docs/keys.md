@@ -37,7 +37,7 @@ this document names the keys of Linux.
 | Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | Cmd+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and the key of the main session pick the files, and on the Desk the tabs |
 | Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move the focused rail row |
 | Alt+Shift+Left, Alt+Shift+Right | Option+Shift+Left, Option+Shift+Right | Move the focused tab of the Desk |
-| Alt+A | Cmd+Option+A | Add the repository as a Project, in the folder field of New session |
+| Alt+A | Cmd+Option+A | Add the repository as a Project, in the folder field of a new tab on the Desk |
 | Alt+T | Cmd+Option+T | Tick the chosen repository, in Import Projects and in the missing repositories |
 
 ## In the editor
