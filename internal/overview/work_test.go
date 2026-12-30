@@ -35,7 +35,7 @@ func TestTheWorkOfASession(t *testing.T) {
 		task("closed", over, "went-on", "", -time.Hour), task("newer", open, "went-on", "", 0),
 		task("feat", over, "", "feat", -time.Hour),
 	}}
-	w.view(t, true)
+	w.viewUntilTheTasksAreKept(t)
 	on := func(id, role, dir string) session.Info { return in(of(id, role, "m"), dir) }
 	for _, c := range []struct {
 		s            session.Info
