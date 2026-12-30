@@ -106,8 +106,14 @@
 .note-card { margin: var(--pad-view) var(--pad-view) 0; padding: 15px 16px 12px; border-radius: 14px; background: color-mix(in oklab, var(--color-accent) 11%, transparent); box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-accent) 24%, transparent); }
 .note-card > input { height: 24px; font-size: 16px; font-weight: 650; line-height: 24px; letter-spacing: -0.008em; }
 .note-card > textarea { min-height: 96px; max-height: 44dvh; margin-top: 5px; field-sizing: content; color: var(--color-ink-2); font-size: 14.5px; line-height: 23px; }
-.note-card > .project-btn { height: 26px; margin: 8px 0 0 -8px; font-size: 13px; }
-.note-card > .project-btn:not(:hover, :focus-visible, [aria-expanded="true"]) { box-shadow: none; }
+.note-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0 -8px; }
+.note-line > .project-btn { height: 26px; min-width: 0; font-size: 13px; }
+.note-line > .project-btn:not(:hover, :focus-visible, [aria-expanded="true"]) { box-shadow: none; }
+.note-line .ways button { height: 24px; }
+.note-line .ways button:disabled { opacity: 0.45; }
+.note-line .is-self[aria-pressed="true"] { background: color-mix(in oklab, var(--self) 26%, transparent); }
+.note-line .is-self[aria-pressed="true"] svg { color: var(--self); }
+.note-says { flex: 1; min-width: 0; color: var(--color-muted); font-size: 12px; line-height: 17px; }
 .note-face > footer { display: flex; align-items: center; gap: 8px; padding: 13px var(--pad-view) var(--pad-view) var(--at-text); color: var(--color-muted); font-size: 12.5px; }
 .note-face .hint { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; }
 .note-face .hint svg { flex: none; width: 14px; height: 14px; }

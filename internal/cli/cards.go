@@ -45,6 +45,14 @@ is one Plan: they are under "joined", each as it was. The Plan of such a card is
 a part of the repository's Plan page with the card's title as its heading, and
 the card shows how many of its steps are done, through the Task it is tied to.
 
+A card with a "mode" is autonomous: the Operator marked it in the window, which is
+their yes, so it needs no move to ready. With a goal, a Done when that a check can
+prove and a kind of work it stands in ready and starts by itself a while later;
+"needs" names what is missing. Only the Operator gives the mark. An agent may take
+it away: booster card shape -mode guided <id>. An agent changes its words only on the
+machine where it was marked. When kalfa refuses the start of such a card, the session
+that was asked says so on it with booster card refused.
+
 Nobody moves a card to work or you: it stands there by its kalfa Task and that
 Task's session ("work" in -json). So tie a card to its Task as soon as you start
 that: booster card link -task <Task> <id>. A card that was sent back has the
@@ -53,7 +61,7 @@ id begins with task: is an open Task that no card is tied to; it takes no change
 and goes away with its session.
 
 The Operator's own words, under "notes" in -json, never change. What else they
-gave a card is in its "yours" (title, goal, doneWhen, place, mark), and a change
+gave a card is in its "yours" (title, goal, doneWhen, kind, place, mark), and a change
 of that is refused with nothing changed: leave that flag out. Cards are private:
 quote none in a commit, a pull request or a log.
 
@@ -64,8 +72,9 @@ func cardCommands() []command {
 		{"list", "[-project P] [-column C] [-topic T] [-json]", "list the cards of the Board; -column inbox, ready, work, you, done or archive; -topic: a name or an id", runCardList},
 		{"show", "[-json] <id>", "print one card whole, with the Operator's words and where its work stands; also one of the archive", runCardShow},
 		{"topics", "[-json]", "list the topics, what each is about and how many open cards it has", runCardTopics},
-		{"shape", "[flags] <id>", "say what an open card is: -title, -goal, -done-when, -topic, -later, -duplicate-of or -built (booster card shape -h)", runCardShape},
+		{"shape", "[flags] <id>", "say what an open card is: -title, -goal, -done-when, -kind, -mode, -topic, -later, -duplicate-of or -built (booster card shape -h)", runCardShape},
 		{"wait", "-for ID -reason WHY <id>", "say that a card of ready waits for another card, which may be one of a Task (task:…); it is given again when that one has its result or is closed; -for \"\" takes it back", runCardWait},
+		{"refused", "-reason WHY <id>", "say that kalfa refused the start of an autonomous card, in kalfa's words", runCardRefused},
 		{"link", "[-task ID [-task-project P]] [-pr URL] <id>", "tie a card, also a closed one, to its kalfa Task and its pull request; an empty value takes the link away", runCardLink},
 	}
 }
@@ -268,6 +277,11 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	row("title", c.Title)
 	row("goal", c.Goal)
 	row("done when", c.DoneWhen)
+	row("kind", c.Kind)
+	if c.Mode != nil {
+		row("mode", kalfa.ModeAutonomous)
+		row("needs", strings.Join(partNames(c.Needs), ", "))
+	}
 	if m := c.Mark; m != nil {
 		row("marked", strings.TrimSpace(string(m.Kind)+" "+m.Of)+": "+strings.TrimSpace(m.Reason+" "+m.Proof))
 	}
@@ -296,6 +310,9 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 		}
 		if r := work.Result; r != nil {
 			row("result", minute(r.At)+" "+r.Verdict+": "+r.Proof)
+			if r.End != nil {
+				row("end", strings.TrimSpace(r.End.Is+" "+r.End.For+r.End.Page))
+			}
 			row("done", r.Done)
 		}
 		row("problem", work.Problem)
@@ -396,6 +413,8 @@ func runCardShape(e env, args []string) error {
 	textFlag(flags, &sh.Title, "title", "what it is, in one line")
 	textFlag(flags, &sh.Goal, "goal", "what changes, in two or three lines, after a look at the code")
 	textFlag(flags, &sh.DoneWhen, "done-when", "how the Operator sees that it is finished")
+	textFlag(flags, &sh.Kind, "kind", "the kind of the work: "+strings.Join(kalfa.WorkKinds, ", "))
+	textFlag(flags, &sh.Mode, "mode", "guided takes the mark of an autonomous card away; only the Operator gives it, in booster's window")
 	textFlag(flags, &sh.TopicName, "topic", "the name of its topic; one that no topic has makes a new one, so look at booster card topics first; \"\" for none")
 	textFlag(flags, &sh.TopicAbout, "topic-about", "with -topic: what that topic is about, in a few words")
 	flags.BoolFunc("later", "an idea, not for now: only when the Operator says so; -later=false takes it back", func(s string) error {
@@ -463,6 +482,23 @@ func runCardWait(e env, args []string) error {
 		return nil
 	}
 	fmt.Printf("%s %s\n", c.ID, c.Start.Text())
+	return nil
+}
+
+func runCardRefused(e env, args []string) error {
+	flags := flag.NewFlagSet("card refused", flag.ContinueOnError)
+	reason := flags.String("reason", "", "what kalfa said, for the Operator to read")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 || *reason == "" {
+		return usageError("usage: booster card refused -reason WHY <id>")
+	}
+	c, err := e.client().RefusedCard(flags.Arg(0), *reason)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s says why it did not start\n", c.ID)
 	return nil
 }
 

@@ -258,13 +258,13 @@ func (o *Overview) PastOne(ctx context.Context, id string) (PastDetail, error) {
 	if task.Status != kalfa.StatusClosed || !ownsTask(one.KalfaRole) {
 		return out, nil
 	}
-	var parts []kalfa.Part
-	o.side(func() { parts, err = o.src.Kalfa.Closing(ctx, k.projects[i].Dir, task.ID) })
+	var end kalfa.Close
+	o.side(func() { end, err = o.src.Kalfa.Closing(ctx, k.projects[i].Dir, task.ID) })
 	if err != nil {
 		out.Fault = err.Error()
 		return out, nil
 	}
-	closing := Closing{Parts: parts}
+	closing := Closing{Parts: end.Parts}
 	out.Done = closing.Text(kalfa.PartDone)
 	out.Verdict, out.Proof = kalfa.Answer(closing.Text(kalfa.PartDoneWhen))
 	return out, nil
@@ -288,8 +288,8 @@ func (o *Overview) SettlePast(ctx context.Context) {
 		if task == nil || task.Status != kalfa.StatusClosed {
 			continue
 		}
-		var parts []kalfa.Part
-		o.side(func() { parts, err = o.src.Kalfa.Closing(ctx, k.projects[i].Dir, task.ID) })
+		var end kalfa.Close
+		o.side(func() { end, err = o.src.Kalfa.Closing(ctx, k.projects[i].Dir, task.ID) })
 		if ctx.Err() != nil {
 			return
 		}
@@ -297,7 +297,7 @@ func (o *Overview) SettlePast(ctx context.Context) {
 			log.Printf("past: how a Task of %s was closed: %v", k.projects[i].Name, err)
 			continue // the next call tries it again
 		}
-		verdict, proof := kalfa.Answer(Closing{Parts: parts}.Text(kalfa.PartDoneWhen))
+		verdict, proof := kalfa.Answer(Closing{Parts: end.Parts}.Text(kalfa.PartDoneWhen))
 		o.src.Past.Settle(one.ID, verdict, oneline.Of(proof, maxResult))
 	}
 }

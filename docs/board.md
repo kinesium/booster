@@ -30,6 +30,28 @@ The pointer on a card shows it whole; a click or Enter keeps it open, with the w
 out of it, and Esc closes it. A card moves by drag, by its menu (a right click) and
 by keys, and Undo at the foot takes the last change back:
 
+## Autonomous cards
+
+For a Project that is open to them in kalfa, the note box has a switch, Guided or
+Autonomous, and each new note begins as Guided. A guided card goes the way above. An
+autonomous one needs no move to Ready: the sort gives it a goal, a Done when and a kind
+of work, and once it has all three it stands in Ready with a small arrow and the time of
+its start, fifteen minutes after its last change. Until then Back to Inbox takes it back,
+and the mark goes with it. In Inbox the card names what it still needs.
+
+Its agent asks nothing on the way. The card comes to For you with its end in a word: done,
+design ready, or stopped with the reason, and only a stopped one is amber. The open card
+then holds the brief: what changed, what was decided and what else was possible, how to
+see it, the proof, and how to undo it. When kalfa refuses the start, the card says why.
+
+Without an open Project there is no switch. What the design has beyond this, such as an
+answer to one decision, the limits and the pause, is not built yet
+([docs/design.md](design.md#what-is-there-of-the-autonomous-cards)). `node
+frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the whole way in
+headless Chrome after a `make build`, in a home of its own in that folder, with the real
+kalfa and a stand-in for Claude Code. The folder needs a short path, since a socket lies
+in it.
+
 ## The keys on a card
 
 | Linux | macOS | On a card or a row |
@@ -90,6 +112,9 @@ booster card shape -title 'The gate stands in the mail' -goal '…' -done-when '
 booster card shape -duplicate-of 5e6f7a8b -reason 'Both ask for the gate' 1a2b3c4d
 booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3c4d
 booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
+booster card shape -kind small 1a2b3c4d           # the kind of its work, which an autonomous card needs
+booster card shape -mode guided 1a2b3c4d          # takes the mark of an autonomous card away
+booster card refused -reason 'harbor is closed' 1a2b3c4d   # why kalfa did not start an autonomous card
 ```
 
 A card that the Operator moves to Ready goes at once to the main session of the
@@ -106,8 +131,8 @@ went to Ready as one Plan with its cards as the steps. It writes the Plan as a p
 of the repository's Plan page under the card's title, and the card counts the steps
 that are done there.
 
-Only the Operator's hand, in the window, writes a card, moves it to Ready, merges
-it, closes it, accepts its result or sends it back, puts it back or deletes it.
+Only the Operator's hand, in the window, writes a card, moves it to Ready, makes it
+autonomous, merges it, closes it, accepts its result or sends it back, puts it back or deletes it.
 The core refuses an agent each of these, and also a change of what the Operator
 gave a card or a topic themselves (a title, a goal, a place, a topic's name). It
 tells the two apart by the way in: the window has the core's token, and what comes
@@ -163,7 +188,7 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
 | `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
-| `cards-starts.json` | Which session got which card of Ready, and which card waits for another; no word of a card but the reason of a wait |
+| `cards-starts.json` | Which session got which card of Ready, and which card waits for another; no word of a card but the reason of a wait or of a refused start |
 | `card-results.json` | How the Tasks of the cards were closed, so that a card in For you keeps its result after kalfa has archived the Task |
 | `cards.json`, `cards-archive.json`, `cards-joined.json` | The cards of a booster that kept them together (such as 7fd4904), which the core reads and never writes |
 | `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |

@@ -30,7 +30,8 @@ type Given struct {
 	At      time.Time `json:"at"`
 	State   GiveState `json:"state"`
 	// Begun says that the card was tied to a Task since, so the yes was used.
-	Begun bool `json:"begun,omitempty"`
+	Begun  bool   `json:"begun,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // GiveState is how far a prompt came.
@@ -42,6 +43,7 @@ const (
 	Sending GiveState = "sending"
 	Queued  GiveState = "queued" // it waits in the session for its turn
 	Taken   GiveState = "taken"  // the agent has it
+	Refused GiveState = "refused"
 )
 
 // same says that g and o are the same prompt, however far it came.
@@ -49,7 +51,8 @@ func (g Given) same(o Given) bool { return g.Session.ID == o.Session.ID && g.At.
 
 // For says that the prompt is for the yes that the card has now.
 func (g Given) For(c Card) bool {
-	return c.Closed == nil && c.Column == Ready && c.Approved != nil && c.Approved.Equal(g.Yes) && c.Project == g.Project
+	yes, ok := c.Yes()
+	return ok && yes.Equal(g.Yes) && c.Project == g.Project
 }
 
 // Wait says that the work of a card of Ready waits for another card.
@@ -85,10 +88,10 @@ func (s Starts) clone() Starts {
 }
 
 // Here says that a card of Ready got its yes on this machine, which starts it.
-func (s Starts) Here(c Card) bool { return c.ReadyOn == s.Machine }
+func (s Starts) Here(c Card) bool { return c.StartsOn() == s.Machine }
 
 // Elsewhere says that a card got its yes on another machine.
-func (s Starts) Elsewhere(c Card) bool { return c.ReadyOn != "" && !s.Here(c) }
+func (s Starts) Elsewhere(c Card) bool { return c.StartsOn() != "" && !s.Here(c) }
 
 // WaitsOn says whether a card waits for another one now.
 func (s Starts) WaitsOn(id string) (Wait, bool) {
@@ -96,10 +99,11 @@ func (s Starts) WaitsOn(id string) (Wait, bool) {
 	return w, ok && !w.Over
 }
 
-// startable finds a card whose work may start: one of Ready with no Task.
+// startable finds a card whose work may start: one of Ready, or one that starts by
+// itself, with no Task.
 func (s *state) startable(id string) (*Card, error) {
 	c, err := s.open(id)
-	if err == nil && (c.Column != Ready || c.Task != nil) {
+	if err == nil && (c.Column != Ready && !c.StartsItself() || c.Task != nil) {
 		err = ErrNotReady
 	}
 	return c, err
@@ -146,7 +150,8 @@ func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
 		if _, given := st.starts.Given[id]; given {
 			return ErrOnItsWay
 		}
-		if _, waits := st.starts.WaitsOn(id); waits || st.waits[id] || c.ReadyOn != st.machine || c.Approved == nil || !c.Approved.Equal(yes) {
+		now, ok := c.Yes()
+		if _, waits := st.starts.WaitsOn(id); waits || st.waits[id] || c.StartsOn() != st.machine || !ok || !now.Equal(yes) {
 			return ErrNotReady
 		}
 		g = Given{Session: to, Project: c.Project, Yes: yes, At: s.clock(), State: Sending}
@@ -195,11 +200,16 @@ func (s *Store) GiveAgain(id string) (c Card, ended *Wait, err error) {
 		if err != nil {
 			return err
 		}
-		if c.ReadyOn == "" && st.where.isNote(st.folderOf(*c)) {
+		switch {
+		case c.Mode != nil && c.StartsOn() != st.machine:
+			return fmt.Errorf("%w: the machine %s starts it by itself", ErrInvalid, c.StartsOn())
+		case c.Mode != nil:
+		case c.ReadyOn == "" && st.where.isNote(st.folderOf(*c)):
 			return fmt.Errorf("%w: kalfa does not say on which machine it got its yes: put it in Inbox, and in Ready again", ErrInvalid)
+		default:
+			c.ReadyOn = st.machine
 		}
-		c.ReadyOn = st.machine
-		if g, ok := st.starts.Given[id]; ok && g.State != Taken {
+		if g, ok := st.starts.Given[id]; ok && g.State != Taken && g.State != Refused {
 			return fmt.Errorf("%w: it waits for its turn in the session %s", ErrOnItsWay, g.Session.ID)
 		}
 		if w, ok := st.starts.WaitsOn(id); ok {

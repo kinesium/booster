@@ -52,16 +52,14 @@ func (c *Client) Tasks(ctx context.Context, dir string) ([]Task, error) {
 	return doc.Tasks, err
 }
 
-// Closing are the closing parts of the Task id of the repository around dir, as
-// its agent wrote them; none of a Task that is open.
-func (c *Client) Closing(ctx context.Context, dir, id string) ([]Part, error) {
+// Closing is how the Task id of the repository around dir was closed, as its agent
+// wrote it; nothing of a Task that is open.
+func (c *Client) Closing(ctx context.Context, dir, id string) (Close, error) {
 	var doc struct {
-		Task struct {
-			Close []Part `json:"close"`
-		} `json:"task"`
+		Task Close `json:"task"`
 	}
 	err := c.run(ctx, dir, &doc, "planner", "task", "show", "--task", id)
-	return doc.Task.Close, err
+	return doc.Task, err
 }
 
 // Plans are the Plans of the repository around dir, the finished ones too, and

@@ -47,12 +47,12 @@ const (
 // asIs are the fields with the same name and the same form in both, and ofBoard those
 // that stand in the block so.
 var (
-	asIs    = []string{"title", "goal", "doneWhen", "topic", "body", "condition"}
+	asIs    = []string{"title", "goal", "doneWhen", "kind", "topic", "body", "condition"}
 	ofBoard = []string{"project", "rank", "local", "pullRequest", "mark", "sentBack", "joined"}
 	// inBlock are all the fields of the block, and inCard and inTopic those of a
 	// document.
 	inBlock = append([]string{"schema", "taskProject", "contexts", "markRefused", "closed", "unknown"}, ofBoard...)
-	inCard  = slices.Concat(asIs, ofBoard, []string{"schema", "id", "key", "column", "later", "notes", "yours", "task", "approved", "readyOn", "closed", "machine", "made", "madeDay", restOfBlock})
+	inCard  = slices.Concat(asIs, ofBoard, []string{"schema", "id", "key", "column", "later", "notes", "yours", "task", "approved", "readyOn", "mode", "closed", "machine", "made", "madeDay", restOfBlock})
 	inTopic = []string{"schema", "id", "key", "project", "local", "made", "name", "about", "yours", restOfBlock}
 )
 
@@ -172,6 +172,12 @@ func docOf(n kalfa.Note, isTopic bool, names alias) (object, error) {
 		putField(doc, "approved", moment(ready["at"]))
 		putField(doc, "readyOn", names.of(ready["machine"]))
 	}
+	if mode := modeOf(f); mode != nil {
+		mode = maps.Clone(mode)
+		delete(mode, "is")
+		putField(mode, "machine", names.of(mode["machine"]))
+		doc["mode"] = mode
+	}
 	if closed := sub(f, "closed"); closed != nil {
 		end := maps.Clone(sub(block, "closed"))
 		if end == nil {
@@ -197,6 +203,14 @@ func docOf(n kalfa.Note, isTopic bool, names alias) (object, error) {
 	}
 	putField(doc, "machine", names.of(made["machine"]))
 	return doc, nil
+}
+
+func modeOf(fields object) object {
+	mode := sub(fields, "mode")
+	if mode["is"] != kalfa.ModeAutonomous {
+		return nil
+	}
+	return mode
 }
 
 // moment gives a time as a file has it: for a day alone, where it begins here.
@@ -282,6 +296,9 @@ func fieldsOf(doc object, isTopic bool) object {
 	if out["state"] == stateReady {
 		copyTo(out, doc, readyOn)
 	}
+	if doc["mode"] != nil {
+		out["mode"] = kalfa.ModeAutonomous
+	}
 	putField(block, "unknown", unknown)
 	return withBlock(out, block)
 }
@@ -308,6 +325,9 @@ func settable(n kalfa.Note, isTopic bool, names alias) object {
 	copyTo(out, sub(f, "closed"), "result")
 	if f["state"] == stateReady {
 		putField(out, readyOn, names.of(sub(f, "ready")["machine"]))
+	}
+	if modeOf(f) != nil {
+		out["mode"] = kalfa.ModeAutonomous
 	}
 	putField(out, "words", f["words"])
 	putField(out, "yours", f["yours"])
@@ -371,7 +391,7 @@ func union[V any](a, b map[string]V) map[string]bool {
 // touches them.
 func partsIn(set object) []string {
 	var out []string
-	for _, part := range []Part{PartTitle, PartGoal, PartDoneWhen, PartName, PartAbout} {
+	for _, part := range []Part{PartTitle, PartGoal, PartDoneWhen, PartKind, PartName, PartAbout} {
 		if _, ok := set[string(part)]; ok {
 			out = append(out, string(part))
 		}

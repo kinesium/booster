@@ -48,7 +48,7 @@ test("a card's age counts from what it waits since, and is short", () => {
 test("a card of Ready says what became of the yes to it", () => {
   const given = { id: "a", title: "Main" };
   const named = { ...session("a@p"), title: "The gates" };
-  const says = (start: Card["start"], sessions: Session[] = []) => startText(card("1@p", { column: "ready", start }), sessions);
+  const says = (start: Card["start"], sessions: Session[] = []) => startText(card("1@p", { column: "ready", start }), sessions, now);
   expect(says(undefined)).toBe("");
   expect(says({ state: "given", session: given })).toBe("Given to “Main”");
   expect(says({ state: "given", session: given }, [named])).toBe("Given to “The gates”");
@@ -68,9 +68,9 @@ test("a card that no agent has needs the Operator, and the open card says what c
   const session = { id: "a", title: "Main" };
   expect([of(undefined), of({ state: "line" }), of({ state: "given", session }), of({ state: "waits" }), of({ state: "elsewhere", machine: "den" })].map(startStuck)).toEqual([false, false, false, false, false]);
   expect([of({ state: "given", session, ended: true }), of({ state: "failed", reason: "r" }), of({ state: "elsewhere" })].map(startStuck)).toEqual([true, true, true]);
-  expect(startSays(of({ state: "elsewhere", machine: "den" }), [])).toMatchObject({ text: "The machine den starts it.", next: expect.stringContaining("Start it here only when") as string });
-  expect(startSays(of({ state: "waits", forName: "The gate", reason: "both change it", since: at(13, 9) }), [])).toMatchObject({ text: "Waits for “The gate”.", reason: "both change it", at: at(13, 9) });
-  expect(startSays(card("1@p", { column: "work", work: {} }), [])).toBeNull();
+  expect(startSays(of({ state: "elsewhere", machine: "den" }), [], now)).toMatchObject({ text: "The machine den starts it.", next: expect.stringContaining("Start it here only when") as string });
+  expect(startSays(of({ state: "waits", forName: "The gate", reason: "both change it", since: at(13, 9) }), [], now)).toMatchObject({ text: "Waits for “The gate”.", reason: "both change it", at: at(13, 9) });
+  expect(startSays(card("1@p", { column: "work", work: {} }), [], now)).toBeNull();
 });
 
 describe("where a hand may put it", () => {
