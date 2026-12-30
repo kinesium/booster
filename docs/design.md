@@ -1181,9 +1181,9 @@ close back. kalfa closes a Task once, so the prompt asks for a new Task and for
 the card to be tied to it; the card is In work with the words on it until that
 one gives a result.
 
-A card whose work has begun refuses a move, an edit, a mark and done by hand, and
-says what it waits for: a column set by hand would say something else than the
-work does. With the link taken away it stands in its stored column again. A Task
+A card whose work has begun refuses the Operator a move, an edit and done by hand,
+and anybody a mark, and says what it waits for: a column set by hand would say
+something else than the work does. With the link taken away it stands in its stored column again. A Task
 that kalfa does not know holds no card; the card stands in its stored column and
 says so. While kalfa fails, a card stays as the last good read had it.
 
@@ -1475,7 +1475,11 @@ the way of every card of Ready, with the session written down before the prompt 
 that is what keeps it from a second start. The prompt names the card alone, and kalfa
 takes the goal, the Done when and the kind from it. When kalfa refuses, the session puts
 kalfa's words on the card and starts nothing in another way. The card then waits for the
-Operator, who can have it given again.
+Operator, who can have it given again. A payment that the work needs, or another yes of its
+own, is no such refusal. A main session that sees the need in the repository would keep the
+question in its own conversation, where the card has no field for the answer, so the prompt
+has it start the work all the same. The session of the Task stops there and brings the
+question to the card.
 
 Only the machine of the mark writes the words of a marked card. kalfa keeps the time of
 their last change in the mark, so two machines that change them would both write it, and
@@ -1507,7 +1511,10 @@ name, a sort or a prompt, and gives it back whole when it writes the words.
 
 An answered card stands in In work, since its work has begun, and goes to the main session
 at once and before every new card. A new card that waits in the line of that session steps
-back behind it; one whose prompt was typed already does not. The prompt names the same
+back behind it; one whose prompt was typed already does not. Until the next Task has
+started an agent is refused the card's title, goal, Done when and kind, so that the Task
+gets the goal that the Operator answered. An answer is the yes to what its words say, also
+to a payment that was the question, and to nothing else. The prompt names the same
 command as a first start, with a new branch: kalfa reads from the Note whether it is a
 change, an answer or an undo, and from where the branch starts. The next Task has the
 Operator's words, and its brief also shows what the Tasks before it did. A card whose work

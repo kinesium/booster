@@ -6,6 +6,7 @@ import { Chips, DoneColumn, InboxColumn, PlainColumn, type BoardOf } from "./Boa
 import { CardGlide } from "./CardGlide";
 import { asksMenu, asksMove, cardKey, groupKey, groupMenu, type CardCommand, type GroupCommand } from "./cardCommands";
 import { CardGlance } from "./CardSheet";
+import { fixedWhy } from "./cards";
 import { useNow } from "./clock";
 import type { Session } from "./core";
 import { takeKey } from "./input";
@@ -139,14 +140,14 @@ export function BoardPage({ board, sessions, home, covered, onNew, onProjects, o
       return (card ?? g) && board.openMenu((card ?? g)!);
     }
     if (card) {
-      const command = cardKey(ev, card);
+      const command = cardKey(ev, card, source.answered);
       if (command) {
         takeKey(ev);
         hover.close();
         board.run(command, card);
       } else if (asksMove(ev)) {
         takeKey(ev);
-        if (card.column === "work" || card.work?.question) board.refuseMove(card);
+        if (fixedWhy(card, source.answered)) board.refuseMove(card);
       }
       return;
     }

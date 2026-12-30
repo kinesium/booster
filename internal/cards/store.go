@@ -473,6 +473,9 @@ func (s *state) shape(c *Card, sh Shape) error {
 	if c.markedElsewhere(s.machine) && sh.hasWords() {
 		return fmt.Errorf("%w: the machine %s starts it by itself, so an agent changes its words only there", ErrInvalid, c.Mode.Machine)
 	}
+	if c.Reply != nil && sh.hasWords() {
+		return fmt.Errorf("%w: its next Task gets the words that they answered, so no agent changes them before it has started", ErrAnswered)
+	}
 	if err := c.setWords(Agent, sh.Title, sh.Goal, sh.DoneWhen); err != nil {
 		return err
 	}

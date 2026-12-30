@@ -35,7 +35,7 @@ export function BoardLayer({ board, sessions, home, projects, dialog, onDismiss,
     <>
       {open && <OpenCard key={open.id} board={board} sessions={sessions} home={home} id={open.id} covered={dialog !== null} />}
       {dialog && <BoardDialog board={board} projects={projects} dialog={dialog} onDismiss={onDismiss} />}
-      {board.word && !(state.open && board.word.undo) && <WordAtFoot word={board.word} onUndo={board.undo} raised={state.picked.length > 0} />}
+      {board.word && !(state.open && board.word.undo) && <WordAtFoot word={board.word} onUndo={board.undo} raised={state.picked.length > 0} over={!!open && !!board.word.over} />}
     </>
   );
 }
@@ -217,9 +217,9 @@ function TopicList({ board, ids, at, onDismiss }: { board: BoardWays; ids: reado
 }
 
 /** What a command did, at the foot of the window, with Undo where it can be taken back. */
-function WordAtFoot({ word, onUndo, raised }: { word: Word; onUndo(): void; raised: boolean }) {
+function WordAtFoot({ word, onUndo, raised, over }: { word: Word; onUndo(): void; raised: boolean; over: boolean }) {
   return (
-    <div className={raised ? "foot-island board-word raised" : "foot-island board-word"} role="status" onMouseDown={keepFocus}>
+    <div className={["foot-island board-word", raised && "raised", over && "over"].filter(Boolean).join(" ")} role="status" onMouseDown={keepFocus}>
       <span>{word.text}</span>
       {word.undo && (
         <button className="btn sm" type="button" title={`${keyOf("undo")} on the Board`} onClick={onUndo}>
