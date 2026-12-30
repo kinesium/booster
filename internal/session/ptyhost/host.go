@@ -237,9 +237,14 @@ func (h *Host) Restore() ([]session.Info, []error) {
 		h.limits = h.limits.Join(*saved.Limits)
 		h.mu.Unlock()
 	}
-	var started []session.Info
-	var errs []error
-	for _, r := range saved.Sessions {
+	started, errs := h.startAll(saved.Sessions)
+	h.save()
+	return started, errs
+}
+
+// startAll starts saved sessions again, and gives why one could not start.
+func (h *Host) startAll(saved []record) (started []session.Info, errs []error) {
+	for _, r := range saved {
 		if h.staysAsleep(r) {
 			started = append(started, h.layDown(r))
 			continue
@@ -254,7 +259,6 @@ func (h *Host) Restore() ([]session.Info, []error) {
 		}
 		started = append(started, info)
 	}
-	h.save()
 	return started, errs
 }
 

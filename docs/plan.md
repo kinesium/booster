@@ -72,6 +72,7 @@ no separate Herdr or ttt window.
 | 49 | How booster gets a release | By code of its own (`internal/updates`): GitHub's API names the newest release and the SHA-256 of its file, and the program that came puts itself in place. Rejected: `creativeprojects/go-selfupdate`, which takes one file out of an archive, so no app of macOS, and brings the clients of GitLab and Gitea; and the updater of Wails, which ends the application for the exchange, against 47, and does not read the SHA-256 that GitHub gives (2026-12-28) |
 | 50 | The Desk | The second way of work beside the Agents: tabs that the Operator arranges, each with an agent that does what is typed there and nothing else, for talks of no repository and for code that they want to supervise ([design.md](design.md#the-desk), 2026-12-30). It takes the place of Conversations (2026-12-28), whose list, plates and switches were clutter in use. Rejected: one long session for all subjects, an Agent with no repository, workers that a talk starts, the list of the talks beside the tree, and for now groups of tabs, splits and a tab with a plain shell. A pause of all work is a switch of booster's and no part of this |
 | 51 | The walkthrough | Agents write the code, and one of them shows it to the Operator: a walk that plays by itself like a video, told by a voice, with a drawing and the code beside it, which only a question stops ([walkthrough.md](walkthrough.md), 2026-12-29, after a trial on two real pieces of code). It comes in place of the two keys and the helper of 45, which are not built, since writing the code by hand was too slow for what it taught. Rejected: explanations to read, the session that wrote the code as the one who tells it, and a speech service on the network |
+| 52 | The calm Agents tree | The tree shows work that goes on or needs the Operator, and not each session that lives: the Agent on the screen is open and each other one is its header, a row goes when its Task closes, its second line says what goes on, and its mark says the type of the session and the Agent that the work is for ([design.md](design.md#the-calm-tree), 2026-12-30). It changes 37, whose tree had a row for each session. Rejected: all Agents open, a list by state, a row that stays until its result is seen, headings and words for the types, and five other sets of marks |
 
 ## 1. Platform spike
 
@@ -524,6 +525,39 @@ in a request when its step begins.
 - [ ] (e) Both: a remark reaches the owner, a worker grows into an orchestrator, only the owner asks, and a stuck Task stands in For you. Seen with one case of each.
 - [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
 - [ ] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written.
+
+## 18. The calm Agents tree
+
+**Done when:** for one week no row stood in the tree whose Task was closed, and it fitted the
+Operator's window without scrolling; they could say what each worker in sight does without
+opening it; and they say the part is done.
+
+`work that goes on or needs the Operator has a row → the row says its type, for whom it is and what goes on → its Task closes and the row goes → the report tells the result → Seen ends the session, and Past has it`
+
+1. The tree shows work, and not each session that lives. The Agent on the screen is open, and each other one is its header. Its arrow opens one more, until another Agent comes on the screen.
+2. A header is the Agent's main session: the mark with its state, and what it asks or does. A shut one also counts its rows that ask and that work.
+3. A row is one piece of work, held by one session: `[worker, orchestrator, request, the Operator's own]`. The workers of an orchestrator and of a request hang below it.
+4. The mark of a row has three parts. The sign is the type, the colour is the Agent that the work is for, and the dot is the state.
+5. The second line says in at most five words what goes on: `[does, asks, waits for]`.
+   - Does: made anew every five minutes while the agent works and the row is in sight.
+   - Asks: the question itself, in amber.
+   - Waits for: a part, another Agent or CI, as its owner names it ([part 17](#17-threads-owners-and-reports), statement 7).
+6. A row goes when its work is over: `[its Task closed, its request ended, the Operator closed the session]`. An open clause of the Done when does not keep it. When its agent works or asks again, the row is there again.
+7. The report tells what came of the work. Its session lives until the report is seen, asleep after an hour. A part of an orchestrator or of a request ends with the whole.
+8. After that the session is a past one, and Bring it back starts it again.
+9. A request has a row only at the Agent that does the work. One that waits for the Operator's release has a row too, in amber.
+10. An Agent is at rest when it has no row and its main session asks nothing and did nothing for an hour: a mark on one line at the foot. The Agent on the screen is never at rest.
+11. Rows stand in the order in which their work began. No change of state moves a row or an Agent.
+
+The reasons and what was rejected are in [design.md](design.md#the-calm-tree), and the form is
+in `design/mockup/tree-calm.html?picked`. The Operator picked the form, the end of a row and
+the marks on 2026-12-30.
+
+- [ ] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds.
+- [ ] (b) booster: the Agent on the screen is open, the others are headers with their counts, and those at rest are marks at the foot. Seen with twelve Agents, by mouse and by keys, in a window of 900 px.
+- [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
+- [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
+- [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
 
 ## Later parts
 

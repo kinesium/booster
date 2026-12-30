@@ -13,6 +13,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -278,8 +279,10 @@ func (d *delivery) goOn(line []heldPrompt, waits session.WaitReason, typed *held
 
 // TakeOver goes on with the sessions that another Host gave from this process.
 // The core calls it in place of Restore. It gives why a session could not go on:
-// its program is left alone then, and ends with its terminal.
+// its program is left alone then, and ends with its terminal. A session that only the
+// saved list has starts again, as at Restore.
 func (h *Host) TakeOver(g Handover, beside Beside) ([]session.Info, []error) {
+	alone := h.savedAlone(g) // before the first save
 	h.mu.Lock()
 	h.notRestored = g.NotRestored
 	if g.Limits != nil {
@@ -315,12 +318,32 @@ func (h *Host) TakeOver(g Handover, beside Beside) ([]session.Info, []error) {
 		infos = append(infos, s.snapshotInfo())
 		restart = restart || s.wanted.Load() != nil
 	}
+	again, faults := h.startAll(alone)
 	h.save()
 	if restart {
 		h.startRestarting()
 	}
 	go h.adopt(infos)
-	return infos, slices.DeleteFunc(errs, func(err error) bool { return err == nil })
+	errs = append(errs, faults...)
+	return slices.Concat(infos, again), slices.DeleteFunc(errs, func(err error) bool { return err == nil })
+}
+
+// savedAlone are the sessions of the saved list that nobody gave: those that a new
+// version started before it fell in its trial, since the version before gets again what
+// it had given.
+func (h *Host) savedAlone(g Handover) []record {
+	var f stateFile
+	if ok, err := jsonfile.Read(h.opts.StateFile, &f); !ok || err != nil || stateForm.Check(h.opts.StateFile, f.Version) != nil {
+		return nil
+	}
+	given := map[string]bool{}
+	for _, s := range g.Sessions {
+		given[s.ID] = true
+	}
+	for _, r := range g.Due {
+		given[r.ID] = true
+	}
+	return slices.DeleteFunc(f.Sessions, func(r record) bool { return given[r.ID] })
 }
 
 // adopt gives a memory limit to the programs that an older booster started

@@ -279,12 +279,24 @@ Each other wait of a takeover has a limit as well. When the system does not star
 version, the core goes on as the version before in the same process, with the sessions,
 an install is undone, and the window and the command say why.
 
+A version that starts and then gives no answer is ended by itself. The terminals of the
+sessions are open in its process alone, so nothing outside could give them to another
+version. A new version therefore keeps a second copy of each file that it took, and a
+watch asks its own socket every half second for as long as the trial lasts. After 30
+seconds of silence the watch writes what the core does to `core.log`, puts the version
+before in place and becomes it, with the files as they came. The screens are those of
+the moment of the takeover, and the programs run on. A session that the silent version
+had started itself starts again in its conversation. The watch cannot help when the whole
+runtime of the program stands still.
+
 An install and the way back are takeovers with files around them
 (`internal/versions`). The version before lies in the state folder, and the mark of a
 trial is written before the new version is in place, so none runs without a way back.
 Only the core that holds the instance's lock begins a trial, and one that finds its
 trial begun by a core that neither passed nor stopped knows that it fell. A version
-that is still on trial never becomes the version before. Each stored file has a form
+that is still on trial never becomes the version before. The core ends a trial while the
+command of an install or of the way back may write the same file, so each change of it
+holds a lock. Each stored file has a form
 with a number (`jsonfile.Form`): a build reads its own and every older one, and writes
 only one that the version before reads too, so a new form is read one release before
 it is written.
