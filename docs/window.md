@@ -295,6 +295,11 @@ until then, and the walk goes on as it was. With the voice off, or on a machine 
 stage for as long as one needs to read them. Esc leaves the walk, as a file that opens does.
 It keeps its place until the window closes, and it stops by itself when another room shows.
 
+Each walk is kept. When newer work takes the place of the last one, its walk goes into Earlier
+walks under it, with the walk's own title and the age of the merge, the newest merge on top,
+and a click plays it. The list has the walks of the repository on the screen, and hovering
+over one names the merge that it goes through.
+
 `node frontend/scripts/walk-run.mjs <empty folder>` shows all of this in headless Chrome
 after `make build`, with a stand-in agent and, on a Mac, a stand-in voice.
 
