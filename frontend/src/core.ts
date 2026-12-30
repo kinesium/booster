@@ -1508,6 +1508,8 @@ export interface PageParams {
   home: string;
   /** The session to show first; "" for none. */
   session: string;
+  /** What the title bar says: "booster", or the name of a trial. */
+  name: string;
 }
 
 export function readParams(): PageParams {
@@ -1517,7 +1519,7 @@ export function readParams(): PageParams {
   if (!base || !token) {
     throw new Error("the page URL has no core or token parameter; open it from the booster binary");
   }
-  return { address: { base, token }, home: q.get("home") ?? "", session: q.get("session") ?? "" };
+  return { address: { base, token }, home: q.get("home") ?? "", session: q.get("session") ?? "", name: q.get("name") || "booster" };
 }
 
 /**

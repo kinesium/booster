@@ -3,7 +3,8 @@
  * beside the daily booster. `make demo` builds and opens it, `node frontend/scripts/demo.mjs` opens it after a build.
  *
  * It has a core and folders of its own in a new folder under /tmp, and shares nothing with another booster but the
- * desktop. It goes on without its terminal, and all of it ends when the window closes. With an empty folder as its
+ * desktop. It goes on without its terminal, and all of it ends when the window closes. `--name harbour` stands in the
+ * window's title bar in place of booster, to tell several demonstrations apart. With an empty folder as its
  * argument it runs in that one, stays in the terminal, and leaves the folder there. DEMO_CORE has more arguments for its
  * core, as "-updates-every 1h"; it ends then with its own process, since an update opens another window.
  */
@@ -12,6 +13,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, 
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { checkoutOf, codeOf, resultWaits, startSession } from "./demo-session.mjs";
 import { besideCards, cardFiles } from "./demo-board.mjs";
 import { filesOf, filesSeen, kalfaAnswers, notYetProjects, projects, reported, sessions, unsaved } from "./demo-world.mjs";
@@ -19,12 +21,13 @@ import { root, scratchHome, wait } from "./scratch.mjs";
 
 const me = fileURLToPath(import.meta.url);
 const built = join(root, "bin/booster");
-const [given, end] = process.argv.slice(2);
+const { positionals: [given, end], values: { name } } = parseArgs({ allowPositionals: true, options: { name: { type: "string" } } });
+if (name !== undefined && !/^(?=.*\S)[\p{L}\p{M}\p{N}\p{P}\p{S} ]{1,24}$/u.test(name)) throw new Error("--name takes 1 to 24 letters, digits, signs and spaces");
 if (!existsSync(built)) throw new Error("bin/booster is not there: run make build first");
 if (!given) {
   const folder = mkdtempSync("/tmp/booster-demo.");
   const log = openSync(join(folder, "demo.log"), "w");
-  spawn(process.execPath, [me, folder, "remove"], { detached: true, stdio: ["ignore", log, log] }).unref();
+  spawn(process.execPath, [me, folder, "remove", ...(name ? [`--name=${name}`] : [])], { detached: true, stdio: ["ignore", log, log] }).unref();
   console.log(`booster's window opens in some seconds, with stand-in agents. Close it, and all of it ends.
 Some seconds after it opened an agent asks, then one starts a worker, one is done, the new worker is done, and one asks again. Type ask, run, start or done to an agent and go to another place: it does that 5 seconds later.
 Each time that you come back to the window, and else every two minutes, the sync with the other machine comes to its next state.\nIf no window comes, ${folder}/demo.log says why.`);
@@ -40,6 +43,7 @@ Object.assign(env, {
   BOOSTER_DEMO: at(),
   SHELL: "/bin/bash",
   PATH: `${at("bin")}:${process.env.PATH}`,
+  ...(name && { BOOSTER_WINDOW_NAME: name }),
   XDG_DATA_HOME: at("data"), // a core that is not the daily one starts syncs only with a data folder beside the home's
 });
 
