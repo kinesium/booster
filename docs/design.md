@@ -1430,11 +1430,11 @@ all of it back. The pause stands beside the name of Ready. It is drawn in
 [`design/mockup/autonomous.html`](../design/mockup/autonomous.html), the picked form with
 its other states under `?sheet=a`.
 
-**Releases.** booster makes one each time main passes its checks, and an update reaches
-the Operator's running booster by itself. With agents that merge alone that would be
-many a day, each a risk for the sessions at work. So a merge of an autonomous card waits
-for the next guided one or for the night. A repair of a booster that does not work or
-that loses data cannot wait, and its agent may say so when the Operator is away.
+**Releases.** An update reaches the Operator's running booster by itself, and each is a
+risk for the sessions at work. With agents that merge alone a release after each merge
+would be many a day. So each release needs the Operator's yes, and a merge of an
+autonomous card waits for the next one. A repair of a booster that does not work or that
+loses data cannot wait, so a release with it is proposed at once.
 
 **What kalfa holds**, by its answer of the same day: the mode on the Note, with the time
 and the machine, set only for the Operator; the mode and the end on the Task; the parts
@@ -1523,9 +1523,8 @@ was undone is in Inbox again, guided and with no Task.
 A card that is made guided while an agent works on it keeps its Task. kalfa says what
 changes for that agent, and booster types it into the session of the Task.
 
-Not there yet are the limits, the pause and Start now, the switch on an open card, a way to
-open a Project from the window, and a release that waits: a merge of an autonomous card
-makes one, as every merge does.
+Not there yet are the limits, the pause and Start now, the switch on an open card, and a
+way to open a Project from the window.
 
 ### The cards on more than one machine
 
