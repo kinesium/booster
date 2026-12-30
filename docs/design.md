@@ -483,14 +483,15 @@ too. That a session stands on the Desk is therefore a mark of booster's own.
 
 ## Threads, owners and reports
 
-An Agent has one main session today, and everything comes into it: what the Operator wants
-to talk about, and the result of each worker, orchestrator and request, as a prompt of its
-own. In two weeks of booster's own main sessions 21 results came in, 11 of them within ten
+An Agent has one main session today, and until this design everything came into it: what the
+Operator wanted to talk about, and the result of each worker, orchestrator and request, as a
+prompt of its own. In two weeks of booster's own main sessions 21 results came in, 11 of them within ten
 minutes of the Operator's last turn. Each started a turn, 18 of these ended with the
 question whether a next step may begin, and none began one. So the chat was a queue of
 questions with a yes or a no, between which the talk had to find its way. The design of
 2026-12-30 takes the two apart. Its statements and its steps stand in
-[plan.md](plan.md#17-threads-owners-and-reports), and nothing of it is built yet. The mockup
+[plan.md](plan.md#17-threads-owners-and-reports). Built are the report that starts no turn, the
+column with its plate, and For you; the threads and the owners come next. The mockup
 [`design/mockup/threads.html`](../design/mockup/threads.html) has the three forms that were
 drawn, and with `?picked` the one that the Operator chose.
 
@@ -526,11 +527,18 @@ the report, one click from its start. The click gives the card to a new owner an
 thread, and so does a move to Ready, which gives it to the main session today. The agent of
 the thread gets the report with the next prompt, so that it can talk about it. It no longer
 checks the proof in a turn of its own: kalfa checks at the close what a program can check,
-such as the merge, and the report says what nobody checked.
+such as the merge, and the report says what nobody checked. kalfa's close has no part for
+that yet, so the report leaves it out and does not guess.
+
+A report goes when the Operator has seen it and not when the agent has read it. The two are
+apart: the next prompt can be about something else, and then the agent knows of the end
+while the Operator still does not. "Seen" is no yes to the result. That one is on the Board,
+and it takes the report away because it says more. The row that a finished worker leaves in
+the Agents tree waits for the same look, so "Seen" takes it away too.
 
 **For you** is the one list of what waits, for all Agents and the Desk: questions, stuck Tasks and
-reports. Today the amber bead only counts and leads to the next one, the column For you of
-the Board has no session without a Task, and a session can wait for days without being seen.
+reports. Before it the amber bead only counted and led to the next one, the column For you of
+the Board has no session without a Task, and a session could wait for days without being seen.
 The bead opens the list in the island. It counts the questions and the stuck Tasks and not
 the reports, since amber is what asks the Operator to act. Stuck is a Task whose owner
 stopped and names nothing that it waits for. A session that is idle looks the same today
@@ -541,7 +549,12 @@ column shows what runs for this thread and its reports, each with its proof and 
 for its next step. One button folds the column. Folded, a report comes as a plate into the
 bar over the terminal, and a click opens it there. The column is open at first, the window
 remembers the choice, and it never opens by itself: the terminal would get narrower and its
-text wrap anew while the Operator writes. The Operator joined two of the forms that were
+text wrap anew while the Operator writes. Until there are threads it stands beside the main
+session, and every other session has the plate alone, as a worker or a tab of the Desk gives
+away little. It needs room: when less than 820 pixels are left for the terminal and the
+column, as with a view at each side of a small window, the plate comes in its place, so that
+the terminal keeps some 60 letters in a line. That is no choice of the Operator, and the
+window does not remember it. The Operator joined two of the forms that were
 drawn, the tabs with the plate alone and the tabs with a column that always stands there.
 Rejected: threads and reports as rows of the [Agents tree](#the-agents-tree), where one Agent
 with four threads takes the height of three, and an open report lies over the line in which

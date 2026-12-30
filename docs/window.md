@@ -9,8 +9,8 @@ The window is a pane of glass with a sheet of smoked glass, the well, in it: wha
 somewhere lies on the glass, and what is read lies in the well. The island, the black
 pill at the top, names the place and the session on the screen, with its state; its tip
 has the branch, the folder and how many agents work, and a click on it changes the
-Project. The amber bead beside it counts the agents that wait, and a click on it goes to
-the next one, on the Desk too. The two lights at its other side say how this machine stands with your
+Project. The amber bead beside it counts what asks you something, and a click on it opens
+[For you](#for-you), the list of it. The two lights at its other side say how this machine stands with your
 others ([The memory sync](machines.md#the-memory-sync)). A number beside booster's name is a
 new version: a click on it says what comes and has **Update now**
 ([An update](command-line.md#an-update)). The island opens when an agent asks, with
@@ -95,6 +95,36 @@ Delete takes a finished row away, P shows or hides the recent
 [past sessions](agents.md#past-sessions), Esc goes back) and, pressed there, folds it. Two rings at the foot of the left side show how
 much of the Claude account's 5-hour limit (the outer one) and 7-day limit is used; their tip
 has the numbers and the resets.
+
+## For you
+
+For you is the one list of what waits for you, of every Agent and of the Desk. The amber bead
+opens it in the island. First come the questions, the oldest on top: each agent that asks,
+also one with no Task, and each request that waits for your release. Under Stuck stand the
+agents whose program ended. The bead counts these two. The reports come last and are not
+counted, since amber is what asks you to act. Up and Down choose a row, and Enter or a click
+goes to its session. With nothing that asks there is no bead; "For you" in Search Everywhere
+opens the list then too. Ctrl+Shift+J still goes from one agent that waits to the next.
+
+## Reports
+
+When work that a session gave away has ended, its report lies beside that session: what is
+there now, the proof or the reason why it is not done, and the next step that the agent
+proposes. It starts no turn. The agent learns of it with your next prompt, and until then the
+report says so. "Seen" takes the report away, together with the row of the worker in the
+Agents tree; so does your yes to the card on the Board. Of several reports one is open, and a
+click on another opens that one. What a report is made from is in
+[Reports](agents.md#reports) of the page on the agents.
+
+Beside an Agent's main session they lie in a column at the right of the terminal, under what
+runs for the session: its workers, its orchestrators and the requests that it sent, each with
+its state. The button at the top of the column folds it, and the window remembers that. While
+it is folded, or while the terminal would get too narrow beside it, the newest report is a
+plate in the bar over the terminal. A click on the plate opens the reports over the terminal,
+which keeps its width, and a click beside them shuts them. The column never opens by itself,
+since the terminal would wrap its text anew while you write. Every other session has the plate
+alone, a tab of the Desk too. The report of a session that is closed lies at the Agent's main
+session; where none runs, For you has it and opens it in the list.
 
 ## The map
 

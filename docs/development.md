@@ -38,7 +38,8 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/past` | Every session that ended, with its transcript's id, its Task and what came of it, in a file that only grows |
 | `internal/bringback` | Whether a past session can come back, why not, and its way back, with its checkout made again from the branch |
 | `internal/attention` | What the Operator is told, and when |
-| `internal/results` | The results of the kalfa Agents' work that no session took and that wait for the Operator's next prompt, and which session gets a result |
+| `internal/results` | The results of the kalfa Agents' work that wait for the Operator's next prompt, those that the Operator has not seen, and which session gets a result |
+| `internal/reports` | The reports that the window shows: each result that was not seen, with what kalfa knows of its Task or its request |
 | `internal/desktop` | The desktop notifications, over D-Bus; none on macOS yet |
 | `internal/memsync` | When kalfa's memory sync runs, and how this machine stands with the others |
 | `internal/elsewhere` | The work of the Operator's other machines, as new as the last sync, and the clicks that go on with it here |
