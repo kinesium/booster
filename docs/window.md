@@ -115,9 +115,11 @@ opens the list then too. Ctrl+Shift+J still goes from one agent that waits to th
 ## Reports
 
 When work that a session gave away has ended, its report lies beside that session: what is
-there now, the proof or the reason why it is not done, and the next step that the agent
-proposes. It starts no turn. The agent learns of it with your next prompt, and until then the
-report says so. "Seen" takes the report away, together with the row of the worker in the
+there now, the proof or the reason why it is not done, what nobody checked, and the next step
+that the agent proposes. It starts no turn. The agent learns of it with your next prompt, and
+until then the report says so. Where the next step is a card, Start beside its name moves it
+to Ready, and a [new session](board.md#the-cards-for-agents) does the work while this one stays
+quiet. The report goes once all of its cards have begun. "Seen" takes the report away, together with the row of the worker in the
 Agents tree; so does your yes to the card on the Board. Of several reports one is open, and a
 click on another opens that one. What a report is made from is in
 [Reports](agents.md#reports) of the page on the agents.

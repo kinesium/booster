@@ -2,6 +2,7 @@ package reports
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -48,6 +49,11 @@ var projects = []project.Detail{{Project: project.Project{Name: "shop", Dir: "/s
 
 func (w world) reports(t *testing.T) []Report {
 	t.Helper()
+	return w.sources(t).Reports(nil, projects)
+}
+
+func (w world) sources(t *testing.T) Sources {
+	t.Helper()
 	left := func([]session.Info) []results.Report {
 		var out []results.Report
 		for _, l := range w.lines {
@@ -86,7 +92,7 @@ func (w world) reports(t *testing.T) []Report {
 		}
 		return "The card of " + task, accepted
 	}
-	return Sources{Results: left, Tasks: o.Tasks, Agents: o.KnownAgents, Card: card}.Reports(nil, projects)
+	return Sources{Results: left, Tasks: o.Tasks, Agents: o.KnownAgents, Card: card}
 }
 
 func closed(id string, parts ...string) (kalfa.Task, kalfa.Close) {
@@ -110,7 +116,7 @@ func expect(t *testing.T, got, want Report) {
 	t.Helper()
 	want.Session, want.At, want.Waits = "m", at, true
 	want.ID = got.ID
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

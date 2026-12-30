@@ -11,6 +11,7 @@
           "goal": { "type": "string", "maxLength": 600 },
           "doneWhen": { "type": "string", "maxLength": 400 },
           "kind": { "enum": ["small", "screen", "structure", "direction", "research"], "description": "Only for a card with autonomous." },
+          "owner": { "enum": ["worker", "orchestrator"], "description": "Only orchestrator needs to be said." },
           "topic": { "type": "string", "maxLength": 60, "description": "The name of the topic. Leave it out for a card that stands alone." },
           "duplicate": {
             "type": "object",

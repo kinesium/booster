@@ -19,6 +19,8 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/realpath"
+	"github.com/stevetosak/booster/internal/session"
 )
 
 // The Board with a real kalfa, in homes that each test makes. The programs come from
@@ -1390,5 +1392,83 @@ func TestAnAnswerWithARealKalfa(t *testing.T) {
 	}
 	if p := s.Problems(); len(p) > 0 {
 		t.Errorf("the Operator is told %q", p)
+	}
+}
+
+const standInHost = `#!/bin/sh
+case "$1 $2" in
+"project list") cat '%[1]s/host-projects' ;;
+"list -json") cat '%[1]s/host-sessions' ;;
+"new -kind")
+	echo "$*" >> '%[1]s/host-new'
+	[ -f '%[1]s/host-fails' ] && { echo "booster: it cannot start now" >&2; exit 1; }
+	cp '%[1]s/host-after' '%[1]s/host-sessions'
+	echo w1 ;;
+esac
+`
+
+func (h *realHome) hostStarts(yes bool) {
+	h.t.Helper()
+	if !yes {
+		h.write("host-fails", "")
+	} else if err := os.Remove(filepath.Join(h.dir, "host-fails")); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestAnOwnerWithARealKalfa(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.kalfa("ledger", "", "agents", "add", ".", "--name", "clerk")
+	agents, _, err := h.client.Agents(t.Context(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || !slices.Contains(agents[0].Starts, kalfa.ModeGuided) {
+		t.Skip("this kalfa starts no owner")
+	}
+	ledger := filepath.Join(realpath.Or(h.dir), "src", "ledger")
+	h.write("bin/booster", fmt.Sprintf(standInHost, h.dir))
+	if err := os.Chmod(filepath.Join(h.dir, "bin", "booster"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.write("host-sessions", "[]")
+	h.write("host-projects", jsonOf(t, project.Overview{Projects: []project.Detail{{Project: project.Project{Name: "ledger", Dir: ledger}}}}))
+	h.write("host-after", jsonOf(t, []session.Info{{ID: "w1", Kind: session.KindClaude, Dir: ledger, KalfaAgent: "clerk", KalfaRole: kalfa.RoleWorker, Started: time.Now()}}))
+	h.client.Env[0] = "PATH=" + filepath.Join(h.dir, "bin") + ":" + os.Getenv("PATH")
+
+	s := h.store()
+	c := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for each month"}))(t)
+	start := func(name string) (kalfa.StartedOwner, *kalfa.Refusal) {
+		t.Helper()
+		out, err := h.client.StartOwner(t.Context(), filepath.Join(h.dir, "core.sock"), kalfa.OwnerStart{Note: c.ID, Role: kalfa.RoleWorker, Name: name, Text: "Look what else changes the same files."})
+		var refused *kalfa.Refusal
+		if err != nil && !errors.As(err, &refused) {
+			t.Fatal(err)
+		}
+		return out, refused
+	}
+	refuses := func(what, name, reason, task string, passes bool) {
+		t.Helper()
+		if _, refused := start(name); refused == nil || refused.Reason != reason || refused.Task != task || refused.Passes() != passes || refused.Message == "" {
+			t.Errorf("%s: %+v", what, refused)
+		}
+	}
+	refuses("in the inbox", "months", "not-ready", "", false)
+	c = must(s.Place(c.ID, cards.Place{Column: new(cards.Ready)}))(t)
+	h.hostStarts(false)
+	refuses("with a host that starts nothing", "months", "not-started", "months", true)
+	if got := must(h.store().Get(c.ID))(t); got.Task == nil || got.Task.ID != "months" {
+		t.Errorf("the card is tied to %+v", got.Task)
+	}
+	h.hostStarts(true)
+	refuses("under another name", "years", kalfa.RefusedHasTask, "months", false)
+	for _, how := range []string{kalfa.HowStarted, "here"} {
+		if got, refused := start("months"); refused != nil || got.How != how || got.Task != "months" || got.Note != c.ID || got.Session.ID != "w1" || got.Role != kalfa.RoleWorker {
+			t.Errorf("%s: %+v, %+v", how, got, refused)
+		}
+	}
+	b, _ := os.ReadFile(filepath.Join(h.dir, "host-new"))
+	if runs := strings.Count(string(b), "new -kind"); runs != 2 || !strings.Contains(string(b), "Look what else changes the same files.") {
+		t.Errorf("the host was asked %d times: %s", runs, b)
 	}
 }

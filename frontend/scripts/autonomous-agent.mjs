@@ -55,12 +55,13 @@ export async function acts(prompt, id) {
   }
   const task = /^kalfa worker: .*?--task (\S+?)[.\s]/s.exec(prompt)?.[1];
   if (!task) return note("other", { prompt });
-  note("work", { task, prompt });
-  const [, of, again] = /card-([^-]+)(-\d+)?$/.exec(task) ?? [];
+  const of = /kalfa planner note show (\w+)/.exec(prompt)?.[1] ?? /card-([^-]+)/.exec(task)?.[1];
+  if (prompt.includes("From the session host:")) note("start", { card: of, prompt });
+  note("work", { task, card: of, prompt });
   await waitsFor(of);
   const { after } = JSON.parse(kalfa(id, ["planner", "task", "show", "--task", task, "--json"]).out).task;
   const own = `${home}/ends-as-${of}`;
-  const ends = again ? "done" : readFileSync(existsSync(own) ? own : `${home}/ends-as`, "utf8").trim();
+  const ends = after ? "done" : readFileSync(existsSync(own) ? own : `${home}/ends-as`, "utf8").trim();
   works(task, after, ends);
   const [flags, answer, ...more] = closes[ends];
   const said = /(?:wants|answers|They say): "([^]*?)"\. /.exec(prompt)?.[1] ?? "no words";

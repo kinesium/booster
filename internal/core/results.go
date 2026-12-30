@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
@@ -39,8 +41,28 @@ func (s *Server) resultRoutes(mux *http.ServeMux) {
 		}
 		s.reply(w, err, nil)
 	})
+	mux.HandleFunc("POST /api/reports/{id}/start", private(s.operatorOnly(s.handleStartNext)))
 	mux.HandleFunc("DELETE /api/reports/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.results.PutAway(r.PathValue("id")), nil) // also when it went a moment before
+	})
+}
+
+type startNextRequest struct {
+	Card  string `json:"card"`
+	Share string `json:"share"`
+}
+
+func (s *Server) handleStartNext(w http.ResponseWriter, r *http.Request) {
+	changeCard(s, w, r, func(id string, req startNextRequest) (cardwork.Card, error) {
+		all, err := s.projects.Overview()
+		if err != nil {
+			return cardwork.Card{}, err
+		}
+		report, ok := s.reports.Find(id, s.backend.List(), all.Projects)
+		if !ok || !report.HasNext(req.Card) {
+			return cardwork.Card{}, fmt.Errorf("%w: no report here has it as a next step", cards.ErrNotFound)
+		}
+		return s.cards.Place(req.Card, cards.Place{Column: new(cards.Ready), Share: req.Share, From: &cards.StartedFrom{Report: report.ID, Session: report.Session}})
 	})
 }
 

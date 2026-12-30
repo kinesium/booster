@@ -538,12 +538,19 @@ sessions that both showed as waiting for one answer were seen, and only one coul
 **A report** is what comes back, and it starts no turn. That was so once before, for a day,
 and was given up because the work then stood still until the Operator wrote. What was missing
 was the owner: it now goes on with every step that has a yes, and what has none is a card in
-the report, one click from its start. The click gives the card to a new owner and not to the
-thread, and so does a move to Ready, which gives it to the main session today. The agent of
+the report, one click from its start. The click is a move to Ready, and both give the card to
+a [new owner](#from-ready-to-a-session) and not to the thread. The agent of
 the thread gets the report with the next prompt, so that it can talk about it. It no longer
 checks the proof in a turn of its own: kalfa checks at the close what a program can check,
-such as the merge, and the report says what nobody checked. kalfa's close has no part for
-that yet, so the report leaves it out and does not guess.
+such as the merge, and the report says what nobody checked, in the words of the close. A
+close that says nothing of it leaves the line out of the report, which does not guess.
+
+The next step is a card and not a text, so that Start needs nobody who writes a goal first:
+kalfa takes only a card with a goal, a Done when and a kind as the next one. A report can
+name several. It goes by itself, as by "Seen", when one of them was started from it and none
+is left to start, since nothing in it waits for the Operator then. A card that was started
+from the Board alone leaves the report where it is, because that says nothing of whether the
+Operator has read it.
 
 A report goes when the Operator has seen it and not when the agent has read it. The two are
 apart: the next prompt can be about something else, and then the agent knows of the end
@@ -1232,14 +1239,56 @@ Records, since kalfa's commands are the only way in which booster reads them.
 ### From Ready to a session
 
 The Operator's move of a card to Ready is their yes to its work, and nobody has
-to pass it on: the core gives the card to the main session of the Agent that owns
-its Project, which starts when none lives, as a prompt of its own
-(`internal/cardwork`, the Giver). The prompt has all that the card says, what the
-yes is for and what it is not for (a payment, infrastructure, a secret), and the
-way from there: look that the yes still holds, give a raw card a goal and a Done
-when, start a worker or an orchestrator as for any work that the Operator asks
-for, and tie the card to the Task. It goes through the queue, so it disturbs
-neither a turn nor a text that the Operator is typing.
+to pass it on: the core starts a new session that owns the work from its first line
+to its merge (`internal/cardwork`, the Giver). It does so with kalfa's command,
+which makes the Task, ties the Note to it in the same step and starts the session
+through booster. The main session has no part in it, so no turn starts there and
+none is opened. It had one until 2026-12-30: it read each card and passed it on,
+which filled the one talk of the Operator with the starts of other work.
+
+What the main session knew has another place now. Who does the work stands on the
+card, `[worker, orchestrator]`: the sort or an agent writes it where the work has
+several parts that need each other, a topic as one Plan has an orchestrator, and
+any other card a worker. A raw card gets its goal and its Done when from its owner,
+before anything else. Which work changes the same files is looked up by the owner
+too, since it is the first one that knows which files those are. Rejected: a look by
+the core before the start, which could only compare words, and one owner at a time
+in a repository, which would hold work that has nothing in common.
+
+The branch has the words of the title where an agent wrote that, and else the id of
+the card. A branch is public in a public repository, and the Operator's own words
+must not get there.
+
+**An owner that waits.** The first prompt says how: the owner names the other card
+and why, leaves its Task open and ends its turn. Its card stays in In work and says
+what it waits for. When the other card has its result or is closed, booster wakes
+the session with a prompt. A ring is refused, also one over a card that still stands
+in Ready, so two owners never wait for each other. This part of the prompt comes
+first, because kalfa keeps only the beginning of a long text in the Task, and it has
+to last over a compaction of the talk.
+
+**One card has one owner**, also when a core stops in the middle of a start, or ends
+one that took longer than two minutes. The core writes down the role, the name of the
+branch and the session that gets the report before the call. The next try is the same
+call, and kalfa goes on with the Task of that name, or says that its session lives. One
+start runs at a time, answers before marked cards and those before the others, since
+kalfa puts the starts in a line in any case.
+
+What kalfa refuses stands on the card in kalfa's words. Where the reason can pass,
+such as another start that is at work, the core tries again when a session starts or
+ends or the card changes, three times at most for one yes. Where it lasts, such as a
+Project that booster does not have, the core waits for a change of the registry or
+of the card. The Operator can have it tried at once with Give again.
+
+**The way before.** kalfa's list of Agents says whether it can start an owner. With
+an older kalfa, and for a card that is no Note, the core gives the card to the main
+session of the Agent that owns its Project, which starts when none lives, as a
+prompt of its own. The prompt has all that the card says, what the yes is for and
+what it is not for (a payment, infrastructure, a secret), and the way from there:
+look that the yes still holds, give a raw card a goal and a Done when, start a
+worker or an orchestrator, and tie the card to the Task. It goes through the queue,
+so it disturbs neither a turn nor a text that the Operator is typing. The rest of
+this part up to the machines is about that way.
 
 There is no limit on the cards in work and no setting for one. But a session has
 one card in its line at a time, and gets the next one when its agent took that.
@@ -1279,7 +1328,7 @@ line is given anew, one that waits there stays, and one that left it was taken.
 The line types nothing more once the core begins to stop, since a prompt that is
 typed after the last save would be typed again by the next core. A card that
 stood in Ready before booster did this is given at the first start of the new
-version. And no two machines give one card: it names the machine on which the
+version. In both ways no two machines start one card: it names the machine on which the
 Operator moved it to Ready, and only the core there gives it. On another one the
 card says which machine starts it, and Start it here moves the yes to that one,
 for when the first will not come to it.
@@ -1462,8 +1511,7 @@ Rejected: a second button to keep a note, with a ring that fills until the start
 page of its own for the briefs, and a note box with two ways out of it, with groups in
 the columns and the briefs in the island (the Operator picked the smallest change); a
 branch that collects the repairs of a day, since what goes out would not be what was
-tested; a start past the main session, which knows what else changes the same files; and
-the word supervised for the guided mode, which means that the Operator
+tested; and the word supervised for the guided mode, which means that the Operator
 [writes the code](supervised.md).
 
 #### What is there of the autonomous cards
@@ -1522,13 +1570,14 @@ it. So a waiting answer needs no store of its own, and a core that stops before 
 finds it again. That first line is for the programs: booster shows it nowhere, not in a
 name, a sort or a prompt, and gives it back whole when it writes the words.
 
-An answered card stands in In work, since its work has begun, and goes to the main session
-at once and before every new card. A new card that waits in the line of that session steps
-back behind it; one whose prompt was typed already does not. Until the next Task has
+An answered card stands in In work, since its work has begun, and its next owner starts at
+once and before every new card. With a kalfa that cannot start one, the card goes to the
+main session instead: a new card that waits in the line there steps back behind it, and one
+whose prompt was typed already does not. Until the next Task has
 started an agent is refused the card's title, goal, Done when and kind, so that the Task
 gets the goal that the Operator answered. An answer is the yes to what its words say, also
-to a payment that was the question, and to nothing else. The prompt names the same
-command as a first start, with a new branch: kalfa reads from the Note whether it is a
+to a payment that was the question, and to nothing else. The start is the same
+command as the first one, with a new branch: kalfa reads from the Note whether it is a
 change, an answer or an undo, and from where the branch starts. The next Task has the
 Operator's words, and its brief also shows what the Tasks before it did. A card whose work
 was undone is in Inbox again, guided and with no Task.

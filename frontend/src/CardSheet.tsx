@@ -6,7 +6,7 @@ import { Decisions, EarlierTasks, UndoForm, useAnswering, type Answering } from 
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand, type Way } from "./cardCommands";
 import { draftOf, editOf, fieldNames, isChanged, mayKeep, type FieldName } from "./cardDraft";
-import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, oneLine, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
+import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, oneLine, projectName, sentence, sessionOf, ownerRole, startSays, waitsSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
 import type { Card, CardBrief, CardEnd, CardNote, Session } from "./core";
 import type { FieldKeys } from "./fieldKeys";
@@ -236,6 +236,7 @@ function Told({ card, cards, source, sessions, home, now, answering, onOther, ch
       <PlanPage card={card} />
       <Part title="Goal" text={card.goal} />
       <Part title="Done when" text={card.doneWhen} />
+      {!card.closed && ownerRole(card) === "orchestrator" && <p className="dim">An orchestrator does it: it starts a worker for each part.</p>}
       <Part title="Deferred until" text={card.condition} />
       <Part title="Text" text={card.body} />
       <Part title="What was done" text={done} />
@@ -499,6 +500,23 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
     );
   }
   if (card.column !== "work") return null;
+  const waits = waitsSays(card);
+  if (waits) {
+    return (
+      <div className="board-lead">
+        <Hourglass />
+        <div>
+          <p>
+            {waits.text} <span className="dim">{dayAndTime(waits.at, now)}</span>
+          </p>
+          <p className="board-told">{sentence(waits.reason)}</p>
+          <p className="dim">
+            {waits.next} {findCard(cards, card.work?.waits?.for) && <OtherCard onOther={onOther} />}
+          </p>
+        </div>
+      </div>
+    );
+  }
   const doing = doingOf(card, sessionOf(card, sessions), home, now);
   return (
     <div className="board-lead">

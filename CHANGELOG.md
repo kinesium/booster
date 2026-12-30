@@ -4,6 +4,15 @@ An entry for each major and minor number of the [releases](docs/releases.md),
 the newest on top. The change that completes a new feature adds the entry; faults and
 small improvements need none, since they raise only the patch.
 
+## 0.5
+
+A card in Ready gets [an owner](docs/board.md#the-cards-for-agents): a new session that does
+its work from the first line to the merge, while the main session stays free for your talk.
+Start in a report does the same with the next step. An owner whose work changes the same
+files as other work waits for that one, says so on its card, and is woken when it is its turn.
+This needs a kalfa that starts owners; with an older one the main session gets the card as
+before.
+
 ## 0.4
 
 Reports and For you. When work that an agent gave away ends, no turn starts any more: the

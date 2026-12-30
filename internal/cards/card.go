@@ -57,6 +57,7 @@ type Card struct {
 	Body      string `json:"body,omitempty"`
 	Condition string `json:"condition,omitempty"`
 	Kind      string `json:"kind,omitempty"`
+	Owner     string `json:"owner,omitempty"`
 	Mode      *Mode  `json:"mode,omitempty"`
 	Reply     *Reply `json:"reply,omitempty"`
 	// Topic is the id of the topic that the card belongs to.
@@ -277,6 +278,8 @@ type Place struct {
 	Topic  *string `json:"topic"` // a topic's id, "" for none
 	Later  *bool   `json:"later"`
 	Share  string  `json:"share"` // see Edit
+
+	From *StartedFrom `json:"-"`
 }
 
 // Shape is what an agent makes of a card; nil leaves a field as it is. It
@@ -286,6 +289,7 @@ type Shape struct {
 	Goal     *string `json:"goal,omitempty"`
 	DoneWhen *string `json:"doneWhen,omitempty"`
 	Kind     *string `json:"kind,omitempty"`
+	Owner    *string `json:"owner,omitempty"`
 	Mode     *string `json:"mode,omitempty"`
 	// TopicName puts the card in the topic of that name, and makes one when
 	// there is none; "" takes the card out of its topic.

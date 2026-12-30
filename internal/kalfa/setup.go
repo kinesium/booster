@@ -22,6 +22,7 @@ type Refusal struct {
 	Reason  string   `json:"reason"`
 	Message string   `json:"message"`
 	Threads []string `json:"threads,omitempty"`
+	Task    string   `json:"task,omitempty"`
 }
 
 func (r *Refusal) Error() string { return r.Message }

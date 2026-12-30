@@ -71,7 +71,9 @@ type Work struct {
 	// Plan is how far the Plan of a card that is one is.
 	Plan *overview.CardPlan `json:"plan,omitempty"`
 	// Problem says why the work is not known as it is now.
-	Problem string `json:"problem,omitempty"`
+	Problem  string   `json:"problem,omitempty"`
+	Waits    *Waiting `json:"waits,omitempty"`
+	Starting bool     `json:"starting,omitempty"`
 }
 
 // Result is what a closed Task gave.
@@ -110,6 +112,7 @@ type now struct {
 	starts   cards.Starts
 	troubles map[string]trouble
 	line     map[string]int
+	owned    map[string]bool
 	clock    time.Time
 	after    time.Duration
 }
@@ -129,6 +132,10 @@ func (n now) show(c cards.Card) Card {
 		return out
 	}
 	switch {
+	case errors.Is(err, overview.ErrNoTask) && n.starts.Given[c.ID].MadeWork(c):
+		out.Column, out.Work = InWork, &Work{Problem: "its Task is not read yet"}
+		n.addStart(c, out.Work)
+		return out
 	case errors.Is(err, overview.ErrNoTask) && n.starts.Elsewhere(c): // and its Record too
 		out.Column, out.Work = InWork, &Work{Problem: "its work is on the machine " + c.StartsOn()}
 		return out
@@ -137,11 +144,14 @@ func (n now) show(c cards.Card) Card {
 		return out
 	case err != nil: // the link says that the work began
 		out.Column, out.Work = InWork, &Work{Problem: err.Error()}
+		n.addStart(c, out.Work)
 		return out
 	}
 	out.Work = workOf(t)
 	if t.Status == kalfa.StatusOpen {
 		out.Column = columnOf(t)
+		n.addStart(c, out.Work)
+		out.Work.Waits = n.waitingOf(c)
 		return out
 	}
 	switch back := c.SentBack; {
@@ -158,6 +168,17 @@ func (n now) show(c cards.Card) Card {
 		out.Work.Result, out.Work.Problem = resultOf(t), cmp.Or(t.Closing.Err, out.Work.Problem)
 	}
 	return out
+}
+
+func (n now) addStart(c cards.Card, w *Work) {
+	g, ok := n.starts.Given[c.ID]
+	if !ok || !g.IsCallToMake() || !g.MadeWork(c) || w.Session != "" {
+		return
+	}
+	w.Starting, w.Problem = true, ""
+	if t, ok := n.troubles[c.ID]; ok {
+		w.Starting, w.Problem = false, t.reason
+	}
 }
 
 func (n now) answered(t overview.WorkedTask, start *Start) *Work {

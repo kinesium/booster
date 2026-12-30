@@ -29,7 +29,7 @@ bin/booster project list            # each Project's worktrees, branches and kal
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
-bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, and say that one waits (booster card help; see The cards for agents)
+bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, say who does the work, and that one waits (booster card help; see The cards for agents)
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 

@@ -33,6 +33,8 @@ const (
 	PartDone     = "Done"
 	PartDoneWhen = "Done when"
 	PartNext     = "Next"
+
+	PartNotChecked = "Not checked"
 )
 
 // Verdict is how a close answers the Task's finish line.

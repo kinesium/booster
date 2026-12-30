@@ -231,6 +231,9 @@ func (o *Overview) AgentChanged(agent kalfa.Agent, gone bool) {
 	if o.owners != nil {
 		next := slices.DeleteFunc(slices.Clone(o.owners), func(a kalfa.Agent) bool { return a.Name == agent.Name })
 		if !gone {
+			if len(o.owners) > 0 {
+				agent.Replies, agent.Starts = o.owners[0].Replies, o.owners[0].Starts
+			}
 			next = append(next, agent)
 		}
 		o.owners = next
