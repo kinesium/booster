@@ -126,7 +126,10 @@ await steps(async () => {
   await shot("7-not-sent");
   await startCore();
   await eventually("the first answer is in the hand of the next main session", async () => startsOf(change.id) === 2);
+  await isIn("you", undo.id);
+  await until("the window has the core again", `!document.body.innerText.includes("Core lost") && !!document.querySelector('${column("you")} ${tile(undo.id)}')`, 15_000);
   await click("Undo the work", { within: ".board-sheet" });
+  await eventually("the same Send stores the undo", async () => noteOf(undo.id).words[0].text.startsWith("[undo"));
   await isIn("work", undo.id);
   isTrue("the undone card waits too, and still no new card has started", startsOf(undo.id) === 1 && startsOf(ready.id) === 0 && startsOf(marked.id) === 0);
 
