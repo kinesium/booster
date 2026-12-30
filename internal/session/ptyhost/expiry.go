@@ -1,13 +1,17 @@
 package ptyhost
 
 import (
+	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/stevetosak/booster/internal/session"
 )
 
-// quietTime is how long a temporary shell stays after its last command
-// finished. Only the tests change it.
-var quietTime = 10 * time.Minute
+// TemporaryAfter is how long a temporary shell stays after its last command
+// finished.
+const TemporaryAfter = 10 * time.Minute
 
 // expiry ends a temporary shell that was quiet for too long. The session's lock
 // guards it.
@@ -50,4 +54,28 @@ func (e *expiry) goOn(quiet time.Time) {
 	}
 	e.quiet = quiet
 	e.timer.Reset(time.Until(quiet.Add(e.after)))
+}
+
+// closeQuiet ends the shell, but not one with a job in the background or a
+// stopped one, which has no mark: that one gets the whole time again.
+func (s *ptySession) closeQuiet() {
+	if s.hasEnded() {
+		return
+	}
+	if running, err := s.commands(); err == nil && len(running) == 0 {
+		_ = s.close()
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.expiry.quiet.IsZero() {
+		s.expiry.goOn(time.Now())
+	}
+}
+
+func (p Program) notTemporary(kind session.Kind) error {
+	if p.hasSession() {
+		return fmt.Errorf("%w: only a shell can be, and %s is an agent", session.ErrNotTemporary, kind)
+	}
+	return fmt.Errorf("%w: it needs zsh, which says when a command ends, and your shell is %s", session.ErrNotTemporary, filepath.Base(p.Argv[0]))
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -58,15 +59,14 @@ func TestExpiry(t *testing.T) {
 // quiet time: a temporary one stays until the command finished and ends after
 // that, and a normal one stays.
 func TestTemporaryShell(t *testing.T) {
-	quiet := quietTime
-	quietTime = 400 * time.Millisecond
-	t.Cleanup(func() { quietTime = quiet })
+	const quiet = 400 * time.Millisecond
 
 	const command = 1200 * time.Millisecond
-	script := `printf '\033]133;C\007'; sleep 1.2; printf '\033]133;D;0\007'; sleep 60`
+	script := `printf '\033]133;C\007'; sleep 1.2; printf '\033]133;D;0\007'; read -r x`
 	h := New(Options{
-		Programs: map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", script}}},
-		Env:      os.Environ(),
+		Programs:       map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", script}, Marks: true}},
+		Env:            os.Environ(),
+		TemporaryAfter: quiet,
 	})
 	t.Cleanup(h.Shutdown)
 	start := time.Now()
@@ -87,8 +87,8 @@ func TestTemporaryShell(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if took := time.Since(start); took < command+quietTime {
-		t.Errorf("the temporary shell ended after %v, before its command finished and was quiet for %v", took, quietTime)
+	if took := time.Since(start); took < command+quiet {
+		t.Errorf("the temporary shell ended after %v, before its command finished and was quiet for %v", took, quiet)
 	}
 	if !lives(normal) {
 		t.Error("the normal shell ended too")
@@ -98,10 +98,8 @@ func TestTemporaryShell(t *testing.T) {
 // TestTemporaryAfterRestart: the next core starts a temporary shell again as a
 // temporary one, which ends after its quiet time, and a normal one as before.
 func TestTemporaryAfterRestart(t *testing.T) {
-	quiet := quietTime
-	t.Cleanup(func() { quietTime = quiet })
 	o := Options{
-		Programs:  map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", `printf '\033]133;D;0\007'; sleep 60`}}},
+		Programs:  map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", `printf '\033]133;D;0\007'; read -r x`}, Marks: true}},
 		Env:       os.Environ(),
 		StateFile: filepath.Join(t.TempDir(), "sessions.json"),
 	}
@@ -116,7 +114,7 @@ func TestTemporaryAfterRestart(t *testing.T) {
 	}
 	h.Shutdown()
 
-	quietTime = 300 * time.Millisecond
+	o.TemporaryAfter = 300 * time.Millisecond
 	next := New(o)
 	t.Cleanup(next.Shutdown)
 	started, errs := next.Restore()
@@ -137,20 +135,19 @@ func TestTemporaryAfterRestart(t *testing.T) {
 // TestTemporaryUnderTheNextHost: the quiet time of a shell goes on where it was
 // when another build takes over, and does not begin with a command that runs.
 func TestTemporaryUnderTheNextHost(t *testing.T) {
-	quiet := quietTime
-	quietTime = 1500 * time.Millisecond
-	t.Cleanup(func() { quietTime = quiet })
+	const quiet = 1500 * time.Millisecond
 	for name, c := range map[string]struct {
 		script string
 		ends   bool
 	}{
-		"quiet":        {`printf '\033]133;D;0\007ready'; sleep 60`, true},
-		"in a command": {`printf '\033]133;D;0\007\033]133;C\007ready'; sleep 60`, false},
+		"quiet":        {`printf '\033]133;D;0\007ready'; read -r x`, true},
+		"in a command": {`printf '\033]133;D;0\007\033]133;C\007ready'; read -r x`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := New(Options{
-				Programs: map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", c.script}}},
-				Env:      os.Environ(),
+				Programs:       map[session.Kind]Program{session.KindShell: {Argv: []string{"sh", "-c", c.script}, Marks: true}},
+				Env:            os.Environ(),
+				TemporaryAfter: quiet,
 			})
 			t.Cleanup(h.Shutdown)
 			info, err := h.Create(session.Spec{Kind: session.KindShell, Dir: t.TempDir(), Temporary: true})
@@ -163,7 +160,7 @@ func TestTemporaryUnderTheNextHost(t *testing.T) {
 				eventually(t, "the shell ends under the next host", func() bool { return len(next.List()) == 0 })
 				return
 			}
-			time.Sleep(quietTime + 500*time.Millisecond)
+			time.Sleep(quiet + 500*time.Millisecond)
 			if left := next.List(); len(left) != 1 || !left[0].Temporary {
 				t.Errorf("the shell whose command runs: %+v, want it there and temporary", left)
 			}
@@ -171,13 +168,36 @@ func TestTemporaryUnderTheNextHost(t *testing.T) {
 	}
 }
 
-func TestOnlyAShellIsTemporary(t *testing.T) {
-	h := New(restoreOptions(t))
+func TestWhichSessionsAreTemporary(t *testing.T) {
+	o := restoreOptions(t)
+	h := New(o)
 	t.Cleanup(h.Shutdown)
-	if _, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Temporary: true}); !errors.Is(err, session.ErrNotTemporary) {
-		t.Errorf("a temporary agent: %v, want %v", err, session.ErrNotTemporary)
+	for kind, why := range map[session.Kind]string{kindAgent: "is an agent", kindShell: "needs zsh"} {
+		if _, err := h.Create(session.Spec{Kind: kind, Dir: t.TempDir(), Temporary: true}); !errors.Is(err, session.ErrNotTemporary) || !strings.Contains(err.Error(), why) {
+			t.Errorf("a temporary %s: %v, want %v that says %q", kind, err, session.ErrNotTemporary, why)
+		}
 	}
 	if left := h.List(); len(left) != 0 {
-		t.Errorf("the refused agent runs: %+v", left)
+		t.Errorf("the refused ones run: %+v", left)
+	}
+}
+
+// TestAJobKeepsATemporaryShell: a command in the background has no mark, and
+// the shell's end would end it.
+func TestAJobKeepsATemporaryShell(t *testing.T) {
+	const job, quiet = 1200 * time.Millisecond, 300 * time.Millisecond
+	h := New(Options{
+		Programs:       map[session.Kind]Program{session.KindShell: {Argv: []string{"bash", "-c", `set -m; sleep 1.2 & printf '\033]133;D;0\007'; read -r x`}, Marks: true}},
+		Env:            os.Environ(),
+		TemporaryAfter: quiet,
+	})
+	t.Cleanup(h.Shutdown)
+	start := time.Now()
+	if _, err := h.Create(session.Spec{Kind: session.KindShell, Dir: t.TempDir(), Temporary: true}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the shell ends after its job", func() bool { return len(h.List()) == 0 })
+	if took := time.Since(start); took < job {
+		t.Errorf("the shell ended after %v, while its job ran for %v", took, job)
 	}
 }

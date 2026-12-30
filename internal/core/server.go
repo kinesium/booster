@@ -415,7 +415,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info, err := s.backend.Create(req.Spec)
-	if err == nil && !info.IsConversation() {
+	if err == nil && !info.IsConversation() && !info.Temporary {
 		if err := s.recent.Folder(info.Dir); err != nil {
 			log.Printf("recent: %v", err)
 		}

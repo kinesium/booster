@@ -44,7 +44,18 @@ func TestOneShellPerCheckout(t *testing.T) {
 	}
 
 	ask("echo", app, false) // a session in the checkout is not its shell
-	first := ask(session.KindShell, inside, false)
+	temporary := session.Spec{Kind: session.KindShell, Dir: app, Temporary: true}
+	var passing session.Info
+	if code := call(t, p, "POST", "/api/sessions", createRequest{Spec: temporary}, &passing); code != http.StatusOK || !passing.Temporary {
+		t.Fatalf("a temporary shell: %d, %+v", code, passing)
+	}
+	if code := call(t, p, "POST", "/api/sessions", createRequest{Spec: temporary, PerCheckout: true}, nil); code != http.StatusBadRequest {
+		t.Errorf("a temporary shell as the one of its checkout: %d, want 400", code)
+	}
+	first := ask(session.KindShell, inside, true)
+	if first.ID == passing.ID || first.Temporary {
+		t.Errorf("the shell of the checkout is the temporary one, %+v", first)
+	}
 	ask(session.KindShell, app, false) // a second one, as `booster new` starts it
 	if got := ask(session.KindShell, app, true); got.ID != first.ID {
 		t.Errorf("the shell of the main checkout is %s, want %s, which runs in a folder of it", got.ID, first.ID)

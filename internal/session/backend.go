@@ -409,8 +409,9 @@ var (
 	ErrDraft = errors.New("the session holds text that is not sent, and it cannot be set aside: send it or clear it first")
 	// ErrNoInput refuses a prompt that would answer a question or a menu.
 	ErrNoInput = errors.New("the session shows a question or a menu and no input: answer it or close it first")
-	// ErrNotTemporary refuses a temporary session for a program that is no shell.
-	ErrNotTemporary = errors.New("only a shell can be temporary")
+	// ErrNotTemporary refuses a temporary session for a program that is no shell,
+	// or for a shell that does not mark its commands.
+	ErrNotTemporary = errors.New("this session cannot be temporary")
 	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
 	// for a program that is no agent.
 	ErrBadAgent        = errors.New("bad kalfa Agent")
