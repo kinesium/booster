@@ -16,6 +16,8 @@ import (
 	"errors"
 	"log"
 	"reflect"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +36,11 @@ const (
 	Card    Event = "a card"
 	Update  Event = "an update of kalfa"
 	Join    Event = "two texts that an agent joins"
+
+	// What starts a run and is nothing to Say.
+	sleeps Event = "a sleep"
+	timer  Event = "the timer"
+	retry  Event = "the wait after a failed run"
 )
 
 // isLook says that the Operator looks at booster. They can do it many times in a minute,
@@ -48,9 +55,12 @@ const (
 	// fresh is how long after a good run the next one for a look comes at the earliest.
 	fresh = 20 * time.Second
 	// again is how long after a failed run the next one comes, twice as long after each
-	// more, up to againAtMost.
-	again       = 5 * time.Second
-	againAtMost = 5 * time.Minute
+	// more, up to againAtMost. While a window is open it is againInWindow at most: an
+	// internet that comes back behind the same address is no event, and with a run that
+	// takes its whole limit first, the next one still begins in less than a minute.
+	again         = 5 * time.Second
+	againAtMost   = 5 * time.Minute
+	againInWindow = 30 * time.Second
 	// limit is how long a run may take. After a wake one from before the sleep may have
 	// to end first, and the reason of a block is to be here in less than a minute.
 	limit = 20 * time.Second
@@ -123,18 +133,20 @@ type Runner struct {
 	wake  chan struct{} // what is due has changed
 	one   chan struct{} // held by the one run that goes on
 
-	mu     sync.Mutex
-	due    time.Time // when the run comes that events asked for; zero for none
-	looked time.Time // the Operator's first look since the last run began; zero for none
-	retry  time.Time // when a failed run comes again; zero for never
-	timed  time.Time // when the next run with no event comes
-	asked  time.Time // when kalfa answered last
-	failed int       // the runs in a row that failed
-	others []string  // the names of the other machines; nil until kalfa said them
-	told   told      // the block that the Operator was told of last
-	update update
-	view   View
-	subs   map[chan View]struct{}
+	mu       sync.Mutex
+	due      time.Time     // when the run comes that events asked for; zero for none
+	looked   time.Time     // the Operator's first look since the last run began; zero for none
+	failedAt time.Time     // when the last run ended, if it is to come again; zero for not
+	wait     time.Duration // how long after that, with no window open
+	timed    time.Time     // when the next run with no event comes
+	asked    time.Time     // when kalfa answered last
+	by       []Event       // what the next run is for
+	traced   bool          // since a wake or the network no run came to a good end
+	others   []string      // the names of the other machines; nil until kalfa said them
+	told     told          // the block that the Operator was told of last
+	update   update
+	view     View
+	subs     map[chan View]struct{}
 }
 
 func New(opts Options) *Runner {
@@ -175,6 +187,7 @@ func (r *Runner) Say(e Event) {
 	if !r.wants(e) {
 		return
 	}
+	r.isFor(e)
 	if e.isLook() {
 		if r.looked.IsZero() {
 			r.looked = time.Now()
@@ -184,10 +197,17 @@ func (r *Runner) Say(e Event) {
 			r.due = time.Now().Add(gather)
 		}
 		if e != Card { // what made the last runs fail can be over
-			r.failed = 0
+			r.failedAt, r.wait = time.Time{}, 0
 		}
 	}
 	r.poke()
+}
+
+// isFor keeps what the next run is for. The lock is held.
+func (r *Runner) isFor(e Event) {
+	if !slices.Contains(r.by, e) {
+		r.by = append(r.by, e)
+	}
 }
 
 // lookDue is when the run comes that a look asked for; zero for none. No look is lost: the
@@ -209,6 +229,19 @@ func later(a, b time.Time) time.Time {
 	}
 	return b
 }
+
+// retryDue is when a failed run comes again; zero for never. The lock is held.
+func (r *Runner) retryDue(window bool) time.Time {
+	if r.failedAt.IsZero() {
+		return time.Time{}
+	}
+	if window {
+		return r.failedAt.Add(min(r.wait, againInWindow))
+	}
+	return r.failedAt.Add(r.wait)
+}
+
+func (r *Runner) window() bool { return r.opts.Window != nil && r.opts.Window() }
 
 // Updating says that an update of kalfa begins. done says whether it came to a good end:
 // then a run starts at once.
@@ -285,13 +318,33 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 }
 
-// next is when the loop has to look again.
+// next is when the loop has to look again. A window that opens in a long wait is no event,
+// so with none the loop looks for one meanwhile.
 func (r *Runner) next() time.Time {
+	window := r.window()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	at := r.timed
-	for _, t := range []time.Time{r.due, r.retry, r.lookDue()} {
-		if !t.IsZero() && t.Before(at) {
+	if !window && !r.failedAt.IsZero() {
+		at = earliest(at, time.Now().Add(againInWindow))
+	}
+	return earliest(at, r.comes(window))
+}
+
+// comes is when the next run comes as far as it is known; zero for one that needs an
+// event. The lock is held.
+func (r *Runner) comes(window bool) time.Time {
+	at := earliest(r.due, r.lookDue(), r.retryDue(window))
+	if window && r.view.Sync != nil {
+		return earliest(at, r.timed)
+	}
+	return at
+}
+
+// earliest leaves out the times that are zero.
+func earliest(times ...time.Time) (at time.Time) {
+	for _, t := range times {
+		if !t.IsZero() && (at.IsZero() || t.Before(at)) {
 			at = t
 		}
 	}
@@ -302,7 +355,7 @@ func (r *Runner) next() time.Time {
 func (r *Runner) turn(ctx context.Context) {
 	r.one <- struct{}{}
 	defer func() { <-r.one }()
-	if r.isDue(r.opts.Window != nil && r.opts.Window()) {
+	if r.isDue(r.window()) {
 		r.do(ctx, kalfa.SyncAsk{Code: true, Limit: limit})
 	}
 }
@@ -312,14 +365,22 @@ func (r *Runner) isDue(window bool) bool {
 	defer r.mu.Unlock()
 	now := time.Now()
 	came := func(t time.Time) bool { return !t.IsZero() && !now.Before(t) }
-	if came(r.due) || came(r.retry) || came(r.lookDue()) {
+	if came(r.retryDue(window)) {
+		r.isFor(retry)
+		return true
+	}
+	if came(r.due) || came(r.lookDue()) {
 		return true
 	}
 	if !came(r.timed) { // another run came before this one
 		return false
 	}
 	r.timed = now.Add(every)
-	return window && r.view.Sync != nil
+	if !window || r.view.Sync == nil {
+		return false
+	}
+	r.isFor(timer)
+	return true
 }
 
 // Now does a run and waits for it, with a Limit of 0 as long as for any other one. It
@@ -339,6 +400,9 @@ func (r *Runner) Now(ctx context.Context, ask kalfa.SyncAsk) View {
 	}
 	defer func() { <-r.one }()
 	ask.Limit = time.Until(end).Round(time.Second) // kalfa counts whole ones, and the way here took a moment
+	r.mu.Lock()
+	r.isFor(sleeps)
+	r.mu.Unlock()
 	r.do(ctx, ask)
 	return r.View()
 }
@@ -350,9 +414,10 @@ func (r *Runner) Now(ctx context.Context, ask kalfa.SyncAsk) View {
 // can leave a lock behind.
 func (r *Runner) do(ctx context.Context, ask kalfa.SyncAsk) {
 	ctx = context.WithoutCancel(ctx)
-	defer r.plan()
 	r.mu.Lock()
-	r.due, r.retry, r.looked = time.Time{}, time.Time{}, time.Time{}
+	defer r.plan(time.Now(), r.by)
+	r.traced = r.traced || slices.Contains(r.by, Wake) || slices.Contains(r.by, Network)
+	r.due, r.failedAt, r.looked, r.by = time.Time{}, time.Time{}, time.Time{}, nil
 	syncs := r.view.Sync != nil
 	if r.update == updateDone { // one that begins now is with the new kalfa
 		defer r.newKalfaRan()
@@ -436,22 +501,49 @@ func (r *Runner) take(answer kalfa.SyncAnswer, err error) (syncs, took bool) {
 
 func same(a, b *time.Time) bool { return a == b || a != nil && b != nil && a.Equal(*b) }
 
-// plan says when the next run comes after one that ended. What blocks a sync is still
-// there in a moment, since a person has to take it away: such a run did not fail.
-func (r *Runner) plan() {
+// plan says when the next run comes after one that began then and has ended. What blocks a
+// sync is still there in a moment, since a person has to take it away: such a run did not
+// fail.
+func (r *Runner) plan(began time.Time, by []Event) {
+	window := r.window()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
 	r.timed = now.Add(every)
 	s := r.view.Sync
 	failed := r.view.Fault != "" || s != nil && (s.Busy || s.State == kalfa.SyncWaiting || s.State == kalfa.SyncOffline)
-	if !failed {
-		r.failed = 0
-		return
+	if failed {
+		r.failedAt, r.wait = now, min(max(again, 2*r.wait), againAtMost)
+		r.poke()
+	} else {
+		r.failedAt, r.wait = time.Time{}, 0
 	}
-	r.retry = now.Add(min(again<<min(r.failed, 10), againAtMost))
-	r.failed++
-	r.poke()
+	if r.traced && (failed || s != nil) {
+		r.trace(by, r.asked.Sub(began), r.comes(window))
+	}
+	r.traced = r.traced && failed
+}
+
+// trace writes the line of a run. From a wake or the network to the first run that did not
+// fail each has one, also where the state stays the same: the log then says why it was not
+// in step sooner. The lock is held.
+func (r *Runner) trace(by []Event, took time.Duration, next time.Time) {
+	result, comes := says(r.view), "with an event"
+	if s := r.view.Sync; s != nil && s.Busy {
+		result += ", while another process syncs"
+	}
+	if !next.IsZero() {
+		comes = "in " + max(0, time.Until(next)).Round(time.Second).String()
+	}
+	log.Printf("memory sync: a run started by %s took %v: %s; the next one comes %s", joined(by), took.Round(10*time.Millisecond), result, comes)
+}
+
+func joined(events []Event) string {
+	var names []string
+	for _, e := range events {
+		names = append(names, string(e))
+	}
+	return strings.Join(names, " and ")
 }
 
 // publish completes the View with the other machines and the block, and hands it to the

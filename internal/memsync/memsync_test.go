@@ -1,10 +1,14 @@
 package memsync
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
+	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -311,6 +315,173 @@ func TestAFailedRunComesAgain(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestWithAWindowOpenAFailedRunComesAgainSoon, however long it fails.
+func TestWithAWindowOpenAFailedRunComesAgainSoon(t *testing.T) {
+	inBubble(t, func(m *machine) { m.takes, m.window, m.answer = 0, true, stands(kalfa.SyncOffline) }, func(m *machine) {
+		got := m.after(time.Hour)
+		m.want("the first ones", got[:6], 1*time.Second, 6*time.Second, 16*time.Second, 36*time.Second, 66*time.Second, 96*time.Second)
+		for i := 1; i < len(got); i++ {
+			if wait := got[i] - got[i-1]; wait > againInWindow {
+				t.Fatalf("a wait of %v, want %v at most", wait, againInWindow)
+			}
+		}
+		m.window = false
+		got = m.after(time.Hour)
+		if last := got[len(got)-1] - got[len(got)-2]; last != againAtMost {
+			t.Errorf("with the window closed: a wait of %v, want %v", last, againAtMost)
+		}
+	})
+}
+
+// TestAWindowThatOpensInALongWait says nothing when it gets the focus before it is connected.
+func TestAWindowThatOpensInALongWait(t *testing.T) {
+	inBubble(t, func(m *machine) { m.takes, m.answer = 0, stands(kalfa.SyncOffline) }, func(m *machine) {
+		m.after(time.Hour)
+		for had := len(m.runs); len(m.runs) == had; {
+			m.pass(time.Second)
+		}
+		m.want("in the long wait", m.after(time.Minute))
+		m.window = true
+		if got := m.after(againInWindow); len(got) == 0 {
+			t.Errorf("no run in the first %v of the window", againInWindow)
+		}
+	})
+}
+
+// TestAnInternetThatReturnsBehindTheSameAddress is no event. At the worst it returns when a
+// run has just begun that still fails.
+func TestAnInternetThatReturnsBehindTheSameAddress(t *testing.T) {
+	for name, takes := range map[string]time.Duration{
+		"tries that fail at once":          300 * time.Millisecond,
+		"tries that take their whole time": limit,
+	} {
+		t.Run(name, func(t *testing.T) {
+			inBubble(t, func(m *machine) { m.window = true }, func(m *machine) {
+				m.after(time.Minute)
+				m.takes, m.answer = takes, stands(kalfa.SyncOffline)
+				m.after(time.Hour)
+				for had := len(m.runs); len(m.runs) == had; {
+					m.pass(100 * time.Millisecond)
+				}
+				back := time.Now()
+				m.pass(takes)
+				m.takes, m.answer = 5*time.Second, stands(kalfa.SyncInStep)
+				for v := m.View(); v.Sync.State != kalfa.SyncInStep || v.Sync.Busy; v = m.View() {
+					m.pass(time.Second)
+				}
+				if took := time.Since(back); took >= time.Minute {
+					t.Errorf("in step after %v, want less than a minute", took)
+				} else {
+					t.Logf("in step after %v", took)
+				}
+			})
+		})
+	}
+}
+
+// traced gives the lines of runs that the log got since it was asked last.
+func traced(t *testing.T) (lines func() []string) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	return func() (runs []string) {
+		for line := range strings.Lines(out.String()) {
+			if _, run, ok := strings.Cut(strings.TrimSpace(line), "memory sync: a run started by "); ok {
+				runs = append(runs, run)
+			}
+		}
+		out.Reset()
+		return runs
+	}
+}
+
+func sameLines(t *testing.T, what string, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("%s:\n got %q\nwant %q", what, got, want)
+	}
+}
+
+// TestTheLogOfAWake has a line for each run up to the first good one, also where the state
+// stays the same, and none for a usual run.
+func TestTheLogOfAWake(t *testing.T) {
+	for _, event := range []Event{Wake, Network} {
+		t.Run(string(event), func(t *testing.T) {
+			lines := traced(t)
+			usual := func(m *machine) {
+				m.Say(Card)
+				m.pass(time.Minute)
+				m.Say(Focus)
+				m.pass(3 * every)
+			}
+			inBubble(t, func(m *machine) { m.takes, m.window = 300*time.Millisecond, true }, func(m *machine) {
+				usual(m)
+				m.answer = stands(kalfa.SyncOffline)
+				usual(m)
+				sameLines(t, "usual runs, good and failed", lines())
+
+				had := len(m.runs)
+				m.Say(event)
+				m.pass(8 * time.Second)
+				m.Say(Card)
+				m.pass(2 * time.Second)
+				m.answer = stands(kalfa.SyncInStep)
+				m.pass(time.Minute)
+				got := lines()
+				sameLines(t, "from the event to the first good one", got,
+					string(event)+" took 300ms: offline; the next one comes in 5s",
+					"the wait after a failed run took 300ms: offline; the next one comes in 10s",
+					"a card took 300ms: offline; the next one comes in 20s",
+					"the wait after a failed run took 300ms: in-step; the next one comes in 2m0s",
+				)
+				if runs := len(m.runs) - had; runs != len(got) {
+					t.Errorf("%d lines for %d runs", len(got), runs)
+				}
+				usual(m)
+				sameLines(t, "usual runs after it", lines())
+			})
+		})
+	}
+}
+
+// TestTheLogOfARunThatDidNotGetThrough: no answer, a block, whose reason can name what the
+// Operator wrote, and the run before a sleep.
+func TestTheLogOfARunThatDidNotGetThrough(t *testing.T) {
+	lines := traced(t)
+	inBubble(t, nil, func(m *machine) {
+		m.after(time.Minute)
+		m.takes = 10 * time.Second
+		m.Say(Card)
+		m.pass(3 * time.Second)
+		m.Say(Wake)
+		m.pass(9 * time.Second)
+		sameLines(t, "the run from before the wake", lines())
+		m.err = errors.New("kalfa sync run did not answer within 25s")
+		m.pass(9 * time.Second)
+		sameLines(t, "the run for the wake", lines(), "a wake from sleep took 10s: no answer: kalfa sync run did not answer within 25s; the next one comes in 5s")
+
+		m.answer, m.err = stands(kalfa.SyncInStep), nil
+		m.answer.Busy = true
+		m.pass(15 * time.Second)
+		sameLines(t, "a sync of another process", lines(), "the wait after a failed run took 10s: in-step, while another process syncs; the next one comes in 10s")
+
+		m.answer = stands(kalfa.SyncBlocked)
+		m.now(kalfa.SyncAsk{})
+		sameLines(t, "a block before a sleep", lines(), "a sleep took 10s: blocked (old-kalfa); the next one comes with an event")
+
+		m.Say(Card)
+		m.pass(time.Minute)
+		sameLines(t, "a card while it is blocked", lines())
+
+		m.answer = kalfa.SyncAnswer{}
+		m.Say(Wake)
+		m.pass(time.Minute)
+		m.Say(Wake)
+		m.pass(time.Minute)
+		sameLines(t, "a machine that does not sync any more", lines())
+	})
 }
 
 // TestABlockWaitsForAPerson: no run comes again by itself, and the usual events start

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/proctest"
 )
 
@@ -352,6 +353,64 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	}
 	if child, err := strconv.Atoi(strings.TrimSpace(string(b))); err != nil || !proctest.Gone(t, child, time.Second) {
 		t.Error("the hung kalfa's child still runs")
+	}
+}
+
+// cutOff ends a run of the script in dir as soon as the script has made the file ready, and
+// gives how long that took.
+func cutOff(t *testing.T, dir, script, ready string) time.Duration {
+	t.Helper()
+	cut, cancel := context.WithCancel(ctx)
+	defer cancel()
+	c := fake(t, script)
+	c.Timeout = time.Minute
+	ended := make(chan error, 1)
+	go func() {
+		_, err := c.Tasks(cut, dir)
+		ended <- err
+	}()
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		select {
+		case err := <-ended:
+			t.Fatalf("it ended before it was ready: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	began := time.Now()
+	cancel()
+	if err := <-ended; err == nil {
+		t.Error("a run that was cut off gave an answer")
+	}
+	return time.Since(began)
+}
+
+// TestAKalfaThatIsCutOffLeavesNoLockOfGit: kalfa takes one for another git at work, and the
+// next sync is blocked by it. This git holds the lock while its editor is open.
+func TestAKalfaThatIsCutOffLeavesNoLockOfGit(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.Repo(t, gittest.Dir(t))
+	cutOff(t, repo, "echo a > a; git add a; GIT_EDITOR='ln .git/index.lock held; sleep 60 #' git commit -q -a", filepath.Join(repo, "held"))
+	if _, err := os.Stat(filepath.Join(repo, ".git", "index.lock")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the lock of git is still there: %v", err)
+	}
+}
+
+// TestAKalfaThatDoesNotListen ends all the same, with its children.
+func TestAKalfaThatDoesNotListen(t *testing.T) {
+	pid := filepath.Join(t.TempDir(), "pid")
+	took := cutOff(t, t.TempDir(), "trap '' TERM; sleep 60 & echo $! > "+pid+".new; mv "+pid+".new "+pid+"; wait", pid)
+	if took < endGrace || took > 20*time.Second {
+		t.Errorf("took %s, want the grace of %s", took, endGrace)
+	}
+	b, err := os.ReadFile(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child, err := strconv.Atoi(strings.TrimSpace(string(b))); err != nil || !proctest.Gone(t, child, time.Second) {
+		t.Error("the child still runs")
 	}
 }
 
