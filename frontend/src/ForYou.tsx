@@ -1,6 +1,6 @@
 import { Bot } from "lucide-react";
 import { useContext, useRef, useState } from "react";
-import type { Report } from "./core";
+import type { NextCard, Report, Session } from "./core";
 import { countsIn, rowsIn, type ForYouList, type Wait } from "./forYouList";
 import { ageText } from "./overview";
 import { KeyBox, moved, useSelectedInView } from "./popup";
@@ -11,10 +11,12 @@ import { ShortId } from "./ShortId";
 interface Props {
   list: ForYouList;
   now: Date;
+  sessions: readonly Session[];
   onSession(id: string): void;
   /** Opens a report beside its session. */
   onReport(of: Wait): void;
   onSeen(of: Report): void;
+  onStart(of: Report, next: NextCard): void;
   onDismiss(): void;
 }
 
@@ -25,7 +27,7 @@ const parts = [
 ] as const;
 
 /** For you: all that waits for the Operator, of every Agent and of the Desk, in one list, the oldest question first. */
-export function ForYou({ list, now, onSession, onReport, onSeen, onDismiss }: Props) {
+export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onStart, onDismiss }: Props) {
   /** By its key, so that a row that goes above it does not move the choice. */
   const [chosen, setChosen] = useState("");
   /** A report with no session to lie beside opens here. */
@@ -63,7 +65,7 @@ export function ForYou({ list, now, onSession, onReport, onSeen, onDismiss }: Pr
                 <h3>{title}</h3>
                 {list[of].map((w) =>
                   read === w.key && w.report ? (
-                    <ReportCard key={w.key} report={w.report} open now={now} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} />
+                    <ReportCard key={w.key} report={w.report} open now={now} sessions={sessions} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} onStart={(next) => onStart(w.report!, next)} />
                   ) : (
                     <button key={w.key} type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onMouseMove={() => rows[at] !== w && setChosen(w.key)} onClick={() => open(w)}>
                       {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}

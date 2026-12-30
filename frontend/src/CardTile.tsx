@@ -2,7 +2,7 @@ import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck,
 import { memo, type ReactNode } from "react";
 import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
 import { takesAnswer } from "./cardAnswer";
-import { answeredOf, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { answeredOf, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, ownerStarts, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -253,13 +253,15 @@ function WorkBody({ card, owner, doing }: Props) {
           <Self card={card} />
           {owner && <Owner card={card} />}
         </div>
-        <p className="board-now" title={card.work?.problem}>
+        <p className="board-now" title={card.work?.waits?.reason ?? card.work?.problem}>
           <span className="board-line">{doing && <DoingText doing={doing} />}</span>
           {doing?.age && <span className="board-age">{doing.age}</span>}
-          <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={`${goes} (${keyOf("cardSession")})`}>
-            <SquareTerminal />
-            <span className="visually-hidden">{goes}</span>
-          </button>
+          {!ownerStarts(card) && (
+            <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={`${goes} (${keyOf("cardSession")})`}>
+              <SquareTerminal />
+              <span className="visually-hidden">{goes}</span>
+            </button>
+          )}
         </p>
         <Progress card={card} short />
       </div>

@@ -109,3 +109,9 @@ test("a group's menu and its keys", () => {
   const readyLabel = (query: string) => groupMenu(inboxGroups(src, { project: "", query }, new Date(2026, 11, 13)).find((g) => g.kind === "topic")!, true).find((o) => o.command === "ready")!.label;
   expect([readyLabel(""), readyLabel("idea 2")]).toEqual(["Move to Ready as one Plan", "Move all 2 to Ready as one Plan"]);
 });
+
+test("no session is offered for a card whose owner starts", () => {
+  const starting = card("1@p", { column: "work", task: { project: "p", id: "feat-gate" }, work: { status: "open", starting: true } });
+  expect(cardWays(starting)).toEqual([]);
+  expect(cardMenu(starting).flat().some((o) => o && "command" in o && o.command === "session")).toBe(false);
+});

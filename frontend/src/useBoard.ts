@@ -59,6 +59,8 @@ export interface BoardWays {
   find(id: string | null | undefined): Card | undefined;
   change(c: BoardChange): void;
   run(command: CardCommand, card: Card, at?: Point): void;
+  /** Moves a next card of a report to Ready. */
+  startNext(report: string, card: string): Promise<Card>;
   /** Opens the menu of a card or of a group, at a point or under it. */
   openMenu(of: Card | CardGroup, at?: Point): void;
   /** Offers another Project for a card. */
@@ -159,6 +161,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     [answer, dialog],
   );
   const put = useCallback((card: string, place: CardPlace) => asked((yes) => core.placeCard(card, place, yes)), [core, asked]);
+
+  const startNext = useCallback((report: string, card: string) => asked((yes) => core.startNext(report, card, yes)), [core, asked]);
 
   const apart = useCallback((card: string) => asked((yes) => core.splitCard(card, yes)), [core, asked]);
   const join = useCallback((cards: readonly string[], plan: boolean) => asked((yes) => core.mergeCards(cards, plan, yes)), [core, asked]);
@@ -504,7 +508,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           return void changeCards([card], (c) => core.leaveCard(c.id), () => `${quoted(card)} is back in Inbox as a guided card. Its work stays on its branch.`, { reveals: true });
         case "other": {
           // One that became a part of another card is read there.
-          const other = findCard([...now.current.source.cards, ...(now.current.archive ?? [])], card.mark?.of ?? card.start?.for);
+          const other = findCard([...now.current.source.cards, ...(now.current.archive ?? [])], card.mark?.of ?? card.start?.for ?? card.work?.waits?.for);
           return other && change({ do: "card", card: other.holder.id });
         }
         case "pick":
@@ -709,8 +713,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, root, sheet, fieldKeys, takeKeys, focus }),
-    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, focus],
+    () => ({ state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, root, sheet, fieldKeys, takeKeys, focus }),
+    [state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, focus],
   );
 }
 

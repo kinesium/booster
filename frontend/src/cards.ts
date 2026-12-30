@@ -7,7 +7,7 @@ import { findCard, isTopic } from "./joined";
 import { keyOf } from "./keys";
 import { sessionState, tabTitle } from "./model";
 import { dayAndTime, dayOf, plural } from "./overview";
-import { nowOf, type Now } from "./tree";
+import { ageOf, nowOf, type Now } from "./tree";
 
 export const columns: readonly { id: Column; title: string; /** What it says while it is empty. */ fills: string }[] = [
   { id: "inbox", title: "Inbox", fills: `Your notes land here. Some minutes after your last one an agent sorts them into topics, and starts nothing. ${keyOf("note")} writes one from anywhere.` },
@@ -143,13 +143,13 @@ export const startsElsewhere = (c: Card) => c.start?.state === "elsewhere";
 export const mayGiveAgain = (c: Card) => (startsElsewhere(c) && !c.mode) || (!!c.start && ["given", "waits", "failed"].includes(c.start.state));
 
 /** The session that a card was given to: by its name of now, or for one that ended by its name of then. */
-function givenTo(c: Card, sessions: readonly Session[]): string {
+function givenTo(c: Pick<Card, "start">, sessions: readonly Session[]): string {
   const live = sessions.find((s) => s.id === c.start?.session?.id);
   return `“${live ? tabTitle(live) : c.start?.session?.title || "its session"}”`;
 }
 
 /** What became of the yes to a card of Ready, on one line; "" for any other card. */
-export function startText(c: Card, sessions: readonly Session[], now: Date): string {
+export function startText(c: Pick<Card, "start">, sessions: readonly Session[], now: Date): string {
   const s = c.start;
   switch (s?.state) {
     case "timed":
@@ -158,12 +158,15 @@ export function startText(c: Card, sessions: readonly Session[], now: Date): str
       return s.ended ? "Its session has ended" : `Given to ${givenTo(c, sessions)}`;
     case "queued":
       return `In line in ${givenTo(c, sessions)}`;
+    case "starting":
+      return "Its owner starts";
     case "line":
+      if (s.owner) return s.before ? `Its owner starts after ${cardsText(s.before)}` : "Its owner starts now";
       return s.before ? `Goes to its agent after ${cardsText(s.before)}` : "Goes to its agent now";
     case "waits":
       return `Waits for “${s.forName || "another card"}”`;
     case "failed":
-      return `Not given: ${s.reason}`;
+      return `${s.owner ? "Not started" : "Not given"}: ${s.reason}`;
     case "elsewhere":
       return s.machine ? `Starts on ${s.machine}` : "No machine starts it";
     default:
@@ -183,11 +186,15 @@ export function startSays(c: Card, sessions: readonly Session[], now: Date): { t
         : { text: `Given to ${givenTo(c, sessions)}.`, at: s.at, next: c.reply ? "Its agent starts the next Task with your answer." : "Its agent starts the work, and the card is In work as soon as that has a Task." };
     case "queued":
       return { text: `It waits for its turn in ${givenTo(c, sessions)}.`, at: s.at, next: "The agent gets it when it can take a prompt." };
+    case "starting":
+      return { text: "Its owner starts.", next: "It gets a session and a Task of its own, which can take two minutes. No other session has a turn for it." };
     case "line":
+      if (s.owner) return { text: `${startText(c, sessions, now)}.`, next: c.reply ? "It goes before every new card." : "One owner starts at a time, in the order of Ready." };
       return { text: `${startText(c, sessions, now)}.`, next: c.reply ? "It goes before every new card." : "An agent gets one card at a time, in the order of Ready." };
     case "waits":
-      return { text: `${startText(c, sessions, now)}.`, at: s.since, reason: s.reason, next: "It is given again when that card has its result or is closed." };
+      return { text: `${startText(c, sessions, now)}.`, at: s.since, reason: s.reason, next: "It starts when that card has its result or is closed." };
     case "failed":
+      if (s.owner) return { text: "Its owner did not start.", reason: s.reason, next: "It is tried again once that has changed. Give it again tries it now.", bad: true };
       return { text: "Not given to an agent.", reason: s.reason, next: s.session ? "Give it again once that has changed." : "It is given by itself once that has changed.", bad: true };
     case "elsewhere":
       return s.machine
@@ -227,7 +234,30 @@ export function answeredOf(c: Card, sessions: readonly Session[], now: Date): Do
   return { state: "none", words: startText(c, sessions, now) || (c.reply?.is === "undo" ? "Its work is to be undone" : "Goes on with your answer"), age: "" };
 }
 
+/** What the owner of a card waits for, on one line; "" while it waits for none. */
+export function waitsText(c: Card): string {
+  const w = c.work?.waits;
+  if (!w) return "";
+  const other = `“${w.forName || "another card"}”`;
+  return w.over ? `${other} has its result` : `Waits for ${other}`;
+}
+
+/** The same in sentences, for the open card. */
+export function waitsSays(c: Card): { text: string; at: string; reason: string; next: string } | null {
+  const w = c.work?.waits;
+  if (!w) return null;
+  return { text: `${waitsText(c)}.`, at: w.since, reason: w.reason, next: w.over ? "Its owner is told with a prompt, and goes on." : "Its owner is told with a prompt when that card has its result or is closed." };
+}
+
+/** Who does the work: what an agent said, else an orchestrator for a Plan and a worker for any other card. */
+export const ownerRole = (c: Card) => (c.owner === "worker" || c.owner === "orchestrator" ? c.owner : c.joined?.plan ? "orchestrator" : "worker");
+
+/** The session of its owner starts, so no other one may be started for it. */
+export const ownerStarts = (c: Card) => !!c.work?.starting && !c.work.session;
+
 export function doingOf(c: Card, session: Session | undefined, home: string, now: Date): Doing {
+  if (ownerStarts(c)) return { state: "none", words: "Its owner starts", age: "" };
+  if (c.work?.waits) return { state: session ? sessionState(session) : "off", words: waitsText(c), age: ageOf(c.work.waits.since, now) };
   if (!session) return { state: "off", words: "No session runs", age: "" };
   const does = nowOf(session, home, now);
   return { ...does, state: sessionState(session) };

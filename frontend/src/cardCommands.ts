@@ -7,7 +7,7 @@
 import { isStopped, startsItself } from "./autonomous";
 import { awaitsWords, takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
-import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startsElsewhere, startStuck } from "./cards";
+import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
 import type { Card } from "./core";
 import { isTopic, maySplit, partsOf } from "./joined";
 import { isKey, keyOf } from "./keys";
@@ -136,7 +136,7 @@ const againWay = (c: Card) =>
     : { command: "again" as const, label: "Give again", tip: "Its Project’s agent gets the card once more" };
 
 /** Its work has a session or can get one, or the agent of one has the card. */
-const hasSession = (c: Card) => (c.reply ? !!startSession(c) : c.column === "work" || c.column === "you" || !!startSession(c));
+const hasSession = (c: Card) => !ownerStarts(c) && (c.reply ? !!startSession(c) : c.column === "work" || c.column === "you" || !!startSession(c));
 
 /** What the way to a card's session says: it answers a question there, goes to it, or starts one where none lives. */
 export function sessionLabel(c: Card): string {
@@ -150,6 +150,7 @@ export type Way = Offer<CardCommand> & { primary?: boolean; asks?: boolean };
 /** The ways out of an open card, the first one in the accent. */
 export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
   const session = { command: "session" as const, label: sessionLabel(c), tip: c.work?.session || startSession(c) ? keyOf("cardSession") : `In the checkout of its Task (${keyOf("cardSession")})` };
+  if (ownerStarts(c)) return [];
   if (c.column === "done") return [{ command: "putBack", label: "Put it back in Inbox", tip: "The card is open again" }];
   if (c.mark && c.column === "inbox") {
     return [

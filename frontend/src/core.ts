@@ -354,12 +354,18 @@ export interface CardWork {
   plan?: CardPlan;
   /** Why the work is not known as it is now. */
   problem?: string;
+  /** Its owner waits for another card; over once that one has its result and the owner is told. */
+  waits?: { for: string; forName?: string; reason: string; since: string; over?: boolean };
+  /** Its Task is there, and the session of its owner starts. */
+  starting?: boolean;
 }
 
 /** What became of the yes to a card of Ready, while it has no Task. */
 export interface CardStart {
-  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, or it is another machine's to start. */
-  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere" | "timed";
+  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, it is another machine's to start, it starts by itself at a time, or its owner starts. */
+  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere" | "timed" | "starting";
+  /** It gets a session of its own, and no main session has it in its line. */
+  owner?: boolean;
   /** The session that got it, with its title then, and when; ended when it lives no more. */
   session?: { id: string; title: string };
   at?: string;
@@ -419,6 +425,8 @@ export interface Card {
   work?: CardWork;
   start?: CardStart;
   kind?: string;
+  /** Who does the work, where an agent said it. */
+  owner?: string;
   mode?: { at?: string; changed?: string };
   reply?: CardReply;
   needs?: CardPart[];
@@ -496,6 +504,15 @@ export interface WaitingResult {
   seen: boolean;
 }
 
+/** A card that the close of a Task named as its next step. */
+export interface NextCard {
+  id: string;
+  name: string;
+  project?: string;
+  state: "open" | "ready" | "begun" | "gone";
+  start?: CardStart;
+}
+
 /** What came of a piece of work that a session gave away: a Task that was closed, or a request that was answered or ended. */
 export interface Report {
   id: string;
@@ -515,7 +532,10 @@ export interface Report {
   to?: string;
   says?: string;
   proof?: string;
+  notChecked?: string;
   next?: string;
+  /** The next step as cards; none from an older kalfa, and where the close named none. */
+  nextCards?: NextCard[];
   /** The session's next prompt still brings it to the agent. */
   waits?: boolean;
 }
@@ -1611,6 +1631,11 @@ export class Core {
   /** The Operator has seen a report: it goes. */
   reportSeen(id: string): Promise<void> {
     return this.call("DELETE", `/api/reports/${id}`);
+  }
+
+  /** Moves a next card of a report to Ready, which is the Operator's yes to it. */
+  startNext(report: string, card: string, share?: string): Promise<Card> {
+    return this.call("POST", `/api/reports/${encodeURIComponent(report)}/start`, { card, share });
   }
 
   /** Writes a note: a card of Inbox, with the Operator's title when they gave one. The context is what the window showed, of the Project of. */
