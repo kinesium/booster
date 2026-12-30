@@ -30,7 +30,7 @@
 <script src="autonomous/page.js"></script>
 <script src="inbox-apart/forms.js"></script>
 <script>
-  const asked = new URLSearchParams(location.search), v = asked.has("picked") ? "b" : asked.get("v");
+  const asked = new URLSearchParams(location.search), v = asked.has("picked") ? "a" : asked.get("v");
   document.documentElement.dataset.ground = "dark";
   document.documentElement.style.cssText = window.boardLook;
   if (window.apartForms[v]) document.body.innerHTML = window.drawApart(v, asked.has("picked") ? "sheet" : asked.get("open"));

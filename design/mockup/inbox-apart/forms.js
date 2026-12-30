@@ -28,7 +28,7 @@ const byProject = (at) => Object.keys(counts).map((p) => {
     + `<p class="more-found">${counts[p] - own.length} more</p>`;
 }).join("") + `<section class="board-group later"><div class="board-row">${chevron}<div class="board-text"><p class="board-gname"><b>Deferred</b><span class="n">6</span></p><p class="board-about">4 wait for something that they name</p></div></div></section>`;
 
-const row = (open) => `<section class="board-group agents ${open ? "open" : ""}"><div class="board-row">${chevron}<div class="board-text"><p class="board-gname"><b>From agents</b><span class="n">${total}</span></p><p class="board-about"><span class="new">${news} new</span>, faults that they found and did not start</p></div><span class="board-side"><span class="board-marks">${Object.keys(counts).map(mark).join("")}</span></span></div>${open ? byProject(true) : ""}</section>`;
+const row = (open) => `<section class="board-group agents ${open ? "open" : ""}"><div class="board-row">${chevron}<div class="board-text"><p class="board-gname"><b>From agents</b><span class="n">${total}</span></p><p class="board-about"><span class="new">${news} new</span> faults to look at</p></div><span class="board-side"><span class="board-marks">${Object.keys(counts).map(mark).join("")}</span></span></div>${open ? byProject(true) : ""}</section>`;
 const sides = (agents) => `<div class="sides"><button aria-pressed="${!agents}">Yours<span class="n">26</span></button><button aria-pressed="${!!agents}">From agents<span class="n">${total}</span><i class="fresh"></i></button></div>`;
 
 const sheet = (left, top) => `<article class="board-sheet drawn on-glass" style="left:${left}px;top:${top}px"><header><span class="board-project">${mark("harbor")}<span>harbor</span></span><span class="board-topic dim">From agents</span><button class="icon-btn">${cross}</button></header><h3>${found[1].title}</h3><div class="board-body"><h4>What is wrong</h4><p>${found[1].wrong}</p><h4>Done when</h4><p>Two quick taps in a test make one booking, and the change is merged.</p><p class="folded">${chevron}For the agent: the proof, and 3 places in the code</p></div><div class="board-ways"><button class="btn primary">Start</button><button class="btn">Take</button><button class="btn">Close</button></div></article>`;
@@ -36,8 +36,8 @@ const sheet = (left, top) => `<article class="board-sheet drawn on-glass" style=
 const stopped = `<div class="board-card you shaped asks"><div class="board-top"><span class="state waiting"></span><p class="board-name">Guests pay a deposit</p></div><p class="board-says">Step 3 of 5 stopped at a payment. The service costs 12 euro a month. Do I take it?</p><div class="board-foot">${mark("harbor")}<span class="board-age">20 min</span>${act("Answer", "asks")}</div></div>`;
 
 window.apartForms = {
-  a: { name: "A. One row in Inbox", says: "From agents is a group as the others are. Closed it is one line with what is new, and it opens in place by Project. Your cards keep their places." },
-  b: { name: "B. Two sides of Inbox", says: "The form that was picked. A switch under the name shows your cards or those of agents, one of the two at a time. Each side has the whole height, and the switch says what is new on the other." },
+  a: { name: "A. One row under New", says: "The form that was picked. From agents is a group as the others are, directly under New. Closed it is one line with what is new, and it opens in place by Project. Your cards keep their places." },
+  b: { name: "B. Two sides of Inbox", says: "A switch under the name shows your cards or those of agents, one of the two at a time. Each side has the whole height, and the switch says what is new on the other." },
   c: { name: "C. Two halves", says: "Your cards stand above and the agents' cards always below them. You see both without a click, and each has half of the height." },
 };
 
@@ -45,11 +45,8 @@ window.drawApart = (form, open) => {
   const page = document.createElement("div");
   page.innerHTML = window.boardPage;
   const inbox = page.querySelector(".board-col.inbox"), list = inbox.querySelector(".board-list"), head = inbox.querySelector(".board-head");
-  const close = list.querySelector(".board-group.close");
   if (form === "a") {
-    head.querySelector(".n").textContent = 26 + total;
-    close.insertAdjacentHTML("beforebegin", row(open));
-    if (open) list.querySelectorAll(".board-group.topic, .board-group.new").forEach((g) => g.classList.remove("open"));
+    list.querySelector(".board-group.new").insertAdjacentHTML("afterend", row(open));
   }
   if (form === "b") {
     head.insertAdjacentHTML("beforeend", sides(open));
@@ -69,6 +66,6 @@ window.drawApart = (form, open) => {
   you.firstElementChild.outerHTML = stopped;
   const win = page.querySelector(".window");
   win.style.cssText = "width:1440px;height:900px";
-  if (open === "sheet") win.insertAdjacentHTML("beforeend", sheet(form === "b" ? 548 : 640, form === "b" ? 262 : 330));
+  if (open === "sheet") win.insertAdjacentHTML("beforeend", sheet(548, form === "c" ? 420 : 300));
   return page.innerHTML;
 };
