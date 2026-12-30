@@ -3,11 +3,13 @@ package updates
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"reflect"
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/devbuild"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/versions"
 )
@@ -21,29 +23,48 @@ const (
 	// often is how often it looks whether the Operator's hands rest, while a release
 	// waits for them.
 	often = 5 * time.Second
+	// everyDev is how often a machine that follows develop looks while a window is open,
+	// and buildAgain when it tries a build again that failed.
+	everyDev   = time.Minute
+	buildAgain = 30 * time.Minute
 )
 
 var (
 	// ErrNever says that this booster does not update itself.
 	ErrNever = errors.New("this booster is a build of a checkout and does not update itself")
 	// ErrNothingNew says that there is no release to take.
-	ErrNothingNew = errors.New("no release is out that is newer than this booster")
+	ErrNothingNew = errors.New("no version is here that is newer than this booster")
 )
+
+// Develop finds and makes the builds of a machine that follows develop;
+// *devbuild.Source is the one that does.
+type Develop interface {
+	Newest(ctx context.Context, own devbuild.Own) (devbuild.Found, error)
+	Build(ctx context.Context, commit, dir string) (versions.Item, error)
+}
 
 // Options is what an Updater needs.
 type Options struct {
 	Source Source
-	Own    versions.Build
+	// Develop is for a machine whose Follows says so; nil Follows is one of releases.
+	Develop Develop
+	Follows func() Follows
+	// Window says that a window is open, and Before does what comes before a look.
+	Window func() bool
+	Before func(context.Context)
+	// OnTrial says that the version that runs came just now.
+	OnTrial bool
+	Own     versions.Build
 	// Item is the installed booster, and Built is when it was built.
 	Item  versions.Item
 	Built time.Time
 	Store versions.Store
 	// File keeps which change of the version a window showed last.
 	File string
-	// Every is how often it looks for a release; zero for a booster that does not
-	// update itself.
+	// Every is how often it looks for a release, and at the longest for a commit of
+	// develop; zero for a booster that does not update itself.
 	Every time.Duration
-	// On says whether a release takes over by itself.
+	// On says whether another version takes over by itself.
 	On func() bool
 	// Rest says that the Operator's hands are on no window of booster.
 	Rest func() bool
@@ -53,9 +74,10 @@ type Options struct {
 	Back    func() error
 }
 
-// Updater looks for a new release and tells the windows of it. The release takes over
-// at the Operator's click, or by itself once their hands rest. By itself it never
-// replaces a local build, and it leaves a version that was taken back.
+// Updater looks for a new version, a release or a commit of develop, and tells the
+// windows of it. It takes over at the Operator's click, or by itself once their hands
+// rest. By itself a release never replaces a local build, a commit of develop never
+// replaces the try of a branch that it does not have, and none comes that was taken back.
 type Updater struct {
 	opts Options
 	wake chan struct{} // something was asked for, or a setting changed
@@ -66,34 +88,83 @@ type Updater struct {
 	subs map[chan View]struct{}
 
 	// The rest is Run's alone.
-	due       time.Time       // when the next look comes
-	newest    *Release        // newer than this version; nil for none
-	takenBack bool            // this machine took newest back
-	got       *got            // what waits to take over
-	tried     versions.Number // the release that did not take over
+	origin    versions.Origin // of the version that runs
+	follows   Follows
+	due       time.Time  // when the next look comes
+	fault     string     // of the last look
+	newest    *candidate // newer than this version; nil for none
+	takenBack bool       // this machine took newest back
+	waits     *Waiting   // newer than newest, and not to be had
+	got       *got       // what waits to take over
+	tried     string     // the one that did not take over
+	unbuilt   *Waiting   // the one that could not be built, until again; nil for none
+	again     time.Time
 }
 
-// asks is what the Operator clicked and Run did not begin yet.
+// asks is what the Operator clicked, or what happened, and Run did not begin yet.
 type asks struct {
-	look bool
-	way  Way
+	look, soon bool
+	way        Way
+}
+
+// candidate is a version that is newer than this one.
+type candidate struct {
+	Newer
+	id     string
+	commit string
+	get    func(ctx context.Context, dir string) (versions.Item, error)
 }
 
 type got struct {
-	number versions.Number
-	item   versions.Item
+	id   string
+	item versions.Item
 }
 
 func New(opts Options) *Updater {
-	u := &Updater{opts: opts, wake: make(chan struct{}, 1), subs: map[chan View]struct{}{}}
-	u.view = View{Number: opts.Own.Number, Commit: opts.Own.Commit, Looks: opts.Every != 0}
+	if opts.Follows == nil || opts.Develop == nil {
+		opts.Follows = func() Follows { return Releases }
+	}
+	u := &Updater{opts: opts, wake: make(chan struct{}, 1), subs: map[chan View]struct{}{}, follows: opts.Follows()}
+	u.view = View{Number: opts.Own.Number, Commit: opts.Own.Commit, Looks: opts.Every != 0, Follows: u.follows}
 	if opts.Own.Number != "" {
 		u.view.Page = releasePage + opts.Own.Number
 	}
 	if u.view.Looks {
-		u.view.News = newsFor(opts)
+		u.origin = opts.Store.OriginOf(opts.Own.Commit)
+		if opts.Own.Changed {
+			u.origin = versions.Origin{Is: versions.Local} // no commit has what it does
+		}
+		u.view.News = newsFor(opts, u.origin)
+		u.tellOrigin()
 	}
 	return u
+}
+
+// tellOrigin has the View say where a build with no number came from.
+func (u *Updater) tellOrigin() {
+	if u.opts.Own.Number != "" {
+		return
+	}
+	page := ""
+	if u.isBuiltHere() {
+		page = commitPage + u.opts.Own.Commit
+	}
+	u.change(func(v *View) { v.Is, v.Branch, v.Page = u.origin.Is, u.origin.Branch, page })
+}
+
+// isBuiltHere says whether this machine built the version that runs from a commit that
+// GitHub has.
+func (u *Updater) isBuiltHere() bool {
+	return u.origin.Is == versions.Dev || u.origin.Is == versions.Try
+}
+
+// pageOf is what is new in a commit of develop, on the web. GitHub may not know the commit
+// of a local build, and then it is the page of that commit alone.
+func (u *Updater) pageOf(commit string) string {
+	if u.opts.Own.Commit != "" && (u.opts.Own.Number != "" || u.isBuiltHere()) {
+		return comparePage + u.opts.Own.Commit + "..." + commit
+	}
+	return commitPage + commit
 }
 
 // View is what is known now.
@@ -148,7 +219,16 @@ func (u *Updater) Changed() {
 	}
 }
 
-// Look has it look for a release now. The View says what came of it.
+// Soon has it look once what comes before a look is done: the machine is awake again, or
+// has its network again.
+func (u *Updater) Soon() {
+	u.mu.Lock()
+	u.asks.soon = true
+	u.mu.Unlock()
+	u.Changed()
+}
+
+// Look has it look for another version now. The View says what came of it.
 func (u *Updater) Look() error {
 	return u.ask(func(v *View) error {
 		u.asks.look, v.Looking = true, true
@@ -156,7 +236,7 @@ func (u *Updater) Look() error {
 	})
 }
 
-// Update has the new release take over now. It returns at once, since a takeover waits
+// Update has the new version take over now. It returns at once, since a takeover waits
 // for the answer to each request: the View says that it goes on, and why it did not.
 func (u *Updater) Update() error {
 	return u.ask(func(v *View) error {
@@ -213,6 +293,9 @@ func (u *Updater) Run(ctx context.Context) {
 		return
 	}
 	u.due = time.Now().Add(min(first, u.opts.Every))
+	if u.follows == Dev && !u.opts.OnTrial {
+		u.due = time.Now().Add(min(often, u.opts.Every))
+	}
 	before := beforeOf(ctx, u.opts)
 	u.change(func(v *View) { v.Before = before })
 	for {
@@ -235,15 +318,34 @@ func (u *Updater) wait() time.Duration {
 	return wait
 }
 
+func (u *Updater) every() time.Duration {
+	if u.follows == Dev {
+		return min(everyDev, u.opts.Every)
+	}
+	return u.opts.Every
+}
+
 // step does what is asked for and what is due.
 func (u *Updater) step(ctx context.Context) {
 	u.mu.Lock()
 	asked := u.asks
 	u.asks = asks{}
 	u.mu.Unlock()
-	if asked.look || !time.Now().Before(u.due) {
-		u.look(ctx)
+	if asked.look {
+		u.unbuilt = nil // the Operator may have repaired what a build needs
 	}
+	switch {
+	case u.follow(), asked.look:
+		u.look(ctx)
+	case asked.soon, !time.Now().Before(u.due) && u.isWatched():
+		if u.follows == Dev && u.opts.Before != nil {
+			u.opts.Before(ctx)
+		}
+		u.look(ctx)
+	case !time.Now().Before(u.due):
+		u.due = time.Now().Add(u.every())
+	}
+	u.build(ctx)
 	u.tellNew()
 	switch {
 	case ctx.Err() != nil:
@@ -256,23 +358,46 @@ func (u *Updater) step(ctx context.Context) {
 	}
 }
 
-// byItself says whether the newest release takes over with no click.
-func (u *Updater) byItself() bool {
-	return u.newest != nil && !u.isLeft() && u.opts.Own.Number != "" && u.opts.On()
+// follow takes in what the machine follows now, and says whether that is new.
+func (u *Updater) follow() bool {
+	now := u.opts.Follows()
+	if now == u.follows {
+		return false
+	}
+	u.follows, u.newest, u.waits, u.got = now, nil, nil, nil
+	u.change(func(v *View) { v.Follows, v.Fault = now, "" })
+	return true
 }
 
-func (u *Updater) isLeft() bool { return u.takenBack || u.newest.Number == u.tried }
+// isWatched says whether a look comes with no event: each hour for a release, and for
+// develop at the start and while a window is open.
+func (u *Updater) isWatched() bool {
+	return u.follows != Dev || u.View().Looked.IsZero() || u.opts.Window == nil || u.opts.Window()
+}
 
-// tellNew has the View say what is known of the newest release.
+// byItself says whether the newest version takes over with no click.
+func (u *Updater) byItself() bool {
+	return u.newest != nil && !u.isLeft() && (u.follows == Dev || u.opts.Own.Number != "") && u.opts.On()
+}
+
+func (u *Updater) isLeft() bool { return u.takenBack || u.newest.id == u.tried }
+
+// tellNew has the View say what is known of the newest version. A build of develop is
+// told of once it is here, or as one that was left.
 func (u *Updater) tellNew() {
 	var n *Newer
-	if u.newest != nil {
-		n = &Newer{Number: u.newest.Number.String(), Page: u.newest.page, Left: u.isLeft(), ByItself: u.byItself()}
+	if u.newest != nil && (u.follows != Dev || u.isHere() || u.isLeft()) {
+		of := u.newest.Newer
+		of.Left, of.ByItself = u.isLeft(), u.byItself()
+		n = &of
 	}
-	u.change(func(v *View) { v.New = n })
+	waits := u.waits
+	u.change(func(v *View) { v.New, v.Waits = n, waits })
 }
 
-// look asks for the newest release.
+func (u *Updater) isHere() bool { return u.got != nil && u.newest != nil && u.got.id == u.newest.id }
+
+// look asks for the newest version.
 func (u *Updater) look(ctx context.Context) {
 	u.change(func(v *View) { v.Looking = true })
 	err := u.findNewest(ctx)
@@ -281,20 +406,27 @@ func (u *Updater) look(ctx context.Context) {
 	}
 	fault := ""
 	if err != nil {
-		log.Printf("look for a new release: %v", err)
 		fault = err.Error()
 	}
+	if fault != "" && fault != u.fault { // once, and not each minute
+		log.Printf("look for a new version: %v", err)
+	}
+	u.fault = fault
 	now := time.Now().Round(0)
-	u.due = now.Add(u.opts.Every)
+	u.due = now.Add(u.every())
 	u.change(func(v *View) { v.Looking, v.Looked, v.Fault = false, now, fault })
 }
 
 func (u *Updater) findNewest(ctx context.Context) error {
-	newest, err := u.opts.Source.Newest(ctx)
-	if err != nil && !errors.Is(err, ErrNone) {
+	find := u.findRelease
+	if u.follows == Dev {
+		find = u.findOnDevelop
+	}
+	newest, err := find(ctx)
+	if err != nil {
 		return err
 	}
-	if err != nil || !u.isNews(newest) {
+	if newest == nil {
 		u.newest = nil
 		return nil
 	}
@@ -302,22 +434,99 @@ func (u *Updater) findNewest(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	u.newest, u.takenBack = &newest, back
+	u.newest, u.takenBack = newest, back
 	return nil
 }
 
+func (u *Updater) findRelease(ctx context.Context) (*candidate, error) {
+	r, err := u.opts.Source.Newest(ctx)
+	if errors.Is(err, ErrNone) || err == nil && !u.isNews(r) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	number := r.Number.String()
+	return &candidate{Newer: Newer{Number: number, Page: r.page}, id: number, commit: r.commit, get: r.Get}, nil
+}
+
 // isNews says whether a release is newer than this version. A local build has no number,
-// so what came out after it was built is newer, unless it is the same commit.
+// so what came out after it was built is newer, unless it is the same commit. To a build
+// of develop or of a branch each release is: the machine follows the releases again.
 func (u *Updater) isNews(r Release) bool {
 	if u.opts.Own.Number == "" {
-		return r.commit != u.opts.Own.Commit && r.out.After(u.opts.Built)
+		return r.commit != u.opts.Own.Commit && (r.out.After(u.opts.Built) || u.isBuiltHere())
 	}
 	return u.opts.Own.Before(r.Number)
 }
 
-// takeOnceTheyRest gets the newest release, and lets it take over when the Operator's
+func (u *Updater) findOnDevelop(ctx context.Context) (*candidate, error) {
+	own := devbuild.Own{Commit: u.opts.Own.Commit, Built: u.opts.Built, Try: u.origin.Is == versions.Try}
+	found, err := u.opts.Develop.Newest(ctx, own)
+	if err != nil {
+		return nil, err
+	}
+	if own.Try && found.InDevelop {
+		u.origin = versions.Origin{Is: versions.Dev, Commit: own.Commit}
+		if err := u.opts.Store.Comes(u.origin); err != nil {
+			log.Printf("the end of the try: %v", err)
+		}
+		log.Print("develop has the branch of this try, so the next good commit takes its place")
+		u.tellOrigin()
+	}
+	u.waits = nil
+	if w := found.Waits; w != nil {
+		u.waits = &Waiting{Commit: w.Hash, Title: w.Title, Page: u.pageOf(w.Hash), Is: string(found.Is)}
+	}
+	if found.New == nil {
+		return nil, nil
+	}
+	hash := found.New.Hash
+	return &candidate{
+		Newer: Newer{Commit: hash, Title: found.New.Title, Page: u.pageOf(hash)}, id: hash, commit: hash,
+		get: func(ctx context.Context, dir string) (versions.Item, error) {
+			item, err := u.opts.Develop.Build(ctx, hash, dir)
+			if err != nil {
+				return "", err
+			}
+			if said, err := versionOf(ctx, item); err != nil {
+				return "", fmt.Errorf("the build does not run on this system: %w: %s", err, said)
+			}
+			return item, nil
+		},
+	}, nil
+}
+
+// build makes the newest build of develop, so that it is here before anybody is told of
+// it. One that fails is tried again later, or when the Operator has it look.
+func (u *Updater) build(ctx context.Context) {
+	if u.follows != Dev || u.newest == nil || u.isHere() || u.isLeft() {
+		return
+	}
+	if u.unbuilt != nil && u.unbuilt.Commit == u.newest.commit && time.Now().Before(u.again) {
+		u.waits = u.unbuilt
+		return
+	}
+	waits := func(is, why string) *Waiting {
+		return &Waiting{Commit: u.newest.commit, Title: u.newest.Title, Page: u.newest.Page, Is: is, Why: why}
+	}
+	now := waits(builds, "")
+	u.change(func(v *View) { v.Waits = now })
+	err := u.get(ctx)
+	if err == nil || ctx.Err() != nil {
+		return
+	}
+	log.Printf("the build of develop: %v", err)
+	u.unbuilt, u.again = waits(unbuilt, err.Error()), time.Now().Add(buildAgain)
+	u.waits = u.unbuilt
+}
+
+// takeOnceTheyRest gets the newest version, and lets it take over when the Operator's
 // hands rest.
 func (u *Updater) takeOnceTheyRest(ctx context.Context) {
+	if u.follows == Dev && !u.isHere() {
+		return // it could not be built
+	}
 	if err := u.get(ctx); err != nil {
 		if ctx.Err() == nil {
 			log.Printf("the update by itself: %v", err)
@@ -327,7 +536,7 @@ func (u *Updater) takeOnceTheyRest(ctx context.Context) {
 	if u.asked() || !u.opts.Rest() {
 		return
 	}
-	log.Printf("booster %v takes over by itself", u.newest.Number)
+	log.Printf("%s takes over by itself", u.newest.name())
 	u.change(func(v *View) { v.Goes, v.Refused = ToNew, nil })
 	u.ends(ToNew, u.take(ctx))
 }
@@ -339,9 +548,9 @@ func (u *Updater) asked() bool {
 	return u.asks != asks{}
 }
 
-// get brings the newest release to this machine, unless it is there.
+// get brings the newest version to this machine, unless it is there.
 func (u *Updater) get(ctx context.Context) error {
-	if u.got != nil && u.got.number == u.newest.Number {
+	if u.isHere() {
 		return nil
 	}
 	u.got = nil // the folder holds one version
@@ -349,16 +558,16 @@ func (u *Updater) get(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	item, err := u.newest.Get(ctx, room)
+	item, err := u.newest.get(ctx, room)
 	if err != nil {
 		return err
 	}
-	log.Printf("booster %v is here", u.newest.Number)
-	u.got = &got{u.newest.Number, item}
+	log.Printf("%s is here", u.newest.name())
+	u.got = &got{u.newest.id, item}
 	return nil
 }
 
-// take lets the newest release take over. One that did not is left until the next start.
+// take lets the newest version take over. One that did not is left until the next start.
 func (u *Updater) take(ctx context.Context) error {
 	if u.newest == nil {
 		return ErrNothingNew // it was withdrawn since the click
@@ -366,8 +575,13 @@ func (u *Updater) take(ctx context.Context) error {
 	if err := u.get(ctx); err != nil {
 		return err
 	}
+	if u.follows == Dev {
+		if err := u.opts.Store.Comes(versions.Origin{Is: versions.Dev, Commit: u.newest.commit}); err != nil {
+			return err
+		}
+	}
 	item := u.got.item
-	u.tried, u.got = u.got.number, nil
+	u.tried, u.got = u.got.id, nil
 	return u.opts.Install(item)
 }
 
