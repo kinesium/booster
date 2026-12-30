@@ -78,7 +78,7 @@ await steps(async () => {
   await until("a report opens beside its session", `document.querySelector(".report-over .report-card .head[aria-expanded=true] b")?.innerText === "Evening reminder"`);
   await click("Seen", { within: ".report-over" });
   await until("Seen takes it away", `${reportsIn(".report-over")} === "Print label is not done"`);
-  await until("and the row of its worker in the tree", `!document.querySelector('[aria-label="The Agent harbor"]').innerText.includes("Evening reminder")`);
+  await eventually("and ends the session of its worker", async () => !(await sessions()).some((s) => s.id === reminder.id));
 
   kalfaAs(main, ["agents", "request", "new", "--to", "ledger", "--summary", "The price of a berth as a list"], "One line for each berth, please.");
   const requestSession = (agent) => eventually(`the request session of ${agent}`, async () => (await sessions()).find((s) => s.kalfaRole === "request" && s.kalfaAgent === agent && promptsOf(s.id).length > 0));

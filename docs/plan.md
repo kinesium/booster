@@ -553,7 +553,7 @@ The reasons and what was rejected are in [design.md](design.md#the-calm-tree), a
 in `design/mockup/tree-calm.html?picked`. The Operator picked the form, the end of a row and
 the marks on 2026-12-30.
 
-- [ ] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds.
+- [x] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds, in a run with the real kalfa (#226).
 - [ ] (b) booster: the Agent on the screen is open, the others are headers with their counts, and those at rest are marks at the foot. Seen with twelve Agents, by mouse and by keys, in a window of 900 px.
 - [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
 - [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
