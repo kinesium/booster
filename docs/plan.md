@@ -563,10 +563,10 @@ the marks on 2026-12-30.
 ## 19. Agents go on, and Inbox is the Operator's
 
 **Done when:** for one week no work with the Operator's yes stood still because its next step
-lay in Inbox; the Operator says that their side of Inbox has only cards that they know; and
+lay in Inbox; the Operator says that outside From agents Inbox has only cards that they know; and
 they say the part is done.
 
-`the Operator says yes to work → agents go on with its next steps to the end → what needs the Operator is a question in For you → Inbox has the Operator's cards, and a side of its own for what agents found`
+`the Operator says yes to work → agents go on with its next steps to the end → what needs the Operator is a question in For you → Inbox has the Operator's cards, and one row for what agents found`
 
 1. What an agent names beside its work is one of `[continuation, find, idea]`.
    - Continuation: it belongs to a goal that has the Operator's yes. It is the next step of the design, or what is left of the Done when.
@@ -576,24 +576,24 @@ they say the part is done.
 3. A continuation is no new card. The card of the work stays open, shows its steps, and goes from one to the next.
 4. A continuation can wait for a thing that it names, such as a release or a machine. It goes on when that is there.
 5. It stops only for one of `[payment, infrastructure, install, secret, loss of data, goal not clear, tried and cannot be done]`. Then the card stands in For you with the question, and never in Inbox.
-6. Each step is seen: In work shows it, and the report says what ended and what began. The Operator can stop the work at any time. Its card is then in Inbox, on their side.
+6. Each step is seen: In work shows it, and the report says what ended and what began. The Operator can stop the work at any time. Its card is then in Inbox, as the Operator's.
 7. An idea is a question to the Operator, `[now, later, not]`, in the session where they talk about the work, else in the report. It waits there for an answer. Only Later makes a card.
 8. A find becomes a card, and no work waits for it. The report names it.
 9. A card in Inbox is `[the Operator's, an agent's]`.
    - The Operator's: they wrote it, asked for it, put it off with Later, or took it.
    - An agent's: each other one, of any size and kind. A quote of the Operator's words does not change that.
-10. Inbox has two sides. The Operator's cards stand in New, the topics and Deferred. The agents' cards stand by Project, the newest first, and count in no topic.
-11. With one card of the agents' side, with several or with all of a Project the Operator does one of `[start, take, close]`. Start is the move to Ready, and Take puts it on their side.
+10. The Operator's cards stand in New, the topics and Deferred, as before. The agents' cards stand in one row, From agents, directly under New: by Project, the newest first, those that are put off at its foot. They count in no topic and not in the number of Inbox.
+11. With one card of From agents, with several or with all of a Project the Operator does one of `[start, take, close]`. Start is the move to Ready, and Take makes it the Operator's.
 12. All that an agent writes on a card has one form: a title of 8 words at most, one sentence on what is wrong for the Operator, and one on how they see that it is done, each of 20 words at most. The proof and the places in the code are folded, for the agent that does the work.
 
-The reasons and what was rejected are in [design.md](design.md#the-two-sides-of-inbox), and
+The reasons and what was rejected are in [design.md](design.md#cards-from-agents), and
 the form is in `design/mockup/inbox-apart.html?picked`. The Operator gave the base,
 statements 1 to 3, on 2026-12-30. The rest and the form were decided in the night after it,
 while they had asked for work without questions, and wait for their look. Two of their
 standing rules say the opposite of statement 2, that a next step waits as a card and that each
 step needs a yes; they change with the Operator's word, before step (b).
 
-- [ ] (a) booster: the two sides of Inbox, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys.
+- [ ] (a) booster: the row From agents, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys.
 - [ ] (b) Both: a close names what comes next by its kind, a continuation starts by itself, and the card of the work stays and shows its steps. Seen with a card of three steps that needs one move by hand.
 - [ ] (c) Both: a continuation that waits, one that stops with a question, and one that the Operator stops. Seen with a card of each.
 - [ ] (d) Both: an idea on a report and in a session, with Now, Later and Not. Seen with one of each.

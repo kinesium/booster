@@ -139,11 +139,28 @@ await run(async () => {
   await until("Space plays it again", line("Say you have three crates on the quay."));
   await press("Escape");
 
+  isTrue("no earlier walk stands under it", await evaluate(`!document.querySelector(".earlier-walks")`));
+  writeFileSync(`${harbour}/lamp.go`, "package harbour\n");
+  git("add", "lamp.go");
+  git("commit", "-q", "-m", "a lamp on the quay");
+  await send("Page.reload");
+  await click("Open harbour in the code room");
+  await until("newer work takes the row, with no walk yet", `${says("a lamp on the quay", ".walk-row")} && ${says("Prepare a walk", ".walk-row")}`);
+  await until("the walk before it stands in the list", says("What a full cart does", ".earlier-walks"));
+  await shot("earlier");
+  await click("What a full cart does");
+  await until("a click plays it from its begin", `${line("Say you have three crates on the quay.")} && !!document.querySelector('.earlier-walks [aria-current="true"]')`);
+  isTrue("the last work keeps its own button", await evaluate(says("Prepare a walk", ".walk-row")));
+  await press("ArrowRight");
+  await until("its code is there as it was merged", `document.querySelector(".walk-strip.on")?.innerText.includes("range")`);
+  await press("Escape");
+  await until("Esc leaves it, and nothing in the list is marked", `!document.querySelector(".walk") && !document.querySelector('.earlier-walks [aria-current="true"]')`);
+
   if (process.platform === "darwin") {
     giveVoice();
     await send("Page.reload");
     await click("Open harbour in the code room");
-    await click("Walk me through it");
+    await click("What a full cart does");
     await until("the voice tells it", `document.querySelector(".walk .voice")?.innerText.trim() === "Alba" && !document.querySelector(".walk-wait") && !document.querySelector(".walk").classList.contains("paused")`, 20_000);
     await wait(700);
     isTrue("no sentence stands on the page while it speaks", await evaluate(`document.querySelector(".walk-line").classList.contains("none")`));
@@ -183,5 +200,5 @@ await run(async () => {
     await until("the voice is off", says("No voice", ".walk-foot"));
     await shot("no-voice");
   }
-  isTrue("the walk is one file for the merge", readFileSync(at(`home/.local/state/booster-walk/walks/${git("rev-parse", "HEAD").toString().trim()}.json`), "utf8").includes("What a full cart does"));
+  isTrue("the walk is one file for the merge", readFileSync(at(`home/.local/state/booster-walk/walks/${git("rev-parse", "HEAD~1").toString().trim()}.json`), "utf8").includes("What a full cart does"));
 });

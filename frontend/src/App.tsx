@@ -1572,9 +1572,9 @@ function WindowPage() {
                 reviewing={active?.review && !walk.showing ? active.path : null}
                 walk={{
                   ...walk,
-                  play: () => {
+                  play: (commit) => {
                     dispatch({ type: "code", group: projectAt.project });
-                    walk.play();
+                    walk.play(commit);
                   },
                 }}
                 onReview={(path) => {
@@ -2354,7 +2354,7 @@ function WindowPage() {
               )}
               {shown && isEnded(shown) && !movedRow?.moved && room === "agents" && !transcript && !past && <EndedStrip session={shown} taskOpen={hasOpenTask(tree, shown.id)} onBack={() => attempt(bringBack(shown.id))} onClose={() => close(shown)} />}
               <section className={walk.showing ? "code-room walking" : "code-room"} aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
-                {walk.showing && <WalkView ref={walkKeys} showing={walk.showing} core={core} room={code} seen={inCode && !ui.map} onLeave={leaveWalk} />}
+                {walk.showing && <WalkView key={walk.showing.commit} ref={walkKeys} showing={walk.showing} core={core} room={code} seen={inCode && !ui.map} onLeave={leaveWalk} />}
                 <CodeView
                   checkout={checkout}
                   editor={codeState}

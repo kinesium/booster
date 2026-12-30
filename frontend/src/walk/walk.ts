@@ -75,6 +75,15 @@ export interface MergedWork {
   removed: number;
 }
 
+/** A walk that was written, by the commit of its merge. */
+export interface KeptWalk {
+  commit: string;
+  title: string;
+  /** What the merge is called. */
+  work: string;
+  when: string;
+}
+
 export interface WalkState {
   work: MergedWork | null;
   state: "none" | "making" | "ready" | "failed";

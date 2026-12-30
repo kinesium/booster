@@ -545,7 +545,7 @@ checks the proof in a turn of its own: kalfa checks at the close what a program 
 such as the merge, and the report says what nobody checked, in the words of the close. A
 close that says nothing of it leaves the line out of the report, which does not guess.
 
-This is how it is built today; by [a later design](#the-two-sides-of-inbox) work with a yes goes
+This is how it is built today; by [a later design](#cards-from-agents) work with a yes goes
 on without a card, and only an idea is asked for here.
 The next step is a card and not a text, so that Start needs nobody who writes a goal first:
 kalfa takes only a card with a goal, a Done when and a kind as the next one. A report can
@@ -2189,7 +2189,7 @@ number (the groups say how old they are). Rejected for the look: five columns of
 same cards, in which a question is one among many, and what waits laid out on top
 with the way of the rest below it, which moves the whole Board when an agent asks.
 
-### The two sides of Inbox
+### Cards from agents
 
 This is a design of 2026-12-30 that is not built yet. Its statements and its steps stand in
 [part 19 of the Plan](plan.md#19-agents-go-on-and-inbox-is-the-operators); here are the
@@ -2218,7 +2218,7 @@ the one card that an agent writes by itself. Rejected for now: finds that start 
 within the limits of the autonomous cards. It can be added as one statement when a week shows
 that they pile up.
 
-**The side follows from who decided on the card**, and not from its size or kind. A split by
+**Whose a card is follows from who decided on it**, and not from its size or kind. A split by
 size would bring the agents' larger cards back between the Operator's. It needs no new field:
 kalfa takes the Operator's words from the Operator alone, and the core already lists a place
 that they gave a card as theirs, which is what Take does. A card with neither is an agent's.
@@ -2227,17 +2227,18 @@ open: kalfa must hold that answer, since no agent can write the Operator's words
 Rejected: a tag or a filter, with which the cards still stand between each other until one
 thinks of it.
 
-**In the window** a switch under the name of Inbox shows one of the two sides, each with its
-number, and a dot says that the other one has something new since it was last seen. The
-agents' side is a list by Project with the name and the one sentence of each card, and Start,
-Take and Close under the pointer. It has a Deferred of its own at the foot. The search and the
-chips look at both sides, and the switch then says how many each has. From Ready on nothing
-tells the two apart. It is drawn in
+**In the window** the agents' cards are one more group of Inbox, From agents, directly under
+New. Closed, it is one row with its number and how many are new since it was last open. It
+opens in place as the others do: by Project, each card with its name and its one sentence, and
+Start, Take and Close under the pointer. What is put off stands at its foot. The search, the
+chips and the keys work on it as on each group, and the number beside the name of Inbox counts
+the Operator's cards alone. From Ready on nothing tells the two apart. It is drawn in
 [`design/mockup/inbox-apart.html`](../design/mockup/inbox-apart.html) beside the two forms that
-were not taken. One row "From agents" among the groups was the smallest change, but the
-Operator's own groups fill the height of a window of 900 px, so the row would lie under its
-edge, and what is not seen was the complaint. Two halves, one above the other, show both at
-all times and give neither enough room.
+were not taken. A switch under the name of Inbox, with a side for each, gives the agents' cards
+the whole height, but it is a second place to look at, with a state and keys of its own; it was
+taken first, against a row at the foot, which lies under the edge of the window when the
+Operator's own groups fill it. Directly under New the row is in sight without that. Two halves,
+one above the other, show both at all times and give neither enough room.
 
 **The short form** holds for all that an agent writes on a card, also for what the sort adds
 to the Operator's. Its limits, 8 and 20 words, are numbers of this design with no proof behind

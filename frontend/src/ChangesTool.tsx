@@ -6,7 +6,7 @@ import { keepFocus } from "./input";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { isDimmed } from "./written";
 import type { WalkUse } from "./useWalk";
-import { WalkRow } from "./WalkRow";
+import { EarlierWalks, WalkRow } from "./WalkRow";
 import { OrderBar, OrderButton, WrittenMark, type Writes } from "./WrittenOrder";
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
   writes: Writes;
   /** The file whose review is on the screen. */
   reviewing: string | null;
-  /** The walk through the last merged work. */
+  /** The walk through the last merged work, and the earlier ones. */
   walk: WalkUse;
   onReview(path: string): void;
   onRefresh(): void;
@@ -106,6 +106,7 @@ export function ChangesTool({ frame, changes, agents, writes, reviewing, walk, o
         )}
       </div>
       <WalkRow walk={walk} />
+      <EarlierWalks walk={walk} />
     </ViewFrame>
   );
 }
