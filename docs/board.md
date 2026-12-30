@@ -64,16 +64,18 @@ A card whose time has come can still be held, and then it says by what, one thin
 Start now passes each of these for that card. The sort writes down which card another one
 depends on, where the words of the note or the work itself need it, and an agent does so with
 `booster card wait`. An answered card waits only for the pause, the limit of the plan and a
-place among the two in work, and the next free place is its own before that of any new card.
-A new card that one in work waits for starts in the place of the one that waits, so In work
-can show more than two while two work.
+place among the two in work, and the next free place is its own before that of any new
+autonomous card. A guided card goes behind it only while nothing holds the answer. A new card
+that one in work waits for starts in the place of the one that waits, so In work can show
+more than two while two work.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the
 work has an agent take back what was merged. A stopped card has its question first, with
 Answer, Make it guided and Put it back. An answered card goes on by itself, before every
-new one, and comes back with a new brief; an undone one is in Inbox again, guided. With a
-kalfa from before these answers, and after a design, the card has Accept and Send back.
+new autonomous one, and comes back with a new brief; an undone one is in Inbox again,
+guided. With a kalfa from before these answers, and after a design, the card has Accept and
+Send back.
 Work that needs a payment, a change of infrastructure, an install or a secret starts all
 the same: its agent does what it can without that yes, and the card comes back as stopped
 with the question.

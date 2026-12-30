@@ -1554,7 +1554,8 @@ mark in place of the machine of the move.
 work ends at the design first, because what is in doubt there is the form, and that is
 the Operator's. A card that cannot go on stops with one reason of a closed list, and what
 it did so far stays on its branch. In each of the three the same card goes on after the
-Operator's word, before any new one, so an answer never waits behind other work.
+Operator's word, before any new autonomous one, so no new work that starts by itself takes
+the place of an answer.
 
 **The decisions are a list**, each with its alternative, so that one of them can be
 refused alone. A refusal takes nothing back by itself: what is merged stays until the
@@ -1656,7 +1657,8 @@ finds it again. That first line is for the programs: booster shows it nowhere, n
 name, a sort or a prompt, and gives it back whole when it writes the words.
 
 An answered card stands in In work, since its work has begun, and its next owner starts at
-once and before every new card. With a kalfa that cannot start one, the card goes to the
+once: before every new autonomous card always, and before a guided one as long as nothing
+holds the answer. With a kalfa that cannot start one, the card goes to the
 main session instead: a new card that waits in the line there steps back behind it, and one
 whose prompt was typed already does not. Until the next Task has
 started an agent is refused the card's title, goal, Done when and kind, so that the Task
