@@ -81,6 +81,8 @@ const entries: Entry[] = [
   { name: "The archive of cards", keys: "", command: { do: "archive" } },
   { name: "Send the picked cards to a session", keys: "", command: { do: "sendCards" }, when: (p) => p.picked > 0 },
   { name: "New session with the picked cards", keys: "", command: { do: "startCards" }, when: (p) => p.picked > 0 },
+  { name: "For you: all that waits for you", keys: "", command: { do: "forYou" } },
+  { name: "Show or fold what runs for this thread and its reports", keys: "", command: { do: "column" }, when: (p) => p.agent },
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
   { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
   { name: "The Desk", keys: keyOf("desk"), command: { do: "desk" } },

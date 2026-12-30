@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import type { ProjectMode } from "./autonomous";
 import { endAsks } from "./closing";
 import type { Session, ShellCommand } from "./core";
-import { islandQuestion } from "./IslandFaces";
+import { islandQuestion } from "./islandQuestion";
 import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
 import { fileFields } from "./match";

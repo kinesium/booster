@@ -13,7 +13,7 @@ const worker = { ...session("w@boats:asks"), name: "Tide tables", kalfaRole: "wo
 const main = { ...session("m@boats:idle"), name: "The week", kalfaRole: "main" as const };
 const group = groupsOf({ projects: [project("boats")], sessions: [] })[0];
 const island = (of: typeof worker | typeof main, lost = false) =>
-  renderToStaticMarkup(<Island {...placeText(group, { agent: "harbour", session: of })} tip="" onCopy={noop} onSwitch={noop} rooms={null} waiting={0} onNextWaiting={noop} sync={null} lost={lost} />);
+  renderToStaticMarkup(<Island {...placeText(group, { agent: "harbour", session: of })} tip="" onCopy={noop} onSwitch={noop} rooms={null} waiting={0} waits="" onForYou={noop} sync={null} lost={lost} />);
 
 test("the island has the short id of the session on the screen, as a button of its own that copies it", () => {
   expect(island(worker)).toMatch(/Tide tables<\/span><\/button><button class="short-id"[^>]*title="Copy m3e3[^>]*>m3e3<\/button>/);

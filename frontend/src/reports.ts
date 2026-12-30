@@ -1,0 +1,48 @@
+/** What came of the work that a session gave away, in words. No DOM, no React. */
+
+import type { Report } from "./core";
+
+/** "Evening reminder is done", as the name and what follows it. */
+export function endWords(r: Pick<Report, "end">): string {
+  switch (r.end) {
+    case "done":
+      return "is done";
+    case "not-done":
+      return "is not done";
+    case "asks":
+      return "asks back";
+    default:
+      return "ended";
+  }
+}
+
+/** One line under the name in a list: what is there now, or why it is not done. */
+export function reportLine(r: Report): string {
+  if (r.end === "not-done") return `Not done${r.proof || r.says ? `: ${firstLine(r.proof || r.says!)}` : "."}`;
+  return firstLine(r.says || r.proof || "") || `It ${endWords(r)}.`;
+}
+
+const firstLine = (text: string) => text.trim().split("\n", 1)[0];
+
+export interface Fact {
+  name: string;
+  text: string;
+}
+
+/** What a report has under its first sentence. */
+export function factsOf(r: Report): Fact[] {
+  const proof = r.to ? "Answer" : r.end === "not-done" ? "Why" : "Proof";
+  return [
+    ...(r.proof ? [{ name: proof, text: r.proof }] : []),
+    ...(r.next ? [{ name: "Next step", text: r.next }] : []),
+  ];
+}
+
+/** The reports beside a session, the newest first. */
+export const reportsOf = (all: readonly Report[], session: string): Report[] => all.filter((r) => r.session === session).reverse();
+
+/** Which report is open: the one that the Operator opened, or the newest while they chose none. */
+export function openedIn(list: readonly Report[], chosen: string | null | undefined): string | undefined {
+  if (chosen === null) return undefined;
+  return (list.find((r) => r.id === chosen) ?? list[0])?.id;
+}

@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, CodeElsewhere, OverviewTask, FinishedSession, PastSession, Project, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult, WorkElsewhere } from "./core";
+import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, CodeElsewhere, OverviewTask, FinishedSession, PastSession, Project, Report, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult, WorkElsewhere } from "./core";
 
 /** What two states show of an idle agent: "asks" for one whose last text asks "Merge it?", "background" for one that left a task running. */
 const shownStates: Record<string, Pick<Session, "status" | "shown">> = {
@@ -98,3 +98,9 @@ export function propsOf(node: ReactNode, className: string): Record<string, unkn
   if (!isValidElement<Record<string, unknown>>(node)) return undefined;
   return node.props.className === className ? node.props : propsOf(node.props.children as ReactNode, className);
 }
+
+/** A report of a Task that is done, beside the session "m", as "id" or "id@session". */
+export const report = (text: string, more: Partial<Report> = {}): Report => {
+  const [id, at] = text.split("@");
+  return { id, agent: "infra", session: at ?? "m", at: "2026-12-13T14:05:00Z", end: "done", name: `Work ${id}`, says: `What ${id} changed.`, proof: `PR of ${id}`, ...more };
+};

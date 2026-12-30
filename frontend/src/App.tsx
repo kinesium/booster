@@ -30,7 +30,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -63,6 +63,14 @@ import { ProjectMarks } from "./ProjectMark";
 import { routeShellKey, terminalInput, withheld, type KeyOwner, type ShellKey } from "./shellKeys";
 import { Rail } from "./Rail";
 import { Recent, type FileAt } from "./Recent";
+import { ForYou } from "./ForYou";
+import { asksIn, countsIn, forYouList } from "./forYouList";
+import type { ReportsProps } from "./ReportCard";
+import { ReportPlate } from "./ReportPlate";
+import { reportsOf } from "./reports";
+import { ThreadColumn } from "./ThreadColumn";
+import { runsOf } from "./threadRuns";
+import { useIsWide } from "./useWidth";
 import { Region } from "./Region";
 import { SearchBar } from "./SearchBar";
 import { SearchEverywhere } from "./SearchEverywhere";
@@ -154,9 +162,14 @@ const foldedKey = "booster.agentsFolded";
 const recentPastKey = "booster.recentPast";
 /** The last word on sessions that were not started again which the Operator dismissed. */
 const notRestoredKey = "booster.notRestored";
+const columnKey = "booster.column";
 
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
+const noReports: Report[] = [];
+
+/** The least width of the main area with the column in it, in px: the terminal keeps some 60 letters in a line. */
+const columnNeeds = 820;
 const noOffers: Offer[] = [];
 const noFinished: FinishedSession[] = [];
 
@@ -349,6 +362,17 @@ function WindowPage() {
   const giveKeysBack = useRef(() => {});
   const talk = useDesk({ core, sessions, tree, open: showsDesk, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onKeys: () => giveKeysBack.current() });
   const mainId = crew.main?.id ?? "";
+  const mainArea = useRef<HTMLElement>(null);
+  const columnFits = useIsWide(mainArea, columnNeeds);
+  const [columnFolded, setColumnFolded] = useState(() => stored(columnKey) === "folded");
+  useEffect(() => store(columnKey, columnFolded ? "folded" : ""), [columnFolded]);
+  /** The column stands beside a main session. Any other one that the Operator talks to has its reports in the plate. */
+  const atThread = room === "agents" && !past && !!shown && shown.id === mainId;
+  const showsColumn = atThread && columnFits && !columnFolded;
+  const reports = ui.feed?.reports ?? noReports;
+  const [chosenReport, setChosenReport] = useState<string | null>();
+  /** The session whose plate is open. */
+  const [openPlate, setOpenPlate] = useState("");
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
   /** The Agents view is to take the keys, once it is there. */
@@ -1220,6 +1244,10 @@ function WindowPage() {
           return inCode ? dispatch({ type: "dialog", dialog: { kind: "find" } }) : dispatch({ type: "search" });
         case "nextWaiting":
           return nextWaiting();
+        case "forYou":
+          return dispatch({ type: "dialog", dialog: { kind: "forYou" } });
+        case "column":
+          return setColumnFolded((folded) => !folded);
         case "deliver":
           return seen && heldOf(seen)?.deliverable && deliver(seen.id);
         case "noAnswer":
@@ -1283,6 +1311,7 @@ function WindowPage() {
 
   const all = groups(ui);
   const counts = stateCounts(sessions);
+  const waits = forYouList(sessions, agents.tree, reports, params.home);
   const place = group && room ? placeIn(ui, group) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
@@ -1898,6 +1927,22 @@ function WindowPage() {
         return sync && syncOpen(sync, true);
       case "update":
         return update.view && updateOpen(update.view, true);
+      case "forYou":
+        return own(
+          "forYou",
+          <ForYou
+            list={waits}
+            now={now}
+            onSession={(id) => dispatch({ type: "session", id })}
+            onReport={(w) => {
+              setChosenReport(w.report!.id);
+              setOpenPlate(w.session!);
+              dispatch({ type: "session", id: w.session! });
+            }}
+            onSeen={(id) => attempt(core.reportSeen(id))}
+            onDismiss={dismiss}
+          />,
+        );
       case "recent":
         return own(
           "recent",
@@ -2022,6 +2067,14 @@ function WindowPage() {
     leaves: { after: click.came ? stays.end : stays.ask, onLeave: away.leave },
   });
   const doneOpen = (word: FinishedSession): Open => ({ key: `done ${word.id}`, action: "done", face: <DoneFace session={word} />, leaves: { after: stays.word, onLeave: news.leave } });
+  /** The reports beside the session on the screen, for the column and for the plate. */
+  const reportsHere: ReportsProps = {
+    reports: shown ? reportsOf(reports, shown.id) : noReports,
+    chosen: chosenReport,
+    now,
+    onChoose: setChosenReport,
+    onSeen: (id) => attempt(core.reportSeen(id)),
+  };
   const newsOfVersion = !dialog && update.view?.news ? versionNews(update.view, update.view.news) : null;
   /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version that fell, else a word: that work is done or came here, or that another version runs. */
   const open: Open | null =
@@ -2060,8 +2113,9 @@ function WindowPage() {
                     ? { room: ui.room, waiting: stateCounts(members).waiting, changed: changeTotals?.files ?? 0, onRoom: (room) => dispatch({ type: "room", room }) }
                     : null
                 }
-                waiting={counts.waiting}
-                onNextWaiting={nextWaiting}
+                waiting={asksIn(waits)}
+                waits={countsIn(waits)}
+                onForYou={() => run({ do: "forYou" })}
                 sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now, countWords(away.state.works)), onOpen: () => run({ do: away.state.works.length > 0 ? "elsewhere" : "sync" }) }}
                 lost={lost}
                 pill={pill}
@@ -2097,7 +2151,7 @@ function WindowPage() {
           />
         )}
         <div {...under(ui.map)} className="well">
-          <main className={onPage ? "main-area page" : "main-area"}>
+          <main ref={mainArea} className={["main-area", onPage && "page", showsColumn && "with-column"].filter(Boolean).join(" ")}>
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
               {lost && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
               {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
@@ -2227,7 +2281,8 @@ function WindowPage() {
                 <RoomBar
                   crew={crew}
                   session={shown}
-                  results={ui.feed?.results ?? noResults}
+                  plate={!showsColumn && <ReportPlate {...reportsHere} open={openPlate === shown.id} onOpen={(open) => setOpenPlate(open ? shown.id : "")} />}
+                  onColumn={atThread && columnFits && columnFolded ? () => setColumnFolded(false) : undefined}
                   home={params.home}
                   renaming={renaming === shown.id && !renamedInTree && !renamedInTabs}
                   onRenamed={(name) => renamed(shown.id, name)}
@@ -2238,6 +2293,7 @@ function WindowPage() {
                   onReview={reviewAll}
                 />
               )}
+              {showsColumn && <ThreadColumn {...reportsHere} runs={runsOf(tree?.groups.find((g) => g.agent === crew.agent), agents.tree, shown, sessions, now)} onSession={openSession} onFold={() => setColumnFolded(true)} />}
               {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
               <Kept className={["stage", shown && isEnded(shown) && "ended", talk.covers && "covered"].filter(Boolean).join(" ")} element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
                 {talk.atBar && (

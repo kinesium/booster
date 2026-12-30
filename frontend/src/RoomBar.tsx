@@ -1,19 +1,21 @@
-import { ArrowLeft, Folder, GitBranch, GitCompare, Hourglass, Inbox, MessageCircleQuestionMark } from "lucide-react";
-import type { Session, WaitingResult } from "./core";
+import { ArrowLeft, Folder, GitBranch, GitCompare, Hourglass, MessageCircleQuestionMark, PanelRightOpen } from "lucide-react";
+import type { ReactNode } from "react";
+import type { Session } from "./core";
 import type { Crew } from "./crew";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
 import { kindNames, questionIn, shortDir, statusText } from "./model";
 import { SessionNameField } from "./NameField";
-import { broughtBy, resultsIn } from "./results";
 import { heldOf } from "./waiting";
 
 interface Props {
   crew: Crew;
   /** The session on the screen. */
   session: Session;
-  /** The results that wait for a session. */
-  results: readonly WaitingResult[];
+  /** The reports of the session, where no column shows them. */
+  plate: ReactNode;
+  /** Opens the column beside the session; none where it is open, and where it has no place. */
+  onColumn?(): void;
   home: string;
   /** Its name is a field here, since it has no row on the screen. */
   renaming: boolean;
@@ -34,15 +36,14 @@ interface Props {
 /**
  * The bar over the terminal: where the session on the screen runs, since the
  * island has its name, and the way back to the Agent's main one. At its end,
- * what its agent asks in its last text, the results that its next prompt
- * brings, the prompts that wait in it and why, and the changes of the checkout
- * on the screen, which open their review.
+ * what its agent asks in its last text, the prompts that wait in it and why, the
+ * changes of the checkout on the screen, which open their review, and the plate
+ * of its reports.
  */
-export function RoomBar({ crew, session, results, home, renaming, onRenamed, onMain, onDeliver, onNoAnswer, changes, onReview }: Props) {
+export function RoomBar({ crew, session, plate, onColumn, home, renaming, onRenamed, onMain, onDeliver, onNoAnswer, changes, onReview }: Props) {
   const { agent, main } = crew;
   const held = heldOf(session);
   const asks = questionIn(session);
-  const brought = resultsIn(results, session.id);
   return (
     <div className="session-bar" onMouseDown={keepFocus} title={[kindNames[session.kind], session.dir, statusText(session)].filter(Boolean).join("\n")}>
       {main && main.id !== session.id && (
@@ -73,14 +74,6 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
           </button>
         </span>
       )}
-      {brought && (
-        <span className="held-prompt brought" role="status" title={brought.lines}>
-          <Inbox />
-          <span>
-            {brought.text}: {broughtBy(brought)}
-          </span>
-        </span>
-      )}
       {held && (
         <span className={held.yours ? "held-prompt yours" : "held-prompt"} role="status" title={`${held.text}\n${held.first}`}>
           <Hourglass />
@@ -98,6 +91,12 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
           {changes.files === 1 ? "1 file" : `${changes.files} files`}
           {changes.added > 0 && <span className="add">+{changes.added}</span>}
           {changes.removed > 0 && <span className="del">-{changes.removed}</span>}
+        </button>
+      )}
+      {plate}
+      {onColumn && (
+        <button className="fold" type="button" title="Show what runs for this thread and its reports" aria-label="Show what runs for this thread and its reports" onClick={onColumn}>
+          <PanelRightOpen />
         </button>
       )}
     </div>

@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { Session } from "./core";
 import { finished, session } from "./fixtures";
-import { AskFace, DoneFace, islandQuestion } from "./IslandFaces";
+import { AskFace, DoneFace } from "./IslandFaces";
+import { islandQuestion } from "./islandQuestion";
 import { OpenIsland, type Open } from "./OpenIsland";
 import { ProjectMarks } from "./ProjectMark";
 

@@ -31,9 +31,11 @@ interface Props {
   onSwitch?(): void;
   /** The way between the agent and the code; none where there is no code. */
   rooms: Rooms | null;
-  /** How many agents wait for the Operator, in every Project. */
+  /** How many questions and stuck Tasks wait for the Operator, of every Agent and the Desk, and what waits in words. */
   waiting: number;
-  onNextWaiting(): void;
+  waits: string;
+  /** Opens For you, the list of them. */
+  onForYou(): void;
   /** How this machine stands with the Operator's others; none where there is no other to tell of. */
   sync: SyncAtRest | null;
   /** The core does not answer. */
@@ -45,11 +47,11 @@ interface Props {
 /**
  * The island at rest: the black pill at the top of the window. It names the place and
  * the session on the screen and leads between the agent and its code. The amber
- * bead after it counts the agents that wait, and a click goes to the next one.
+ * bead after it counts what asks the Operator, and a click opens the list, For you.
  * The sign before it is that of the memory sync.
  * What opens in the island lies over it (OpenIsland.tsx).
  */
-export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, rooms, waiting, onNextWaiting, sync, lost, pill }: Props) {
+export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, rooms, waiting, waits, onForYou, sync, lost, pill }: Props) {
   const says = (
     <>
       {lost ? <Unplug className="lost" /> : state && <StateMark state={state} />}
@@ -78,7 +80,7 @@ export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, room
         {rooms && <RoomSwitch {...rooms} />}
       </div>
       {waiting > 0 && (
-        <button className="bead" type="button" title={`${waiting === 1 ? "1 agent waits" : `${waiting} agents wait`} for you: go to the next one (${keyOf("nextWaiting")})`} onClick={onNextWaiting}>
+        <button className="bead" type="button" title={`For you: ${waits}\n${keyOf("nextWaiting")} goes to the next question`} onClick={onForYou}>
           {waiting}
         </button>
       )}

@@ -1,0 +1,72 @@
+/** For you: everything that waits for the Operator, of all Agents and the Desk. No DOM, no React. */
+
+import type { AgentsTree, Report, Session } from "./core";
+import { isEnded } from "./ended";
+import { islandQuestion } from "./islandQuestion";
+import { sessionState, shownOf, tabTitle } from "./model";
+import { reportLine } from "./reports";
+import { isHeld } from "./tree";
+
+export interface Wait {
+  key: string;
+  /** The Project whose mark it has; none for a session on the Desk. */
+  project?: string;
+  name: string;
+  shortId?: string;
+  says: string;
+  /** The command or the file that a question is about. */
+  code?: string;
+  since?: string;
+  /** The session that a click opens. */
+  session?: string;
+  /** The report that a click opens. */
+  report?: Report;
+}
+
+export interface ForYouList {
+  questions: Wait[];
+  stuck: Wait[];
+  reports: Wait[];
+}
+
+const oldestFirst = (a: Wait, b: Wait) => (a.since ?? "").localeCompare(b.since ?? "");
+
+/**
+ * The list, the oldest of each kind first. stuck are the Tasks whose owner
+ * stopped and names nothing that it waits for; a session whose program ended is
+ * one of them.
+ */
+export function forYouList(sessions: readonly Session[], tree: AgentsTree | null, reports: readonly Report[], home: string, stuck: readonly Wait[] = []): ForYouList {
+  const waiting = sessions.filter((s) => sessionState(s) === "waiting");
+  const of = (s: Session): Wait => {
+    const { text, code } = islandQuestion(s, home);
+    return { key: `session ${s.id}`, project: s.project, name: tabTitle(s), shortId: s.shortId, says: text, code, since: isEnded(s) ? s.stopped!.at : shownOf(s)?.since, session: s.id };
+  };
+  const projectOf = (agent: string) => tree?.agents.find((a) => a.name === agent)?.repositories.find((r) => r.project)?.project;
+  const held = (tree?.agents ?? []).flatMap((a) =>
+    a.threads.filter(isHeld).map(
+      (t): Wait => ({
+        key: `thread ${t.id}`, project: projectOf(t.from.agent), name: t.from.agent, says: `May it ask ${t.to}: ${t.summary}`, since: t.last.at,
+        session: [t.session, tree!.agents.find((x) => x.name === t.from.agent)?.main].find((id) => sessions.some((s) => s.id === id)),
+      }),
+    ),
+  );
+  return {
+    questions: [...waiting.filter((s) => !isEnded(s)).map(of), ...held].sort(oldestFirst),
+    stuck: [...waiting.filter(isEnded).map(of), ...stuck].sort(oldestFirst),
+    reports: reports
+      .map((r): Wait => ({ key: `report ${r.id}`, project: r.project ?? projectOf(r.agent ?? ""), name: r.name, shortId: r.shortId, says: reportLine(r), since: r.at, session: r.session, report: r }))
+      .sort(oldestFirst),
+  };
+}
+
+export const rowsIn = (list: ForYouList): Wait[] => [...list.questions, ...list.stuck, ...list.reports];
+
+/** What the amber bead counts: a report asks nothing. */
+export const asksIn = (list: ForYouList): number => list.questions.length + list.stuck.length;
+
+/** "2 questions, 1 stuck, 2 reports" */
+export function countsIn({ questions, stuck, reports }: ForYouList): string {
+  const some = (n: number, one: string, more: string) => (n === 0 ? [] : [`${n} ${n === 1 ? one : more}`]);
+  return [...some(questions.length, "question", "questions"), ...some(stuck.length, "stuck", "stuck"), ...some(reports.length, "report", "reports")].join(", ");
+}
