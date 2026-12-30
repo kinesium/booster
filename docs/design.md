@@ -815,19 +815,20 @@ session is opened, which would end every part while the whole still runs; and on
 that only the Operator can take away, a pile of old rows in a tree that is too
 long already.
 
-The result of a worker is typed as a prompt of its own into the session that
-started the work, so its turn there says it, and the bar over that session while
-the prompt waits for its turn. Only a result that no session took comes with the
-Operator's next prompt. Nothing moves in the session then, and it must be said
+The result of a worker starts no turn in a session that the Operator talks to: it
+comes with their next prompt there. An orchestrator and a request session go on by
+themselves, and a result that waited would stop them, so only they get it typed as a
+prompt of its own. Their turn says it, and the bar over the session while the prompt
+waits for its turn. In the Operator's session nothing moves, and it must be said
 elsewhere. Two things say it, for two moments. The mark in the tree and the
 notification are for an Operator who looks somewhere else, and go once they open
 the session. The mark is on the Agent's header, which shows also when its group
 is folded or no main session runs, and on the session's row when the result is
-not for the main one. The bar over the session has a line, "1 result waits: your
-next prompt brings it", which stays until that prompt, also when the Operator
-was there when the result came. Neither is amber: the mark has the green of work
-that is done and the line is grey, since the result asks for nothing and comes
-with whatever the Operator writes next. A session that is closed
+not for the main one. The [report](#threads-owners-and-reports) beside the
+session says "Your next prompt tells the agent of it" until that prompt, also
+when the Operator was there when the result came. Neither is amber: the mark has
+the green of work that is done and the line is grey, since the result asks for
+nothing and comes with whatever the Operator writes next. A session that is closed
 leaves its results to the main session, where they are new again.
 
 Rejected: the same amber as a question, which would make each finished worker
@@ -864,9 +865,8 @@ opened with no Task, goes by what the Operator asks it. Each of their prompts of
 four words or more starts a short run of the smallest model, with no tool. It
 gets the last three of these prompts, the end of the agent's last answer and the
 present name, and says that the name still fits or gives another one. A prompt
-that a program typed starts none, so the result of a worker does not rename the
-session that gets it; once the Operator talks on about that work, the name
-follows.
+that a program typed starts none, so only the Operator's own words rename a
+session; once they talk on about the result of a worker, the name follows.
 
 The run was judged against two ways without one, on 229 prompts of 51 sessions.
 Its name fitted the work of the moment 83 times in 100, Claude Code's title 54
@@ -1294,7 +1294,7 @@ There is no limit on the cards in work and no setting for one. But a session has
 one card in its line at a time, and gets the next one when its agent took that.
 Ten cards that move together all arrive, one turn after the other, which is how a
 queue would hand them over in any case. What the one place gains is that their
-order stays the one of Ready until the last moment, that the result of a worker
+order stays the one of Ready until the last moment, that any other prompt
 comes between two cards and not behind ten, and that cards never fill the line,
 which has room for 32 prompts. Rejected: one prompt with all the cards, since an
 agent that reads ten at once starts some and forgets the others, and none of them
@@ -2228,11 +2228,11 @@ gets wrong.
 
 The mark goes with the Operator's own next prompt, or with **Needs no answer**
 in the bar over the session, where the question stands. A prompt that a program
-typed, such as the result of a worker, is no answer: the question outlives that
-turn, unless the turn ends with one of its own. A look is no answer either. It
-takes the notification away, as for every other state, and leaves the mark,
-since an Operator who reads a question and goes on to the next session would
-lose it otherwise. The question also outlives a restart of the core, which does
+typed, such as the result of a worker in an orchestrator, is no answer: the
+question outlives that turn, unless the turn ends with one of its own. A look is
+no answer either. It takes the notification away, as for every other state, and
+leaves the mark, since an Operator who reads a question and goes on to the next
+session would lose it otherwise. The question also outlives a restart of the core, which does
 not notify of it again.
 
 A dialog, such as Claude Code's question with its options or a permission, does
@@ -2279,9 +2279,9 @@ The two cases above change only what the Operator is shown. What booster does
 with an agent goes by what its program does: an agent that asks in its text, or
 left a shell running, has ended its turn and takes the next prompt at once. With
 one state for both, the result of a worker would wait for ever behind a
-question. The core therefore keeps the two apart (`Status` and `Shown` in
-`internal/agentstate`): prompts, closes, `booster wait` and the reads of kalfa go
-by the first, and all that the Operator sees goes by the second.
+question of its orchestrator. The core therefore keeps the two apart (`Status`
+and `Shown` in `internal/agentstate`): prompts, closes, `booster wait` and the
+reads of kalfa go by the first, and all that the Operator sees goes by the second.
 
 ### A session that ended
 

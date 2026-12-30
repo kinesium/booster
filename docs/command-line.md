@@ -52,7 +52,7 @@ would follow puts the core in the window's cgroup.
 
 ### An update
 
-`booster update` gets the newest [release](development.md#releases) from GitHub, puts
+`booster update` gets the newest [release](releases.md) from GitHub, puts
 it in place and lets the core that runs become the new version; `make install` does the
 same with a build of the checkout. The release is unpacked only when its SHA-256 is the
 one that GitHub names, and it replaces nothing until it has run on this system and said

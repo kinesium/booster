@@ -13,6 +13,9 @@
 # blocks the merge, and let a first job say which files changed and give each
 # job an `if` on its answer: GitHub takes a skipped job for a passed one.
 #
+# The commit of a release needs a full run also when its last change was only docs:
+# `go run ./internal/release checks` then starts one by hand (docs/releases.md).
+#
 # The run on develop is a full one, also when the same tree passed in its pull
 # request: no merge waits for it, and it writes the caches that the pull
 # requests read.
@@ -23,6 +26,7 @@ on:
   push:
     branches: [develop]
     paths-ignore: ["docs/**", "design/**", "**/*.md"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
