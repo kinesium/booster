@@ -63,14 +63,17 @@
       "enum": [
         "claude",
         "pi",
+        "castro",
         "shell"
       ],
       "enumItemLabels": [
         "Claude Code",
         "pi",
+        "castro",
         "shell"
       ],
       "enumDescriptions": [
+        "",
         "",
         "",
         "From before the Shells view: it means Claude Code now."

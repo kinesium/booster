@@ -96,6 +96,13 @@ func TestOneAgentIsEnough(t *testing.T) {
 	if !toolsSuffice(found) || byID(t, found, toolClaude).Needed {
 		t.Errorf("git and pi: %+v", found)
 	}
+	if err := os.Rename(filepath.Join(bin, "pi"), filepath.Join(bin, "castro")); err != nil {
+		t.Fatal(err)
+	}
+	found = tools.Look(context.Background(), false)
+	if castro := byID(t, found, toolCastro); !toolsSuffice(found) || byID(t, found, toolClaude).Needed || castro.Needed || castro.Version != "1.0.4" {
+		t.Errorf("git and castro: %+v", found)
+	}
 }
 
 func TestHowAToolComesToASystem(t *testing.T) {
@@ -111,6 +118,8 @@ func TestHowAToolComesToASystem(t *testing.T) {
 		{"darwin", toolGh, "brew", "brew install gh"},
 		{"linux", toolGh, "apt", "sudo apt install gh"},
 		{"linux", toolGh, "pacman", "sudo pacman -S github-cli"},
+		{"darwin", toolCastro, "", "curl -fsSL https://github.com/kinesium/castro/releases/latest/download/install.sh | sh"},
+		{"linux", toolCastro, "apt", ""},
 	} {
 		if got := getOn(c.system, c.id, only(c.has)); got.Command != c.want {
 			t.Errorf("%s on %s with %q: %q, want %q", c.id, c.system, c.has, got.Command, c.want)

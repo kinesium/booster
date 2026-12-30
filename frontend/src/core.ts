@@ -3,7 +3,7 @@
 import type { PartSound } from "./walk/Teller";
 import type { Walk, WalkState } from "./walk/walk";
 
-export type Kind = "claude" | "pi" | "shell";
+export type Kind = "claude" | "pi" | "castro" | "shell";
 /** The kinds that run an agent; a shell is the Operator's own. */
 export type AgentKind = Exclude<Kind, "shell">;
 

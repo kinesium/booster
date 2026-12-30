@@ -23,11 +23,15 @@ func TestPrograms(t *testing.T) {
 	}{
 		session.KindClaude: {argv: []string{"--settings", "/s/claude.json"}, prompt: []string{"{prompt}"}, source: agentstate.Titles},
 		session.KindPi:     {argv: []string{"--extension", "/s/pi.ts"}, env: []string{"PI_PROGRAM_STATUS=1"}, prompt: []string{"--", "{prompt}"}, source: agentstate.Programs},
+		session.KindCastro: {argv: []string{"--extension", "/s/pi.ts"}, env: []string{"PI_PROGRAM_STATUS=1"}, prompt: []string{"--", "{prompt}"}, source: agentstate.ProgramsLate},
 	} {
 		p := got[kind]
 		if !slices.Equal(p.Argv[1:], want.argv) || !slices.Equal(p.Env, want.env) || !slices.Equal(p.Prompt, want.prompt) || p.Source != want.source {
 			t.Errorf("%s: %+v", kind, p)
 		}
+	}
+	if pi, castro := got[session.KindPi].Argv[0], got[session.KindCastro].Argv[0]; pi != "pi" || castro != "castro" {
+		t.Errorf("pi runs %q and castro %q", pi, castro)
 	}
 	if len(got[session.KindShell].Prompt) != 0 {
 		t.Errorf("a shell takes a first prompt: %+v", got[session.KindShell])
