@@ -56,7 +56,9 @@ make demo       # the window with stand-in agents at invented work, beside the d
 ```
 
 `git pull` and `make install` are an update too, and nothing in the sessions ends.
-`booster update` puts the newest release in the place of such a build.
+`booster update` puts the newest release in the place of such a build. With
+`booster follow dev` the machine does the same as these two by itself, for each good commit
+of `develop` ([The builds of develop](command-line.md#the-builds-of-develop)).
 
 ## macOS
 
