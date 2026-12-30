@@ -126,6 +126,41 @@ func TestSay(t *testing.T) {
 	}
 }
 
+func TestTheModelIsThatOfTheFolder(t *testing.T) {
+	home, _ := standIn(t)
+	put := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(home, name), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("english.yaml", "weights_path: /gone/model.safetensors\nflow_lm:\n  lookup_table:\n    tokenizer_path: hf://kyutai/tokenizer.json\n  #weights_path: final.safetensors\n")
+	put("pocket-tts", "#!/bin/sh\nwhile [ \"$1\" != --config ]; do shift; done\ncp \"$2\" '"+home+"/config'\nfor last; do :; done\ncp '"+home+"/sound.wav' \"$last\"\n")
+	v := New(Options{Home: home, Sounds: t.TempDir(), Boxed: []string{"/usr/bin/env"}})
+	if _, err := v.Say(context.Background(), "alba", []string{"One."}); err != nil {
+		t.Fatal(err)
+	}
+	want := "weights_path: \"" + home + "/model.safetensors\"\nflow_lm:\n  lookup_table:\n    tokenizer_path: \"" + home + "/tokenizer.json\"\n  #weights_path: final.safetensors\n"
+	if got, _ := os.ReadFile(filepath.Join(home, "config")); string(got) != want {
+		t.Errorf("the voice was given\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestSayTellsWhyItCannot(t *testing.T) {
+	home, _ := standIn(t)
+	v := New(Options{Home: home, Sounds: t.TempDir(), Boxed: []string{"/usr/bin/env"}})
+	for script, want := range map[string]string{
+		"echo 'ERROR: cannot load the model' >&2; echo more >&2; exit 1": "pocket-tts: cannot load the model",
+		"exit 3": "pocket-tts: exit status 3",
+	} {
+		if err := os.WriteFile(filepath.Join(home, "pocket-tts"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := v.Say(context.Background(), "alba", []string{"One."}); err == nil || err.Error() != want {
+			t.Errorf("after %q: %v, want %q", script, err, want)
+		}
+	}
+}
+
 func TestCloseEndsWhatIsSaid(t *testing.T) {
 	home, runs := standIn(t)
 	if err := os.WriteFile(filepath.Join(home, "pocket-tts"), []byte("#!/bin/sh\necho x >> '"+runs+"'\nexec sleep 60\n"), 0o755); err != nil {
