@@ -84,6 +84,7 @@ type Updater struct {
 
 	mu   sync.Mutex
 	asks asks
+	stop context.CancelFunc // ends the look or the build that goes on; nil for none
 	view View
 	subs map[chan View]struct{}
 
@@ -260,8 +261,12 @@ func (u *Updater) Back() error {
 }
 
 func (u *Updater) goes(v *View, way Way) {
-	if v.Goes == "" { // else one is on its way
-		u.asks.way, v.Goes, v.Refused = way, way, nil
+	if v.Goes != "" {
+		return // one is on its way
+	}
+	u.asks.way, v.Goes, v.Refused = way, way, nil
+	if u.stop != nil {
+		u.stop()
 	}
 }
 
@@ -331,6 +336,41 @@ func (u *Updater) step(ctx context.Context) {
 	asked := u.asks
 	u.asks = asks{}
 	u.mu.Unlock()
+	if asked.way == "" {
+		u.untilAsked(ctx, func(ctx context.Context) { u.finds(ctx, asked) })
+	}
+	u.tellNew()
+	switch {
+	case ctx.Err() != nil:
+	case asked.way == ToBefore:
+		u.ends(ToBefore, u.opts.Back())
+	case asked.way == ToNew:
+		u.ends(ToNew, u.take(ctx))
+	case u.byItself():
+		u.takeOnceTheyRest(ctx)
+	}
+}
+
+// untilAsked does work that ends once the Operator asks for another version, since a
+// build takes minutes on a busy machine.
+func (u *Updater) untilAsked(ctx context.Context, work func(context.Context)) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	u.mu.Lock()
+	if u.asks.way != "" {
+		stop()
+	}
+	u.stop = stop
+	u.mu.Unlock()
+	work(ctx)
+	u.mu.Lock()
+	u.stop = nil
+	u.mu.Unlock()
+}
+
+// finds looks for another version when that is asked for or due, and has the newest of
+// develop here.
+func (u *Updater) finds(ctx context.Context, asked asks) {
 	if asked.look {
 		u.unbuilt = nil // the Operator may have repaired what a build needs
 	}
@@ -346,16 +386,6 @@ func (u *Updater) step(ctx context.Context) {
 		u.due = time.Now().Add(u.every())
 	}
 	u.build(ctx)
-	u.tellNew()
-	switch {
-	case ctx.Err() != nil:
-	case asked.way == ToBefore:
-		u.ends(ToBefore, u.opts.Back())
-	case asked.way == ToNew:
-		u.ends(ToNew, u.take(ctx))
-	case u.byItself():
-		u.takeOnceTheyRest(ctx)
-	}
 }
 
 // follow takes in what the machine follows now, and says whether that is new.
@@ -402,6 +432,8 @@ func (u *Updater) look(ctx context.Context) {
 	u.change(func(v *View) { v.Looking = true })
 	err := u.findNewest(ctx)
 	if ctx.Err() != nil {
+		u.due = time.Now()
+		u.change(func(v *View) { v.Looking = false })
 		return
 	}
 	fault := ""
@@ -500,7 +532,7 @@ func (u *Updater) findOnDevelop(ctx context.Context) (*candidate, error) {
 // build makes the newest build of develop, so that it is here before anybody is told of
 // it. One that fails is tried again later, or when the Operator has it look.
 func (u *Updater) build(ctx context.Context) {
-	if u.follows != Dev || u.newest == nil || u.isHere() || u.isLeft() {
+	if ctx.Err() != nil || u.follows != Dev || u.newest == nil || u.isHere() || u.isLeft() {
 		return
 	}
 	if u.unbuilt != nil && u.unbuilt.Commit == u.newest.commit && time.Now().Before(u.again) {

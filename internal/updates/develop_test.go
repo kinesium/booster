@@ -221,6 +221,56 @@ func TestACommitThatFellComesNotAgain(t *testing.T) {
 	o.hasTaken(t, "local build of commit next", "local build of commit repaired")
 }
 
+// slow is a develop whose looks or builds go on until they are told to end.
+type slow struct {
+	develop
+	inBuild bool
+	began   chan struct{}
+}
+
+func (s *slow) Newest(ctx context.Context, own devbuild.Own) (devbuild.Found, error) {
+	if !s.inBuild {
+		s.began <- struct{}{}
+		<-ctx.Done()
+		return devbuild.Found{}, ctx.Err()
+	}
+	return s.develop.Newest(ctx, own)
+}
+
+func (s *slow) Build(ctx context.Context, _, _ string) (versions.Item, error) {
+	s.began <- struct{}{}
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+// TestTheWayBackWaitsForNoBuild: one takes minutes on a busy machine.
+func TestTheWayBackWaitsForNoBuild(t *testing.T) {
+	for _, inBuild := range []bool{true, false} {
+		d, o := &slow{inBuild: inBuild, began: make(chan struct{}, 1)}, operator{on: true, rests: true}
+		d.has("next")
+		u := o.onDev(t, &d.develop)
+		u.opts.Develop = d
+		u.change(func(v *View) { v.Before = &Before{} })
+		done := make(chan struct{})
+		go func() {
+			u.looks(t)
+			close(done)
+		}()
+		<-d.began
+		if err := u.Back(); err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		if v := u.View(); v.Looking || v.Fault != "" || v.Waits != nil || v.Goes != ToBefore {
+			t.Errorf("in a build %v: the windows know of %+v", inBuild, v)
+		}
+		u.step(t.Context())
+		if o.wentBack != 1 {
+			t.Errorf("in a build %v: it went back %d times", inBuild, o.wentBack)
+		}
+	}
+}
+
 func TestATryEndsWithDevelop(t *testing.T) {
 	d, o := &develop{}, operator{on: true, rests: true}
 	o.updater(t, Source{})
