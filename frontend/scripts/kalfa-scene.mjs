@@ -17,7 +17,15 @@ export function kalfaScene({ acts }) {
   writeFileSync(at("home/harness-version"), "1.0.0");
   symlinkSync(kalfa, at("bin/kalfa"));
   const holdsNew = at("home/holds-new");
-  program("booster", `#!/bin/bash\n[ "$1" = new ] && while [ -e "${holdsNew}" ]; do touch "${holdsNew}-reached"; kill -0 $PPID || exit 1; sleep 0.05; done\nexec "${join(root, "bin/booster")}" "$@"\n`);
+  program("booster", `#!/bin/bash
+booster="${join(root, "bin/booster")}"
+holds() { while [ "$(cat "${holdsNew}" 2>/dev/null)" = "$1" ]; do touch "${holdsNew}-reached"; kill -0 $PPID || exit 1; sleep 0.05; done; }
+[ "$1" = new ] || exec "$booster" "$@"
+holds before
+said=$("$booster" "$@") || exit
+holds after
+echo "$said"
+`);
   mkdirSync(at("home/.config/kalfa"), { recursive: true });
   writeFileSync(at("home/.config/kalfa/config.yaml"), "schema: 1\nmachine: desk\nmodules: [planner, agents]\n");
   const run = (name, args, { cwd = at("home"), input, env: more } = {}) => {
@@ -47,9 +55,9 @@ export function kalfaScene({ acts }) {
       if (Date.now() > end) throw new Error(`not so in ${limit / 1000} s: ${what}\n${lines().slice(-4).map((l) => JSON.stringify(l).slice(0, 600)).join("\n")}`);
     }
   };
-  const holdsNewSessions = (yes) => {
+  const holdsNewSessions = (yes, when = "before") => {
     rmSync(`${holdsNew}-reached`, { force: true });
-    if (yes) writeFileSync(holdsNew, "");
+    if (yes) writeFileSync(holdsNew, when);
     else rmSync(holdsNew);
   };
   const isHeld = () => existsSync(`${holdsNew}-reached`);

@@ -2,13 +2,8 @@ import { join } from "node:path";
 import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
-const { at, run, eventually, send, base, evaluate, shot, until, click, says, isTrue, steps, startCore, stopCore, holdsNewSessions, isHeld, startsOwners, harbor, get, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
+const { at, run, eventually, send, evaluate, shot, until, click, says, isTrue, steps, startCore, stopCore, holdsNewSessions, isHeld, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
 
-const post = async (path, body) => {
-  const r = await fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
-  return r.json();
-};
 const writes = (text) => post("/api/cards", { project: "harbor", text });
 const toReady = (card) => post(`/api/cards/${card.id}/place`, { column: "ready" });
 const cardNow = (card) => get(`/api/cards/${card.id}`);
@@ -23,6 +18,12 @@ const ownerOf = (card, what) =>
     const owner = now.column === "work" && now.work.session && (await sessions()).find((s) => s.id === now.work.session);
     return owner && promptsOf(owner.id).length > 0 && { ...owner, task: now.task.id };
   }, 40_000);
+
+async function startsNext(name) {
+  await click("ha", { within: `[aria-label="The Agent harbor"]` });
+  await until(`a report offers “${name}”`, says(`${name} Start`, ".thread-column .next"), 15_000);
+  await click("Start", { within: ".thread-column .next" });
+}
 
 async function goesToTheMainSession(main) {
   const card = await writes("paint the gate of the old pier");
@@ -111,10 +112,13 @@ await steps(async () => {
   isTrue("a card with several parts gets an orchestrator", holder.kalfaRole === "orchestrator" && holder.task === "a-list-of-the-berths");
 
   const cut = await writes("a lamp for the pier");
-  shapes(main, cut, "-title", "A lamp for the pier");
+  shapes(main, cut, "-title", "A lamp for the pier", "-goal", "The pier has light at night.", "-done-when", "A test turns it on.", "-kind", "screen");
+  const lights = await gives(main, "feat/count-the-lamps", "Count the lamps");
+  closes(lights, "holds — there are none.", "The pier has no lamp.", "A lamp for the pier.", { flags: ["--next-card", cut.id] });
   holdsNewSessions(true);
-  await toReady(cut);
+  await startsNext("A lamp for the pier");
   await eventually("the start stands in its middle: the Task is there, and no session", async () => isHeld() && tasksOf("feat/a-lamp-for-the-pier").length === 1, 30_000);
+  await click("Board");
   await until("the Board says that its owner starts", says("Its owner starts", `[data-card="${cut.id}"]`), 15_000);
   await stopCore();
   holdsNewSessions(false);
@@ -122,6 +126,7 @@ await steps(async () => {
   const lamp = await ownerOf(cut, "the card whose start was cut off");
   await wait(2000);
   isTrue("a core that stops in the middle of a start gives one Task and one session", tasksOf("feat/a-lamp-for-the-pier").length === 1 && (await sessionsOf(lamp.task)).length === 1 && promptsOf(lamp.id).length === 1);
+  isTrue("its report still comes back to the session of the report", starterOf(lamp.task) === main.id);
 
   isTrue("no turn began in the main session through all of it, and no second one was opened", promptsOf(main.id).length === turns && (await sessions()).filter((s) => s.kalfaRole === "main").length <= 1);
 });

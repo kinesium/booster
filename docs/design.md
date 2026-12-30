@@ -1267,12 +1267,12 @@ in Ready, so two owners never wait for each other. This part of the prompt comes
 first, because kalfa keeps only the beginning of a long text in the Task, and it has
 to last over a compaction of the talk.
 
-**One card has one owner**, also when a core stops in the middle of a start. The
-core writes down the role and the name of the branch before the call. The next core
-finds that and makes the same call again, and kalfa goes on with the Task of that
-name, or says that its session lives. One start runs at a time, answers before
-marked cards and those before the others, since kalfa puts the starts in a line in
-any case.
+**One card has one owner**, also when a core stops in the middle of a start, or ends
+one that took longer than two minutes. The core writes down the role, the name of the
+branch and the session that gets the report before the call. The next try is the same
+call, and kalfa goes on with the Task of that name, or says that its session lives. One
+start runs at a time, answers before marked cards and those before the others, since
+kalfa puts the starts in a line in any case.
 
 What kalfa refuses stands on the card in kalfa's words. Where the reason can pass,
 such as another start that is at work, the core tries again when a session starts or

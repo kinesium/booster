@@ -155,6 +155,10 @@ Plan page under the card's title, and the card counts the steps that are done th
 all of it with a real core, the real kalfa and a stand-in for Claude Code: a card started
 from a report, one moved to Ready, one that waits, one with an orchestrator and a core that
 stops in the middle of a start. With an older kalfa it shows the way over the main session.
+`owner-limit-run.mjs` beside it takes over two minutes: a start that hangs is ended at its
+limit and goes on, with one Task and one session. `before` or `after` behind the kalfa says
+whether it hangs before booster made the session, and `orchestrator` behind that has one
+instead of a worker.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, makes it
 autonomous, merges it, closes it, accepts its result, answers it or sends it back, puts it back or deletes it.

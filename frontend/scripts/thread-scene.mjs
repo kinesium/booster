@@ -20,6 +20,11 @@ export async function threadScene({ args = [] } = {}) {
   };
   const closes = (worker, verdict, done, next, { parts = "", flags = [] } = {}) =>
     kalfaAs(worker, ["planner", "task", "close", ...flags], `**Done when:** ${verdict}\n\n**Done:** ${done}\n\n**Found:** none\n\n**Decisions:** none\n\n**Remember:** none\n\n**Next:** ${next}\n${parts}`);
+  const post = async (path, body) => {
+    const r = await fetch(`${page.base}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
+    return r.json();
+  };
   const reportsIn = (within) => `[...document.querySelectorAll('${within} .report-card')].map((c) => c.getAttribute("aria-label")).join(" | ")`;
-  return { ...page, ...scene, steps: page.run, at, run, lines, eventually, harbor: at("home/code/harbor"), get, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn };
+  return { ...page, ...scene, steps: page.run, at, run, lines, eventually, harbor: at("home/code/harbor"), get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn };
 }
