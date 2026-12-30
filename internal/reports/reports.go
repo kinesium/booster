@@ -120,17 +120,22 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 	return out
 }
 
-// taskOf finds a closed Task by its id in the Projects of an Agent.
+// taskOf finds a closed Task by its id in the Projects of an Agent. The line of a
+// result names no Project, so of several with the id none is taken.
 func taskOf(id, agent string, tasks overview.Tasks, projects []project.Detail, agents []kalfa.Agent) (overview.WorkedTask, bool) {
+	var found []overview.WorkedTask
 	for _, p := range projects {
 		if overview.Owner(p, agents) != agent {
 			continue
 		}
-		if t, err := tasks.Find(p.Name, id); err == nil && t.Closing != nil && t.Closing.Err == "" {
-			return t, true
+		if t, err := tasks.Find(p.Name, id); err == nil {
+			found = append(found, t)
 		}
 	}
-	return overview.WorkedTask{}, false
+	if len(found) != 1 || found[0].Closing == nil || found[0].Closing.Err != "" {
+		return overview.WorkedTask{}, false
+	}
+	return found[0], true
 }
 
 func (r *Report) ofTask(t overview.WorkedTask, title string) {
