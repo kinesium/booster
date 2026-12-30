@@ -149,16 +149,17 @@ type Overview struct {
 	// settle and gap pace the reads that Changed asks for.
 	settle, gap time.Duration
 
-	mu       sync.Mutex
-	last     *known                   // what the last read gave, whatever its age
-	projects map[string]*projectReads // by main checkout
-	personal *read[work]
-	agents   *read[registry]
-	owners   []kalfa.Agent
-	threads  []kalfa.Request    // the live threads as they were read last
-	finished []kalfa.Request    // the others, of the same read
-	answers  map[string]answer  // of Sources.Reported, by the thread's id; never changed
-	asked    map[string]*asking // by the Project's name in lower case
+	mu           sync.Mutex
+	last         *known                   // what the last read gave, whatever its age
+	projects     map[string]*projectReads // by main checkout
+	personal     *read[work]
+	agents       *read[registry]
+	owners       []kalfa.Agent
+	threads      []kalfa.Request    // the live threads as they were read last
+	finished     []kalfa.Request    // the others, of the same read
+	threadsBegan time.Time          // when that read began
+	answers      map[string]answer  // of Sources.Reported, by the thread's id; never changed
+	asked        map[string]*asking // by the Project's name in lower case
 
 	settling sync.Mutex // held while SettlePast runs
 }
@@ -370,7 +371,7 @@ func (o *Overview) beginAgents() {
 				o.owners = append([]kalfa.Agent{}, r.agents...)
 			}
 			if len(r.threads)+len(r.finished) > 0 || len(r.Errors) == 0 {
-				o.threads, o.finished, o.answers = r.threads, r.finished, r.answers
+				o.threads, o.finished, o.threadsBegan, o.answers = r.threads, r.finished, r.began, r.answers
 			}
 		}
 		o.mu.Unlock()

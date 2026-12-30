@@ -229,7 +229,7 @@ func TestSettlePast(t *testing.T) {
 // each Agent, each under what started it while that stands, and none twice.
 func TestTheTreeHasTheRecentPastSessions(t *testing.T) {
 	const worker, request, main, orchestrator = kalfa.RoleWorker, kalfa.RoleRequest, kalfa.RoleMain, kalfa.RoleOrchestrator
-	w := pastWorld(t, []session.Info{of("m", main, ""), of("o", orchestrator, "m"), of("q", request, ""), of("y", "", ""), of("row", worker, "m")},
+	w := pastWorld(t, []session.Info{of("m", main, ""), of("o", orchestrator, "m"), of("q", request, ""), of("y", "", "")},
 		ago("too-old", worker, "m", recentFor),
 		ago("sixth", worker, "m", 6*time.Hour),
 		ago("of-y", worker, "y", 5*time.Hour),
@@ -242,8 +242,6 @@ func TestTheTreeHasTheRecentPastSessions(t *testing.T) {
 		ago("o", orchestrator, "m", time.Minute), // it runs again
 	)
 	w.kalfa.requests = []kalfa.Request{thread("r-1", "infra", "kalfa", nil, nil, booster("q"))}
-	w.finish(t, "row", "t")
-	w.src.Past.Add(ago("row", worker, "m", 0))
 
 	if g := w.tree(t).Agents[1]; g.Past != nil {
 		t.Errorf("not asked for: %+v", g.Past)
@@ -259,8 +257,8 @@ func TestTheTreeHasTheRecentPastSessions(t *testing.T) {
 	if want := "of-m<m alone< of-o<o of-q<r-1 of-y<y"; strings.Join(got, " ") != want {
 		t.Errorf("got %q, want %q", strings.Join(got, " "), want)
 	}
-	if all := v.Agents[1].Past.All; all != 10 {
-		t.Errorf("the Agent has %d in all, want 10", all)
+	if all := v.Agents[1].Past.All; all != 9 {
+		t.Errorf("the Agent has %d in all, want 9", all)
 	}
 	if v.Agents[0].Past != nil {
 		t.Errorf("an Agent with none: %+v", v.Agents[0].Past)
@@ -306,14 +304,6 @@ func TestTheEndOfASessionIsKept(t *testing.T) {
 	}
 	if want := (past.Place{Project: "booster", Branch: "feat", Task: "feat"}); one.Place != want || one.Agent != "c" || one.Verdict != kalfa.Holds || one.Result != "it rolls" {
 		t.Errorf("then: %+v", one)
-	}
-	s.ID, s.Finished = "w2", &session.Finish{Task: "another", Text: "merged"}
-	w.Ended(s, noon)
-	for until := time.Now().Add(5 * time.Second); one.ID != "w2" || one.Project == "" && time.Now().Before(until); time.Sleep(time.Millisecond) {
-		one, _ = w.src.Past.Find("w2")
-	}
-	if one.Task != "another" || one.Result != "merged" || one.Branch != "feat" {
-		t.Errorf("one that its close ended: %+v", one)
 	}
 }
 

@@ -84,17 +84,6 @@ func TestAnOlderKalfaGivesNoShortIDs(t *testing.T) {
 	}
 }
 
-// TestAFinishedSessionKeepsItsShortID, also with its worktree gone.
-func TestAFinishedSessionKeepsItsShortID(t *testing.T) {
-	w := shortIDsWorld(t, true)
-	done := in(of("w", kalfa.RoleWorker, "m"), "/src/kalfa-fix")
-	done.Finished = &session.Finish{Task: "fix", Text: "merged"}
-	w.projects[0].Worktrees = w.projects[0].Worktrees[:1:1]
-	if got := w.ShortIDs([]session.Info{done}, w.projects); got["w"] != "m3e3" {
-		t.Errorf("got %v", got)
-	}
-}
-
 func TestShortIDsBeforeTheFirstRead(t *testing.T) {
 	w := newWorld(detail("app", project.Worktree{Dir: "/src/app", Branch: "main"}))
 	if got := w.ShortIDs([]session.Info{agent("w", "/src/app", kalfa.RoleWorker, "", 0)}, w.projects); len(got) != 0 {

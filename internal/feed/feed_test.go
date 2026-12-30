@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
@@ -26,7 +25,7 @@ type world struct {
 	cards    []cardwork.Card
 	topics   []cards.Topic
 	results  []results.Waiting
-	finished []activity.Row
+	over     map[string]session.Over
 	shortIDs map[string]string
 	err      error
 	looks    int // how often the sessions were read
@@ -79,10 +78,10 @@ func (w *world) start(t *testing.T) (*Feed, <-chan View) {
 			defer w.mu.Unlock()
 			return w.topics
 		},
-		Finished: func([]session.Info) []activity.Row {
+		Over: func() map[string]session.Over {
 			w.mu.Lock()
 			defer w.mu.Unlock()
-			return slices.Clone(w.finished)
+			return maps.Clone(w.over)
 		},
 		ShortIDs: func([]session.Info, []project.Detail) map[string]string {
 			w.mu.Lock()
@@ -354,37 +353,35 @@ func TestViewsFollowTheResults(t *testing.T) {
 	until(t, views, "its session", func(v View) bool { return len(v.Results) == 1 && v.Results[0].Session == "m" })
 }
 
-// TestViewsFollowTheFinishedSessions: each is in the checkout where it worked.
-func TestViewsFollowTheFinishedSessions(t *testing.T) {
-	w := &world{projects: []project.Detail{{Project: project.Project{Name: "shop", Dir: "/src/shop"}, Worktrees: []project.Worktree{{Dir: "/src/shop", Branch: "main"}}}}}
+func TestViewsAndTheListSayWhoseWorkIsOver(t *testing.T) {
+	w := &world{sessions: []session.Info{agentIn("w", "/p/app", agentstate.Idle), agentIn("m", "/p/app", agentstate.Idle)}}
 	f, views := w.start(t)
-	until(t, views, "the first view", func(v View) bool { return v.Finished != nil })
-	ended := time.Date(2026, 12, 13, 14, 5, 0, 0, time.UTC)
-	w.set(func() {
-		w.finished = []activity.Row{{Info: session.Info{ID: "w", Dir: "/src/shop", Finished: &session.Finish{Task: "t", Text: "merged"}}, Ended: ended, For: "m"}}
-	})
+	until(t, views, "both", func(v View) bool { return len(v.Sessions) == 2 && v.Sessions[0].Over == nil })
+	w.set(func() { w.over = map[string]session.Over{"w": {Task: "cart", Text: "merged"}} })
 	f.Changed()
-	until(t, views, "the finished session", func(v View) bool {
-		return len(v.Finished) == 1 && v.Finished[0].Project == "shop" && v.Finished[0].Branch == "main" && v.Finished[0].For == "m" && v.Finished[0].Ended.Equal(ended) && v.Finished[0].Finished.Text == "merged"
+	until(t, views, "the end of the work", func(v View) bool {
+		return v.Sessions[0].Over != nil && v.Sessions[0].Over.Text == "merged" && v.Sessions[1].Over == nil
 	})
-	w.set(func() { w.finished = nil })
+	if got := f.Named([]session.Info{{ID: "m"}, {ID: "w"}}); got[0].Over != nil || got[1].Over == nil || got[1].Over.Task != "cart" {
+		t.Errorf("the list: %+v", got)
+	}
+	w.set(func() { w.over = nil })
 	f.Changed()
-	until(t, views, "no finished session", func(v View) bool { return v.Finished != nil && len(v.Finished) == 0 })
+	until(t, views, "work that is open again", func(v View) bool { return v.Sessions[0].Over == nil })
 }
 
 // TestViewsHaveTheShortIDs: they come with a view of their own once kalfa said
-// them, for a finished session too, and a list of the sessions has the same.
+// them, and a list of the sessions has the same.
 func TestViewsHaveTheShortIDs(t *testing.T) {
 	w := &world{
 		sessions: []session.Info{agentIn("w", "/p/app", agentstate.Working), agentIn("m", "/p/app", agentstate.Idle)},
-		finished: []activity.Row{{Info: session.Info{ID: "f", Dir: "/p/app"}}},
 	}
 	f, views := w.start(t)
 	until(t, views, "no short id", func(v View) bool { return len(v.Sessions) == 2 && v.Sessions[0].ShortID == "" })
-	w.set(func() { w.shortIDs = map[string]string{"w": "m3e3", "f": "k7p4"} })
+	w.set(func() { w.shortIDs = map[string]string{"w": "m3e3"} })
 	f.Changed()
 	until(t, views, "the short ids", func(v View) bool {
-		return v.Sessions[0].ShortID == "m3e3" && v.Sessions[1].ShortID == "" && v.Finished[0].ShortID == "k7p4"
+		return v.Sessions[0].ShortID == "m3e3" && v.Sessions[1].ShortID == ""
 	})
 	got := f.Named([]session.Info{{ID: "m"}, {ID: "w"}, {ID: "new"}})
 	if got[0].ShortID != "" || got[1].ShortID != "m3e3" || got[2].ShortID != "" {

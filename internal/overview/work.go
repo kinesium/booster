@@ -1,0 +1,78 @@
+package overview
+
+import (
+	"slices"
+	"time"
+
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+// SessionWork is the piece of work that a session was started for, as kalfa said it
+// last.
+type SessionWork struct {
+	Task, Thread string
+	Open         bool
+	Ended        time.Time // of work that is not open
+	Began        time.Time // when the read of kalfa that says so began
+	Starter      string    // the session that gets its result
+}
+
+// Works are the pieces of work of the sessions that have one, by the sessions' ids.
+func (o *Overview) Works(sessions []session.Info, projects []project.Detail) map[string]SessionWork {
+	t, out := o.Tasks(sessions, projects), map[string]SessionWork{}
+	for _, s := range sessions {
+		if w, ok := t.WorkOf(s); ok {
+			out[s.ID] = w
+		}
+	}
+	return out
+}
+
+// WorkOf is the work of a worker, an orchestrator or a request session: its open Task
+// or its live thread, else the last one that ended. ok is false for any other session,
+// and where kalfa did not say it.
+func (t Tasks) WorkOf(s session.Info) (_ SessionWork, ok bool) {
+	if !s.HasOwnWork() {
+		return SessionWork{}, false
+	}
+	i, task := t.taskOf(s)
+	if task == nil {
+		i, task = t.oldTaskOf(s)
+	}
+	isRequest := s.KalfaRole == kalfa.RoleRequest
+	if task != nil && isTaskOf(*task, s) && (!isRequest || task.Status == kalfa.StatusOpen) {
+		return SessionWork{Task: task.ID, Open: task.Status == kalfa.StatusOpen, Ended: task.ClosedMoment(), Began: t.last[i].list.began, Starter: starterOf(s, task)}, true
+	}
+	if !isRequest {
+		return SessionWork{}, false
+	}
+	isOn := func(r kalfa.Request) bool { return receives(r, s.ID) || asks(r, s.ID) }
+	if i := slices.IndexFunc(t.threads, isOn); i >= 0 {
+		return SessionWork{Thread: t.threads[i].ID, Open: true, Began: t.asked, Starter: askerOf(t.threads[i])}, true
+	}
+	var last *kalfa.Request
+	for _, r := range t.ended {
+		if isOn(r) && (last == nil || r.Last.At.After(last.Last.At)) {
+			last = &r
+		}
+	}
+	if last == nil {
+		return SessionWork{}, false
+	}
+	return SessionWork{Thread: last.ID, Ended: last.Last.At, Began: t.asked, Starter: askerOf(*last)}, true
+}
+
+// isTaskOf says that a Task is the session's own, and not that of another session
+// that worked on the same branch.
+func isTaskOf(t kalfa.Task, s session.Info) bool {
+	return is(t.Session, s.ID) || movedFrom(t, s) || t.Session == nil && s.KalfaRole == kalfa.RoleWorker
+}
+
+func askerOf(r kalfa.Request) string {
+	if r.From.Session == nil || r.From.Session.Host != kalfa.HostBooster {
+		return ""
+	}
+	return r.From.Session.ID
+}

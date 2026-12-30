@@ -186,16 +186,22 @@ func TestTheLastChangeComesAfterTheEndIsKept(t *testing.T) {
 
 func TestAnEndedSessionIsClosed(t *testing.T) {
 	t.Parallel()
-	work := &session.Finish{Task: "cart", Text: "cart merged"}
 	for name, c := range map[string]struct {
-		end      func(*Host, string) error
-		finished bool
+		end    func(*Host, string) error
+		isOver bool
 	}{
 		"by the Operator": {(*Host).Close, false},
-		"as finished work": {func(h *Host, id string) error {
-			d, err := h.CloseWhenIdle(id, work)
+		"when idle": {func(h *Host, id string) error {
+			d, err := h.CloseWhenIdle(id)
 			if d.Queued {
 				t.Error("the close waits")
+			}
+			return err
+		}, false},
+		"with its work over": {func(h *Host, id string) error {
+			holds, err := h.End(id, session.Over{Task: "cart", Text: "cart merged"})
+			if holds != "" {
+				t.Errorf("%s holds it", holds)
 			}
 			return err
 		}, true},
@@ -209,7 +215,7 @@ func TestAnEndedSessionIsClosed(t *testing.T) {
 			if err := c.end(r.h, was.ID); err != nil {
 				t.Fatal(err)
 			}
-			if got := r.leaves(was.ID); got.Stopped == nil || !got.Stopped.At.Equal(at) || (got.Finished != nil) != c.finished {
+			if got := r.leaves(was.ID); got.Stopped == nil || !got.Stopped.At.Equal(at) || (got.Over != nil) != c.isOver {
 				t.Errorf("it left as %+v", got)
 			}
 			if saved := savedIDs(t, r.opts.StateFile); len(saved) != 0 {
@@ -224,11 +230,11 @@ func TestASessionWithACloseThatWaitsKeepsNoPlace(t *testing.T) {
 	r := newRig(t)
 	was := r.talksAs(kalfa.RoleWorker)
 	r.says(was, agentstate.Prompted)
-	if d, err := r.h.CloseWhenIdle(was.ID, &session.Finish{Task: "cart", Text: "cart merged"}); err != nil || !d.Queued {
+	if d, err := r.h.CloseWhenIdle(was.ID); err != nil || !d.Queued {
 		t.Fatalf("the close: %+v, %v", d, err)
 	}
 	r.types(was.ID, ctrlC)
-	if got := r.leaves(was.ID); got.Stopped != nil || got.Finished != nil {
+	if got := r.leaves(was.ID); got.Stopped != nil || got.Over != nil {
 		t.Errorf("it left as %+v", got)
 	}
 }

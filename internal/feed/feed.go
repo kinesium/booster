@@ -1,8 +1,8 @@
 // Package feed tells what is open now: the Projects, the sessions, each
-// session with the Project it is in, the finished ones that still have a row in
-// the Agents tree, the results that wait for a session, the cards of the Board,
-// and the repositories of kalfa's Agents that are no Project here. The core
-// pushes it to the windows and watches it for what the Operator should be told.
+// session with the Project it is in and the end of its work, the results that wait
+// for a session, the cards of the Board, and the repositories of kalfa's Agents that
+// are no Project here. The core pushes it to the windows and watches it for what the
+// Operator should be told.
 //
 // A session's state comes from the session host at once. The Projects come
 // from git, which takes some 5 ms each, so the feed reads them side by side
@@ -16,7 +16,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
@@ -34,7 +33,6 @@ import (
 type View struct {
 	Projects []project.Detail `json:"projects"` // in the registry's order
 	Sessions []Session        `json:"sessions"` // the first started first
-	Finished []Finished       `json:"finished"` // the first ended first
 	Cards    []cardwork.Card  `json:"cards"`    // of the Board, in its order, with their work
 	Topics   []cards.Topic    `json:"topics"`   // the first made first
 	// CardProblems are what the Operator should know of where the cards lie.
@@ -78,25 +76,14 @@ type Session struct {
 	Branch   string `json:"branch,omitempty"`
 }
 
-// Finished is a session that ended since its work was done, while its row stays
-// in the Agents tree (see package activity).
-type Finished struct {
-	Session
-	Ended time.Time `json:"ended"`
-	// For is the live session that got its result; none while the Agent has no
-	// main session.
-	For string `json:"for,omitempty"`
-}
-
 // Sources is what the feed is made from.
 type Sources struct {
 	Sessions func() []session.Info
-	// Finished gives the finished sessions, for the ones that live; none
-	// without it.
-	Finished func([]session.Info) []activity.Row
+	// Over gives the live sessions whose work is over, by their ids; none without it.
+	Over     func() map[string]session.Over
 	Projects func() (project.Overview, error)
 	// ShortIDs gives kalfa's short ids of what the sessions work on, by the
-	// session's id, for live and finished ones; none without it.
+	// session's id; none without it.
 	ShortIDs func([]session.Info, []project.Detail) map[string]string
 	// Cards gives the cards, with the work that the sessions do; none without it.
 	Cards  func([]session.Info, []project.Detail) []cardwork.Card
@@ -148,7 +135,7 @@ func New(src Sources) *Feed {
 	return &Feed{src: src, sessions: make(chan struct{}, 1), projects: make(chan struct{}, 1), firstWait: firstWait, subs: map[chan View]struct{}{}}
 }
 
-// Changed says that the sessions, live or finished, the results, the cards, their
+// Changed says that the sessions, the end of their work, the results, the cards, their
 // sort or the offers may have changed, or what keeps the notifications away. It
 // does not block.
 func (f *Feed) Changed() { poke(f.sessions) }
@@ -209,14 +196,14 @@ func (f *Feed) Run(ctx context.Context) {
 	}
 	start()
 	for {
-		sessions := f.src.Sessions()
+		sessions := f.withOver(f.src.Sessions())
 		// A new session may be in a worktree the last read did not have.
 		if ids := idsOf(sessions); !slices.Equal(ids, known) {
 			known = ids
 			start()
 		}
 		if first == nil {
-			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
 		}
 
 		var tick <-chan time.Time
@@ -267,13 +254,16 @@ func (f *Feed) sort() sorter.State {
 	return f.src.Sort()
 }
 
-func (f *Feed) finished(sessions []session.Info, projects []project.Detail) []Finished {
-	out := []Finished{} // in JSON a list is never null
-	if f.src.Finished == nil {
-		return out
+func (f *Feed) withOver(sessions []session.Info) []session.Info {
+	if f.src.Over == nil {
+		return sessions
 	}
-	for _, r := range f.src.Finished(sessions) {
-		out = append(out, Finished{Session: placeOne(r.Info, projects), Ended: r.Ended, For: r.For})
+	over := f.src.Over()
+	out := slices.Clone(sessions)
+	for i := range out {
+		if o, ok := over[out[i].ID]; ok {
+			out[i].Over = &o
+		}
 	}
 	return out
 }
@@ -288,9 +278,6 @@ func (f *Feed) withShortIDs(v View) View {
 	for i := range v.Sessions {
 		all = append(all, &v.Sessions[i].Info)
 	}
-	for i := range v.Finished {
-		all = append(all, &v.Finished[i].Info)
-	}
 	infos := make([]session.Info, len(all))
 	for i, s := range all {
 		infos[i] = *s
@@ -302,9 +289,10 @@ func (f *Feed) withShortIDs(v View) View {
 	return v
 }
 
-// Named are the sessions with the short ids that the last view gave them, so
-// that a list of them says the same as the windows.
+// Named are the sessions with the short ids that the last view gave them, and with
+// the end of their work, so that a list of them says the same as the windows.
 func (f *Feed) Named(sessions []session.Info) []session.Info {
+	sessions = f.withOver(sessions)
 	f.mu.Lock()
 	last := f.last
 	f.mu.Unlock()

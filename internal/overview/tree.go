@@ -11,9 +11,8 @@ import (
 
 // Tree is the Agents tree: kalfa's Agents, each with its sessions by who
 // started what, and last the sessions that no Agent owns, in a Project or in
-// none. It names a session by its id; the feed has what each one does. A session
-// that finished its work keeps its place after it ended, while its row stays (see
-// package activity).
+// none. It names a session by its id; the feed has what each one does, and whether
+// its work is over (see package over), so that it has a place here and no row.
 // Shells are not in it: they are the Operator's own and do no Agent's work.
 type Tree struct {
 	Agents  []Group `json:"agents"`  // in the registry's order
@@ -116,14 +115,10 @@ func (o *Overview) KnownTree(recent bool) *Tree {
 
 func (o *Overview) treeOf(k known, recent bool) Tree {
 	live := o.src.Sessions()
-	var finished []session.Info
-	for _, r := range o.src.Activity.Finished(live) {
-		finished = append(finished, r.Info)
-	}
-	p := placed(k, live, finished)
+	p := placed(k, live)
 	t := p.tree(newHistorian(p, live, o.src.Activity).events(o.now()))
 	if recent {
-		past := o.recent(p, finished)
+		past := o.recent(p)
 		for i := range t.Agents {
 			t.Agents[i].Past = past[i]
 		}
@@ -152,12 +147,10 @@ const (
 
 const noAgent = -1
 
-// placed has all the live sessions and the finished ones in their places. A
-// finished one has only its own: it is no Agent's main session, and on no
-// thread.
-func placed(k known, all, finished []session.Info) *placer {
+// placed has all the live sessions in their places.
+func placed(k known, all []session.Info) *placer {
 	p := newPlacer(k, all)
-	for _, s := range byStart(slices.Concat(p.sessions, finished)) {
+	for _, s := range p.sessions {
 		p.place(s)
 	}
 	return p
@@ -270,9 +263,6 @@ func (p *placer) place(s session.Info) {
 	}
 	n := Node{ID: s.ID, Role: s.KalfaRole}
 	_, n.Task = p.taskOf(s)
-	if s.Finished != nil {
-		n.Task = p.finishedTask(s.Finished.Task, p.owners, i)
-	}
 	if i == noAgent || p.main[i] != s.ID && p.heads[s.ID] == "" {
 		at := p.spotOf(s, i, &n)
 		p.lists[at] = append(p.lists[at], n)
@@ -360,7 +350,12 @@ func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *k
 		return i, nil
 	}
 	tasks := among(k.work[i])
-	at := slices.IndexFunc(tasks, func(t kalfa.Task) bool { return is(t.Session, s.ID) })
+	at := -1
+	for n, t := range tasks {
+		if is(t.Session, s.ID) && (at < 0 || isAfter(t, tasks[at])) {
+			at = n
+		}
+	}
 	if at < 0 {
 		at = slices.IndexFunc(tasks, func(t kalfa.Task) bool { return movedFrom(t, s) })
 	}
@@ -376,6 +371,15 @@ func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *k
 	return i, &t
 }
 
+// isAfter says that a session went on from one of its Tasks to the other: to the open
+// one, else to the one that was closed last.
+func isAfter(t, before kalfa.Task) bool {
+	if isOpen := t.Status == kalfa.StatusOpen; isOpen != (before.Status == kalfa.StatusOpen) {
+		return isOpen
+	}
+	return t.ClosedMoment().After(before.ClosedMoment())
+}
+
 // movedFrom says that s had the Task before it went on on another machine. It still shows
 // the Task, and does not work on it any more.
 func movedFrom(t kalfa.Task, s session.Info) bool {
@@ -389,25 +393,6 @@ func movedFrom(t kalfa.Task, s session.Info) bool {
 // main checkout, so only the Task that names such a session is its own.
 func worksOnBranch(role string, worktree int) bool {
 	return role != kalfa.RoleOrchestrator && (role != kalfa.RoleWorker || worktree > 0)
-}
-
-// finishedTask is the Task that a session of the Agent finished, by its id: the
-// session's worktree may be gone by now.
-func (k known) finishedTask(id string, owners owners, agent int) *kalfa.Task {
-	for i, d := range k.projects {
-		if len(d.Worktrees) == 0 {
-			continue
-		}
-		if owner, ok := owners.repos[d.Worktrees[0].Key]; !ok || owner != agent {
-			continue
-		}
-		for _, t := range k.work[i].tasks {
-			if t.ID == id {
-				return &t
-			}
-		}
-	}
-	return nil
 }
 
 // nodes are the sessions of a list, each with the ones it started.

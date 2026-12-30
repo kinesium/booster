@@ -160,9 +160,6 @@ func (o *Overview) Ended(s session.Info, at time.Time) {
 	go func() {
 		at, unread := o.placeOf(s)
 		o.src.Past.Placed(s.ID, at.Or(before.Place))
-		if s.Finished != nil {
-			return
-		}
 		if unread {
 			if at.Task = o.readTaskOf(context.Background(), s); at.Task != "" {
 				o.src.Past.Placed(s.ID, at.Or(before.Place))
@@ -391,10 +388,7 @@ func inTree(role string) bool {
 }
 
 // recent are the past sessions that the tree shows of each Agent, by its place.
-func (o *Overview) recent(p *placer, finished []session.Info) map[int]*Recent {
-	hasRow := func(id string) bool {
-		return slices.ContainsFunc(finished, func(f session.Info) bool { return f.ID == id })
-	}
+func (o *Overview) recent(p *placer) map[int]*Recent {
 	out := map[int]*Recent{}
 	since := o.now().Add(-recentFor)
 	for _, s := range o.pastOf(p.known) {
@@ -408,7 +402,7 @@ func (o *Overview) recent(p *placer, finished []session.Info) map[int]*Recent {
 			out[i] = r
 		}
 		r.All++
-		if inTree(s.Role) && s.Ended.After(since) && len(r.Sessions) < recentPerAgent && !hasRow(s.ID) {
+		if inTree(s.Role) && s.Ended.After(since) && len(r.Sessions) < recentPerAgent {
 			s.clip()
 			r.Sessions = append(r.Sessions, RecentSession{s, p.under(s, i)})
 		}

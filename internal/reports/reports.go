@@ -56,6 +56,11 @@ type Report struct {
 	NextCards  []NextCard `json:"nextCards,omitempty"`
 	// Waits says that the session's next prompt still brings it to the agent.
 	Waits bool `json:"waits,omitempty"`
+	// By is the live session that did the work.
+	By string `json:"by,omitempty"`
+
+	Work   results.Work `json:"-"`
+	WorkID string       `json:"-"`
 }
 
 // Sources is what the reports are made from.
@@ -87,7 +92,8 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 		if r.Agent == kalfa.RoleConversation {
 			r.Agent = ""
 		}
-		switch work, id, _ := results.Names(l.Text); work {
+		r.Work, r.WorkID, _ = results.Names(l.Text)
+		switch id := r.WorkID; r.Work {
 		case results.OfTask:
 			if t, ok := taskOf(id, l.Agent, tasks, projects, agents); ok {
 				title, accepted := s.Card(t.Project, t.ID)
@@ -95,6 +101,7 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 					continue
 				}
 				r.ofTask(t, title)
+				r.By = workerOn(func(w overview.SessionWork) bool { return w.Task == id }, l.Agent, sessions, tasks)
 				if len(t.NextCards) > 0 {
 					find := s.Cards(sessions, projects)
 					for _, id := range t.NextCards {
@@ -105,6 +112,7 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 		case results.OfRequest:
 			if thread, answer, ok := tasks.Thread(id); ok {
 				r.ofRequest(thread, answer)
+				r.By = workerOn(func(w overview.SessionWork) bool { return w.Thread == id }, thread.To, sessions, tasks)
 			}
 		}
 		out = append(out, r)
@@ -162,6 +170,18 @@ func (r *Report) ofRequest(t kalfa.Request, answer string) {
 	if r.Name != t.Summary {
 		r.Says = t.Summary
 	}
+}
+
+// workerOn is the live session of an Agent that did the work of a Task or a request,
+// else another one on it.
+func workerOn(is func(overview.SessionWork) bool, agent string, sessions []session.Info, tasks overview.Tasks) string {
+	found := ""
+	for _, s := range sessions {
+		if w, ok := tasks.WorkOf(s); ok && is(w) && (found == "" || s.KalfaAgent == agent) {
+			found = s.ID
+		}
+	}
+	return found
 }
 
 // nameOf is a request's summary, or its first words.

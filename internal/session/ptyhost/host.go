@@ -57,7 +57,7 @@ type Options struct {
 	// OnEnd, when set, runs after a session left the list because its
 	// program ended, with whether Close ended it; not during Shutdown. It
 	// must not block, and it may call the Host. info.Waiting are the prompts
-	// the agent never got, and info.Finished is its work when that was done.
+	// the agent never got, and info.Over is why End ended it.
 	OnEnd func(info session.Info, closed bool)
 	// OnPrompt, when set, runs after the agent of a session said that a prompt
 	// began its turn; not when the end of a background task did. It must not
@@ -756,23 +756,12 @@ func (h *Host) Close(id string) error {
 	})
 }
 
-func (h *Host) CloseWhenIdle(id string, finished *session.Finish) (d session.Delivery, err error) {
-	if _, err := h.get(id); err != nil {
-		return session.Delivery{}, err
-	}
-	if finished != nil {
-		clean, err := finished.Clean()
-		if err != nil {
-			return session.Delivery{}, err
-		}
-		finished = &clean
-	}
+func (h *Host) CloseWhenIdle(id string) (d session.Delivery, err error) {
 	err = h.on(id, func(s *ptySession) (err error) {
 		if s.down.Load() && s.queued() == 0 {
-			s.finished.Store(finished)
 			return h.dismiss(s)
 		}
-		d, err = s.closeWhenIdle(finished)
+		d, err = s.closeWhenIdle()
 		return err
 	})
 	return d, err

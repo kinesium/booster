@@ -147,15 +147,16 @@ func (c *Client) Sleep(id string) error {
 }
 
 // CloseWhenIdle ends the session once its agent's turn has ended; Queued
-// says it waits for that. finished is the work of its agent when that is done,
-// else nil.
-func (c *Client) CloseWhenIdle(id string, finished *session.Finish) (session.Delivery, error) {
-	var body any
-	if finished != nil {
-		body = closeRequest{Finished: finished}
-	}
+// says it waits for that.
+func (c *Client) CloseWhenIdle(id string) (session.Delivery, error) {
 	var out session.Delivery
-	return out, c.do(http.MethodDelete, "/api/sessions/"+id+"?whenIdle", body, &out)
+	return out, c.do(http.MethodDelete, "/api/sessions/"+id+"?whenIdle", nil, &out)
+}
+
+// WorkOver says that the work of a session is over (see package over). An older core
+// does not know the call, and changes nothing.
+func (c *Client) WorkOver(id string, how session.Over) error {
+	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/over", overRequest{Task: how.Task, Thread: how.Thread, Text: how.Text}, nil)
 }
 
 // RestartAgents starts the program of each agent's session again (see

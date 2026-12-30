@@ -54,17 +54,12 @@ func (s *ptySession) holdsRestart(now time.Time) session.WaitReason {
 	if s.down.Load() {
 		return ""
 	}
-	if why := s.blocked(now); why != "" {
+	if why := s.holdsClose(now); why != "" {
 		return why
 	}
-	a := s.agent.Activity()
 	next, waits := s.delivery.first()
 	switch {
-	case s.input.holdsAside(a.Begun):
-		return session.WaitDraft
-	case a.Status.Background > 0:
-		return session.WaitBackground
-	case a.Wakeups > 0:
+	case s.agent.Activity().Wakeups > 0:
 		return session.WaitWakeup
 	case waits && next.close:
 		return session.WaitQueue
