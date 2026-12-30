@@ -123,6 +123,10 @@ func (c *Client) Rename(id, name string) error {
 	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/name", renameRequest{Name: name}, nil)
 }
 
+func (c *Client) Arrange(tabs []string) error {
+	return c.do(http.MethodPut, "/api/tabs", arrangeRequest{Sessions: tabs}, nil)
+}
+
 // Show makes each open window show the session.
 func (c *Client) Show(id string) error {
 	return c.do(http.MethodPost, "/api/sessions/"+url.PathEscape(id)+"/show", nil, nil)

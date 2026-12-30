@@ -127,6 +127,7 @@ type Info struct {
 	// First is how the first prompt of a conversation starts, until its agent
 	// takes it.
 	First string `json:"first,omitempty"`
+	Tab   int    `json:"tab,omitempty"`
 }
 
 // Brief is what a session is about, for whoever rests on its row.
@@ -284,6 +285,7 @@ type Backend interface {
 	// Rename names the session (see CleanName); an empty name takes the
 	// name away.
 	Rename(id, name string) error
+	Arrange(tabs []string)
 	// Close ends the session's program.
 	Close(id string) error
 	// BringBack starts the agent of a session again in its conversation, with

@@ -927,13 +927,6 @@ func isGiven(flags *flag.FlagSet, name string) (given bool) {
 	return given
 }
 
-func runSleep(e env, args []string) error {
-	if len(args) != 1 {
-		return usageError("usage: booster sleep <id>")
-	}
-	return e.client().Sleep(args[0])
-}
-
 func runPrompt(e env, args []string) error {
 	flags := flag.NewFlagSet("prompt", flag.ContinueOnError)
 	submit := flags.Bool("submit", true, "press Enter after the prompt")
