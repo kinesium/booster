@@ -134,3 +134,8 @@ html:has(body.sheet) { height: auto; overflow: visible; }
 .board-head .board-close { display: inline-flex; align-items: center; gap: 5px; }
 .sheet .cell h3 { margin-top: 12px; color: #96cdf0; font-size: 15px; }
 .sheet .cell p { min-height: 42px; margin: 3px 0 8px; color: #b4bbc5; font-size: 14px; line-height: 20px; }
+
+.sheet main.beside { grid-template-columns: repeat(2, 864px); }
+.beside > p { grid-column: 1 / -1; max-width: 125ch; margin-top: -10px; color: #b4bbc5; font-size: 14px; line-height: 20px; }
+.beside > h3 + p + p { grid-column: 1; margin: 0; color: #a4abb5; }
+.shown img { display: block; width: 864px; height: 540px; object-fit: cover; object-position: 0 0; }
