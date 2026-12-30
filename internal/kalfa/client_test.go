@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/proctest"
 )
 
@@ -352,6 +353,46 @@ func TestAHungKalfaEndsWithItsChildren(t *testing.T) {
 	}
 	if child, err := strconv.Atoi(strings.TrimSpace(string(b))); err != nil || !proctest.Gone(t, child, time.Second) {
 		t.Error("the hung kalfa's child still runs")
+	}
+}
+
+// TestAKalfaThatIsCutOffLeavesNoLockOfGit: kalfa takes one for another git at work, and the
+// next sync is blocked by it. This git holds the lock while its editor is open.
+func TestAKalfaThatIsCutOffLeavesNoLockOfGit(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.Repo(t, gittest.Dir(t))
+	lock, held := filepath.Join(repo, ".git", "index.lock"), filepath.Join(repo, "held")
+	c := fake(t, "echo a > a; git add a; GIT_EDITOR='cp .git/index.lock held; sleep 60 #' git commit -q -a")
+	c.Timeout = 3 * time.Second
+	if _, err := c.Tasks(ctx, repo); err == nil || err.Error() != "kalfa planner task list did not answer within 3s" {
+		t.Fatalf("Tasks: %v", err)
+	}
+	if _, err := os.Stat(held); err != nil {
+		t.Fatalf("git did not come to its editor with the lock: %v", err)
+	}
+	if _, err := os.Stat(lock); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the lock of git is still there: %v", err)
+	}
+}
+
+// TestAKalfaThatDoesNotListen ends all the same, with its children.
+func TestAKalfaThatDoesNotListen(t *testing.T) {
+	pid := filepath.Join(t.TempDir(), "pid")
+	c := fake(t, "trap '' TERM; sleep 60 & echo $! > "+pid+"; wait")
+	c.Timeout = time.Second
+	start := time.Now()
+	if _, err := c.Tasks(ctx, t.TempDir()); err == nil || err.Error() != "kalfa planner task list did not answer within 1s" {
+		t.Fatalf("Tasks: %v", err)
+	}
+	if took := time.Since(start); took < c.Timeout+endGrace || took > 20*time.Second {
+		t.Errorf("took %s, want the limit and the grace", took)
+	}
+	b, err := os.ReadFile(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child, err := strconv.Atoi(strings.TrimSpace(string(b))); err != nil || !proctest.Gone(t, child, time.Second) {
+		t.Error("the child still runs")
 	}
 }
 
