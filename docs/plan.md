@@ -406,7 +406,7 @@ five real cards of booster went that way; and the Operator says the part is done
 4. A marked card needs a goal, a kind, and a Done when that a check can prove. The sort writes what is missing. When it cannot, the card stays in Inbox and says what it needs.
 5. A card that has all three stands in Ready and shows its goal. It starts after 15 minutes at the earliest, and a change of its words starts them again. Until the start one move takes it back. The mark also goes when the card is deferred or moves to another Project.
 6. A card can be held by one of `[the 15 minutes, two autonomous cards in work in its Project, five ends that wait, a card that it depends on, the pause, the limit of the plan]`, and says by which. Start now passes all of them.
-7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker.
+7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker. With step (c) of [part 17](#17-threads-owners-and-reports) it starts the worker itself.
 8. The agent asks nothing. It takes its own recommendation, and writes down each decision with its alternative. It repairs only what the card asks and what has the same cause. Other finds become guided cards.
 9. The work comes to one end of `[done, design, stopped]`.
    - Done: the Done when holds, and the change is merged with main green. For research the answer is the result.
@@ -470,6 +470,57 @@ said yes to the statements on 2026-12-29, and expects them to change with use.
 - [ ] (e) Any part of a system: a walk from a folder, a file or a question. Seen on a part that the Operator picks.
 - [ ] (f) The real page as the stage: first a trial on a change that one sees, then the build. Seen on a change of booster's own window.
 - [ ] (g) Ask about code goes, once the walkthrough answers what it did. Seen when a selected line can be asked about without it.
+
+## 17. Threads, owners and reports
+
+**Done when:** for one week no report starts a turn in a session that the Operator talks to,
+each Task has one owner that asks and answers for it, everything that waits stands in For
+you, and two threads of one Agent went on side by side; and the Operator says the part is
+done.
+
+`the Operator talks in a thread → a yes makes a Task → one owner does it to the end → its report lies beside the thread → a yes starts the next Task`
+
+The work:
+
+1. A thread is one session of an Agent, in which the Operator talks about one subject. An Agent has several side by side. Together they take the place of the one main session.
+2. A thread does `[talk, look up, keep memory and cards, give work away]`. It changes no file of a repository.
+3. Work becomes a Task with the Operator's yes. A Task has one owner, `[worker, orchestrator, another Agent]`.
+   - Worker: the work has one part.
+   - Orchestrator: it has several. The orchestrator starts the workers, sends the requests and gets all the answers.
+   - Another Agent: all of the work is in its repository. The thread sends it as a request.
+4. A worker that finds a second part becomes the orchestrator of its Task. Its session, its short id and its talk stay.
+5. All talk about a Task that runs is in the session of its owner. A part asks its owner, and only the owner asks the Operator.
+6. A remark about that Task can also be made in a thread. The thread sends the words to the owner and says in one line who got them. The answer comes in the owner's session.
+7. A Task that runs is `[in work, waits, asks, stuck]`.
+   - Waits: the owner names what it waits for, such as CI, a part or another Agent.
+   - Stuck: the owner stopped and names nothing, or its program ended.
+8. A Task ends with a report: `[done, not done]`, the proof, what nobody checked, what is left, and the next step as a card. A next step that has its yes already is a part of the same Task, and the owner goes on with it.
+9. A report starts no turn. It lies beside the thread that started the Task, and the agent there reads it with the Operator's next prompt.
+10. The Operator does one of `[seen, start the next step, talk about it]`. Start gives the card to a new owner, as a move to Ready does, and the thread stays quiet.
+11. After the end the thread answers questions from the record of the Task. A change is a new Task.
+12. For you is one list for all Agents, `[question, stuck Task, report]`, the oldest question first. The amber bead opens it and counts the questions and the stuck Tasks.
+
+The threads:
+
+13. A thread begins `[with a key, with a proposal]`. Proposal: the words start another subject, and booster offers a new thread for them. It moves nobody by itself.
+14. A new thread knows the memory of the Agent, its open Tasks, and the name and one sentence of each other thread. It reads the talk of another one only when asked.
+15. A thread is `[awake, asleep, closed]`. It sleeps after an hour with no word, and the next word wakes it. It stays until the Operator closes it, and the search finds a closed one.
+16. When the thread of a report is closed, the report lies at the Agent and in For you.
+17. A thread and a talk of no Agent (part 14) have one form: a tab with a name and a state, one session, and the prompt bar as the start.
+18. booster and kalfa hold all of this. A harness must only start, resume and take a prompt.
+
+The form in the window, what changes from today and the reasons are in
+[design.md](design.md#threads-owners-and-reports). The Operator said yes to the statements
+and to the picture on 2026-12-30. Each step names who builds it; kalfa's part is asked for
+in a request when its step begins.
+
+- [ ] (a) kalfa: a report starts no turn. It waits, booster says so as it does today for a result that no session took, and the next prompt brings it. Seen when a worker ends while the Operator writes.
+- [ ] (b) booster: the report beside the main session, in the column that folds and as the plate, and For you behind the bead. Seen with a question, a report and a session of no Task that asks.
+- [ ] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each.
+- [ ] (d) Both: a second thread in an Agent, as a tab, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker.
+- [ ] (e) Both: a remark reaches the owner, a worker grows into an orchestrator, only the owner asks, and a stuck Task stands in For you. Seen with one case of each.
+- [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
+- [ ] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written.
 
 ## Later parts
 
