@@ -204,6 +204,7 @@ async function pause() {
     await heldBy("pause", lamp, bell, rope, gate);
     isTrue("the pause holds a marked, a guided and an answered card, also after another start of the core", [lamp, bell, rope].every((id) => startsOf(id) === 0) && startsOf(gate) === 1 && shown(bell).text.includes("held: starts are paused"));
     await until("the page has the core again", `!${says("Core lost")}`, 20_000);
+    await isIn("you", paint);
     await tileSays(bell, "Held: starts are paused");
     await tileSays(lamp, "Held: starts are paused");
     await shot("2-paused");

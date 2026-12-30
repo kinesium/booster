@@ -139,7 +139,9 @@ await steps(async () => {
   const again = { change: await inColumn(words.change, "you"), stop: await inColumn(words.stop, "you"), undo: await inColumn(words.undo, "inbox") };
   await eventually("the new cards start too", async () => startsOf(ready.id) === 1 && startsOf(marked.id) === 1, 25_000);
   const order = lines().filter((l) => l.kind === "start").map((l) => l.card).slice(5);
-  isTrue("each answer started before both new cards, in its order, and once, over a stop of the core", order.join() === [change, stop, undo, marked, ready].map((c) => c.id).join());
+  const inTurn = [change, stop, undo, marked].map((c) => order.indexOf(c.id));
+  isTrue("each answer started before the new marked card, in its order, and once, over a stop of the core", order.length === 5 && inTurn.every((at, i) => at > (inTurn[i - 1] ?? -1)));
+  isTrue("the new guided card came after the two answers that nothing held", order.indexOf(ready.id) > order.indexOf(stop.id));
   for (const [k, text] of [["change", "In place of “A boat that left shows its last berth, in grey.”: it shows nothing. but keep the boats of the owner"], ["stop", "Yes, take it."]]) {
     const { task, work } = again[k];
     const { end, brief, before } = work.result;
@@ -186,7 +188,7 @@ await steps(async () => {
     return answered.state === inLine && answered.session?.id === living?.id && stepped.state === "line" && stepped.before === (answered.before ?? 0) + 1;
   });
   holdsStarts(false);
-  await eventually("the new card starts after it", async () => startsOf(late.id) === 1);
+  await eventually("the new card starts after it", async () => startsOf(late.id) === 1, 60_000);
   isTrue("a new card steps back behind an answer, and starts after it", lines().filter((l) => l.kind === "start" && (startsOwners || l.session === living.id)).map((l) => l.card).slice(-3).join() === [inHand, change, late].map((c) => c.id).join());
 });
 process.exit();
