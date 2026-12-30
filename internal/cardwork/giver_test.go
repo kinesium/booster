@@ -37,6 +37,7 @@ type desk struct {
 	startOwner func(context.Context, kalfa.OwnerStart) (kalfa.StartedOwner, error)
 	changed    []string
 	limits     *agentwork.Limits
+	isUnread   bool
 }
 
 func newDesk(t *testing.T) *desk {
@@ -50,12 +51,13 @@ func (d *desk) giver() {
 	d.g = NewGiver(d.Deck, GiverSources{
 		Owner: func(_ context.Context, project string) (string, error) {
 			d.asked++
+			d.isUnread = false
 			if a, ok := d.owners[project]; ok {
 				return a, nil
 			}
 			return "", fmt.Errorf("no Agent of kalfa's registry owns the Project %s", project)
 		},
-		KnownOwner: func(project string) (string, bool) { a, ok := d.owners[project]; return a, ok },
+		KnownOwner: func(project string) (string, bool) { a, ok := d.owners[project]; return a, ok && !d.isUnread },
 		Open: func(_ context.Context, agent string) (session.Info, error) {
 			if s, ok := mainOf(agent, d.sessions); ok {
 				return s, nil
@@ -98,8 +100,13 @@ func (d *desk) giver() {
 			d.lines[id] = slices.DeleteFunc(d.lines[id], func(p session.Prompt) bool { return p.Key == key })
 			return len(d.lines[id]) < before, nil
 		},
-		OnChange:   func() { d.changes++ },
-		Agents:     func() []kalfa.Agent { return d.agents },
+		OnChange: func() { d.changes++ },
+		Agents: func() []kalfa.Agent {
+			if d.isUnread {
+				return nil
+			}
+			return d.agents
+		},
 		StartOwner: d.startOwner,
 		Changed:    func(project string) { d.changed = append(d.changed, project) },
 		Limits:     func() *agentwork.Limits { return d.limits },

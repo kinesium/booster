@@ -455,6 +455,16 @@ func (g *Giver) give(ctx context.Context) {
 			g.deck.book.tried(c.ID)
 			continue
 		}
+		if !known {
+			var err error
+			if agent, err = g.src.Owner(ctx, c.Project); ctx.Err() != nil {
+				return
+			} else if err != nil {
+				left[c.ID] = trouble{yes: yes, project: c.Project, reason: err.Error()}
+				g.deck.book.tried(c.ID)
+				continue
+			}
+		}
 		startsOwner := g.startsOwner(c, starts)
 		if startsOwner {
 			if asked[c.ID] {
@@ -468,16 +478,6 @@ func (g *Giver) give(ctx context.Context) {
 		if by.by != "" {
 			held[c.ID] = by
 			continue
-		}
-		if !known {
-			var err error
-			if agent, err = g.src.Owner(ctx, c.Project); ctx.Err() != nil {
-				return
-			} else if err != nil {
-				left[c.ID] = trouble{yes: yes, project: c.Project, reason: err.Error()}
-				g.deck.book.tried(c.ID)
-				continue
-			}
 		}
 		if startsOwner {
 			h.takesPlace(c)

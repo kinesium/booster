@@ -525,3 +525,17 @@ func TestTheSortNamesTheCardThatAMarkedOneWaitsFor(t *testing.T) {
 	d.due()
 	d.held("once it has its Done when", thin, HoldCard, "waits for "+first+" (the gate): It paints that gate.")
 }
+
+func TestTheFirstStartOfACoreReadsWhoStartsOwners(t *testing.T) {
+	d := newOwnerDesk(t)
+	d.desk.start("m", "pilot")
+	answered := d.ended("the map", "map-one", nil)
+	d.answer(answered, kalfa.ReplyGoOn, "Go on.")
+	d.core()
+	d.isUnread = true
+	d.looks()
+	if call := d.called("before anything else read the Agents", 1); call.Note != answered {
+		t.Errorf("the start: %+v", call)
+	}
+	d.noTurnInAMain("before anything else read the Agents")
+}
