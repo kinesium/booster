@@ -93,3 +93,9 @@
 .thr-wait button, .thr-acts button { display: grid; place-items: center; }
 .talk-term .prompt::before { margin-right: 9px; }
 .atree .gr > .thr-check { position: absolute; left: calc(var(--mark) + var(--in, 0px) - 2px); }
+
+/* The picked form: the button that folds the column, and the one that brings it back. */
+.thr-fold { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--color-muted); }
+.thr-fold svg { width: 16px; height: 16px; }
+.thr-side .thr-fold { float: right; margin: -3px -2px 0 0; }
+.thr-tabs .thr-fold { margin-left: auto; }

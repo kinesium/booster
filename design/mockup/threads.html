@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>booster: the threads of an Agent</title>
-<meta name="description" content="Three places for the threads of an Agent and for the report of a finished Task, side by side. ?v=a&amp;state=report shows one of them at full size.">
+<meta name="description" content="Three places for the threads of an Agent and for the report of a finished Task, side by side. ?v=a&amp;state=report shows one of them at full size, and ?picked the form that the Operator chose.">
 <!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
@@ -34,11 +34,17 @@ html:has(body.sheet) { height: auto; overflow: visible; }
 <script src="threads/world.js"></script>
 <script src="threads/forms.js"></script>
 <script>
-  const forms = window.threadForms, asked = new URLSearchParams(location.search), one = forms[asked.get("v")];
+  const forms = window.threadForms, asked = new URLSearchParams(location.search), one = forms[asked.get("v")], picked = window.threadPicked, pick = picked[asked.get("picked")];
   const states = { talk: "1. A report comes while you write", report: "2. You open the report", foryou: "3. For you, from the amber bead: everything that waits, of all Agents" };
   document.documentElement.dataset.ground = "dark";
-  if (one) document.body.innerHTML = `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${one.draw(asked.get("state") ?? "talk")}</div>`;
-  else {
+  const inWindow = (html) => `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${html}</div>`;
+  if (one || pick) document.body.innerHTML = inWindow(one ? one.draw(asked.get("state") ?? "talk") : pick.draw());
+  else if (asked.has("picked")) {
+    document.body.className = "sheet";
+    document.body.innerHTML = `<h1>Tabs, and a column that folds</h1><p>Form C with a column that folds. When it is folded, a report is the plate of form A. For you opens from the amber bead, as in both. The names are invented.</p><main>`
+      + Object.values(picked).map(({ name, says }) => `<div><h2>${name}</h2><p>${says}</p></div>`).join("")
+      + Object.entries(picked).map(([k, { name }]) => `<a class="shown" href="?picked=${k}"><iframe src="?picked=${k}" title="${name}"></iframe></a>`).join("") + "</main>";
+  } else {
     document.body.className = "sheet";
     document.body.innerHTML = `<h1>The threads of an Agent, and where a report lies</h1><p>The same moment in each form: you write in one of four threads, a Task that this thread started is done, and nothing is typed into the chat. A click shows a form at full size. The names are invented.</p><main>`
       + Object.entries(forms).map(([v, { name, says }]) => `<div><h2>${v.toUpperCase()} · ${name}</h2><p>${says}</p></div>`).join("")

@@ -15,7 +15,8 @@
   const line = ([kind, a, b, c]) => (kind === "tool" ? `<p class="tool"><b>${a}</b>(${b})</p><p class="out">${c}</p>` : `<p class="${kind}">${a}</p>`);
   const terminal = `<div class="talk-term">${said.map(line).join("")}<div class="prompt">${typing}<i></i></div><p class="foot">? for shortcuts</p></div>`;
 
-  const tabs = `<nav class="thr-tabs">${threads.map((t) => `<button class="thr-tab ${t.state}" aria-current="${!!t.here}">${state(t.state)}<span>${t.name}</span></button>`).join("")}<span class="thr-new">${I.Plus}</span></nav>`;
+  const row0 = (end = "") => `<nav class="thr-tabs">${threads.map((t) => `<button class="thr-tab ${t.state}" aria-current="${!!t.here}">${state(t.state)}<span>${t.name}</span></button>`).join("")}<span class="thr-new">${I.Plus}</span>${end}</nav>`;
+  const tabs = row0();
   const facts = `<p>${report.says}</p><dl><dt>Proof</dt><dd>${report.proof}</dd><dt>Not checked</dt><dd>${report.left}</dd><dt>Next step</dt><dd>${report.next}</dd></dl><div class="thr-acts"><button class="thr-go">Start the next step</button><button>Seen</button></div>`;
   const card = (cls) => `<section class="thr-card ${cls}"><h3>${state("done")}<b>${report.name}</b>${id(report)}<span class="end">${report.when}</span></h3>${facts}</section>`;
 
@@ -35,7 +36,18 @@
 
   const branch = `<span class="branch">${I.Folder}<span>~/code/harbor</span></span><span class="fill"></span>`;
   const plate = (open) => `<button class="thr-plate ${open ? "open" : ""}">${state("done")}<b>${report.name}</b><span>is done</span></button>`;
-  const side = (open) => `<aside class="thr-side"><h4>Runs for this thread</h4>${here.owners.map((o) => `<div class="thr-run">${state(o.state)}<b>${o.name}</b>${id(o)}<span class="end">${o.end}</span></div>`).join("")}<h4>Reports</h4>${open ? card("in-side") : `<section class="thr-card in-side short"><h3>${state("done")}<b>${report.name}</b>${id(report)}<span class="end">${report.when}</span></h3><p>${report.says}</p></section>`}</aside>`;
+  const side = (open, fold = "") => `<aside class="thr-side">${fold}<h4>Runs for this thread</h4>${here.owners.map((o) => `<div class="thr-run">${state(o.state)}<b>${o.name}</b>${id(o)}<span class="end">${o.end}</span></div>`).join("")}<h4>Reports</h4>${open ? card("in-side") : `<section class="thr-card in-side short"><h3>${state("done")}<b>${report.name}</b>${id(report)}<span class="end">${report.when}</span></h3><p>${report.says}</p></section>`}</aside>`;
+
+  /* The picked form: the column of C, which folds; folded, a report is the plate of A. */
+  const folds = (icon) => `<button class="thr-fold">${I[icon]}</button>`;
+  window.threadPicked = {
+    column: { name: "1. The column is open", says: "It shows what runs for this thread and its reports. The button at its top right folds it.",
+      draw: () => `${strip(here.name)}${tree(false)}<div class="well"><main class="main-area thr-split"><section>${tabs}<div class="session-bar">${branch}</div>${terminal}</section>${side(true, folds("PanelRightClose"))}</main></div>` },
+    folded: { name: "2. You folded it, and a report comes", says: "The terminal has its full width. The report is a plate in the bar. The column never opens by itself, so the text does not move while you write.",
+      draw: () => `${strip(here.name)}${tree(false)}<div class="well"><main class="main-area">${row0(folds("PanelRightOpen"))}<div class="session-bar">${branch}${plate(false)}</div>${terminal}</main></div>` },
+    plate: { name: "3. You click the plate", says: "The report opens over the terminal, and the column stays folded. The button at the top right opens the column again.",
+      draw: () => `${strip(here.name)}${tree(false)}<div class="well"><main class="main-area">${row0(folds("PanelRightOpen"))}<div class="session-bar">${branch}${plate(true)}</div>${terminal}${card("over")}</main></div>` },
+  };
 
   window.threadForms = {
     a: { name: "Tabs, and a report is a plate in the bar", says: "The threads are a row of tabs over the terminal, as on the Desk. The plate comes into the bar that is there today, so the terminal does not move. A click opens the report.",
