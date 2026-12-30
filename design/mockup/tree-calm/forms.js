@@ -27,13 +27,14 @@
   /* The rule of all three forms: work that is over has no row, and a row says what goes on. */
   const isLive = (s) => !s.over && !s.finished;
   const liveOf = (a) => [
-    ...a.line.filter(isLive).map((s) => ({ s, depth: 0 })),
-    ...a.branches.flatMap((b) => { const lead = b.lead ?? b.work; return lead ? [{ s: lead, depth: 0, leads: true, asker: b.from, rows: b.rows.filter(isLive) }] : []; }),
+    ...a.line.filter(isLive).map((s) => ({ s, kind: "worker" })),
+    ...a.branches.flatMap((b) => { const lead = b.lead ?? b.work; return lead ? [{ s: lead, kind: b.lead ? "orchestrator" : "request", from: b.from, leads: true, rows: b.rows.filter(isLive) }] : []; }),
   ];
   const isAtRest = (a) => !a.main || (a.main.state === "idle" && liveOf(a).length === 0);
-  const row = (s, where = "", end = false) => `<button class="gr two ${where} ${end ? "last" : ""} ${asks(s) ? "asks" : s.state}">${dot(s)}<span class="lines"><span class="top"><span class="name">${s.name}</span>${id(s)}<span class="end">${s.age}</span></span><span class="now">${s.now}</span></span></button>`;
-  const rowsOf = (a) => last(liveOf(a)).map(([{ s, leads, rows = [] }, end]) => leads
-    ? `<div class="gbranch led ${end ? "last" : ""}">${row(s, "lead", rows.length === 0)}${last(rows).map(([r, l]) => row(r, "d1", l)).join("")}</div>` : row(s, "", end)).join("");
+  const plain = { lead: (s) => dot(s), word: () => "" };
+  const row = (s, where = "", end = false, kind = "worker", from = "", ways = plain) => `<button class="gr two ${where} ${end ? "last" : ""} ${asks(s) ? "asks" : s.state}">${ways.lead(s, kind, from)}<span class="lines"><span class="top"><span class="name">${s.name}</span>${id(s)}<span class="end">${s.age}</span></span><span class="now">${ways.word(kind, from)}${s.now}</span></span></button>`;
+  const rowsOf = (a, ways = plain, live = liveOf(a)) => last(live).map(([{ s, kind, from, leads, rows = [] }, end]) => leads
+    ? `<div class="gbranch led ${end ? "last" : ""}">${row(s, "lead", rows.length === 0, kind, from, ways)}${last(rows).map(([r, l]) => row(r, "d1", l, "worker", "", ways)).join("")}</div>` : row(s, "", end, kind, from, ways)).join("");
   const second = (a) => topic(a.main.state === "waiting" ? a.main.now : a.main.name, a.main.state === "waiting" ? "asks" : "");
   const rest = (list) => `<h3 class="calm-part">Nothing goes on</h3><div class="calm-rest">${list.map((a) => mark(a.name)).join("")}</div>`;
 
@@ -60,6 +61,24 @@
         return `${part("At work", work.length)}<div class="ag-group flat">${work.map(flat).join("")}</div>${part("Asks you", ask.length, "newest first")}<div class="ag-group flat">${ask.slice(0, 4).map(flat).join("")}<button class="calm-more">${ask.length - 4} older ones, in For you</button></div>${part("Agents", agents.length)}<div class="calm-faces">${agents.map((a) => `<span class="tile ${a.main ? "lit" : ""} ${isAtRest(a) ? "rest" : ""} ${a.here ? "on" : ""}">${mark(a.name)}${a.main ? `<span class="state ${a.main.state}"></span>` : ""}</span>`).join("")}</div>`; } },
     c: { name: "C · One Agent open", says: "The Agent on the screen shows its live work. Each other Agent is its header, with how many ask and work. It is the shortest, but you see the workers of another Agent only after a click.",
       draw: () => groups(agents.filter((a) => !isAtRest(a)).map((a) => (a.here ? `<section class="ag-group open">${header(a, second(a))}<div class="grows">${rowsOf(a)}</div></section>` : `<section class="ag-group shut">${shut(a)}</section>`)).join("")) + rest(agents.filter(isAtRest)) },
+  };
+
+  /* The type of a session, in three ways, inside form C. The request has one more worker here, since that is a case of its own. */
+  const signs = { worker: I.Hammer, orchestrator: I.Workflow };
+  const byMark = { word: () => "", lead: (s, kind, from) => `<span class="kind ${kind}">${kind === "request" ? mark(from) : `<i>${signs[kind]}</i>`}<span class="state ${asks(s) ? "waiting" : s.waits ? "waits" : s.state}"></span></span>` };
+  const byWord = { lead: (s) => dot(s), word: (kind, from) => `<b class="kind-word">${{ worker: "Worker", orchestrator: "Orchestrator", request: `For ${from}` }[kind]}</b>` };
+  const withMore = (a) => ({ ...a, branches: a.branches.map((b) => (b.work?.id === "j2b7" ? { ...b, rows: [{ name: "The page on releases", id: "u7d4", state: "working", now: "corrects the steps", age: "4 min" }] } : b)) });
+  const byHeading = (a) => { const live = liveOf(a);
+    const under = (name, kind) => { const some = live.filter((one) => one.kind === kind); return some.length ? `<h4 class="kind-head">${name}</h4><div class="grows">${rowsOf(a, plain, some)}</div>` : ""; };
+    return under("Orchestrators", "orchestrator") + under("Workers", "worker") + `<h4 class="kind-head">Asked by ${mark("ledger")} ledger</h4><div class="grows">${rowsOf(a, plain, live.filter((one) => one.kind === "request"))}</div>`; };
+  const openOne = (inside, cls) => () => `<div class="${cls}">${groups(agents.filter((a) => !isAtRest(a)).map((a) => (a.here ? `<section class="ag-group open">${header(a, second(a))}${inside(withMore(a))}</section>` : `<section class="ag-group shut">${shut(a)}</section>`)).join("")) + rest(agents.filter(isAtRest))}</div>`;
+  window.calmTypes = {
+    c1: { name: "1 · A mark for each type", says: "A worker has a hammer, an orchestrator a small plan. Work for another Agent has the mark of that Agent. The state is the dot in the corner, as at an Agent. It adds no row, but a long name loses a few letters.",
+      draw: openOne((a) => `<div class="grows">${rowsOf(a, byMark)}</div>`, "by-mark") },
+    c2: { name: "2 · A heading for each type", says: "The rows are sorted by type under small headings. You read the type in words, with no sign to learn. It has three more lines, and work that began last is not always at one place.",
+      draw: openOne(byHeading, "by-heading") },
+    c3: { name: "3 · A word on the second line", says: "The type is the first word of the second line. There is no new sign and no new line, but the word takes room from what goes on, so this is cut more.",
+      draw: openOne((a) => `<div class="grows">${rowsOf(a, byWord)}</div>`, "by-word") },
   };
 
   const line = ([kind, text]) => `<p class="${kind}">${text}</p>`;

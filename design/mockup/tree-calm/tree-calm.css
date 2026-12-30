@@ -47,3 +47,27 @@ html:has(body.sheet) { height: auto; overflow: visible; }
 .sheet .fold { position: absolute; z-index: 3; left: 0; right: 0; border-top: 1.5px dashed #d98c8c; }
 .sheet .fold span { position: absolute; right: 8px; top: 3px; padding: 0 6px; border-radius: 6px; background: #20252b; color: #e3a3a3; font-size: 11px; }
 .state, .bead { animation: none !important; }
+
+/* The type of a session, way 1: a mark in the place of the dot, with the state in its corner. */
+.by-mark .kind { position: absolute; left: calc(var(--mark) + var(--in, 0px) - 6px); display: grid; width: 20px; height: 20px; }
+.by-mark .gr { padding-left: calc(var(--text) + var(--in, 0px) + 6px); }
+.by-mark .gr.d1 { --in: 20px; }
+.by-mark .kind > i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in oklab, var(--color-ink) 15%, transparent); color: var(--color-ink-2); }
+.by-mark .kind.orchestrator > i { border-radius: 6px; background: color-mix(in oklab, var(--color-ink) 82%, transparent); color: #1d2329; }
+.by-mark .kind > i svg { width: 12px; height: 12px; stroke-width: 2.3; }
+.by-mark .kind > .pmark { width: 20px; height: 20px; border-radius: 6px; font-size: 9.5px; }
+.by-mark .kind > :is(i, .pmark) { mask: radial-gradient(circle 6px at calc(100% - 1.5px) calc(100% - 1.5px), transparent 96%, black); }
+.by-mark .kind > .state { position: absolute; right: -2.5px; bottom: -2.5px; box-shadow: none; }
+.by-mark .kind > .state.waits { box-shadow: inset 0 0 0 1.5px var(--color-working); }
+.atree .by-mark .ag-group:not(.plain) .gr.lead:not(.last)::after { top: calc(var(--h-session) / 2 + 11px); }
+.atree .by-mark .ag-group:not(.plain) .gr.d1::before { width: 11px; }
+
+/* Way 2: headings. */
+.atree .kind-head { display: flex; align-items: center; gap: 5px; margin: 7px 0 1px var(--mark); color: var(--color-muted); font-size: 11.5px; font-weight: 500; line-height: 17px; }
+.atree .kind-head .pmark { width: 15px; height: 15px; border-radius: 4.5px; font-size: 7.5px; }
+.by-heading .grows > .gr::before, .by-heading .gbranch > .gr.lead::before, .by-heading .gbranch::after, .by-heading .grows > .gr::after, .by-heading .gh::after { display: none !important; }
+
+/* Way 3: words. */
+.atree .kind-word { margin-right: 6px; color: var(--color-ink-2); font-weight: 600; }
+
+.sheet main.three { grid-template-columns: repeat(3, 316px); }
