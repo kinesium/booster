@@ -50,6 +50,8 @@ type Found struct {
 	Owner    string
 	Topic    string // its name
 	Mark     *Mark
+
+	WaitsFor, WaitsWhy string
 }
 
 // Sorting is what a sort found in a Reading.
@@ -197,6 +199,11 @@ func (s *Store) Sort(so Sorting) (refused []error, err error) {
 				each(func(next *state) error { return next.sortMark(f.Card, *f.Mark) })
 			}
 		}
+		for _, f := range so.Cards {
+			if f.WaitsFor != "" && st.ofKind(f.Card, so.Kind) == nil && st.ofKind(f.WaitsFor, so.Kind) == nil {
+				each(func(next *state) error { return next.sortWait(f, s.clock()) })
+			}
+		}
 		st.dropSmall(before.topics)
 		st.settleTopics(&before, so.At) // so that each topic is of one kind
 		for _, t := range st.topics {
@@ -288,6 +295,24 @@ func (s *state) sortMark(id string, m Mark) error {
 		}
 	}
 	return s.shapeMark(c, Shape{Mark: &m})
+}
+
+func (s *state) sortWait(f Found, now time.Time) error {
+	c, err := s.inInbox(f.Card)
+	if err != nil || c.Mode == nil {
+		return err
+	}
+	if _, has := s.starts.Waits[f.Card]; has || !c.StartsItself() {
+		return nil
+	}
+	if _, err := s.open(f.WaitsFor); err != nil {
+		return err
+	}
+	why := oneLine(f.WaitsWhy)
+	if why == "" {
+		return fmt.Errorf("%w: it does not say why the card waits", ErrInvalid)
+	}
+	return s.wait(f.Card, f.WaitsFor, why, now)
 }
 
 // dropSmall takes the topics away that were not there before and that show too

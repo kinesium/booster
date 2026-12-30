@@ -75,7 +75,7 @@ func (d *Deck) at(sessions []session.Info, projects []project.Detail) now {
 func (d *Deck) started(sessions []session.Info) now {
 	n := now{sessions: sessions, clock: d.clock(), after: d.src.StartAfter}
 	n.stored, n.starts = d.Store.Board()
-	n.troubles, n.line, n.owned = d.book.read()
+	n.troubles, n.line, n.owned, n.held = d.book.read()
 	return n
 }
 

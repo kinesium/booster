@@ -97,6 +97,9 @@ type Starts struct {
 	Waits map[string]Wait
 	From  map[string]StartedFrom
 	Notes map[string]bool
+
+	Paused *time.Time
+	Now    map[string]StartNow
 	// Machine is the name of this one: what became of a card that got its yes on
 	// another one is known there alone.
 	Machine string
@@ -109,7 +112,7 @@ type Starts struct {
 }
 
 func (s Starts) clone() Starts {
-	s.Given, s.Waits, s.From = maps.Clone(s.Given), maps.Clone(s.Waits), maps.Clone(s.From)
+	s.Given, s.Waits, s.From, s.Now = maps.Clone(s.Given), maps.Clone(s.Waits), maps.Clone(s.From), maps.Clone(s.Now)
 	return s
 }
 
@@ -223,6 +226,9 @@ func (s *Store) give(id string, yes time.Time, g Given) (Given, error) {
 		if _, waits := st.starts.WaitsOn(id); waits || st.waits[id] || c.StartsOn() != st.machine || !ok || !now.Equal(yes) {
 			return ErrNotReady
 		}
+		if st.starts.Paused != nil && !st.starts.StartsNow(*c) {
+			return ErrNotReady
+		}
 		g.Project, g.Yes, g.At, g.State = c.Project, yes, s.clock(), Sending
 		if st.starts.Given == nil {
 			st.starts.Given = map[string]Given{}
@@ -300,32 +306,37 @@ func (s *Store) Wait(id, other, reason string) (Card, error) {
 	if reason = strings.TrimSpace(reason); reason == "" {
 		return Card{}, fmt.Errorf("%w: it does not say why the card waits", ErrInvalid)
 	}
-	return s.waitOne(id, func(st *state) error {
-		c, err := st.waitable(id, st.taskAtWork(id))
-		if err != nil {
-			return err
+	return s.waitOne(id, func(st *state) error { return st.wait(id, other, reason, s.clock()) })
+}
+
+func (s *state) wait(id, other, reason string, now time.Time) error {
+	c, err := s.waitable(id, s.taskAtWork(id))
+	if err != nil {
+		return err
+	}
+	if _, h := s.part(other); h != nil { // what becomes of it is its holder's
+		other = h.ID
+	}
+	if c.holds(other) {
+		return fmt.Errorf("%w: a card does not wait for itself", ErrInvalid)
+	}
+	if _, given := s.starts.Given[id]; !given && s.starts.StartsNow(*c) {
+		return fmt.Errorf("%w: the Operator has it start now", ErrInvalid)
+	}
+	for next, seen := other, 0; seen <= len(s.starts.Waits); seen++ {
+		w, waits := s.starts.WaitsOn(next)
+		if !waits {
+			break
 		}
-		if _, h := st.part(other); h != nil { // what becomes of it is its holder's
-			other = h.ID
+		if next = w.For; next == id {
+			return fmt.Errorf("%w: %q waits for this card already, so neither would start", ErrInvalid, other)
 		}
-		if c.holds(other) {
-			return fmt.Errorf("%w: a card does not wait for itself", ErrInvalid)
-		}
-		for next, seen := other, 0; seen <= len(st.starts.Waits); seen++ {
-			w, waits := st.starts.WaitsOn(next)
-			if !waits {
-				break
-			}
-			if next = w.For; next == id {
-				return fmt.Errorf("%w: %q waits for this card already, so neither would start", ErrInvalid, other)
-			}
-		}
-		if st.starts.Waits == nil {
-			st.starts.Waits = map[string]Wait{}
-		}
-		st.starts.Waits[id] = Wait{For: other, Reason: reason, Since: s.clock(), Task: st.taskAtWork(id)}
-		return nil
-	})
+	}
+	if s.starts.Waits == nil {
+		s.starts.Waits = map[string]Wait{}
+	}
+	s.starts.Waits[id] = Wait{For: other, Reason: reason, Since: now, Task: s.taskAtWork(id)}
+	return nil
 }
 
 // Unwait takes back that a card waits; the session that has it goes on with it.

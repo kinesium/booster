@@ -14,6 +14,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/cardwork"
 )
 
 func addCard(t *testing.T, p Paths, req addCardRequest) cards.Card {
@@ -129,6 +130,8 @@ func TestWhatAnAgentMayDo(t *testing.T) {
 		{"POST", path + "/reply", map[string]string{"is": "go-on", "text": "x"}},
 		{"POST", path + "/reply", map[string]string{"is": "undo"}},
 		{"POST", path + "/guided", nil},
+		{"POST", path + "/now", nil},
+		{"POST", "/api/cards/pause", pauseRequest{Paused: true}},
 		{"POST", path + "/leave", nil},
 		{"DELETE", path, nil},
 		{"DELETE", path + "/mark", nil},
@@ -177,6 +180,30 @@ func TestWhatAnAgentMayDo(t *testing.T) {
 func jsonOf(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+func TestThePauseAndStartNowOfTheWindow(t *testing.T) {
+	p, _, _ := cardsCore(t)
+	c := addCard(t, p, addCardRequest{Project: "app", Title: "Mine", Text: "the Operator's words"})
+	path := "/api/cards/" + c.ID
+	if code := callAsWindow(t, p, "POST", path+"/now", nil, nil); code != http.StatusConflict {
+		t.Errorf("a card of Inbox starts now: %d", code)
+	}
+	if code := callAsWindow(t, p, "POST", "/api/cards/pause", pauseRequest{Paused: true}, nil); code != http.StatusOK {
+		t.Fatalf("the pause: %d", code)
+	}
+	callAsWindow(t, p, "POST", path+"/place", map[string]string{"column": "ready"}, nil)
+	var got cardwork.Card
+	if callAsWindow(t, p, "GET", path, nil, &got); got.Start == nil || got.Start.Hold != cardwork.HoldPause {
+		t.Fatalf("in the pause: %+v", got.Start)
+	}
+	var after cardwork.Card
+	if code := callAsWindow(t, p, "POST", path+"/now", nil, &after); code != http.StatusOK || after.Start != nil && after.Start.Hold != "" {
+		t.Errorf("started now: %d, %+v", code, after.Start)
+	}
+	if code := callAsWindow(t, p, "POST", "/api/cards/pause", pauseRequest{}, nil); code != http.StatusOK {
+		t.Errorf("go on: %d", code)
+	}
 }
 
 // TestCardsArePrivate: over TCP only the window's token reads them, no answer

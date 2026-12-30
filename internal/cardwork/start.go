@@ -28,6 +28,7 @@ const (
 	StartElsewhere StartState = "elsewhere"
 	StartTimed     StartState = "timed"
 	StartStarting  StartState = "starting"
+	StartHeld      StartState = "held"
 )
 
 // Start says what became of the Operator's yes to a card of Ready that has no
@@ -51,6 +52,8 @@ type Start struct {
 	Machine string    `json:"machine,omitempty"`
 	Starts  time.Time `json:"starts,omitzero"`
 	Owner   bool      `json:"owner,omitempty"`
+	Hold    Hold      `json:"hold,omitempty"`
+	Until   time.Time `json:"until,omitzero"`
 }
 
 // Text is the Start in one line.
@@ -58,6 +61,15 @@ func (s Start) Text() string {
 	switch s.State {
 	case StartStarting:
 		return "its owner starts"
+	case StartHeld:
+		if !s.Until.IsZero() {
+			form := "15:04"
+			if time.Until(s.Until) >= 20*time.Hour {
+				form = "2 Jan 15:04"
+			}
+			return "held: " + s.Reason + ", until " + s.Until.Local().Format(form)
+		}
+		return "held: " + s.Reason
 	case StartGiven:
 		text := fmt.Sprintf("given to session %s", s.Session.ID)
 		if s.Ended {
@@ -132,15 +144,16 @@ type book struct {
 	troubles map[string]trouble
 	line     map[string]int // how many cards stand before one
 	owned    map[string]bool
+	held     map[string]holding
 	// asked are the cards that the Operator has given again, with what the card
 	// waited for, if it did.
 	asked map[string]*cards.Wait
 }
 
-func (b *book) read() (map[string]trouble, map[string]int, map[string]bool) {
+func (b *book) read() (map[string]trouble, map[string]int, map[string]bool, map[string]holding) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.troubles, b.line, b.owned
+	return b.troubles, b.line, b.owned, b.held
 }
 
 // startOf gives the Start of a card; nil for one that stands elsewhere than in
@@ -157,6 +170,8 @@ func (n now) startOf(c cards.Card) *Start {
 		s.State, s.Owner = StartStarting, true
 		if t, ok := n.troubles[c.ID]; ok && t.of(c) {
 			s.State, s.Reason = StartFailed, t.reason
+		} else if h, ok := n.held[c.ID]; ok {
+			return n.heldStart(c, h)
 		}
 		return s
 	}
@@ -170,22 +185,35 @@ func (n now) startOf(c cards.Card) *Start {
 			s.State, s.Reason = StartFailed, g.Reason
 		}
 	}
-	if w, ok := n.starts.WaitsOn(c.ID); ok {
-		s.State, s.For, s.ForName, s.Since, s.Reason = StartWaits, w.For, n.nameOf(w.For), w.Since, w.Reason
+	if _, waits := n.starts.WaitsOn(c.ID); s.Session != nil && !waits {
 		return s
 	}
-	if s.Session != nil {
-		return s
-	}
-	if at := dueAt(c, n.after); isEarly(c, at, n.clock) {
-		s.State, s.Starts = StartTimed, at
-		return s
-	}
-	if t, ok := n.troubles[c.ID]; ok && t.of(c) {
+	h := n.lastHoldOf(c)
+	if t, ok := n.troubles[c.ID]; ok && t.of(c) && h.by != HoldCard && h.by != HoldTime {
 		s.State, s.Reason, s.Owner = StartFailed, t.reason, t.owner
 		return s
 	}
+	switch h.by {
+	case "":
+	case HoldCard:
+		w, _ := n.starts.WaitsOn(c.ID)
+		s.State, s.Hold, s.For, s.ForName, s.Since, s.Reason = StartWaits, h.by, w.For, n.nameOf(w.For), w.Since, w.Reason
+		return s
+	case HoldTime:
+		s.State, s.Hold, s.Starts = StartTimed, h.by, dueAt(c, n.after)
+		return s
+	default:
+		return n.heldStart(c, h)
+	}
 	s.Before, s.Owner = n.line[c.ID], n.owned[c.ID]
+	return s
+}
+
+func (n now) heldStart(c cards.Card, h holding) *Start {
+	s := &Start{State: StartHeld, Hold: h.by, Reason: h.reason(c), Until: h.until}
+	if h.by == HoldPause && n.starts.Paused != nil {
+		s.Since = *n.starts.Paused
+	}
 	return s
 }
 
@@ -244,7 +272,7 @@ func (n now) isThere(id string) bool {
 			}
 		}
 		t, err := n.tasks.Find(project, task)
-		return errors.Is(err, overview.ErrNoTask) || err == nil && t.Status == kalfa.StatusClosed
+		return errors.Is(err, overview.ErrNoTask) || err == nil && t.Status == kalfa.StatusClosed && !(Result{End: t.HowItEnded()}).goesOn()
 	}
 	for _, c := range n.stored {
 		if c.ID == id {
@@ -264,7 +292,7 @@ func (n now) hasClosedTask(c cards.Card) bool {
 
 func (n now) hasResult(c cards.Card) bool {
 	shown := n.show(c)
-	return c.Closed != nil || shown.Work != nil && shown.Work.Result != nil
+	return c.Closed != nil || shown.Work != nil && shown.Work.Result != nil && !shown.Work.Result.goesOn()
 }
 
 // Wait says that the work of a card of Ready waits for another card, and why.

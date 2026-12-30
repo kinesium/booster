@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -35,6 +36,7 @@ type desk struct {
 	agents     []kalfa.Agent
 	startOwner func(context.Context, kalfa.OwnerStart) (kalfa.StartedOwner, error)
 	changed    []string
+	limits     *agentwork.Limits
 }
 
 func newDesk(t *testing.T) *desk {
@@ -100,6 +102,7 @@ func (d *desk) giver() {
 		Agents:     func() []kalfa.Agent { return d.agents },
 		StartOwner: d.startOwner,
 		Changed:    func(project string) { d.changed = append(d.changed, project) },
+		Limits:     func() *agentwork.Limits { return d.limits },
 	})
 }
 
@@ -768,7 +771,7 @@ func TestStopWaitsForTheLook(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Stop did not return")
 	}
-	if troubles, _, _ := d.book.read(); len(troubles) != 0 {
+	if troubles, _, _, _ := d.book.read(); len(troubles) != 0 {
 		t.Errorf("a stop counts as a failure: %+v", troubles)
 	}
 }

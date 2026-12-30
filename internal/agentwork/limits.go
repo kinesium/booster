@@ -52,6 +52,19 @@ func (l *Limits) NearlyUsed() bool {
 	return l != nil && (near(l.FiveHour) || near(l.SevenDay))
 }
 
+func (l *Limits) NearlyUsedUntil(now time.Time) time.Time {
+	if l == nil {
+		return time.Time{}
+	}
+	var until time.Time
+	for _, w := range []*Window{l.FiveHour, l.SevenDay} {
+		if w != nil && w.Percent >= nearlyUsed && now.Before(w.ResetsAt) && w.ResetsAt.After(until) {
+			until = w.ResetsAt
+		}
+	}
+	return until
+}
+
 // At is the limits at one moment: a window past its reset says nothing until
 // an agent reports the next one. It is nil when no window is left.
 func (l Limits) At(now time.Time) *Limits {
