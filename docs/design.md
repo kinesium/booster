@@ -1913,7 +1913,8 @@ and a core that was stopped for a while in place of a sleep, the reason was ther
 1.3 s, after 6.6 s when the first run found no network, and after 26.3 s when a run from
 before the sleep had to come to its limit first; with the kalfa of 2026-12-26 and a
 remote on the same disk it was 1.5 s, and 1.6 s until the window's island had it on the
-screen. A machine that really slept was not measured yet.
+screen. A Mac whose lid was closed for 26 minutes said that it was offline 4 s after the wake,
+and was in step after 17 s (2026-12-30).
 
 **`core.log` has a line for each run after a wake or the network,** up to the first one
 that does not fail: what started it, how long it took, how it ended, and when the next
