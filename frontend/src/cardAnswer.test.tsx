@@ -122,9 +122,19 @@ describe("a stopped card", () => {
     expect(waysOf(html)).toEqual(["Answer", "Make it guided", "Put it back"]);
     expect(html).toContain("disabled");
     expect(sheet(stopped, { answer: { changes: {}, words: "Yes." } })).not.toContain("disabled");
-    expect(textOf(html)).not.toContain("Change|");
     expect(tile(stopped)).toContain('data-do="answer"');
     expect(tile(stopped)).not.toContain('data-do="accept"');
+  });
+
+  test("a decision is refused with the answer, which the question still needs", () => {
+    const brief = { ...stopped.work!.result!.brief!, decisions: [{ text: "The deposit is 20 euro.", alternative: "a part of the price" }] };
+    const decided = { ...stopped, work: { ...stopped.work, result: { ...stopped.work!.result!, brief } } } satisfies Card;
+    expect(textOf(sheet(decided))).toContain("|The deposit is 20 euro.|Or: a part of the price|Change|");
+    const refused = { changes: { 0: "" } };
+    expect(waysOf(sheet(decided, { answer: refused }))).toEqual(["Answer", "Make it guided", "Put it back"]);
+    expect(mayGoOn(refused, brief)).toBe(false);
+    expect(mayGoOn({ ...refused, words: "Yes." }, brief)).toBe(true);
+    expect(goOnText({ ...refused, words: "Yes." }, brief)).toBe("Yes.\n\nIn place of “The deposit is 20 euro.”: a part of the price.");
   });
 
   test("the glance says the same and has no field", () => {

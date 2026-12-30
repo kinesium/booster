@@ -34,7 +34,7 @@ export function changesOf(a: CardAnswer): number {
 }
 
 export function mayGoOn(a: CardAnswer, brief: CardBrief | undefined): boolean {
-  if (changesOf(a) === 0) return false;
+  if (changesOf(a) === 0 || (brief?.why && !wordsOf(a))) return false;
   return Object.entries(a.changes).every(([i, text]) => !!text.trim() || !!brief?.decisions?.[Number(i)]?.alternative);
 }
 
@@ -43,7 +43,7 @@ export function goOnText(a: CardAnswer, brief: CardBrief | undefined): string {
     const { text: decided = "", alternative = "" } = brief?.decisions?.[Number(i)] ?? {};
     return [`In place of “${decided}”:`, alternative && ended(alternative), text.trim()].filter(Boolean).join(" ");
   });
-  return [...lines, wordsOf(a)].filter(Boolean).join("\n\n");
+  return (brief?.why ? [wordsOf(a), ...lines] : [...lines, wordsOf(a)]).filter(Boolean).join("\n\n");
 }
 
 export const sendLabel = (a: CardAnswer) => (changesOf(a) > 0 ? `Send ${plural(changesOf(a), "change", "changes")}` : "Send the change");

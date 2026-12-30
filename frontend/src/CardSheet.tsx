@@ -287,7 +287,7 @@ function Brief({ end, brief, asks, answering }: { end: CardEnd; brief: CardBrief
       {decisions.length > 0 && (
         <>
           <h4>Decided for you</h4>
-          <Decisions brief={brief} answering={end.is === "done" ? answering : null} />
+          <Decisions brief={brief} answering={answering} />
         </>
       )}
       {end.is === "done" && answering?.isOpen && answering.answer.words !== undefined && answering.field("words", "What else should change?", decisions.length > 0 ? "What else should change?" : "What should change?")}
