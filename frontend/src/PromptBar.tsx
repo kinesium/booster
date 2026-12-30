@@ -41,9 +41,8 @@ interface Props {
 /**
  * How a tab begins: a field in the middle of the empty well, with what runs and
  * the folder below the words. Enter starts the agent with them, or goes to the
- * kalfa Agent that owns the folder. They
- * stay here until the program has taken them, and then go into the terminal
- * (barWay.ts).
+ * kalfa Agent that owns the folder. The words stay here until the program has
+ * taken them, and then go into the terminal (barWay.ts).
  */
 export function PromptBar({ handle, core, home, text, kind, sent, fault, talks, folder, onText, onKind, onFolder, onBegin, onOpen }: Props) {
   const root = useRef<HTMLDivElement>(null);
