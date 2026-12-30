@@ -23,13 +23,13 @@ const forms = {
  */
 const grounds = {
   dark: {
-    lights: ["#6fdcff", "#ffb02e", "#45e0bd"],
-    inside: ["#5a5cc0", "#1f5aa6"],
-    body: ({ clear }) => [[0, "#e2f8ff", clear ? 0.9 : 1], [0.32, "#7ccaf8", clear ? 0.56 : 0.96], [0.7, "#2a74d2", clear ? 0.56 : 0.96], [1, "#79cdfd", clear ? 0.8 : 1]],
-    glass: { y: -9, stops: [[0, "#8fe0ff", 0], [0.5, "#64c0f6", 0.22], [0.82, "#9be2ff", 0.66], [1, "#f0fdff", 0.98]] },
-    thread: "#d9f7ff",
-    fold: [0.42, "#bfe4ff"],
-    arm: { root: "#fff1d2", cool: ["#dff8ff", "#aee8fb"], warm: ["#ffe7b8", "#ffdc9a"] },
+    lights: ["#86c4ff", "#ffa53d", "#5fdcc4"],
+    inside: ["#6258c0", "#3350a8"],
+    body: ({ clear }) => [[0, "#ebf1ff", clear ? 0.9 : 1], [0.32, "#94bcfa", clear ? 0.56 : 0.96], [0.7, "#4164d0", clear ? 0.56 : 0.96], [1, "#9abffc", clear ? 0.8 : 1]],
+    glass: { y: -9, stops: [[0, "#a6cbff", 0], [0.5, "#86aef6", 0.22], [0.82, "#b4d0ff", 0.66], [1, "#f5f8ff", 0.98]] },
+    thread: "#e3ebff",
+    fold: [0.42, "#cbd6ff"],
+    arm: { root: "#fff1d2", cool: ["#e6eeff", "#b8d2ff"], warm: ["#ffe7b8", "#ffdc9a"] },
     core: ({ clear }) => (clear ? ["#fff", 0.3, 0.76] : ["#fff", 0.2, 0.62]),
   },
   light: {
@@ -101,7 +101,7 @@ export function jellyfish(formName, groundName, prefix = "") {
   const layers = {
     inside: {
       paints: [radial(id("inside"), [0, 3], 31, [0, "#ffedc0"], [0.24, "#ffbf58"], [0.46, "#f28a5e"], [0.72, ground.inside[0]], [1, ground.inside[1]])],
-      shapes: [fill(mouth, of("inside")), form.fine && draw(soft(far, false), "#bfeaff", 0.7, { opacity: 0.75 })],
+      shapes: [fill(mouth, of("inside")), form.fine && draw(soft(far, false), "#cfdcff", 0.7, { opacity: 0.75 })],
     },
     threads: form.fine
       ? {
@@ -137,8 +137,8 @@ export function jellyfish(formName, groundName, prefix = "") {
         radial(id("glass"), [-2, ground.glass.y], 41, ...ground.glass.stops),
         radial(id("heart"), [0, -10], 29, [0, "#fff8e4"], [0.15, "#ffebbb"], [0.3, "#ffc65e", 0.97], [0.46, "#ff9c4e", 0.78], [0.64, "#f47a86", 0.46], [0.82, "#9c6cf0", 0.24], [1, "#6a66f0", 0]),
         linear(id("warm"), [0, -14], [0, 7], [0, "#ffa07a", 0], [1, "#ffc9a0", 0.6]),
-        linear(id("rim"), [-28, -34], [28, 6], [0, "#fff", 0.98], [0.5, "#fff", 0.42], [1, "#c9f4ff", 0.95]),
-        linear(id("cool"), [8, -34], [36, 0], [0, "#7ff0ff", 0], [0.55, "#8ff4ff", 0.4], [1, "#d4fcff", 1]),
+        linear(id("rim"), [-28, -34], [28, 6], [0, "#fff", 0.98], [0.5, "#fff", 0.42], [1, "#d9e6ff", 0.95]),
+        linear(id("cool"), [8, -34], [36, 0], [0, "#a3c8ff", 0], [0.55, "#b0ceff", 0.4], [1, "#e2ecff", 1]),
         linear(id("gleam"), [-26, 0], [6, -36], [0, "#fff", 0.25], [0.45, "#fff"], [1, "#fff", 0.55]),
         blur(id("soft1"), 1),
         blur(id("soft2"), 1.8),

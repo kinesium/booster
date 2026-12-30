@@ -29,18 +29,18 @@ function icon(form) {
   const { ends, layers } = jellyfish(form, "dark");
   const full = form === "full";
   const light = (_, i) => (i === 1 ? 25 : 21);
-  const beams = [[26, 16, 64, 9], [52, 10, 88, 5], [4, 26, 34, 7]].map(([from, wide, to, opens]) => fill(`M${from} 0L${from + wide} 0L${to + opens * 3} 128L${to} 128Z`, "#bff1ff", { opacity: 0.06, filter: "url(#soft3)" }));
-  const motes = [[25, 44, 0.8, 0.5], [31, 73, 0.6, 0.5], [102, 95, 0.8, 0.4], [111, 78, 0.5, 0.5], [21, 62, 0.5, 0.5], [94, 108, 0.6, 0.4], [19, 90, 0.7, 0.5], [104, 22, 0.6, 0.35]].map(([x, y, r, opacity]) => disc([x, y], r, "#d6f6ff", { opacity }));
+  const beams = [[26, 16, 64, 9], [52, 10, 88, 5], [4, 26, 34, 7]].map(([from, wide, to, opens]) => fill(`M${from} 0L${from + wide} 0L${to + opens * 3} 128L${to} 128Z`, "#d3e0ff", { opacity: 0.06, filter: "url(#soft3)" }));
+  const motes = [[25, 44, 0.8, 0.5], [31, 73, 0.6, 0.5], [102, 95, 0.8, 0.4], [111, 78, 0.5, 0.5], [21, 62, 0.5, 0.5], [94, 108, 0.6, 0.4], [19, 90, 0.7, 0.5], [104, 22, 0.6, 0.35]].map(([x, y, r, opacity]) => disc([x, y], r, "#e4ebff", { opacity }));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
 <!-- Made by design/logo/make.mjs: change the drawing there. -->
 <defs>
 <path id="plate" d="${plate(8, 8, 112, 25.2)}"/>
 <clipPath id="in"><use href="#plate"/></clipPath>
 ${linear("edge", [0, 8], [0, 120], [0, "#fff", 0.5], [0.3, "#fff", 0.14], [0.75, "#fff", 0.05], [1, "#fff", 0.18])}
-${linear("water", [26, 8], [96, 120], [0, "#1c7fb6"], [0.4, "#0c4270"], [1, "#050e24"])}
-${radial("sun", [26, 0], 112, [0, "#9cecff", 0.62], [0.35, "#46b0e4", 0.26], [1, "#2a80c0", 0])}
-${glow("deep", [112, 124], 74, "#4a3ad0", 0.42)}
-${glow("halo", [0, -14], 68, "#74dcff", 0.46)}
+${linear("water", [26, 8], [96, 120], [0, "#3a66bd"], [0.4, "#1f3379"], [1, "#0f0f28"])}
+${radial("sun", [26, 0], 112, [0, "#a3c2ff", 0.62], [0.35, "#5583e0", 0.26], [1, "#4666c0", 0])}
+${glow("deep", [112, 124], 74, "#5a3ec0", 0.42)}
+${glow("halo", [0, -14], 68, "#8fb8ff", 0.46)}
 ${ends.map(({ at, colour }, i) => glow(`light${i}`, at, light(at, i), colour, 0.95)).join("\n")}
 ${paints(layers)}
 </defs>
