@@ -2,7 +2,7 @@ import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck,
 import { memo, type ReactNode } from "react";
 import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
 import { takesAnswer } from "./cardAnswer";
-import { answeredOf, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, ownerStarts, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { answeredOf, closedVerdict, doingOf, endText, isHeld, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, ownerStarts, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -116,8 +116,8 @@ const Self = ({ card }: { card: Card }) =>
     </span>
   ) : null;
 
-const SelfLine = ({ text, needs, stuck }: { text: string; needs?: boolean; stuck?: boolean }) => (
-  <p className={["self-line", needs && "needs", stuck && "stuck"].filter(Boolean).join(" ")} title={text}>
+const SelfLine = ({ text, needs, stuck, held }: { text: string; needs?: boolean; stuck?: boolean; held?: boolean }) => (
+  <p className={["self-line", needs && "needs", stuck && "stuck", held && "held"].filter(Boolean).join(" ")} title={text}>
     <Navigation />
     <span>{text}</span>
   </p>
@@ -228,7 +228,7 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
         <div className="board-foot">
           {owner && <Owner card={card} />}
           {isAutonomous(card) ? (
-            <SelfLine text={aside} stuck={startStuck(card)} />
+            <SelfLine text={aside} stuck={startStuck(card)} held={isHeld(card)} />
           ) : (
             <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
               {aside}
@@ -276,7 +276,7 @@ const AnsweredBody = ({ card, owner, text }: { card: Card; owner: boolean; text:
         <p className="board-name">{nameOf(card)}</p>
         {owner && <Owner card={card} />}
       </div>
-      <SelfLine text={text} stuck={startStuck(card)} />
+      <SelfLine text={text} stuck={startStuck(card)} held={isHeld(card)} />
     </div>
   </div>
 );

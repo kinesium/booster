@@ -51,7 +51,7 @@ export function undoStarts(n: number, all: number): string {
 }
 
 /** What an Undo started: n of the cards as they were, of which those of Ready are there again. */
-export const startedAgain = (n: number, was: readonly Card[]) => readyText(was.filter((c) => c.column === "ready" && !startsItself(c)).slice(0, n), true);
+export const startedAgain = (n: number, was: readonly Card[], paused = false) => readyText(was.filter((c) => c.column === "ready" && !startsItself(c)).slice(0, n), true, paused);
 
 /** What a card said that its new one does not say: the Operator's words as theirs, and an agent's as an agent's. */
 export function wordsBack(was: Card, now: Card): { yours: CardWords; agents: CardWords } {
