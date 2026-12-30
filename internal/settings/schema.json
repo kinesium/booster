@@ -84,6 +84,14 @@
       "x-unit": "%",
       "x-group": "Agents"
     },
+    "desk.talks": {
+      "title": "Place of the talks",
+      "description": "Each talk on the Desk gets a folder of its own in this one, such as ~/Conversations. A new place counts for new talks only. It cannot lie in a git repository, since kalfa would take the talks for sessions of it.",
+      "type": "string",
+      "pattern": "^(/|~/)[^\\x00-\\x1f\\x7f]*$",
+      "default": "~/Conversations",
+      "x-group": "Desk"
+    },
     "ask.model": {
       "title": "Model",
       "description": "The model of Ask about code's read-only run, as Claude Code's --model names it.",

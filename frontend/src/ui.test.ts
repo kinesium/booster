@@ -500,6 +500,13 @@ describe("the shells", () => {
     expect(place({ type: "settings" })).toBe("/home/me");
     expect(place({ type: "session", id: "x" }, { type: "feed", feed: { projects: [project("p")], sessions: [] } })).toBe("/home/me"); // the Desk with no tab
   });
+
+  test("follow the checkout that the folder of a tab is in", () => {
+    const placeOfTab = (dir: string) => followedPlace(run(ui, { type: "feed", feed: { projects: [project("p", "one")], sessions: [{ ...session("x"), dir }] } }, { type: "session", id: "x" }), "/home/me");
+    expect(placeOfTab("/p/p/docs")).toBe("/p/p");
+    expect(placeOfTab("/p/p-one/docs")).toBe("/p/p-one");
+    expect(placeOfTab("/p/p-other")).toBe("/p/p-other");
+  });
 });
 
 describe("the past sessions", () => {

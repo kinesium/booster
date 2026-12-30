@@ -1,4 +1,5 @@
-import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, copyFileSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { openPage, root, scratchHome, wait } from "./scratch.mjs";
 
@@ -11,6 +12,22 @@ const claude = at("bin/claude");
 copyFileSync(join(root, "frontend/scripts/stand-in-harness.mjs"), `${claude}.mjs`);
 writeFileSync(claude, `#!/bin/bash\nexec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${claude}"); await import("${claude}.mjs")' -- "$@"\n`);
 chmodSync(claude, 0o755);
+writeFileSync(at("bin/kalfa"), `#!/bin/sh
+case "$1" in planner | agents) echo "kalfa: unknown command '$1'" >&2; exit 2 ;; esac
+case "$1" in
+task) echo '{"schema":1,"tasks":[]}' ;;
+plan) echo '{"schema":1,"plans":[],"problems":[]}' ;;
+defer) echo '{"schema":1,"items":[],"problems":[]}' ;;
+agent) echo '{"schema":1,"agents":[{"name":"harbour","store":"local/harbour","repositories":["local/harbour"],"systems":[]}],"problems":[]}' ;;
+request) echo '{"schema":1,"requests":[],"problems":[]}' ;;
+esac
+`);
+chmodSync(at("bin/kalfa"), 0o755);
+for (const name of ["harbour", "ferry-web"]) {
+  mkdirSync(at("home/code", name));
+  execFileSync("git", ["init", "-q"], { cwd: at("home/code", name), env });
+  execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "start"], { cwd: at("home/code", name), env });
+}
 
 const { base, send, evaluate, shot, until, click, key, says, isTrue, run, startCore, stopCore } = await openPage({ at, env, args: ["-conversations", at("home/Conversations")] });
 const sessions = async () => (await fetch(`${base}/api/sessions`)).json();
@@ -30,6 +47,42 @@ const mouse = (type, at, more = {}) => send("Input.dispatchMouseEvent", { type, 
 async function still(ms) {
   await evaluate(`document.getAnimations().filter((a) => a.effect.target?.closest(".stage")).forEach((a) => { a.pause(); a.currentTime = ${ms}; })`);
   await shot(`way-${ms}`);
+}
+
+const post = (path, body) => fetch(`${base}${path}`, { method: "POST", body: JSON.stringify(body) });
+const backTab = async () => {
+  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", modifiers: 8, windowsVirtualKeyCode: 9 });
+};
+const list = `document.activeElement?.matches(".desk-folders")`;
+const picks = `[...document.querySelectorAll(".desk-folders .pick b")].map((b) => b.innerText).join(" | ")`;
+const chip = `document.querySelector(".talk-bar .choice.folder")?.innerText.trim()`;
+const pathField = `document.activeElement?.matches(".desk-folders input")`;
+async function chooseByPath(rest) {
+  await backTab();
+  await until("Shift+Tab opens the folders", `${list} && ${picks} !== ""`);
+  await key("ArrowUp");
+  if ((await evaluate(`document.querySelector('.desk-folders .pick[aria-current="true"]').innerText`)) !== "Another folder…") await click("Another folder…");
+  else await key("Enter");
+  await until("the field of the path has the keys", pathField);
+  await type(rest);
+}
+const newOnes = `[...document.querySelectorAll(".row-tab[data-new]")].map((t) => t.querySelector(".name").innerText + (t.getAttribute("aria-current") === "true" ? "*" : "")).join(" | ")`;
+async function openOneMore() {
+  const at = await evaluate(`(() => { const r = document.querySelector(".tab-row > .new-tab").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  await mouse("mouseMoved", at, { button: "none" });
+  await mouse("mousePressed", at);
+  await mouse("mouseReleased", at);
+}
+async function nextTab() {
+  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", modifiers: 2, windowsVirtualKeyCode: 9 });
+}
+async function setPlace(text) {
+  const there = `!!document.querySelector('[data-setting="desk.talks"] input')`;
+  if (!(await evaluate(there))) await click("Settings");
+  await until("the setting of the place", there);
+  await evaluate(`(() => { const f = document.querySelector('[data-setting="desk.talks"] input'); f.scrollIntoView({ block: "center" }); f.focus(); f.select(); })()`);
+  await type(text);
+  await key("Enter");
 }
 
 await run(async () => {
@@ -79,9 +132,9 @@ await run(async () => {
   await key("Enter");
   await until("the name of the tab", `${names}.startsWith("The fan | ")`);
 
-  mkdirSync(at("home/ferry-web"));
-  await fetch(`${base}/api/sessions`, { method: "POST", body: JSON.stringify({ kind: "claude", dir: at("home/ferry-web"), size: { cols: 100, rows: 30 } }) });
-  await until("a session that something else started has a tab, with its folder", `document.querySelector(".row-tab .folder")?.innerText === "ferry-web"`);
+  mkdirSync(at("home/notes"));
+  await fetch(`${base}/api/sessions`, { method: "POST", body: JSON.stringify({ kind: "claude", dir: at("home/notes"), size: { cols: 100, rows: 30 } }) });
+  await until("a session that something else started has a tab, with its folder", `document.querySelector(".row-tab .folder")?.innerText === "notes"`);
   const shownTab = `[...document.querySelectorAll(".row-tab")].findIndex((t) => t.getAttribute("aria-current") === "true")`;
   isTrue("and the one on the screen stays", (await evaluate(shownTab)) === 1);
 
@@ -136,7 +189,108 @@ await run(async () => {
     await until(`the cross of a tab closes it, and ${left} stay`, `document.querySelectorAll(".row-tab[data-session]").length === ${left}`);
   }
   await until("after the last one the prompt bar shows", `document.querySelector(".talk-bar") !== null`);
+
+  for (const name of ["harbour", "ferry-web"]) await post("/api/projects", { dir: at("home/code", name) });
+  await until("the bar has the keys again", field);
+  await backTab();
+  await until("Shift+Tab opens the folders, its own first and those used before", `${list} && ${picks} === "Its own | notes | Another folder…"`);
+  await shot("folders");
+  await key("Escape");
+  await until("Esc leaves the choice", `${field} && ${chip} === "A folder of its own"`);
+  await chooseByPath("gone");
+  await key("Enter");
+  await until("a folder that is not there says so", says("there is no", ".desk-folders .fault"));
+  await key("Escape");
+  await until("Esc goes back to the folders", list);
+  await key("Escape");
+  await until("and to the words", field);
+  await chooseByPath("code/fer");
+  await until("the path is completed", says("ferry-web", ".desk-folders .results"));
+  await key("ArrowDown");
+  await shot("path");
+  await key("Enter");
+  await until("the bar names the chosen folder", `${field} && ${chip} === "ferry-web"`);
+  isTrue("and says where it works", await evaluate(says("It works in ~/code/ferry-web.", ".talk-bar")));
+  await shot("chosen");
+  await key("Enter");
+  await until("the tab begins with its folder beside its name", `document.querySelector('.row-tab[aria-current="true"] .folder')?.innerText === "ferry-web" && ${inTerminal}`);
+  const [work] = (await sessions()).filter((s) => s.desk);
+  isTrue("in the folder, on the Desk, with no role", work.dir === realpathSync(at("home/code/ferry-web")) && !work.kalfaRole);
+  await until("the bar says the folder", says("~/code/ferry-web", ".session-bar"));
+  await shot("work");
+
   await chord("K");
-  await until("the Board", `document.querySelector(".board-place") !== null`);
+  await until("the Agents", `${way} === "Agents" && ${sides} > 0`);
+  isTrue("the tree has the Project and not the tab", (await evaluate(says("ferry-web", ".glass-side.left"))) && !(await evaluate(says("stand-in", ".glass-side.left"))) && !(await evaluate(`!!document.querySelector('.glass-side.left [data-session="${work.id}"]')`)));
+  await stopCore();
+  await startCore();
+  await chord("K");
+  await until("after a restart the tab is on the Desk still", `document.querySelector(".row-tab .folder")?.innerText === "ferry-web"`, 20_000);
+
+  await until("a new tab begins with a folder of its own", `${field} && ${chip} === "A folder of its own"`);
+  await type("Widen the pier");
+  await chooseByPath("code/harbour");
+  await key("Enter");
+  await until("a folder that an Agent owns leads to it", says("The Agent harbour owns this repository", ".talk-bar"));
+  await shot("owned");
+  await key("Enter");
+  await until("Enter opens its main session", `${way} === "Agents" && ${says("main", ".glass-side.left")}`);
+  isTrue("and no tab came", (await sessions()).filter((s) => s.kind !== "shell").every((s) => s.id === work.id || s.kalfaAgent === "harbour"));
+  await chord("K");
+  await until("the words stayed", `document.querySelector(".talk-bar textarea")?.value === "Widen the pier"`);
+  await backTab();
+  await until("the last folder stands after its own", `${picks} === "Its own | ferry-web | notes | Another folder…"`);
+  await click("Its own", { within: ".desk-folders" });
+  await until("a click chooses", `${field} && ${chip} === "A folder of its own"`);
+
+  await openOneMore();
+  await until("the + beside a tab that has not begun opens one more", `${field} && ${newOnes} === "Widen the pier | New tab*"`);
+  await openOneMore();
+  await until("and one more beside an empty one", `${field} && ${newOnes} === "Widen the pier | New tab | New tab*"`);
+  await type("Paint the boats");
+  await chooseByPath("code/ferry-web");
+  await key("Enter");
+  await until("each has its own folder", `${field} && ${chip} === "ferry-web"`);
+  await shot("new-tabs");
+  await click("Widen the pier", { within: ".tab-row" });
+  await until("and its own words", `${field} && document.querySelector(".talk-bar textarea").value === "Widen the pier" && ${chip} === "A folder of its own"`);
+  await nextTab();
+  await until("the key of the next tab goes to it", `${field} && ${newOnes} === "Widen the pier | New tab* | Paint the boats"`);
+  await chord("W");
+  await until("the key of a close takes it away and shows the one in its place", `${field} && ${newOnes} === "Widen the pier | Paint the boats*"`);
+  await click("Close Paint the boats", { within: ".tab-row" });
+  await until("and so does its cross", `${field} && ${newOnes} === "Widen the pier*"`);
+
+  await setPlace("~/code/ferry-web/talks");
+  await until("a place in a repository is refused", says("git repository"));
+  await shot("refused");
+  await setPlace("~/Talks");
+  await until("the setting is taken", `document.querySelector('[data-setting="desk.talks"] input')?.value === "~/Talks"`);
+  await chord("K");
+  await until("the bar says the new place", says("It gets a folder in ~/Talks.", ".talk-bar"));
+  await until("the bar", field);
+  await key("Enter");
+  await until("a new talk begins", `document.querySelectorAll(".row-tab[data-session]").length === 2 && ${inTerminal}`);
+  isTrue("its folder is in the new place", (await sessions()).some((s) => s.dir.startsWith(realpathSync(at("home/Talks")) + "/")));
+
+  await key("Shift");
+  await key("Shift");
+  await until("Search Everywhere", `!!document.querySelector(".search-face input")`);
+  await type("New session in a folder");
+  await wait(500);
+  isTrue("Search Everywhere has no New session in a folder", !(await evaluate(`[...document.querySelectorAll(".search-face .results .row")].some((r) => r.innerText.includes("New session in a folder"))`)));
+  await key("Escape");
+
+  await evaluate(`document.querySelector('.row-tab[data-session="${work.id}"] .open').click()`);
+  await until("the tab in the chosen folder", `document.querySelector('.row-tab[aria-current="true"] .folder')?.innerText === "ferry-web" && ${inTerminal}`);
+  await chord("W");
+  await until("its close leaves the talk", `document.querySelectorAll(".row-tab[data-session]").length === 1`);
+  await evaluate(`document.querySelector('.row-tab[aria-current="true"] .x').click()`);
+  await until("the prompt bar", `document.querySelector(".talk-bar") !== null`);
+  await setPlace("~/Conversations");
+  await chord("K");
+  await wait(300);
+  if ((await evaluate(way)) === "Desk") await chord("K");
+  await until("the Board", `document.querySelector(".glass-side.left") !== null`);
   isTrue("no word of Conversations is left but the folder's", !(await evaluate(`/Conversations/.test(document.body.innerText)`)));
 });

@@ -199,7 +199,13 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 		r.Agent = newAgentID()
 	}
 	isConversation := known && spec.KalfaRole == kalfa.RoleConversation
-	if isConversation {
+	switch {
+	case spec.Desk:
+		if err := checkTab(spec); err != nil {
+			return session.Info{}, err
+		}
+		r.Desk, r.First = true, spec.Prompt
+	case isConversation:
 		dir, err := h.conversationFolder(spec)
 		if err != nil {
 			return session.Info{}, err

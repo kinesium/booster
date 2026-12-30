@@ -3,7 +3,6 @@
 import type { FinishedSession, Session } from "./core";
 import { isEnded } from "./ended";
 import { keyOf } from "./keys";
-import { desk } from "./model";
 
 export type SessionCommand = "bringBack" | "copyId" | "rename" | "moveLeft" | "moveRight" | "close" | "new" | "removeAgent";
 
@@ -31,7 +30,7 @@ export function sessionMenu(session: Session, tab?: TabPlace): SessionMenuEntry[
     ...(tab && tab.at > 0 ? [{ command: "moveLeft" as const, label: "Move left" }] : []),
     ...(tab && tab.at < tab.of - 1 ? [{ command: "moveRight" as const, label: "Move right" }] : []),
     { command: "close", label: "Close", keys: keyOf("close"), ruleAbove: true },
-    { command: "new", label: session.project ? "New session in this checkout" : "New session in this folder", ruleAbove: true },
+    ...(session.kalfaRole === "conversation" ? [] : [{ command: "new" as const, label: session.project ? "New session in this checkout" : "New tab in this folder", ruleAbove: true }]),
     ...(session.kalfaAgent && session.kalfaRole === "main" ? [removal(session.kalfaAgent)] : []),
   ];
 }
@@ -46,9 +45,4 @@ export const agentMenu = (agent: string): SessionMenuEntry<AgentCommand>[] => [{
 export function finishedMenu(f: FinishedSession): SessionMenuEntry<FinishedCommand>[] {
   const open = f.for ? "Open the session that got its result" : f.kalfaAgent ? `Start ${f.kalfaAgent}'s main session` : "";
   return [...(open ? [{ command: "open" as const, label: open }] : []), ...copyId(f), { command: "takeAway", label: "Take away", keys: "Delete", ruleAbove: open !== "" || !!f.shortId }];
-}
-
-/** Where a new session beside this one starts: its group, and its checkout, or in no Project its folder. */
-export function beside(session: Session): { group: string; dir?: string } {
-  return session.project ? { group: session.project, dir: session.worktree } : { group: desk, dir: session.dir };
 }

@@ -151,6 +151,12 @@ export function hasCheckout(project: Project, dir: string): boolean {
   return dir === project.dir || !project.worktrees || project.worktrees.some((w) => w.dir === dir && !w.bare && !w.prunable);
 }
 
+/** The checkout that a folder is in, the innermost one, or the folder itself in no Project. */
+export function checkoutAround(dir: string, projects: readonly Project[]): string {
+  const around = projects.flatMap((p) => (p.worktrees ?? []).filter((w) => !w.bare).map((w) => w.dir)).filter((root) => dir === root || dir.startsWith(`${root}/`));
+  return around.reduce((inner, root) => (root.length > inner.length ? root : inner), "") || dir;
+}
+
 /** A place where a new session may start. */
 export interface Place {
   dir: string;

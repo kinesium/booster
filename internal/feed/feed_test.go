@@ -283,7 +283,7 @@ func TestTheViewSaysWhereConversationsGetTheirFolders(t *testing.T) {
 	f := New(Sources{
 		Sessions:      func() []session.Info { return nil },
 		Projects:      func() (project.Overview, error) { return project.Overview{}, nil },
-		Conversations: "/home/me/Conversations",
+		Conversations: func() string { return "/home/me/Conversations" },
 	})
 	go f.Run(t.Context())
 	views, stop := f.Subscribe()

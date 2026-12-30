@@ -219,3 +219,9 @@ func TestAPastConversationComesBackWithItsPlace(t *testing.T) {
 		t.Errorf("it comes back as %+v", got)
 	}
 }
+
+func TestAPastTabOfTheDeskComesBackToTheDesk(t *testing.T) {
+	if got := Of(session.Info{ID: "d", Kind: session.KindClaude, Dir: "/src/ferry-web", Desk: true}, noon).Info(); !got.Desk {
+		t.Errorf("it comes back as %+v", got)
+	}
+}

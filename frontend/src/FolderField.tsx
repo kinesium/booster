@@ -1,5 +1,5 @@
 /**
- * The folder field of New session, New Agent and Add a Project: it completes a
+ * The folder field of the Desk, New Agent and Add a Project: it completes a
  * folder's path as it is typed and lists the folders used before.
  */
 
@@ -92,9 +92,10 @@ export type Folders = ReturnType<typeof useFolders>;
 
 /**
  * The folder field: what the Operator typed, the folders it lists, and the
- * row the arrows chose, which the field then shows. -1 is no row.
+ * row the arrows chose, which the field then shows. -1 is no row. Without
+ * withUsed it leaves out the folders used before.
  */
-export function useFolders(core: Pick<Core, "folders" | "recent" | "addProject">, home: string, first: string, on: boolean) {
+export function useFolders(core: Pick<Core, "folders" | "recent" | "addProject">, home: string, first: string, withUsed = true) {
   const [typed, setTyped] = useState(first);
   const [at, setAt] = useState(-1);
   /** None before the first answer, and the list waits for it: it would change under the eye. */
@@ -105,7 +106,7 @@ export function useFolders(core: Pick<Core, "folders" | "recent" | "addProject">
   const isFirst = useRef(true);
 
   useEffect(() => {
-    if (!on) return;
+    if (!withUsed) return;
     let alive = true;
     core.recent().then(
       (l) => alive && setUsed(l.folders),
@@ -114,11 +115,11 @@ export function useFolders(core: Pick<Core, "folders" | "recent" | "addProject">
     return () => {
       alive = false;
     };
-  }, [core, on]);
+  }, [core, withUsed]);
 
   useEffect(() => {
     const prefix = fullDir(typed, home);
-    if (!on || !prefix.startsWith("/")) {
+    if (!prefix.startsWith("/")) {
       setFound([]);
       return;
     }
@@ -142,7 +143,7 @@ export function useFolders(core: Pick<Core, "folders" | "recent" | "addProject">
       clearTimeout(timer);
       stop.abort();
     };
-  }, [core, home, typed, on, again]);
+  }, [core, home, typed, again]);
 
   const foundList = foundRows(typed, home, found ?? []);
   const usedList = found ? usedRows(typed, home, used, foundList) : [];

@@ -65,7 +65,7 @@ export function shortPaths(text: string, home: string): string {
  * folder and a repository, or open the Project the folder is in.
  */
 export function AddProject({ core, home, first, now, onOpen, onAdded, onAgent, onDismiss }: Props) {
-  const folders = useFolders(core, home, first, true);
+  const folders = useFolders(core, home, first);
   const list = useRef<HTMLDivElement>(null);
   useSelectedInView(list, folders.at);
   const typed = folders.text.trim();

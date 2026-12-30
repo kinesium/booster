@@ -52,6 +52,9 @@ type List struct {
 	Sessions []Session `json:"sessions"`
 	Files    []File    `json:"files"`
 	Folders  []Folder  `json:"folders"`
+	// Desk are the folders that the Operator chose for tabs of the Desk. The
+	// Agents' own sessions fill Folders.
+	Desk []Folder `json:"desk,omitempty"`
 }
 
 // Store keeps the list in a file and writes it whole at each change.
@@ -85,6 +88,7 @@ func (s *Store) List() List {
 		Sessions: append([]Session{}, s.list.Sessions...),
 		Files:    append([]File{}, s.list.Files...),
 		Folders:  append([]Folder{}, s.list.Folders...),
+		Desk:     slices.Clone(s.list.Desk),
 	}
 }
 
@@ -112,12 +116,22 @@ func (s *Store) File(project, dir, path string) error {
 
 // Folder puts a folder first.
 func (s *Store) Folder(dir string) error {
+	return s.folder(dir, func(l *List) *[]Folder { return &l.Folders })
+}
+
+// DeskFolder puts a folder of a tab of the Desk first.
+func (s *Store) DeskFolder(dir string) error {
+	return s.folder(dir, func(l *List) *[]Folder { return &l.Desk })
+}
+
+func (s *Store) folder(dir string, of func(*List) *[]Folder) error {
 	if !filepath.IsAbs(dir) {
 		return fmt.Errorf("%w: folder %q", ErrInvalid, dir)
 	}
 	dir = filepath.Clean(dir)
 	return s.change(func(l *List, now time.Time) {
-		l.Folders = first(l.Folders, Folder{Dir: dir, At: now}, func(e Folder) bool { return e.Dir == dir }, MaxFolders)
+		list := of(l)
+		*list = first(*list, Folder{Dir: dir, At: now}, func(e Folder) bool { return e.Dir == dir }, MaxFolders)
 	})
 }
 

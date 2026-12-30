@@ -86,7 +86,7 @@ export interface StartPlaces {
 /**
  * Where a new session of a group can start: in the checkouts of every
  * repository of its Agent, the group's own first, or in those of a Project that
- * no Agent owns. Null for no Project, which asks for a folder.
+ * no Agent owns. Null for no Project.
  */
 export function startPlaces(group: Group | null, agent: TreeAgent | undefined, projects: readonly Project[], preferred: string | undefined): StartPlaces | null {
   const own = group?.project;
