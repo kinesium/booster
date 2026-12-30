@@ -1690,8 +1690,9 @@ to that work now.
   words that go back to a session still arrive.
 
 An answer is no new work, so an answered card waits neither for the five ends nor for the
-fifteen minutes. It takes the next place among the two before any new card, and a new card
-that waits in the line of a main session gives its place up for it.
+fifteen minutes. It takes the next place among the two before any new autonomous card, and a
+new card that waits in the line of a main session gives its place up for it. While the two
+places are taken a guided card can still start before it, since it takes none of them.
 
 Two owners could wait for two cards that are held because these two are in work, and all four
 would stand for ever. So a new card that one in work waits for, directly or over another one,
