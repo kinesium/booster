@@ -1,7 +1,7 @@
 /** The core's HTTP API over loopback TCP, as the window's page reaches it. */
 
 import type { PartSound } from "./walk/Teller";
-import type { Walk, WalkState } from "./walk/walk";
+import type { KeptWalk, Walk, WalkState } from "./walk/walk";
 
 export type Kind = "claude" | "pi" | "shell";
 /** The kinds that run an agent; a shell is the Operator's own. */
@@ -1806,6 +1806,11 @@ export class Core {
   /** Has an agent write the walk of that work; a CoreError with status 409 when newer work was merged, or another walk is being written. */
   makeWalk(project: string, dir: string, commit: string, voice: string): Promise<unknown> {
     return this.call("POST", `/api/projects/${encodeURIComponent(project)}/walk?${new URLSearchParams({ dir })}`, { commit, voice });
+  }
+
+  /** The walks that were written through merges of a checkout's repository, the newest merge first. */
+  walks(project: string, dir: string): Promise<KeptWalk[]> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/walks?${new URLSearchParams({ dir })}`);
   }
 
   stopWalk(commit: string): Promise<unknown> {

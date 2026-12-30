@@ -7,6 +7,12 @@
 .walk-making { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2xs); width: 100%; min-height: 26px; color: var(--color-working); }
 .walk-fault { color: var(--color-stop); }
 
+/* The walks through earlier work: four stand there, and more scroll. */
+.earlier-walks { flex: none; margin: 0 var(--pad-view) var(--space-xs); font-size: var(--text-xs); }
+.earlier-walks h3 { padding: 0 var(--space-xs) var(--space-3xs); color: var(--color-muted); font-family: var(--font-body); font-size: var(--text-xs); font-weight: 400; }
+.earlier-walks ul { max-height: 116px; overflow-y: auto; }
+.earlier-walks .row { min-height: 26px; }
+
 .code-room.walking > :not(.walk) { display: none; }
 .walk {
   --board: var(--solid-deep);

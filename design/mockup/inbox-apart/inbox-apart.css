@@ -5,6 +5,7 @@
 .of-project:not(:first-child) { margin-top: 8px; }
 .of-project .n { color: var(--color-muted); font-weight: 400; }
 .of-project .board-do { margin-left: auto; }
+.board-group.agents.open { display: flex; flex-direction: column; gap: 6px; }
 .found { padding: 8px 12px; }
 .found .board-name { display: flex; align-items: center; gap: 6px; }
 .found .wrong { margin-top: 1px; color: var(--color-muted); font-size: var(--text-xs); line-height: 17px; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

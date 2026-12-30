@@ -31,7 +31,7 @@ func (oneKalfa) Deferred(context.Context, string, kalfa.Layer) ([]kalfa.Deferred
 	return nil, nil, nil
 }
 func (oneKalfa) Agents(context.Context, string) ([]kalfa.Agent, []string, error) {
-	return []kalfa.Agent{{Name: "shop", Store: "o/shop", Repositories: []string{"o/shop"}}}, nil, nil
+	return []kalfa.Agent{{Name: "shop", Store: "o/shop", Repositories: []string{"o/shop", "o/yard-of-shop"}}}, nil, nil
 }
 func (k oneKalfa) Requests(context.Context, string) ([]kalfa.Request, []string, error) {
 	return k.requests, nil, nil
@@ -78,7 +78,7 @@ func (w world) sources(t *testing.T) Sources {
 	if _, err := o.View(context.Background(), true); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
+	for range len(projects) + 1 {
 		select {
 		case <-read:
 		case <-time.After(5 * time.Second):
@@ -158,6 +158,29 @@ func TestAResultThatWasAcceptedOnTheBoardHasNoReport(t *testing.T) {
 	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}, cards: map[string]bool{"fix-cart": true}}
 	if got := w.reports(t); len(got) != 0 {
 		t.Errorf("got %+v, want none", got)
+	}
+}
+
+func TestAResultOfTwoTasksWithTheSameIDHasItsLine(t *testing.T) {
+	before := projects
+	defer func() { projects = before }()
+	yard := func(key string) project.Detail {
+		return project.Detail{Project: project.Project{Name: "yard", Dir: "/src/yard"}, Worktrees: []project.Worktree{{Dir: "/src/yard", Branch: "main", Key: key}}}
+	}
+	task, end := closed("fix-cart", kalfa.PartDoneWhen, "holds — PR #4", kalfa.PartDone, "The cart counts.")
+	task.NextCards = []string{"c1"}
+	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": end}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}, cards: map[string]bool{"fix-cart": true}}
+	for _, order := range [][]project.Detail{{before[0], yard("o/yard-of-shop")}, {yard("o/yard-of-shop"), before[0]}} {
+		projects = order
+		if r := one(t, w); r.Task != "" || r.Name != "Task fix-cart closed" || len(r.NextCards) != 0 {
+			t.Errorf("two repositories of the Agent have the Task, and the report says %+v", r)
+		}
+	}
+	for _, order := range [][]project.Detail{{before[0], yard("o/other")}, {yard("o/other"), before[0]}} {
+		projects = order
+		if got := w.reports(t); len(got) != 0 {
+			t.Errorf("the result was accepted, and the Task of another Agent keeps its report: %+v", got)
+		}
 	}
 }
 
