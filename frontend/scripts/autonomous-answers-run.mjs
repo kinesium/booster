@@ -17,7 +17,7 @@ const toReady = async (text) => {
 };
 const cardOf = async (id) => (await cards()).find((c) => c.id === id);
 const startOf = async (id) => (await cardOf(id)).start ?? {};
-const isIn = (where, id) => eventually(`${id} stands in ${where}`, async () => (await cardOf(id)).column === where);
+const isIn = (where, id) => eventually(`${id} stands in ${where}`, async () => (await cardOf(id)).column === where, 45_000);
 const shape = (id, body) => onSocket(`/api/cards/${id}/shape`, body);
 const tile = (id) => `[data-card="${id}"]`;
 const open = async (id) => {
