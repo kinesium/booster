@@ -70,7 +70,7 @@ no separate Herdr or ttt window.
 | 47 | An update of a booster that runs | A takeover: the core becomes the new build in the same process and gives it the terminals, so no program ends and nobody waits until the agents are quiet, which with many sessions almost never comes ([stack.md](stack.md#another-build-takes-over)). Rejected: a holder process for each session, which survives a crash of the core too but adds a process and a second program to update; to wait for quiet agents; and the restart, which cuts off each turn (2026-12-28) |
 | 48 | How a release is made | By a workflow on GitHub, from the newest commit of `main` that passed its checks, for Linux and macOS together ([development.md](development.md#releases)). The app for macOS is built on a Mac of GitHub, and the checks stay on Linux. When no Mac is free GitHub cancels the job after some 15 minutes, so the workflow looks again every three hours. The build for Linux runs in Ubuntu 22.04. Rejected: a release for Linux alone, with the Mac building its source (slower there, and it needs the build tools), and one that gets its app for macOS later (nothing can be added to a release that nobody can change) (2026-12-28) |
 | 49 | How booster gets a release | By code of its own (`internal/updates`): GitHub's API names the newest release and the SHA-256 of its file, and the program that came puts itself in place. Rejected: `creativeprojects/go-selfupdate`, which takes one file out of an archive, so no app of macOS, and brings the clients of GitLab and Gitea; and the updater of Wails, which ends the application for the exchange, against 47, and does not read the SHA-256 that GitHub gives (2026-12-28) |
-| 50 | Conversations | A place for talk of no Project and no Agent, below the Board and the Overview, with a session for each subject, which takes the place of Folders ([design.md](design.md#conversations)). It begins in a prompt bar, as a main session with no words does. It gives work to an Agent as a request, for which kalfa learns the role `conversation`. Rejected: one long session for all subjects, an Agent with no repository, workers that a conversation starts in an Agent's repository, and a pause of all work as a request to a conversation, which has to work when no model answers and is a switch of booster's (2026-12-28) |
+| 50 | The Desk | The second way of work beside the Agents: tabs that the Operator arranges, each with an agent that does what is typed there and nothing else, for talks of no repository and for code that they want to supervise ([design.md](design.md#the-desk), 2026-12-30). It takes the place of Conversations (2026-12-28), whose list, plates and switches were clutter in use. Rejected: one long session for all subjects, an Agent with no repository, workers that a talk starts, the list of the talks beside the tree, and for now groups of tabs, splits and a tab with a plain shell. A pause of all work is a switch of booster's and no part of this |
 | 51 | The walkthrough | Agents write the code, and one of them shows it to the Operator: a walk that plays by itself like a video, told by a voice, with a drawing and the code beside it, which only a question stops ([walkthrough.md](walkthrough.md), 2026-12-29, after a trial on two real pieces of code). It comes in place of the two keys and the helper of 45, which are not built, since writing the code by hand was too slow for what it taught. Rejected: explanations to read, the session that wrote the code as the one who tells it, and a speech service on the network |
 
 ## 1. Platform spike
@@ -359,38 +359,41 @@ on a Mac is named.
 - [x] (f) What the window shows of it, picked from pictures: the number beside booster's name, two jellyfish in the island, the word after it, and the rows in Settings. Seen on Linux in a window on a hidden desktop, with builds of three numbers and a stand-in for GitHub: the update by a click, the way back, a refusal and a version that fell.
 - [x] (g) The docs for people who install booster, and the first update of the daily booster: 0.1.0 took over from a local build with 35 sessions at work in 0.9 s, and no program ended.
 
-## 14. Conversations
+## 14. The Desk
 
-**Done when:** the Operator talks about work of no Project in booster: a conversation
-begins in the prompt bar, gives work to an Agent and gets the result, also after it slept;
-a main session with no words begins in the same bar; Folders is gone; and the Operator says
-the part is done.
+**Done when:** the Operator does a day of their talks and of their supervised code on the
+Desk, with no terminal multiplexer beside booster; the list of Conversations is gone; and
+the Operator says the part is done.
 
-`the Operator writes → a conversation starts → it works in its folder → what others must do or know leaves it → results come back → the Operator closes it`
+`the Operator opens a tab → says in which folder and with which words it begins → the agent works while they watch → they close the tab`
 
-1. A conversation is one session of `[Claude Code, pi]` about one subject. The first message starts it and gives it its name.
-2. It is `[open, closed]`. An open one stays in the list until the Operator closes it. A closed one is found by the search and opened again in the same talk.
-3. An open one is `[working, waiting, idle, asleep]`. Asleep: it was idle for an hour, so its program ended. The next message wakes it.
-4. It has one folder, `[own, given]`. Its own is made by booster in the conversations folder, `~/Conversations` at first and a setting; the files that the conversation makes go there and stay after the close. A given one is a folder of no Project that the Operator names. For a folder of a Project booster offers a session of that Project.
-5. It reads `[the Personal memory, its folder, the repositories, what each Agent does now]`.
-6. It changes `[its folder, this machine]`, and asks before a sensitive command as any session does. It changes no repository that an Agent owns and starts no workers.
-7. What must go further leaves it as one of `[memory, card, request, new Agent]`: a fact about the Operator or all projects, an idea for later, work for now, or a subject that becomes a project. A request goes to the Agent that owns the work, one for each Agent, and only after the Operator's word.
-8. A request brings back `[question, result]`. Each comes into the conversation as a prompt once it is idle and nobody types, wakes one that sleeps and opens a closed one.
-9. A conversation is `[Shared, Local]`. With its own folder it is Shared: its memory goes to the Operator's other machines, and it reads no Local Project. With a given folder it is Local and sends no request to a Shared Agent; a switch beside the folder, off at first, makes it Shared. The talk stays on the machine where it began (another machine?).
-10. It begins in the prompt bar, a field in the middle of the empty screen with what runs and the folder below the words. After the first message the bar goes into the terminal. A main session with no words yet begins in the same bar, without the choice of a folder.
-11. The list is on one side and one conversation on the other. One key opens the place from anywhere, and a conversation that waits counts in the amber bead.
+1. The Desk is a place of the window with one row of tabs, and the terminal of one tab below it.
+2. A tab holds one agent, `[Claude Code, pi]`, in one folder, and has a name.
+3. A new tab begins in the prompt bar. The first words start the agent. Esc shows the terminal at once.
+4. The folder is `[its own, a chosen one]`.
+   - Its own: for a talk. booster makes it in `~/Conversations`, a place that is a setting.
+   - A chosen one: for work, such as a repository that no Agent owns.
+5. The Operator arranges the tabs: names, moves and closes them. A tab stays until it is closed, also after a restart, and it does not sleep. The search finds a closed one.
+6. The agent does only what the Operator types in its tab. It starts no workers, takes no cards, and sends a request to an Agent only when they say so. The answer starts no turn: it is a plate in the bar of the tab, and the agent reads it with the next prompt.
+7. Claude Code asks for permission as in any terminal. booster does not change that mode.
+8. A repository belongs to one of two ways of work, `[Agents, Desk]`. When an Agent owns it, the prompt bar leads to that Agent, and supervised work there is in the session of its worker. All other folders are for the Desk.
+9. A tab is on the Desk alone, and not in the Agents tree. One that waits counts in the amber bead and stands in For you.
+10. On the Desk the Agents tree and Activity are away, and come back when the Operator leaves. Shells stays below, in the folder of the tab, open or folded as it was.
+11. One key opens the Desk and leads back. The keys for a new tab, the next one and a close are those of the sessions.
+12. A tab of the Desk and a thread of an Agent ([part 17](#17-threads-owners-and-reports)) have one form: the same row of tabs, prompt bar and keys. A thread gives work to others; the agent on the Desk does the work itself while the Operator watches.
 
-kalfa builds its part first, asked for in a request of its own when the work begins: the
-sender with no Agent, the way back into the conversation, `KALFA_PLACE`, and what a
-conversation is told at its start.
+The Operator said yes to the statements and to the picture on 2026-12-30. The form in the
+window and the reasons are in [design.md](design.md#the-desk). The steps (a) and (b) are of
+Conversations, the design before it, and its other steps are not built. Of these two stay the
+prompt bar, a talk's own folder, the key, the first prompt that is kept, and the sleep, which
+the threads need. What goes is the list with its days and Closed, the row in the tree, and
+the command `booster sleep`. kalfa changes nothing for this part; that an answer starts no
+turn comes with step (a) of part 17.
 
 - [x] (a) The riskiest slice, with kalfa's part: a conversation that a command starts in a folder of its own sends one request, sleeps, and gets the result back ([agents.md](agents.md#conversations)). Seen in an instance of its own with a real core and the real kalfa, and a stand-in for Claude Code: a question and an answer each woke the conversation and came once, over a takeover and over a restart of the core, and the answer for a closed one stayed in kalfa (2026-12-29).
 - [x] (b) The place in the tree, the list and the prompt bar with its way into the terminal; Folders is gone ([agents.md](agents.md#conversations) says where to find what stood there). Seen in instances of their own: with the real Claude Code a start that asked whether the folder can be trusted and one whose bar went into the terminal, and with a stand-in two conversations, a rename and the close of each. The Operator tried it in a window apart and said yes (2026-12-29).
-- [ ] (c) The prompt bar in a main session with no words yet, with Esc to the terminal. Seen by opening a quiet Agent.
-- [ ] (d) Sleep after an hour, the wake, the close, and the way back from the closed ones and the search. Seen with a short hour in an instance of its own.
-- [ ] (e) A request on the plate over the terminal and under the Agent in the tree; its question and its result wake a conversation. Seen with one request to each of two Agents.
-- [ ] (f) A folder that the Operator names, with the switch Shared, and the setting for the location, which refuses a git repository. Seen with `~/Downloads`.
-- [ ] (g) An idea for later as a card in Inbox, and the dialog New Agent filled in by a conversation. Seen with an idea that becomes an Agent.
+- [ ] (c) The Desk for talks: the switch, and a row of tabs to open, name, move and close, with the left side and Activity away. The list, its row and `booster sleep` are gone. Seen with two talks of the Operator's own.
+- [ ] (d) The folder that the Operator chooses, in the prompt bar, and a setting for the place of the talks. "New session in a folder" is gone from Search Everywhere. Seen with a repository that no Agent owns.
 
 ## 15. Autonomous cards
 
@@ -406,7 +409,7 @@ five real cards of booster went that way; and the Operator says the part is done
 4. A marked card needs a goal, a kind, and a Done when that a check can prove. The sort writes what is missing. When it cannot, the card stays in Inbox and says what it needs.
 5. A card that has all three stands in Ready and shows its goal. It starts after 15 minutes at the earliest, and a change of its words starts them again. Until the start one move takes it back. The mark also goes when the card is deferred or moves to another Project.
 6. A card can be held by one of `[the 15 minutes, two autonomous cards in work in its Project, five ends that wait, a card that it depends on, the pause, the limit of the plan]`, and says by which. Start now passes all of them.
-7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker.
+7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker. With step (c) of [part 17](#17-threads-owners-and-reports) it starts the worker itself.
 8. The agent asks nothing. It takes its own recommendation, and writes down each decision with its alternative. It repairs only what the card asks and what has the same cause. Other finds become guided cards.
 9. The work comes to one end of `[done, design, stopped]`.
    - Done: the Done when holds, and the change is merged with main green. For research the answer is the result.
@@ -470,6 +473,57 @@ said yes to the statements on 2026-12-29, and expects them to change with use.
 - [ ] (e) Any part of a system: a walk from a folder, a file or a question. Seen on a part that the Operator picks.
 - [ ] (f) The real page as the stage: first a trial on a change that one sees, then the build. Seen on a change of booster's own window.
 - [ ] (g) Ask about code goes, once the walkthrough answers what it did. Seen when a selected line can be asked about without it.
+
+## 17. Threads, owners and reports
+
+**Done when:** for one week no report starts a turn in a session that the Operator talks to,
+each Task has one owner that asks and answers for it, everything that waits stands in For
+you, and two threads of one Agent went on side by side; and the Operator says the part is
+done.
+
+`the Operator talks in a thread → a yes makes a Task → one owner does it to the end → its report lies beside the thread → a yes starts the next Task`
+
+The work:
+
+1. A thread is one session of an Agent, in which the Operator talks about one subject. An Agent has several side by side. Together they take the place of the one main session.
+2. A thread does `[talk, look up, keep memory and cards, give work away]`. It changes no file of a repository.
+3. Work becomes a Task with the Operator's yes. A Task has one owner, `[worker, orchestrator, another Agent]`.
+   - Worker: the work has one part.
+   - Orchestrator: it has several. The orchestrator starts the workers, sends the requests and gets all the answers.
+   - Another Agent: all of the work is in its repository. The thread sends it as a request.
+4. A worker that finds a second part becomes the orchestrator of its Task. Its session, its short id and its talk stay.
+5. All talk about a Task that runs is in the session of its owner. A part asks its owner, and only the owner asks the Operator.
+6. A remark about that Task can also be made in a thread. The thread sends the words to the owner and says in one line who got them. The answer comes in the owner's session.
+7. A Task that runs is `[in work, waits, asks, stuck]`.
+   - Waits: the owner names what it waits for, such as CI, a part or another Agent.
+   - Stuck: the owner stopped and names nothing, or its program ended.
+8. A Task ends with a report: `[done, not done]`, the proof, what nobody checked, what is left, and the next step as a card. A next step that has its yes already is a part of the same Task, and the owner goes on with it.
+9. A report starts no turn. It lies beside the thread that started the Task, and the agent there reads it with the Operator's next prompt.
+10. The Operator does one of `[seen, start the next step, talk about it]`. Start gives the card to a new owner, as a move to Ready does, and the thread stays quiet.
+11. After the end the thread answers questions from the record of the Task. A change is a new Task.
+12. For you is one list for all Agents, `[question, stuck Task, report]`, the oldest question first. The amber bead opens it and counts the questions and the stuck Tasks.
+
+The threads:
+
+13. A thread begins `[with a key, with a proposal]`. Proposal: the words start another subject, and booster offers a new thread for them. It moves nobody by itself.
+14. A new thread knows the memory of the Agent, its open Tasks, and the name and one sentence of each other thread. It reads the talk of another one only when asked.
+15. A thread is `[awake, asleep, closed]`. It sleeps after an hour with no word, and the next word wakes it. It stays until the Operator closes it, and the search finds a closed one.
+16. When the thread of a report is closed, the report lies at the Agent and in For you.
+17. A thread and a tab of the Desk ([part 14](#14-the-desk)) have one form: a tab with a name and a state, one session, and the prompt bar as the start.
+18. booster and kalfa hold all of this. A harness must only start, resume and take a prompt.
+
+The form in the window, what changes from today and the reasons are in
+[design.md](design.md#threads-owners-and-reports). The Operator said yes to the statements
+and to the picture on 2026-12-30. Each step names who builds it; kalfa's part is asked for
+in a request when its step begins.
+
+- [ ] (a) kalfa: a report starts no turn. It waits, booster says so as it does today for a result that no session took, and the next prompt brings it. Seen when a worker ends while the Operator writes.
+- [ ] (b) booster: the report beside the main session, in the column that folds and as the plate, and For you behind the bead. Seen with a question, a report and a session of no Task that asks.
+- [ ] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each.
+- [ ] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker.
+- [ ] (e) Both: a remark reaches the owner, a worker grows into an orchestrator, only the owner asks, and a stuck Task stands in For you. Seen with one case of each.
+- [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
+- [ ] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written.
 
 ## Later parts
 

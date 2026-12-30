@@ -26,12 +26,16 @@ _Avoid_: missing Project (no Project was lost), suggestion, import (which adds w
 The page that leads a new Operator to their first Agent session: the tools, the Projects, the Offers, an Agent for a Project, the Modules and a session, each a step with its real state. A step can be skipped, and the whole can be put away; both hold on this machine only.
 _Avoid_: onboarding, wizard, first run, install (booster installs no tool)
 
+**Desk**:
+The place where the Operator works with agents by hand, beside the kalfa Agents, which work by themselves: a row of tabs that they open, name, order and close, with the terminal of one below. Each tab is an Agent session of no kalfa Agent, in a folder that the Operator chooses or, for a Conversation, one of its own, and its agent does only what is typed there. A repository that a kalfa Agent owns is not worked on here.
+_Avoid_: Conversations (the place that it replaces), Folders and Elsewhere (the older ones), workspace, terminal (the Desk has the agents' ones; the Operator's own are Shells)
+
 **Conversation**:
-An Agent session about one subject that belongs to no Project and no kalfa Agent, with a folder of its own or one that the Operator names. It is open until the Operator closes it, and sleeps when it was idle for long: its program has ended, and the next message starts it again in its talk. It changes no repository that a kalfa Agent owns, and gives such work to that Agent as a request, after the Operator's word. As a place of the window, Conversations is where they are listed and begun, and where every other session of no Project and no kalfa Agent stands.
-_Avoid_: Folders and Elsewhere (the old places of such sessions), chat, global session, topic (a group of Cards), thread (a Request thread is meant)
+A talk on the Desk about something of no repository, in a folder of its own that booster makes. kalfa knows it by the role `conversation`; it gives work to a kalfa Agent only as a request, when the Operator says so.
+_Avoid_: chat, global session, topic (a group of Cards), thread (that of a kalfa Agent)
 
 **Prompt bar**:
-The field in the middle of the empty well in which a Conversation, or a main session that has had no prompt yet, begins. After the first prompt it goes into the terminal.
+The field in the middle of the empty well in which a tab of the Desk, or a Thread, begins. After the first prompt it goes into the terminal.
 _Avoid_: composer, chat box, input (the agent's own line in the terminal)
 
 **Agent session**:
@@ -65,6 +69,26 @@ _Avoid_: stage, canvas, main area (its element in the code)
 **Glass**:
 The ground of the window, through which what lies behind it shows, blurred and in the theme's colour. On Linux booster makes it from the desktop picture and, on X11, the windows behind.
 _Avoid_: blur, transparency, backdrop (the picture alone)
+
+**Thread**:
+An Agent session in which the Operator talks with a kalfa Agent about one subject. The threads of an Agent stand side by side as tabs and together are what its main session was; until they are built, the main session is the only one. A thread gives work to an Owner and changes no repository.
+_Avoid_: chat, tab (only its form), Conversation (belongs to no Agent), Request thread (say it in full, or request)
+
+**Owner**:
+The one session that holds a kalfa Task from its start to its Report: a worker, or an orchestrator when the Task has several parts. For work that is wholly another kalfa Agent's, that Agent. It alone asks the Operator about the Task, and gets what the Operator says of it.
+_Avoid_: Operator (the person), kalfa Agent (which owns a repository), assignee
+
+**Report**:
+What an Owner gives back at the end of a Task: whether it is done, the proof, what nobody checked, what is left, and the next step as a Card. It lies beside the Thread that started the Task and starts no turn there.
+_Avoid_: result (what comes as a prompt today), notification, Brief (what an autonomous Card brings)
+
+**For you**:
+Everything that waits for the Operator, of all kalfa Agents and of the Desk, in one list: questions, stuck Tasks and Reports. On the Board it is the column of the Cards among them.
+_Avoid_: inbox (a column of the Board), notifications
+
+**Stuck**:
+A Task whose Owner stopped and names nothing that it waits for, or whose program ended.
+_Avoid_: blocked, waiting (the Owner names what it waits for, or asks)
 
 **Request thread**:
 One request from a kalfa Agent to another, with the messages that follow it (a question back, an answer), kept by kalfa; live while it is open, taken, asked back or answered. booster shows each live one in the Agents tree, under the Agent that received it and as a line under the orchestrator that sent it, and nudges an Agent that has not taken its own.
@@ -104,7 +128,7 @@ _Avoid_: terminal (the widget that draws a session), session
 
 **Temporary shell**:
 A shell beside the one of its checkout that closes by itself some time after its last command.
-_Avoid_: one-off shell, scratch shell, asleep (a conversation whose program ended until its next prompt)
+_Avoid_: one-off shell, scratch shell, asleep (a Thread whose program ended until its next prompt)
 
 **Work name**:
 What booster calls an Agent session by the work that it does now: the title of its Card, the name of its kalfa Task or what its request thread asks, else a name that a small model makes from the Operator's last prompts. A name that the Operator gave the session stands before it, and the program's title after it.

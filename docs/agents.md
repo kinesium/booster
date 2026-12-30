@@ -193,8 +193,9 @@ status, so the extension reports it.
 
 ## Conversations
 
-A conversation is an agent's session about one subject, for no Agent and no Project. The
-row Conversations in the tree opens their place ([design.md](design.md#conversations)), and
+A conversation is an agent's session about one subject, for no Agent and no Project. Its
+place becomes [the Desk](design.md#the-desk), with tabs for the list; this is how it works
+until then. The row Conversations in the tree opens the place, and
 Ctrl+Shift+K (Cmd+Shift+K on macOS) leads from anywhere to its prompt bar: type what you
 want to talk about, Tab chooses Claude Code or pi, and Enter starts it. The words stay in
 the bar until the program takes them and then go to their line in the terminal. When the

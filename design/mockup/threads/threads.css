@@ -1,0 +1,101 @@
+/* What the mockup of the threads adds to the page's own styles. */
+.pmark { display: inline-grid; flex: none; place-items: center; width: 20px; height: 16px; border-radius: 4.5px; font-size: 10px; font-weight: 700; }
+.state.asleep { display: grid; place-items: center; width: 12px; height: 12px; margin: 0 -2px; color: var(--color-faint); }
+.state.asleep svg { width: 11px; height: 11px; }
+.talk-term { flex: 1; min-height: 0; overflow: hidden; padding: 8px 18px 0; color: #e9eaec; font: 14px/18px var(--font-code); }
+.talk-term p { position: relative; margin: 0; padding-left: 17px; white-space: pre-wrap; }
+.talk-term p:is(.you, .say, .tool, .came) { margin-top: 18px; }
+.talk-term p::before { position: absolute; left: 0; }
+.talk-term .say::before { content: "●"; }
+.talk-term .tool::before { content: "●"; color: #5fd08a; }
+.talk-term .item { padding-left: 34px; }
+.talk-term .out { padding-left: 51px; color: #858c96; }
+.talk-term .out::before { content: "⎿"; left: 25px; }
+.talk-term :is(.you, .came) { width: fit-content; padding-right: 8px; background: #34383d; }
+.talk-term :is(.you, .came)::before { content: "❯"; }
+.talk-term .came { background: color-mix(in oklab, var(--color-ok) 17%, transparent); }
+.talk-term .prompt { height: 38px; margin-top: 22px; border: solid #8b929b; border-width: 1px 0; padding: 9px 0; }
+.talk-term .prompt::before { content: "❯"; }
+.talk-term .prompt i { display: inline-block; width: 8px; height: 18px; margin-left: 9px; background: #7fe5d3; vertical-align: top; }
+.talk-term .foot { margin-top: 9px; color: #858c96; }
+.scrim-here { position: absolute; z-index: 3; inset: 0; background: rgb(4 8 12 / 0.46); }
+.atree .row .end.asks { color: var(--color-waiting-text); font-weight: 600; }
+.talk-term .banner { padding: 0; color: #858c96; }
+.talk-term .banner b { color: #e79a6b; font-weight: 500; }
+.talk-term .think { margin-top: 18px; padding: 0; color: #e79a6b; }
+.talk-term .think span { color: #858c96; }
+.chosen-here .to-main { background: color-mix(in oklab, var(--color-ink) 13%, transparent); }
+
+/* The threads as tabs, one row over the terminal. */
+.thr-tabs { display: flex; flex: none; align-items: center; gap: 4px; padding: 8px 12px 2px; }
+.thr-tab { display: flex; align-items: center; gap: 8px; max-width: 230px; height: 32px; padding: 0 13px 0 11px; border-radius: 10px; color: var(--color-muted); font-size: 13px; white-space: nowrap; }
+.thr-tab[aria-current="true"] { background: color-mix(in oklab, var(--color-ink) 13%, transparent); color: var(--color-ink); font-weight: 600; }
+.thr-new { display: grid; place-items: center; width: 30px; height: 30px; color: var(--color-muted); }
+.thr-new svg { width: 15px; height: 15px; }
+
+/* A report: its mark, its plate in the bar and its card. */
+.thr-check { display: inline-grid; flex: none; place-items: center; width: 14px; height: 14px; color: var(--color-ok); }
+.thr-check.not { color: var(--color-ink-2); }
+.thr-check svg { width: 13px; height: 13px; stroke-width: 2.7; }
+.thr-id { color: var(--color-faint); font: 500 11.5px var(--font-code); }
+.thr-plate { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 8px; border-radius: 13px; background: color-mix(in oklab, var(--color-ok) 17%, transparent); color: var(--color-ink-2); font-size: 12.5px; }
+.thr-plate b, .thr-card b, .thr-run b, .thr-wait b { color: var(--color-ink); font-weight: 620; }
+.thr-plate.open { box-shadow: 0 0 0 1px var(--color-ok); }
+.thr-card { padding: 14px 16px 14px; border-radius: 14px; background: #25292f; color: var(--color-ink-2); font-size: 13px; line-height: 19px; }
+.thr-card.over, .thr-card.at-row { position: absolute; z-index: 3; width: 400px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px rgb(0 0 0 / 0.55); }
+.thr-card.over { top: 86px; right: 14px; }
+.thr-card.at-row { top: 262px; left: 284px; }
+.main-area { position: relative; }
+.thr-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13.5px; font-weight: 400; }
+.thr-card h3 .end { margin-left: auto; color: var(--color-faint); font-size: 12px; }
+.thr-card p { margin: 0; color: var(--color-ink); }
+.thr-card dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 5px 10px; margin: 12px 0 14px; }
+.thr-card dt { color: var(--color-muted); } .thr-card dd { margin: 0; }
+.thr-acts { display: flex; gap: 8px; }
+.thr-acts button { height: 30px; padding: 0 14px; border-radius: 9px; background: color-mix(in oklab, var(--color-ink) 10%, transparent); color: var(--color-ink); font-size: 13px; }
+.thr-acts .thr-go { background: var(--color-working); color: #0c1620; font-weight: 640; }
+
+/* The threads as rows of the tree, each over the work that it started. */
+.thr-tree { padding: 2px 0 6px 10px; }
+.thr-row { display: flex; align-items: center; gap: 9px; width: 100%; height: 27px; padding: 0 9px; border-radius: 9px; color: var(--color-ink-2); font-size: 13px; text-align: left; }
+.thr-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thr-row[aria-current="true"] { background: color-mix(in oklab, var(--color-ink) 13%, transparent); color: var(--color-ink); font-weight: 600; }
+.thr-row:is(.asleep, .new) { color: var(--color-muted); }
+.thr-row.new svg { width: 13px; height: 13px; margin: 0 -1px; }
+.thr-own { margin-left: 19px; }
+.thr-own.new { border-radius: 9px; background: color-mix(in oklab, var(--color-ok) 14%, transparent); }
+.thr-own .gr::before, .thr-own .gr::after { display: none !important; }
+
+/* A column for the thread beside its terminal. */
+.thr-split { display: grid !important; grid-template-columns: minmax(0, 1fr) 300px; }
+.thr-split > section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.thr-side { padding: 12px 12px; border-left: 1px solid var(--sheet-line); }
+.thr-side h4 { margin: 6px 6px 8px; color: var(--color-muted); font-size: 12px; font-weight: 400; }
+.thr-side .thr-card + *, .thr-run { margin-bottom: 18px; }
+.thr-run { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 13px; }
+.thr-run .end { margin-left: auto; color: var(--color-muted); font-size: 12px; }
+.thr-card.in-side { background: color-mix(in oklab, var(--color-ok) 12%, transparent); padding: 12px 13px; }
+.thr-card.in-side dl { grid-template-columns: 1fr; gap: 1px; } .thr-card.in-side dd { margin-bottom: 8px; }
+.thr-card.in-side .thr-acts button { padding: 0 11px; }
+
+/* For you: one list of all that waits. */
+.thr-island { position: absolute; z-index: 4; left: 370px; top: 9px; width: 700px; box-sizing: border-box; padding: 18px 20px 20px; border-radius: 28px; background: var(--black-island); color: var(--color-ink); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-waiting) 45%, transparent), 0 14px 40px rgb(0 0 0 / 0.5); }
+.thr-page { width: 760px; margin: 0 auto; padding: 34px 0; }
+:is(.thr-island, .thr-page) h2 { margin: 0 6px 6px; font-size: 17px; font-weight: 640; }
+:is(.thr-island, .thr-page) h2 span { margin-left: 12px; color: var(--color-muted); font-size: 12.5px; font-weight: 400; }
+:is(.thr-island, .thr-page) h3 { margin: 16px 6px 4px; color: var(--color-muted); font-size: 12px; font-weight: 400; }
+.thr-wait { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 70px; align-items: center; gap: 1px 11px; padding: 7px 6px; border-radius: 11px; font-size: 13.5px; line-height: 19px; }
+.thr-wait .t { display: flex; align-items: baseline; gap: 9px; }
+.thr-wait .end { color: var(--color-faint); font-size: 12px; }
+.thr-wait .says { grid-column: 2; color: var(--color-ink-2); font-size: 13px; }
+.thr-wait:is(.waiting, .stuck) :is(.says, .end) { color: var(--color-waiting-text); }
+.thr-wait button { grid-row: 1 / span 2; grid-column: 4; height: 28px; border-radius: 9px; background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink); font-size: 12.5px; }
+.thr-wait button, .thr-acts button { display: grid; place-items: center; }
+.talk-term .prompt::before { margin-right: 9px; }
+.atree .gr > .thr-check { position: absolute; left: calc(var(--mark) + var(--in, 0px) - 2px); }
+
+/* The picked form: the button that folds the column, and the one that brings it back. */
+.thr-fold { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--color-muted); }
+.thr-fold svg { width: 16px; height: 16px; }
+.thr-side .thr-fold { float: right; margin: -3px -2px 0 0; }
+.thr-tabs .thr-fold { margin-left: auto; }
