@@ -373,6 +373,10 @@ function WindowPage() {
   const [chosenReport, setChosenReport] = useState<string | null>();
   /** The session whose plate is open. */
   const [openPlate, setOpenPlate] = useState("");
+  const foldColumn = (folded: boolean) => {
+    setOpenPlate("");
+    setColumnFolded(folded);
+  };
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
   /** The Agents view is to take the keys, once it is there. */
@@ -1252,7 +1256,7 @@ function WindowPage() {
         case "forYou":
           return dispatch({ type: "dialog", dialog: { kind: "forYou" } });
         case "column":
-          return setColumnFolded((folded) => !folded);
+          return foldColumn(!columnFolded);
         case "deliver":
           return seen && heldOf(seen)?.deliverable && deliver(seen.id);
         case "noAnswer":
@@ -2287,7 +2291,7 @@ function WindowPage() {
                   crew={crew}
                   session={shown}
                   plate={!showsColumn && <ReportPlate {...reportsHere} open={openPlate === shown.id} onOpen={(open) => setOpenPlate(open ? shown.id : "")} />}
-                  onColumn={atThread && columnFits && columnFolded ? () => setColumnFolded(false) : undefined}
+                  onColumn={atThread && columnFits && columnFolded ? () => foldColumn(false) : undefined}
                   home={params.home}
                   renaming={renaming === shown.id && !renamedInTree && !renamedInTabs}
                   onRenamed={(name) => renamed(shown.id, name)}
@@ -2298,7 +2302,7 @@ function WindowPage() {
                   onReview={reviewAll}
                 />
               )}
-              {showsColumn && <ThreadColumn {...reportsHere} runs={runsOf(tree?.groups.find((g) => g.agent === crew.agent), agents.tree, shown, sessions, now)} onSession={openSession} onFold={() => setColumnFolded(true)} />}
+              {showsColumn && <ThreadColumn {...reportsHere} runs={runsOf(tree?.groups.find((g) => g.agent === crew.agent), agents.tree, shown, sessions, now)} onSession={openSession} onFold={() => foldColumn(true)} />}
               {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
               <Kept className={["stage", shown && isEnded(shown) && "ended", talk.covers && "covered"].filter(Boolean).join(" ")} element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
                 {talk.atBar && (

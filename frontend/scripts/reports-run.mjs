@@ -68,8 +68,12 @@ await steps(async () => {
   await shot("3-plate");
   await click("Print label", { within: ".session-bar" });
   await until("a click opens both over the terminal", `${cards(".report-over")} === "Print label is not done | Evening reminder is done"`);
-  isTrue("the terminal keeps its width under it", (await evaluate(columns)) > wide + 200);
   await shot("4-plate-open");
+  isTrue("the terminal keeps its width under it", (await evaluate(columns)) > wide + 200);
+  await click("Show what runs for this thread");
+  await until("the button brings the column back", `!!document.querySelector(".thread-column")`);
+  await click("Fold this column");
+  await until("and a fold leaves the plate shut", `!!document.querySelector(".report-plate") && !document.querySelector(".report-over")`);
   await send("Page.reload");
   await opensHarbor();
   await until("the window remembers the fold", `!!document.querySelector(".report-plate") && !document.querySelector(".thread-column")`, 15_000);
