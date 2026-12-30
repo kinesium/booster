@@ -496,6 +496,78 @@ and the threads are its record. In pi the requests and the prompts work, but kal
 nothing at the start of a session. A conversation stays on the machine where it began.
 Whether it can go on on another one is open.
 
+## Threads, owners and reports
+
+An Agent has one main session today, and everything comes into it: what the Operator wants
+to talk about, and the result of each worker, orchestrator and request, as a prompt of its
+own. In two weeks of booster's own main sessions 21 results came in, 11 of them within ten
+minutes of the Operator's last turn. Each started a turn, 18 of these ended with the
+question whether a next step may begin, and none began one. So the chat was a queue of
+questions with a yes or a no, between which the talk had to find its way. The design of
+2026-12-30 takes the two apart. Its statements and its steps stand in
+[plan.md](plan.md#17-threads-owners-and-reports), and nothing of it is built yet. The mockup
+[`design/mockup/threads.html`](../design/mockup/threads.html) has the three forms that were
+drawn, and with `?picked` the one that the Operator chose.
+
+**A thread** is a session of an Agent about one subject, and the threads of an Agent are
+what its main session was. One long session mixes the subjects in one context, and a new
+one for each subject had no place to stand. Rejected: branches in one session, of which only
+one can work at a time and which only pi has, and labels on the parts of one chat, whose
+context stays mixed. A thread sleeps when nobody talks to it, as a
+[conversation](#conversations) does, so many open ones cost little; the sleep that was built
+there therefore stays, whatever becomes of its command. A thread and a talk of no Agent look
+the same and begin in the same prompt bar. The difference is what they may do: a thread
+gives work to owners.
+
+**An owner** holds one Task from its start to its report, so there is one session to ask and
+one that asks. An orchestrator for every Task was the first idea. It does not remove the
+clutter, since its result comes back all the same, and for work with one part it is a
+session that only waits for another. So a small Task belongs to its worker, and a worker that
+finds a second part starts it and is an orchestrator from then on. Rejected: a new
+orchestrator that takes over, which loses the context and moves the talk to a session that
+the Operator has to find. Work that is wholly in another Agent's repository goes there from
+the thread as a request, and a question about it goes to a request session on this side, as
+today. Rejected: an owner on this side that does nothing but wait. When a part of an
+orchestrator has a question, the orchestrator answers it or asks the Operator itself; two
+sessions that both showed as waiting for one answer were seen, and only one could take it.
+
+**A report** is what comes back, and it starts no turn. That was so once before, for a day,
+and was given up because the work then stood still until the Operator wrote. What was missing
+was the owner: it now goes on with every step that has a yes, and what has none is a card in
+the report, one click from its start. The click gives the card to a new owner and not to the
+thread, and so does a move to Ready, which gives it to the main session today. The agent of
+the thread gets the report with the next prompt, so that it can talk about it. It no longer
+checks the proof in a turn of its own: kalfa checks at the close what a program can check,
+such as the merge, and the report says what nobody checked.
+
+**For you** is the one list of what waits, for all Agents: questions, stuck Tasks and
+reports. Today the amber bead only counts and leads to the next one, the column For you of
+the Board has no session without a Task, and a session can wait for days without being seen.
+The bead opens the list in the island. It counts the questions and the stuck Tasks and not
+the reports, since amber is what asks the Operator to act. Stuck is a Task whose owner
+stopped and names nothing that it waits for. A session that is idle looks the same today
+whether it waits for CI or has given up.
+
+**In the window** the threads are tabs over the terminal. At the right of the terminal a
+column shows what runs for this thread and its reports, each with its proof and the button
+for its next step. One button folds the column. Folded, a report comes as a plate into the
+bar over the terminal, and a click opens it there. The column is open at first, the window
+remembers the choice, and it never opens by itself: the terminal would get narrower and its
+text wrap anew while the Operator writes. The Operator joined two of the forms that were
+drawn, the tabs with the plate alone and the tabs with a column that always stands there.
+Rejected: threads and reports as rows of the [Agents tree](#the-agents-tree), where one Agent
+with four threads takes the height of three, and an open report lies over the line in which
+the Operator writes.
+
+**The border with kalfa.** kalfa holds the Tasks, their owners and the reports, and booster
+the threads, their sleep and the list. Neither asks more of a harness than to start, to
+resume and to take a prompt, so the design holds for Claude Code, for pi and for one that
+comes later. A harness with no hook for prompts brings no report with the next prompt; there
+the agent reads it through kalfa when the talk turns to it. The guard that keeps a thread
+from changing a repository comes last, since the main sessions changed no file of one in
+those two weeks. It holds only where an owner can be started: with no booster, the session
+that the Operator opened does the work itself.
+
 ## The Agents tree
 
 The tree answers two questions: whom to talk to, and who started what. Each
