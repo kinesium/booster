@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import type { AgentsTree, FinishedSession, Session } from "./core";
-import { agent, finished, node, orchestrator, session, thread, tree } from "./fixtures";
+import type { AgentsTree, Session } from "./core";
+import { agent, node, orchestrator, over, session, thread, tree } from "./fixtures";
 import { treeView } from "./tree";
 import { movesOf, stationsOf } from "./treeMoves";
 
 const main: Session = { ...session("m@quay:idle"), kalfaRole: "main" };
 const worker = (id: string, state = "working", by = "m"): Session => ({ ...session(`${id}@quay:${state}`), kalfaRole: "worker", startedBy: by });
 const quay = (more: Parameters<typeof agent>[1]): AgentsTree => tree([agent("quay", { main: "m", ...more })]);
-const at = (t: AgentsTree, live: Session[], ended: FinishedSession[] = []) => stationsOf(treeView(t, live, ended));
+const at = (t: AgentsTree, live: Session[]) => stationsOf(treeView(t, live));
 const workers = (...ids: string[]) => quay({ workers: ids.map((id) => node(id, { role: "worker" })) });
 
 describe("what changed in the tree", () => {
@@ -15,11 +15,16 @@ describe("what changed in the tree", () => {
     expect(movesOf(at(workers(), [main]), at(workers("w"), [main, worker("w")]))).toEqual([{ kind: "start", id: "w", state: "working", over: "m" }]);
   });
 
-  test("a worker that ends, under the session that got its result, and no word of it once its row goes", () => {
-    const [works, over] = [at(workers("w"), [main, worker("w")]), at(workers("w"), [main], [finished("w@quay", { for: "o" })])];
-    expect(movesOf(works, over)).toEqual([{ kind: "end", id: "w", state: "finished", over: "o" }]);
-    expect(movesOf(over, at(workers(), [main]))).toEqual([]);
-    expect(movesOf(at(workers(), [main]), over)).toEqual([]); // it ended before the tree showed it
+  test("a worker whose work is over, up to the session that started it, and no word when it ends later", () => {
+    const [works, closed] = [at(workers("w"), [main, worker("w")]), at(workers("w"), [main, over("w@quay:idle", { startedBy: "m" })])];
+    expect(movesOf(works, closed)).toEqual([{ kind: "end", id: "w", state: "over", over: "m" }]);
+    expect(movesOf(closed, at(workers(), [main]))).toEqual([]);
+    expect(movesOf(at(workers(), [main]), closed)).toEqual([]); // it ended before the tree showed it
+  });
+
+  test("a session that works again after its end is a turn", () => {
+    const [closed, again] = ["idle", "working"].map((state) => at(workers("w"), [main, over(`w@quay:${state}`, { startedBy: "m" })]));
+    expect(movesOf(closed, again)).toEqual([{ kind: "turn", id: "w", state: "working", over: "m" }]);
   });
 
   test("a session that changes its state, and none for one that goes on", () => {

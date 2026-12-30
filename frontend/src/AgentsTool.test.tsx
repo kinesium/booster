@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, hasRow } from "./AgentsTool";
-import type { AgentsTree, Core, FinishedSession, Offer, Project, Session, WaitingResult } from "./core";
-import { agent, finished, overviewTask, past, project, result, session, shell, tree as shown } from "./fixtures";
+import type { AgentsTree, Core, Offer, Project, Session, WaitingResult } from "./core";
+import { agent, over, overviewTask, past, project, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
 import { treeView } from "./tree";
@@ -29,13 +29,13 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string };
+type More = { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
-    wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
-    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
+    wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
+    renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
   );
 test("New Agent stands in the header, also with nothing in the tree, where it is the first way on", () => {
@@ -62,20 +62,19 @@ describe("the Agents tree", () => {
     expect(text.slice(0, 5)).toEqual(["Agents", "Map", "Board", "2 for you", "Overview"]);
   });
 
-  test("a worker, an orchestrator, a request session and a finished one have the short id of their work beside the name; a main one and an older kalfa's have none", () => {
+  test("a worker, an orchestrator, and a request session have the short id of their work beside the name; a main one and an older kalfa's have none", () => {
     const more = {
       live: [{ ...live[0] }, { ...live[1], shortId: "m3e3" }, { ...session("o@infra:working"), title: "The move", kalfaRole: "orchestrator" as const, shortId: "k7p4" }, { ...session("q@infra:working"), title: "Limits", kalfaRole: "request" as const, shortId: "b5c6" }],
-      finished: [{ ...finished("d@infra"), title: "Old logs", shortId: "h8h9" }],
     };
     const [infra] = tree.agents;
     const t = {
       ...tree, folders: [],
-      agents: [{ ...infra, yours: [], workers: [...infra.workers, { id: "d", role: "worker" as const, started: [] }], orchestrators: [{ id: "o", role: "orchestrator" as const, started: [], sent: [] }], threads: [{ ...infra.threads[0], session: "q" }] }],
+      agents: [{ ...infra, yours: [], orchestrators: [{ id: "o", role: "orchestrator" as const, started: [], sent: [] }], threads: [{ ...infra.threads[0], session: "q" }] }],
     };
     const text = says(html(t, [], null, "", more)).join(" ");
-    for (const named of ["DMARC reports m3e3", "The move k7p4", "raise the limit b5c6", "Old logs h8h9 result of d"]) expect(text).toContain(named);
-    expect(text.match(/\b[a-z]\d[a-z]\d\b/g)).toHaveLength(4);
-    const older = { live: more.live.map((s) => ({ ...s, shortId: undefined })), finished: more.finished.map((s) => ({ ...s, shortId: undefined })) };
+    for (const named of ["DMARC reports m3e3", "The move k7p4", "raise the limit b5c6"]) expect(text).toContain(named);
+    expect(text.match(/\b[a-z]\d[a-z]\d\b/g)).toHaveLength(3);
+    const older = { live: more.live.map((s) => ({ ...s, shortId: undefined })) };
     expect(html(t, [], null, "", older)).not.toContain("short-id");
   });
 
@@ -225,17 +224,10 @@ describe("the Agents tree", () => {
     expect(waiting("m", "turn")).not.toContain("prompt waits");
   });
 
-  test("a worker that finished keeps its row: what came of it and when, with nothing that asks", () => {
-    const w = finished("w@infra", { title: "DMARC reports", ended: new Date().toISOString(), finished: { task: "dmarc", text: "merged, <i>all</i> green" } });
-    const h = html(tree, [], null, "", { live: live.filter((s) => s.id !== "w"), finished: [w] });
-    const row = /<button(?:(?!<button).)*data-finished="w".*?<\/button>/.exec(h)![0];
-    expect(says(row)).toEqual(["DMARC reports", "merged, &lt;i&gt;all&lt;/i&gt; green", expect.stringMatching(/^\d\d:\d\d$/)]);
-    expect(row).toContain('aria-label="finished"');
-    expect(row).toMatch(/class="gr finished"/);
-    expect(row).not.toContain('class="state');
-    expect(says(h)).not.toContain("1 waits");
-    expect(html(tree, [], null, "", { live: live.filter((s) => s.id !== "w") })).not.toContain("data-finished");
-    expect(html(tree, [], null, "", { finished: [{ ...w, ended: "2026-12-01T12:00:00Z" }], live: live.filter((s) => s.id !== "w") })).toContain(">1 Dec<");
+  test("a worker whose work is over has no row, until it works again", () => {
+    const of = (state: string) => says(html(tree, [], null, "", { live: live.map((s) => (s.id === "w" ? { ...over(`w@infra:${state}`), title: "DMARC reports" } : s)) }));
+    expect(of("idle")).not.toContain("DMARC reports");
+    expect(of("working")).toContain("DMARC reports");
   });
 
   describe("a result that waits", () => {
@@ -366,7 +358,7 @@ describe("the Agents tree", () => {
       expect(says(folded)).not.toContain("Paint the pier");
       expect(section(folded, "pier")).toMatch(/aria-expanded="false"/);
       expect(section(folded, "crane")).not.toMatch(/aria-expanded|gfold/);
-      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], [], lone), new Set(keys), "p");
+      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], lone), new Set(keys), "p");
       expect([rows([]), rows(["project pier"])]).toEqual([true, false]);
     });
 

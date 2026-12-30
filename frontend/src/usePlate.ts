@@ -66,11 +66,11 @@ export function usePlate(list: RefObject<HTMLElement>): (press: PointerEvent) =>
   );
 }
 
-/** The row that a click there chooses; none where a click does something else, as on a finished session. */
+/** The row that a click there chooses; none where a click does something else. */
 function rowAt(target: Element): HTMLElement | null {
   const button = target.closest<HTMLElement>("[data-nav]");
   const row = button?.closest<HTMLElement>(".gh") ?? button;
-  return row?.matches("[data-session]:not([data-finished]), .row") ? row : null;
+  return row?.matches("[data-session], .row") ? row : null;
 }
 
 function newPlate(): HTMLElement {

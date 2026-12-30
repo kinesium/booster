@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AgentsTree, Session } from "./core";
-import { agent, finished, node, session, thread, tree } from "./fixtures";
+import { agent, node, over, session, thread, tree } from "./fixtures";
 import type { MapLife } from "./mapLife";
 import { mapScene, shapeOf } from "./mapNodes";
 import { mapPlaces } from "./mapPlaces";
@@ -14,8 +14,8 @@ const asked = (verb: string, at: string) => thread("r1", { from: { agent: "quay"
 const agents = (last = asked("take", "1")): AgentsTree => tree([agent("quay", { main: "q", workers: [node("w")] }), agent("infra", { main: "i", threads: [last] })]);
 const live = ["q@quay:idle", "w@quay:working", "i@infra:idle"].map(session);
 
-const drawn = (of: AgentsTree, sessions: Session[], done: Parameters<typeof treeView>[2] = []) => {
-  const view = treeView(of, sessions, done);
+const drawn = (of: AgentsTree, sessions: Session[]) => {
+  const view = treeView(of, sessions);
   const scene = mapScene(view);
   const { boxes } = mapPlaces(scene.trees, { width: 1400, height: 846, dock: { width: 280, column: false } });
   return { view, shape: shapeOf(scene), net: { scene, boxes, branches: new Map(), threads: new Map() } };
@@ -42,9 +42,9 @@ test("one that goes on with something else answers once, also when it began to w
   expect(told(was, drawn(agents(), now("w@quay:working", { tool }))).said).toEqual(["worksOn s:w"]);
   expect(told(was, drawn(agents(), now("q@quay:working", { tool }))).said).toEqual(["worksOn a:quay"]);
 });
-test("one that is done sends its light home", () => {
-  const { said, rising } = told(was, drawn(agents(), live.filter((s) => s.id !== "w"), [finished("w@quay", { for: "q" })]));
-  expect([said, rising]).toEqual([["finishes s:w"], ["w"]]);
+test("one whose work is over sends its light home from where its box stood", () => {
+  const { said, rising } = told(was, drawn(agents(), live.map((s) => (s.id === "w" ? over("w@quay:idle", { startedBy: "q" }) : s))));
+  expect([said, rising]).toEqual([["makeRoom", "finishes s:w"], ["w"]]);
 });
 test("one that starts gets its box when the others have made room", () => {
   const more = tree([agent("quay", { main: "q", workers: [node("w"), node("n")] }), agent("infra", { main: "i", threads: [asked("take", "1")] })]);

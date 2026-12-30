@@ -11,9 +11,9 @@ const change: AgentChange = { written: true, agent: { name: "harbour", store: "g
 
 describe("an Agent that was just made", () => {
   test("is in the tree at once with its Project, which leaves the ones with no Agent, and goes the same way", () => {
-    expect(treeView(empty, [], [], [pier]).projects.map((p) => p.project.name)).toEqual(["pier"]);
+    expect(treeView(empty, [], [pier]).projects.map((p) => p.project.name)).toEqual(["pier"]);
     const made = withChange(empty, change, false, [pier]);
-    const view = treeView(made, [], [], [pier]);
+    const view = treeView(made, [], [pier]);
     expect(view.groups.map((g) => g.agent.name)).toEqual(["harbour"]);
     expect(view.projects).toEqual([]);
     expect(ownerOf(made, pier)?.name).toBe("harbour");

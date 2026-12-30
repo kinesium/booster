@@ -21,7 +21,7 @@ import type { Rising } from "./useTreeMotion";
 /** What the map has in common with the tree that unfolds into it. */
 type OfTheTree = Pick<
   AgentsToolProps,
-  "core" | "tree" | "view" | "error" | "rising" | "live" | "results" | "home" | "current" | "onSession" | "onFinished" | "onOpenAgent" | "opening" | "onMenu" | "onFinishedMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
+  "core" | "tree" | "view" | "error" | "rising" | "live" | "results" | "home" | "current" | "onSession" | "onOpenAgent" | "opening" | "onMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
 >;
 
 export interface MapViewProps extends OfTheTree {
@@ -125,7 +125,7 @@ function OpenMap(p: MapViewProps & { onFolded(): void }) {
   const shown = open && card.at && p.tree && cardOf(card.at.key, view, live, none);
 
   const wayOf = (n: MapNode): (() => void) | undefined => {
-    if (n.kind === "session") return () => (n.row.finished ? p.onFinished(n.row.finished) : p.onSession(n.row.session.id));
+    if (n.kind === "session") return () => p.onSession(n.row.session.id);
     if (n.kind === "thread") return n.line.target && (() => p.onSession(n.line.target!.id));
     if (n.project) return () => p.onProject(n.project!.name);
     if (!n.group) return undefined;
@@ -142,7 +142,7 @@ function OpenMap(p: MapViewProps & { onFolded(): void }) {
     card.close();
     const at = { x: ev.clientX, y: ev.clientY };
     if (!session) p.onAgentMenu(agent!.name, at);
-    else (n.state === "finished" ? p.onFinishedMenu : p.onMenu)(session.id, at);
+    else p.onMenu(session.id, at);
   };
 
   const onKeyDown = (ev: KeyboardEvent) => {

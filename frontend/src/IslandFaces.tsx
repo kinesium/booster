@@ -1,10 +1,13 @@
-import { Bot, Check, type LucideIcon } from "lucide-react";
+import { Bot, type LucideIcon } from "lucide-react";
 import { useContext, type ReactNode } from "react";
-import type { FinishedSession, Session } from "./core";
+import type { Session } from "./core";
 import { keepFocus } from "./input";
+import type { Word } from "./islandNews";
 import { islandQuestion } from "./islandQuestion";
 import { keyOf } from "./keys";
 import { tabTitle } from "./model";
+import { signOf } from "./ReportCard";
+import { endWords } from "./reports";
 import { ShortId } from "./ShortId";
 import { ProjectMark, ProjectMarks } from "./ProjectMark";
 
@@ -65,21 +68,23 @@ export function AskFace({ session, of, home, more, onGo, onLater }: AskProps) {
   );
 }
 
-/** A word that passes through the island: whose work is done, with a tick at its mark, and what came of it. */
-export function DoneFace({ session }: { session: FinishedSession }) {
+/** A word that passes through the island: whose work ended and how, with the sign of its report at its mark, and what came of it. */
+export function DoneFace({ word }: { word: Word }) {
+  const { session, text } = word;
+  const Sign = signOf(word);
   return (
     <div className="told" onMouseDown={keepFocus}>
       <Caller project={session.project}>
         <span className="sign">
-          <Check />
+          <Sign />
         </span>
       </Caller>
       <p>
         <strong>
           <span className="name">{tabTitle(session)}</span>
-          <ShortId of={session} /> is done
+          <ShortId of={session} /> {endWords(word)}
         </strong>
-        <span className="came">{session.finished.text}</span>
+        <span className="came">{text}</span>
       </p>
     </div>
   );

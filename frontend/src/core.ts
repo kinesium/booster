@@ -56,6 +56,8 @@ export interface SessionInfo {
   kalfaRole?: AgentRole;
   /** The session that started it, which may have ended; none for one the Operator started. */
   startedBy?: string;
+  /** The end of the work that it was started for; none while that goes on. Whether it has a row says isOver (model.ts). */
+  over?: Over;
   /** What the agent runs on and how much of it is used, once it said so; pi does not. */
   usage?: Usage;
   /** The tool the agent runs now, or asks about. */
@@ -71,12 +73,24 @@ export interface SessionInfo {
   /** Why the restart that was asked for has not come yet; none when none is due. */
   restart?: RestartHold;
   /** Its agent's program ended and it keeps its place; why says why it did not start again. None while the program runs. */
-  stopped?: { at: string; why?: string; /** A conversation whose program ended to give back its memory: the next prompt starts it again. */ asleep?: boolean };
+  stopped?: { at: string; why?: string; /** Its program ended to give back its memory, and the next prompt starts it again: a conversation, or a session whose work is over. */ asleep?: boolean };
   tab?: number;
   /** How the first prompt of a conversation starts, until its agent takes it. */
   first?: string;
   /** A shell that closes by itself some time after its last command. */
   temporary?: boolean;
+}
+
+/** The end of a session's work: its Task was closed, whatever the answer to the Done when, or its request ended. */
+export interface Over {
+  at: string;
+  /** The id of that work in kalfa, one of the two. */
+  task?: string;
+  thread?: string;
+  /** What came of it, on one line. */
+  text?: string;
+  /** What the Operator left in the session that keeps it from its end, as an unsent text. */
+  holds?: string;
 }
 
 /** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment. */
@@ -189,15 +203,6 @@ export interface Session extends SessionInfo {
   project?: string;
   worktree?: string;
   branch?: string;
-}
-
-/** A session that ended since its work was done. Its row stays in the Agents tree until the Operator has seen the result or takes it away. */
-export interface FinishedSession extends Session {
-  /** The kalfa Task it did, by its id, and what came of it, on one line. */
-  finished: { task: string; text: string };
-  ended: string;
-  /** The live session that got its result; none while its Agent has no main session. */
-  for?: string;
 }
 
 export interface Worktree {
@@ -532,13 +537,13 @@ export interface Report {
   nextCards?: NextCard[];
   /** The session's next prompt still brings it to the agent. */
   waits?: boolean;
+  /** The live session that did the work, which can still be asked about it. */
+  by?: string;
 }
 
 export interface Feed {
   projects: Project[];
   sessions: Session[];
-  /** None from a core older than the finished sessions. */
-  finished?: FinishedSession[];
   /** None from a core older than the results. */
   results?: WaitingResult[];
   /** What the Operator has not put away, the oldest first. None from a core older than the reports. */
@@ -1615,11 +1620,6 @@ export class Core {
   /** Goes on here with a work of another machine. The events say what becomes of it, which can take two minutes. */
   continueHere(work: Pick<WorkElsewhere, "project" | "id">): Promise<void> {
     return this.call("POST", "/api/elsewhere/continue", { project: work.project, task: work.id });
-  }
-
-  /** Takes the row of a finished session out of the Agents tree. */
-  takeAway(id: string): Promise<void> {
-    return this.call("DELETE", `/api/finished/${id}`);
   }
 
   /** The Operator has seen a report: it goes. */

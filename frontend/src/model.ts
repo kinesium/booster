@@ -68,13 +68,19 @@ export function statusText(s: Session): string {
 /**
  * The mark of a session: its agent's state, "background" where only background
  * tasks work, a ring for a shell, none for an agent that has not reported yet.
- * A conversation that sleeps says so, but for a question that it left open.
+ * One that sleeps says so, but for a question that it left open, and so does one
+ * whose program ended after its work.
  */
 export function sessionState(s: Session): AgentStatus["state"] | "background" | "shell" | "asleep" | "none" {
   const shown = shownOf(s);
-  if (s.stopped?.asleep && shown?.state !== "waiting") return "asleep";
+  if (s.stopped && (s.stopped.asleep ? shown?.state !== "waiting" : s.over)) return "asleep";
   if (!shown) return s.kind === "shell" ? "shell" : "none";
   return shown.state === "working" && shown.background ? "background" : shown.state;
+}
+
+/** The work of the session is over, and nothing goes on in it or waits there: it has no row in the Agents tree and no box on the map. */
+export function isOver(s: Session): boolean {
+  return !!s.over && !s.over.holds && !s.waiting && !["working", "background", "waiting"].includes(sessionState(s));
 }
 
 /** How many agents work, how many of those only in the background, and how many wait. */

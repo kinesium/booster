@@ -11,7 +11,7 @@ const html = (more: Partial<MapViewProps> = {}) => {
   return renderToStaticMarkup(
     <MapView
       core={{} as Core} tree={of} view={treeView(of, [])} error="" live={[]} results={[]} home="/home/me" current={null} offers={[]} opening={new Set()} rising={new Map()} asking={new Map()} focus={{ current: null }} open
-      onFold={nothing} onSession={nothing} onFinished={nothing} onOpenAgent={nothing} onOffer={nothing} onProject={nothing} onNewAgent={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} {...more}
+      onFold={nothing} onSession={nothing} onOpenAgent={nothing} onOffer={nothing} onProject={nothing} onNewAgent={nothing} onMenu={nothing} onAgentMenu={nothing} {...more}
     />,
   );
 };

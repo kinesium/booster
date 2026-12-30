@@ -1,7 +1,7 @@
 /** What came of the work that a session gave away, in words. No DOM, no React. */
 
 import { startText } from "./cards";
-import type { FinishedSession, NextCard, Report, Session } from "./core";
+import type { NextCard, Report, Session } from "./core";
 
 /** "Evening reminder is done", as the name and what follows it. */
 export function endWords(r: Pick<Report, "end">): string {
@@ -53,8 +53,8 @@ export function nextText(c: NextCard, sessions: readonly Session[], now: Date): 
   }
 }
 
-/** The worker of a report that ended and still waits in the tree for the same look. */
-export const workerOf = (r: Report, finished: readonly FinishedSession[]) => finished.find((f) => !!r.task && f.finished.task === r.task && (f.kalfaAgent ?? f.project) === r.agent);
+/** The session that did the work of a report, while it lives: it has no row, so the report is the way to it. */
+export const workerOf = (r: Report, sessions: readonly Session[]): Session | undefined => sessions.find((s) => s.id === r.by);
 
 /** The reports beside a session, the newest first. */
 export const reportsOf = (all: readonly Report[], session: string): Report[] => all.filter((r) => r.session === session).reverse();

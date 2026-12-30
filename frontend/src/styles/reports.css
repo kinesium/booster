@@ -35,6 +35,8 @@
 .report-card .acts { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
 .report-card .act { flex: none; height: 30px; padding: 0 13px; border-radius: 9px; background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink); font-size: 13px; }
 .report-card .act:hover { background: color-mix(in oklab, var(--color-ink) 19%, transparent); }
+.report-card .act.quiet { background: none; color: var(--color-muted); }
+.report-card .act.quiet:hover { background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink); }
 .report-card .next { display: flex; align-items: center; gap: 10px; min-height: 26px; margin-top: 4px; }
 .report-card .next span { flex: 1; min-width: 0; overflow: hidden; color: var(--color-ink); text-overflow: ellipsis; white-space: nowrap; }
 .report-card .next em { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--color-muted); font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }

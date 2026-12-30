@@ -27,7 +27,7 @@ export function TreeCard({ id, of, at, core, home }: Props) {
   const card = useRef<HTMLDivElement>(null);
   const now = useNow(10_000);
   const { task, status, state, age } = aboutOf(of, home, now);
-  const comes = useNewWords(core, of.row?.finished ? undefined : of.row?.session);
+  const comes = useNewWords(core, of.row?.session);
   const picture = useGlass(at);
 
   // At each render, since the row can move and the words can change.

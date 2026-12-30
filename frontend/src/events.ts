@@ -58,8 +58,6 @@ export class Events {
   /** The next try to reach the core, while one waits. */
   private timer: ReturnType<typeof setTimeout> | undefined;
   private focused = "";
-  /** The core knows what is focused; one that connects again has it as a look from before, not a new one. */
-  private focusTold = false;
   private rests = false;
   private watched: Watched = { project: "", dir: "", folders: [] };
   private changesOf: Checkout = { project: "", dir: "" };
@@ -82,7 +80,7 @@ export class Events {
   focus(session: string): void {
     if (session === this.focused) return;
     this.focused = session;
-    this.focusTold = this.send({ type: "focus", session });
+    this.send({ type: "focus", session });
   }
 
   /** Says whether the Operator's hands are off the window for long, so that booster may update itself. */
@@ -134,10 +132,7 @@ export class Events {
       this.handlers.unreachable("");
       this.handlers.retry(null);
       this.handlers.connected(true);
-      if (this.focused) {
-        this.send({ type: "focus", session: this.focused, ...(this.focusTold && { again: true }) });
-        this.focusTold = true;
-      }
+      if (this.focused) this.send({ type: "focus", session: this.focused });
       if (this.rests) this.send({ type: "rest", rests: true });
       // A new core watches nothing, and the window may have missed changes meanwhile.
       if (this.watched.dir) {

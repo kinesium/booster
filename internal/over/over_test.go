@@ -277,6 +277,41 @@ func TestASessionWithNoReportEndsAfterItsRest(t *testing.T) {
 	w.after(time.Second, "end w")
 }
 
+func TestADroppedRequestThatNoWordCameOn(t *testing.T) {
+	q := idle(session.Info{ID: "q", KalfaAgent: "shop", KalfaRole: kalfa.RoleRequest})
+	w := newWorld(t, q, worker("part", "q"))
+	w.works["q"] = overview.SessionWork{Thread: "r-1", Open: true, Began: noon}
+	w.works["part"] = overview.SessionWork{Task: "cart", Open: true, Began: noon, Starter: "q"}
+	w.after(2 * After)
+	w.over()
+	w.works["q"] = overview.SessionWork{Thread: "r-1", Ended: w.now, Began: w.now}
+	w.after(0)
+	w.over("q")
+	w.after(After - time.Second)
+	w.after(time.Second, "end q")
+}
+
+func TestATaskThatIsClosedTwice(t *testing.T) {
+	w := newWorld(t, worker("w", "m"))
+	w.reportOn("cart")
+	w.says("w", "cart")
+	w.after(time.Minute)
+	w.turn("w", agentstate.Working)
+	w.kalfaSays("w", "cart", true)
+	w.after(0)
+	w.over()
+	w.reports = nil
+	w.after(time.Minute)
+	w.reportOn("cart")
+	w.says("w", "cart")
+	w.says("w", "cart")
+	w.turn("w", agentstate.Idle)
+	w.after(0)
+	w.over("w")
+	w.reports = nil
+	w.after(2*time.Minute, "end w")
+}
+
 func TestWhatHoldsTheEndIsSaid(t *testing.T) {
 	w := newWorld(t, worker("w", "m"))
 	w.says("w", "cart")

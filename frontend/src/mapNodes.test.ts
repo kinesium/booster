@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Session, ToolNow } from "./core";
-import { agent, finished, node, orchestrator, project, session, thread, tree } from "./fixtures";
+import { agent, node, orchestrator, over, project, session, thread, tree } from "./fixtures";
 import { boxesOf, kinOf, mapScene, shapeOf, wordsOf, type MapNode, type MapScene, type SessionNode, type ThreadNode } from "./mapNodes";
 import { treeView } from "./tree";
 
@@ -9,7 +9,7 @@ const now = new Date("2026-12-12T10:26:00Z");
 const quay = agent("quay", { main: "q", workers: [node("crates")], orchestrators: [orchestrator("night", { started: [node("ink")], sent: ["r1"] })], yours: [node("mine")] });
 const infra = agent("infra", { main: "i", threads: [thread("r1", { from: { agent: "quay" }, session: "r", workers: [node("w")] }), thread("r2", { from: { agent: "quay" } }), thread("r3", { from: { agent: "nobody" } })] });
 const live = ["q@quay:idle", "crates@quay:working", "night@quay:working", "ink@quay:waiting", "mine@quay:idle", "i@infra:idle", "r@infra:working", "w@infra:working", "alone@orchard:idle", "f:idle"].map(session);
-const sceneOf = (sessions: Session[] = live, more: Parameters<typeof treeView>[2] = []): MapScene => mapScene(treeView(tree([quay, infra, agent("still")], [node("alone"), node("f")]), sessions, more, [project("orchard"), project("empty")]));
+const sceneOf = (sessions: Session[] = live): MapScene => mapScene(treeView(tree([quay, infra, agent("still")], [node("alone"), node("f")]), sessions, [project("orchard"), project("empty")]));
 
 /** The boxes as "id(kids)". */
 const drawn = (n: MapNode): string => (n.kids.length ? `${n.id}(${n.kids.map(drawn).join(" ")})` : n.id);
@@ -71,10 +71,8 @@ describe("the words under a name", () => {
     expect(says(rests, { yours: true })).toEqual({ text: "yours, idle", age: "12 min" });
     expect(says(session("a@quay"))).toEqual({ text: "nothing reported yet" });
   });
-  test("of finished work: what came of it", () => {
-    const n = mapScene(treeView(tree([agent("quay", { workers: [node("a")] })]), [], [finished("a@quay")])).nodes.get("s:a") as SessionNode;
-    expect(n.state).toBe("finished");
-    expect(wordsOf(n, "/home/me", now)).toEqual({ text: "result of a" });
+  test("none for a session whose work is over: it has no box", () => {
+    expect([...sceneOf([...live.filter((s) => s.id !== "crates"), over("crates@quay:idle")]).nodes.keys()]).not.toContain("s:crates");
   });
   test("of a thread: what its session does, else what happened last, or that it waits for the release", () => {
     const of = (more: Parameters<typeof thread>[1], sessions: Session[] = []) => wordsOf(mapScene(treeView(tree([agent("infra", { threads: [thread("r1", more)] })]), sessions)).nodes.get("t:r1") as ThreadNode, "/home/me", now);

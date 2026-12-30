@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
-import { agent, finished, node, orchestrator, project, session, thread, tree } from "./fixtures";
+import { agent, node, orchestrator, over, project, session, thread, tree } from "./fixtures";
 import { linesOf, MapDrawing } from "./MapDrawing";
 import { kinOf, mapScene, type MapNode } from "./mapNodes";
 import { mapPlaces } from "./mapPlaces";
@@ -18,7 +18,7 @@ const live = [
   titled("q@quay:idle", "The quay this week"), titled("crates@quay:working", "Crates", { tool: { name: "Edit", detail: "/p/quay/src/crane.ts", since: "2026-12-12T10:20:00Z" } }),
   titled("night@quay:working", "The quay at night"), titled("ink@quay:waiting", "Ink"), titled("i@infra:idle", "Mail"), titled("l@lamp:working", "Dusk"), titled("alone@orchard:idle", "Pears"),
 ];
-const scene = mapScene(treeView(tree(agents, [node("alone")]), live, [{ ...finished("gate@quay", { for: "q" }), title: "The gate" }], [project("orchard")]));
+const scene = mapScene(treeView(tree(agents, [node("alone")]), [...live, over("gate@quay:idle", { title: "The gate" })], [project("orchard")]));
 
 type More = Partial<Parameters<typeof MapDrawing>[0]> & { height?: number };
 const html = ({ height = 846, ...more }: More = {}) => {
@@ -45,7 +45,7 @@ describe("the drawing of the map", () => {
     expect(h).toContain("<code>src/crane.ts</code>");
     expect(part(h, "name", "s:night")!.is).toContain("leads");
     expect(part(h, "name", "t:r1")!.says).toEqual(["quay", "raise the limit"]);
-    expect(part(h, "name", "s:gate")!.is).toContain("finished");
+    expect(part(h, "name", "s:gate")).toBeNull();
     expect(part(h, "name", "g:orchard")!.says).toEqual(["orchard", "no Agent"]);
   });
   test("an Agent without a main session says why, and one with no session is a name without glass", () => {

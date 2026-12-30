@@ -1,7 +1,6 @@
 import { Check, CornerDownRight, Folder, Mail, MessageCircleQuestion } from "lucide-react";
 import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { TreeAgent } from "./core";
-import { FinishedMark } from "./FinishedMark";
 import { Leaves } from "./Leaves";
 import type { Letter } from "./mapLife";
 import { boxesOf, sessionOf, wordsOf, type HeadNode, type MapNode, type MapScene, type MapWords, type ThreadNode } from "./mapNodes";
@@ -48,7 +47,7 @@ export function MapDrawing({ scene, places, lines, kin, current, home, now, none
   const isQuiet = (n: MapNode) => n.kind === "head" && n.quiet;
   const boxOf = (n: MapNode): OfABox => {
     const { x, y, width, height } = places.boxes.get(n.id)!;
-    const className = words(n.kind, n.state, n.kind === "session" && n.leads && "leads", n.kind === "session" && n.row.done && "done", isQuiet(n) && "quiet", isHere(n) && "here", kin?.has(n.id) && "kin");
+    const className = words(n.kind, n.state, n.kind === "session" && n.leads && "leads", isQuiet(n) && "quiet", isHere(n) && "here", kin?.has(n.id) && "kin");
     return { id: n.id, className, place: { left: x, top: y, width, height } };
   };
   const nodes = [...scene.nodes.values()].map((n) => ({ n, box: boxOf(n) }));
@@ -211,7 +210,7 @@ function NameOf({ node: n, none }: { node: MapNode; none?: string }) {
   if (n.kind === "head") return <HeadName node={n} none={none} />;
   return (
     <>
-      <span className="map-mark">{n.kind === "thread" ? <CornerDownRight className="sign" /> : n.state === "finished" ? <FinishedMark /> : <StateMark state={n.state} bare />}</span>
+      <span className="map-mark">{n.kind === "thread" ? <CornerDownRight className="sign" /> : <StateMark state={n.state} bare />}</span>
       <span className="map-text named">
         <span className="name">{n.kind === "thread" ? <Asks thread={n} /> : tabTitle(n.row.session)}</span>
         <ShortId of={n.kind === "thread" ? n.line.session : n.row.session} />

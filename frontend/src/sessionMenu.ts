@@ -1,6 +1,6 @@
-/** The menus of a session in the Agents tree, live or finished. No DOM, no React. */
+/** The menus of a session in the Agents tree. No DOM, no React. */
 
-import type { FinishedSession, Session } from "./core";
+import type { Session } from "./core";
 import { isEnded } from "./ended";
 import { keyOf } from "./keys";
 
@@ -12,8 +12,6 @@ export interface TabPlace {
 }
 
 export type AgentCommand = "open" | "removeAgent";
-
-export type FinishedCommand = "open" | "copyId" | "takeAway";
 
 export interface SessionMenuEntry<C extends string = SessionCommand> {
   command: C;
@@ -40,9 +38,3 @@ const copyId = ({ shortId }: Session) => (shortId ? [{ command: "copyId" as cons
 const removal = (agent: string) => ({ command: "removeAgent" as const, label: `Remove the Agent ${agent}…`, ruleAbove: true });
 
 export const agentMenu = (agent: string): SessionMenuEntry<AgentCommand>[] => [{ command: "open", label: "Start its main session" }, removal(agent)];
-
-/** The menu of a finished session: there is no session to act on, only its result and its row. */
-export function finishedMenu(f: FinishedSession): SessionMenuEntry<FinishedCommand>[] {
-  const open = f.for ? "Open the session that got its result" : f.kalfaAgent ? `Start ${f.kalfaAgent}'s main session` : "";
-  return [...(open ? [{ command: "open" as const, label: open }] : []), ...copyId(f), { command: "takeAway", label: "Take away", keys: "Delete", ruleAbove: open !== "" || !!f.shortId }];
-}

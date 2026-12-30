@@ -36,7 +36,7 @@ export function runsOf(group: TreeGroup | undefined, tree: AgentsTree | null, of
   if (!group) return [];
   const rows = [...group.line, ...group.branches.flatMap((b) => (b.lead ? [b.lead] : []))];
   const isIts = (s: Session) => s.startedBy === of.id || !live.some((other) => other.id === s.startedBy);
-  const owners = rows.filter((r) => !r.finished && !r.done && !r.moved && isIts(r.session));
+  const owners = rows.filter((r) => !r.moved && isIts(r.session));
   const sent = (tree?.agents ?? []).flatMap((a) => a.threads).filter((t) => t.from.session?.id === of.id);
   return [
     ...owners.map(({ session: s }): Run => ({ key: s.id, state: sessionState(s), name: tabTitle(s), shortId: s.shortId, end: endOf(s, now), asks: sessionState(s) === "waiting", session: s.id })),

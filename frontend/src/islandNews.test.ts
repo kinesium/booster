@@ -1,16 +1,16 @@
 import { describe, expect, test } from "vitest";
-import type { Feed, FinishedSession, Session, SyncBlock } from "./core";
-import { finished, session } from "./fixtures";
+import type { Feed, Session, SyncBlock } from "./core";
+import { over, report, session } from "./fixtures";
 import { askKey, leaveNews, noNews, takeNews, type At, type News } from "./islandNews";
 
 /** A session that waits since a moment. */
 const waits = (text: string, since: string): Session => ({ ...session(text), status: { state: "waiting", since } });
-const feed = (sessions: Session[], done: FinishedSession[] = []): Feed => ({ projects: [], sessions, finished: done });
+const feed = (sessions: Session[]): Feed => ({ projects: [], sessions });
 const at = (more: Partial<At> = {}): At => ({ shown: null, busy: false, ...more });
 const take = (n: News, f: Feed, where: At, block?: SyncBlock): News => takeNews(n, f, block, where);
 const opened = (f: Feed, block?: SyncBlock): News => take(noNews, f, at({ first: true }), block);
 const asks = (n: News) => n.asks.map(askKey);
-const words = (n: News) => n.words.map((w) => w.id);
+const words = (n: News) => n.words.map((w) => w.session.id);
 
 describe("a question", () => {
   test("comes once, and what stood when the window opened does not come", () => {
@@ -74,33 +74,53 @@ describe("what blocks the sync", () => {
   });
 
   test("comes before a word that work is done", () => {
-    expect(words(take(opened(nothing), feed([], [finished("a@p")]), at(), blocks("1")))).toEqual([]);
+    expect(words(take(opened(nothing), feed([over("a@p:idle")]), at(), blocks("1")))).toEqual([]);
   });
 });
 
-describe("a word that work is done", () => {
-  test("comes once, also when the row was there at the start", () => {
-    const start = opened(feed([], [finished("a@p")]));
-    const more = feed([], [finished("a@p"), finished("b@p")]);
+describe("a word that work ended", () => {
+  test("comes once, and not for work that was over at the start", () => {
+    const start = opened(feed([over("a@p:idle")]));
+    const more = feed([over("a@p:idle"), over("b@p:idle")]);
     const said = take(start, more, at());
     expect(words(said)).toEqual(["b"]);
     expect(words(take(leaveNews(said), more, at()))).toEqual([]);
   });
 
+  test("comes when the row goes: after the turn that closed the Task, and not again when the agent worked once more", () => {
+    const works = take(opened(feed([])), feed([over("a@p:working")]), at());
+    expect(words(works)).toEqual([]);
+    const said = take(works, feed([over("a@p:idle")]), at());
+    expect(words(said)).toEqual(["a"]);
+    const again = take(leaveNews(said), feed([over("a@p:working")]), at());
+    expect(words(take(again, feed([over("a@p:idle")]), at()))).toEqual([]);
+  });
+
+  test("has the end that the report says, and stays when its session ends before it left", () => {
+    const f = { ...feed([over("a@p:idle")]), reports: [report("r", { by: "a", end: "not-done", says: undefined, proof: "no answer" })] };
+    const said = take(opened(feed([])), f, at());
+    expect(said.words.map((w) => [w.end, w.text])).toEqual([["not-done", "no answer"]]);
+    expect(words(take(said, feed([]), at()))).toEqual(["a"]);
+  });
+
+  test("is none for a request, whose report tells its end", () => {
+    const asked: Session = { ...over("a@p:idle"), over: { at: "1", thread: "r1" } };
+    expect(words(take(opened(feed([])), feed([asked]), at()))).toEqual([]);
+  });
+
   test("gives way to a question and to what the Operator has open", () => {
-    const done = feed([], [finished("a@p")]);
-    expect(words(take(opened(feed([])), done, at({ busy: true })))).toEqual([]);
-    expect(words(take(opened(feed([])), feed([waits("b@p", "1")], [finished("a@p")]), at()))).toEqual([]);
+    expect(words(take(opened(feed([])), feed([over("a@p:idle")]), at({ busy: true })))).toEqual([]);
+    expect(words(take(opened(feed([])), feed([waits("b@p", "1"), over("a@p:idle")]), at()))).toEqual([]);
   });
 
   test("the last three wait for each other", () => {
-    const four = ["a", "b", "c", "d"].map((id) => finished(`${id}@p`));
-    expect(words(take(opened(feed([])), feed([], four), at()))).toEqual(["b", "c", "d"]);
+    const four = ["a", "b", "c", "d"].map((id) => over(`${id}@p:idle`));
+    expect(words(take(opened(feed([])), feed(four), at()))).toEqual(["b", "c", "d"]);
   });
 });
 
 test("nothing new gives the same news, so that nothing is drawn again", () => {
-  const f = feed([waits("a@p", "1")], [finished("b@p")]);
+  const f = feed([waits("a@p", "1"), over("b@p:idle")]);
   const n = opened(f);
   expect(take(n, f, at())).toBe(n);
 });

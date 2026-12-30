@@ -23,8 +23,10 @@ func TestTheWorkOfASession(t *testing.T) {
 	const open, over = kalfa.StatusOpen, kalfa.StatusClosed
 	ended := thread("r-old", "infra", "kalfa", nil, nil, booster("q"))
 	ended.Status, ended.Last.At = "done", noon.Add(-time.Hour)
+	dropped := thread("r-dropped", "infra", "kalfa", booster("let-go"), booster("asker"), nil)
+	dropped.Status, dropped.Last.At = "dropped", noon.Add(-time.Minute)
 	w := pastWorld(t, nil)
-	w.kalfa.requests = []kalfa.Request{ended, thread("r-1", "infra", "kalfa", booster("again"), booster("asker"), nil)}
+	w.kalfa.requests = []kalfa.Request{ended, dropped, thread("r-1", "infra", "kalfa", booster("again"), booster("asker"), nil)}
 	older := ended
 	older.ID, older.Last.At = "r-older", noon.Add(-2*time.Hour)
 	w.kalfa.requests = append(w.kalfa.requests, older)
@@ -47,6 +49,7 @@ func TestTheWorkOfASession(t *testing.T) {
 		{on("q", request, "/src/kalfa"), "", "r-old", false, -time.Hour},
 		{on("again", request, "/src/kalfa"), "", "r-1", true, 0},
 		{on("asker", request, "/src/kalfa"), "", "r-1", true, 0},
+		{on("let-go", request, "/src/kalfa"), "", "r-dropped", false, -time.Minute},
 		{on("none", request, "/src/kalfa"), "", "", false, 0},
 		{on("w", kalfa.RoleMain, "/src/booster"), "", "", false, 0},
 	} {

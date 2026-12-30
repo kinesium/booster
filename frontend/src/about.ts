@@ -6,7 +6,7 @@
  */
 
 import { oneLine } from "./cards";
-import type { Brief, FinishedSession, PastSession, Project, Session, ToolNow, TreeAgent, TreeTask, TreeThread } from "./core";
+import type { Brief, PastSession, Project, Session, ToolNow, TreeAgent, TreeTask, TreeThread } from "./core";
 import { questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { lastSection, plural } from "./overview";
 import { cameOf } from "./past";
@@ -17,7 +17,7 @@ import { heldOf } from "./waiting";
 export interface About {
   task: string;
   status: string;
-  /** An agent's state, or that its work is finished, or that no session runs. */
+  /** An agent's state, or for a past session that its work is finished, or that no session runs. */
   state: ReturnType<typeof sessionState> | "finished" | "off";
   /** Since when it stands so: "8 h", "5 min ago"; "" for a moment, and where nothing says it. */
   age: string;
@@ -27,7 +27,6 @@ export function aboutOf({ agent, none, thread, row, past, project, starts }: Car
   if (past) return ofPast(past, now);
   if (project) return ofProject(project, !!starts);
   if (thread && (!row || isHeld(thread))) return ofThread(thread, now);
-  if (row?.finished) return ofFinished(row.finished, row.node.task, now);
   if (row) return ofSession(row, thread?.summary, home, now);
   return ofAgent(agent!, none!);
 }
@@ -79,10 +78,6 @@ function useOf(tool: ToolNow, dir: string, home: string): string {
   const { words, code, text } = toolText(tool, dir, home);
   const on = code ?? text;
   return cut(uses[tool.name] && on ? `${uses[tool.name]} ${on}` : ["use", words, on].filter(Boolean).join(" "));
-}
-
-function ofFinished(f: FinishedSession, task: TreeTask | undefined, now: Date): About {
-  return { task: f.brief?.task || firstOf(task?.goal) || f.finished.task, status: lastWords(f.brief, f.ended) || capital(firstOf(f.finished.text)), state: "finished", age: ago(f.ended, now) };
 }
 
 function ofPast(s: PastSession, now: Date): About {

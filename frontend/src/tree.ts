@@ -1,8 +1,8 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
 import { plural } from "./overview";
-import type { AgentsTree, FinishedSession, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
-import { baseName, questionIn, sessionState, shortDir, shownOf, stateCounts } from "./model";
+import type { AgentsTree, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
+import { baseName, isOver, questionIn, shortDir, shownOf, stateCounts } from "./model";
 
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
@@ -10,10 +10,6 @@ export interface TreeRow {
   node: TreeNode;
   /** Its one word at the end: the repository, when it is not the Agent's store. */
   end: string;
-  /** A worker or an orchestrator that closed its Task: it dims until its session closes, unless it works again. */
-  done: boolean;
-  /** The session once it finished its work: it ended, and only its row is left. */
-  finished?: FinishedSession;
   /** Another machine has its work now. */
   moved?: TreeTask["moved"];
 }
@@ -44,8 +40,7 @@ export interface TreeBranch extends Partial<ThreadLine> {
 /** The sessions of a branch that have a row, the orchestrator first. */
 export const rowsOf = (b: TreeBranch): TreeRow[] => (b.lead ? [b.lead, ...b.rows] : b.rows);
 
-/** The sessions of rows, without the finished ones, which live no more. */
-export const liveIn = (rows: readonly TreeRow[]): Session[] => rows.filter((r) => !r.finished).map((r) => r.session);
+export const sessionsIn = (rows: readonly TreeRow[]): Session[] => rows.map((r) => r.session);
 
 /** What the end of a header says: the sessions that wait, else those that work, else how many are idle. */
 export interface Count {
@@ -71,8 +66,16 @@ export interface ProjectGroup {
   count: Count | null;
 }
 
+/** A session whose work is over: it lives, and has no row. */
+export interface Rowless {
+  session: Session;
+  /** The session with a row that its end is told to: the one that started it, else the main one of its Agent. */
+  to?: string;
+}
+
 export interface TreeView {
   groups: TreeGroup[];
+  over: Rowless[];
   projects: ProjectGroup[];
   /** The sessions that no group has: those of no Project and no Agent, or of an Agent that is not in the registry. They stand on the Desk. */
   loose: TreeRow[];
@@ -101,21 +104,18 @@ export function readDue(live: readonly Session[], { readAt, movedAt }: { readAt:
 
 /**
  * The tree with what the feed says of each session. A session that ended since
- * the core's answer is left out, and what it started stays; one that finished
- * its work keeps its row, and is in no count.
+ * the core's answer is left out, and so is one whose work is over; what they
+ * started stays.
  */
-export function treeView(tree: AgentsTree, live: readonly Session[], finished: readonly FinishedSession[] = [], projects: readonly Project[] = []): TreeView {
+export function treeView(tree: AgentsTree, live: readonly Session[], projects: readonly Project[] = []): TreeView {
   const byId = new Map(live.map((s) => [s.id, s]));
-  const ended = new Map(finished.map((s) => [s.id, s]));
-  const hasOwnRow = (node: TreeNode) => byId.has(node.id) || ended.has(node.id);
-  const rowOf = (node: TreeNode, store: string | undefined): TreeRow[] => {
-    const [session, over] = [byId.get(node.id), ended.get(node.id)];
-    const own: TreeRow[] = session
-      ? [{ session, node, ...endOf(session, node, store), done: isDone(session, node) }]
-      : over
-        ? [{ session: over, node, end: "", done: false, finished: over }]
-        : [];
-    return [...own, ...node.started.flatMap((n) => rowOf(n, store))];
+  const hasRow = (id: string | undefined): id is string => !!id && byId.has(id) && !isOver(byId.get(id)!);
+  const over: Rowless[] = [];
+  const rowOf = (node: TreeNode, store: string | undefined, main?: string): TreeRow[] => {
+    const session = byId.get(node.id);
+    const own: TreeRow[] = session && hasRow(node.id) ? [{ session, node, ...endOf(session, node, store) }] : [];
+    if (session && own.length === 0) over.push({ session, to: [session.startedBy, main].find(hasRow) });
+    return [...own, ...node.started.flatMap((n) => rowOf(n, store, main))];
   };
   const threadLines = new Map(
     tree.agents.flatMap((a) =>
@@ -127,27 +127,27 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
   );
   const groups = tree.agents.map((agent): TreeGroup => {
     const store = projectOfAgent(agent);
-    const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store));
+    const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store, agent.main));
     const main = agent.main ? rowOf({ id: agent.main, role: "main", started: [] }, store)[0] : undefined;
     const orchestrators = agent.orchestrators ?? [];
     // With its orchestrator gone a worker is one like the others.
-    const line = rows([...agent.workers, ...orchestrators.filter((o) => !hasOwnRow(o))]);
+    const line = rows([...agent.workers, ...orchestrators.filter((o) => !hasRow(o.id))]);
     const led = orchestrators
-      .filter(hasOwnRow)
+      .filter((o) => hasRow(o.id))
       .map((o): TreeBranch => {
-        const [lead, ...own] = rowOf(o, store);
+        const [lead, ...own] = rowOf(o, store, agent.main);
         return { key: o.id, lead, rows: own, past: [], sent: o.sent.flatMap((id) => threadLines.get(id) ?? []).map((l) => ({ ...l, key: `sent ${l.key}` })) };
       });
     const threads = agent.threads.map((t): TreeBranch => ({ ...threadLines.get(t.id)!, rows: rows(t.workers), past: [], sent: [] }));
     const yours = rows(agent.yours);
     const branches = [...led, ...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours, past: [], sent: [] }] : [])];
     // The sessions on the threads have no row: the heading stands for them, and a sent thread's is of its own Agent.
-    const heads = threads.flatMap((b) => b.session ?? []);
-    const listed = liveIn([...line, ...branches.flatMap(rowsOf)].filter((r) => !r.done));
+    const heads = threads.flatMap((b) => (b.session && !isOver(b.session) ? b.session : []));
+    const listed = sessionsIn([...line, ...branches.flatMap(rowsOf)]);
     const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
     if (main) others.delete(main.session.id);
-    // One that runs again, or whose row stays, is not past here.
-    const past = (agent.past?.sessions ?? []).filter((s) => !byId.has(s.id) && !ended.has(s.id));
+    // One that runs again is not past here.
+    const past = (agent.past?.sessions ?? []).filter((s) => !byId.has(s.id));
     const under = (b: TreeBranch) => past.filter((s) => s.under && (s.under === b.thread?.id || rowsOf(b).some((r) => r.session.id === s.under)));
     for (const b of branches) b.past = under(b);
     const alone = past.filter((s) => !branches.some((b) => b.past.includes(s)));
@@ -157,10 +157,10 @@ export function treeView(tree: AgentsTree, live: readonly Session[], finished: r
   const lone = projects.filter((p) => !isOwned(tree, p));
   const ofProjects = lone.map((project): ProjectGroup => {
     const rows = unowned.filter((r) => r.session.project === project.name).map((r) => (r.moved ? r : { ...r, end: "" }));
-    return { project, rows, count: countOf(undefined, liveIn(rows)) };
+    return { project, rows, count: countOf(undefined, sessionsIn(rows)) };
   });
   const loose = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
-  return { groups, projects: ofProjects, loose, faults: [...tree.errors, ...tree.problems] };
+  return { groups, over, projects: ofProjects, loose, faults: [...tree.errors, ...tree.problems] };
 }
 
 const isOwned = (tree: AgentsTree, project: Project): boolean => ownerOf(tree, project) !== undefined;
@@ -200,14 +200,10 @@ export function movedOf(session: Pick<Session, "id">, task: TreeTask | undefined
   return task?.moved?.session.id === session.id ? task.moved : undefined;
 }
 
-/** The row of a live session, wherever it stands in the tree. */
+/** The row of a session, wherever it stands in the tree. */
 export function rowOfSession(view: TreeView | null, id: string): TreeRow | undefined {
   const rows = view ? [...view.groups.flatMap((g) => [...(g.main ? [g.main] : []), ...g.line, ...g.branches.flatMap(rowsOf)]), ...view.projects.flatMap((g) => g.rows), ...view.loose] : [];
-  return rows.find((r) => r.session.id === id && !r.finished);
-}
-
-function isDone(s: Session, node: TreeNode): boolean {
-  return (node.role === "worker" || node.role === "orchestrator") && node.task?.status === "closed" && !["working", "background", "waiting"].includes(sessionState(s));
+  return rows.find((r) => r.session.id === id);
 }
 
 /** The main session shows its own state in the header, so it counts where it waits or works, and not among the idle ones. */

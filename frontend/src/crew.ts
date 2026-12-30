@@ -3,7 +3,7 @@
 import type { AgentsTree, Project, Session, TreeAgent } from "./core";
 import { deskTabs } from "./desk";
 import { checkoutName, placesOf, type Group, type Place } from "./model";
-import { liveIn, projectOfAgent, rowsOf, type TreeGroup, type TreeView } from "./tree";
+import { projectOfAgent, rowsOf, sessionsIn, type TreeGroup, type TreeView } from "./tree";
 
 export interface Crew {
   /** The Agent whose room it is; none for sessions that no Agent owns. */
@@ -31,7 +31,7 @@ function ofNoAgent(view: TreeView | null, group: Group | null): Session[] {
   if (group && !group.project) return deskTabs(inGroup, view);
   const own = view?.projects.find((p) => p.project.name === group?.project?.name);
   if (!view || !own) return inGroup;
-  const rows = liveIn(own.rows);
+  const rows = sessionsIn(own.rows);
   const placed = new Set([...rows, ...view.groups.flatMap(sessionsOf)].map((s) => s.id));
   return [...rows, ...inGroup.filter((s) => !placed.has(s.id))];
 }
@@ -50,7 +50,7 @@ function ownerOf(view: TreeView | null, group: Group | null, session: Session | 
 
 /** An Agent's sessions from the top of its group to the foot: a thread's heading stands for the session on it. */
 function sessionsOf(g: TreeGroup): Session[] {
-  const all = [g.main?.session, ...liveIn(g.line), ...g.branches.flatMap((b) => [b.session, ...liveIn(rowsOf(b))])];
+  const all = [g.main?.session, ...sessionsIn(g.line), ...g.branches.flatMap((b) => [b.session, ...sessionsIn(rowsOf(b))])];
   return [...new Map(all.filter((s) => s !== undefined).map((s) => [s.id, s])).values()];
 }
 
