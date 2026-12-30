@@ -2,6 +2,7 @@ package ptyhost
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,6 +55,30 @@ func TestRenameOutlivesTheCore(t *testing.T) {
 		if s.ID == ids[kindAgent] && s.Name != "" {
 			t.Errorf("the name taken away: %q", s.Name)
 		}
+	}
+}
+
+func TestTheOrderOfTheTabsOutlivesTheCore(t *testing.T) {
+	o := restoreOptions(t)
+	h := New(o)
+	var ids []string
+	for range 3 {
+		ids = append(ids, create(t, h, kindAgent, t.TempDir()).ID)
+	}
+	h.Arrange([]string{ids[2], "closed in the meantime", ids[0]})
+	h.Shutdown()
+
+	next := New(o)
+	defer next.Shutdown()
+	if _, errs := next.Restore(); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	tabs := map[string]int{}
+	for _, s := range next.List() {
+		tabs[s.ID] = s.Tab
+	}
+	if want := map[string]int{ids[2]: 1, ids[0]: 3, ids[1]: 0}; !maps.Equal(tabs, want) {
+		t.Errorf("the places are %v, want %v", tabs, want)
 	}
 }
 

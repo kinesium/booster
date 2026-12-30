@@ -29,7 +29,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, noAgent, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -47,9 +47,9 @@ import { AskFace, DoneFace } from "./IslandFaces";
 import { askKey } from "./islandNews";
 import { Kept, keptElement } from "./Kept";
 import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
-import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, type Layout, type Sizes } from "./layout";
+import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, withShellsAlone, type Layout, type Sizes } from "./layout";
 import { colourOf, marksOf } from "./marks";
-import { checkoutName, conversations, hasCheckout, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle, workingText } from "./model";
+import { baseName, checkoutName, desk, hasCheckout, neighbor, questionIn, reachOf, shortDir, stateCounts, tabTitle, workingText } from "./model";
 import { NewAgent } from "./NewAgent";
 import { NewSession } from "./NewSession";
 import { Menu, Overlay, type MenuItem, type Point } from "./popup";
@@ -96,11 +96,12 @@ import { MakeAgent, RemoveAgent } from "./AgentDialogs";
 import { DeleteCard } from "./DeleteCard";
 import { Paper } from "./CardWays";
 import { Bringing, type BringingDone } from "./bringing";
-import { ConversationList } from "./ConversationList";
-import { askingIn } from "./conversations";
 import { EmptyRoom } from "./EmptyRoom";
 import { PromptBar } from "./PromptBar";
-import { useConversations } from "./useConversations";
+import { movedTab } from "./desk";
+import { TabRow } from "./TabRow";
+import { useDesk } from "./useDesk";
+import { Ways } from "./Ways";
 import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
 import { followHands, Hands, tellLongRest, whenTheyRest } from "./hands";
@@ -142,6 +143,7 @@ const windowGlass = new WindowGlass(frame, wails.glass);
 
 /** Where the page keeps the selected group, for the next window. */
 const groupKey = "booster.group";
+const deskTabKey = "booster.deskTab";
 /** Where the page keeps the draft of a new note, and the Project of the last one. */
 const draftKey = "booster.noteDraft";
 const noteProjectKey = "booster.noteProject";
@@ -196,7 +198,7 @@ export function App() {
  * checkout. Closing the window leaves the sessions running in the core.
  */
 function WindowPage() {
-  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session));
+  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(deskTabKey)));
   const [connected, setConnected] = useState(true);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [unreachable, setUnreachable] = useState("");
@@ -281,7 +283,7 @@ function WindowPage() {
   /** Where the views are, and which are open in the place on the screen. */
   const layout = useMemo(() => readLayout(prefs.settings.layout), [prefs.settings.layout]);
   const slotPlace = viewPlace(ui);
-  const shows = (id: ViewId) => isOpen(layout, slotPlace, id, !!projectAt);
+  const opens = (id: ViewId) => isOpen(layout, slotPlace, id, !!projectAt);
   /** The agents' sessions; the Operator's shells are in the Shells view. */
   const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
   /** The ones that finished their work, while the tree keeps their rows. */
@@ -297,7 +299,7 @@ function WindowPage() {
   const closeElsewhere = useCallback(() => dispatch({ type: "dialog", dialog: null, only: "elsewhere" }), []);
   const away = useElsewhere({ core, open: ui.dialog?.kind === "elsewhere" ? ui.dialog.work : null, sessions, onClose: closeElsewhere });
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast, worksThere(away.state), ui.dialog?.kind === "note");
+  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || opens("agents") || opens("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast, worksThere(away.state), ui.dialog?.kind === "note");
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished, ui.feed?.projects), [agents.tree, sessions, finished, ui.feed?.projects]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
@@ -332,11 +334,14 @@ function WindowPage() {
   const members = useMemo(() => membersOf(crew), [crew]);
   /** The Project whose room it is, when no Agent owns it. */
   const ownProject = crew.agent ? undefined : agentsGroup(ui)?.project?.name;
-  /** Conversations is on the screen: a session of an Agent is not one, also in no Project. */
-  const talking = room === "agents" && !past && !!group && !group.project && !crew.agent;
+  /** The Desk is the place on the screen: a session of an Agent has no tab, also in no Project. */
+  const onDesk = room === "agents" && !!group && !group.project && !crew.agent;
+  const showsDesk = onDesk && !past;
+  const layoutHere = useMemo(() => (onDesk && !ui.map ? withShellsAlone(layout, slotPlace) : layout), [onDesk, ui.map, layout, slotPlace]);
+  const shows = (id: ViewId) => isOpen(layoutHere, slotPlace, id, !!projectAt);
   const showSession = useCallback((id: string) => dispatch({ type: "session", id }), []);
   const giveKeysBack = useRef(() => {});
-  const talk = useConversations({ core, sessions, tree, open: talking, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onKeys: () => giveKeysBack.current() });
+  const talk = useDesk({ core, sessions, tree, open: showsDesk, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onKeys: () => giveKeysBack.current() });
   const mainId = crew.main?.id ?? "";
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
@@ -518,6 +523,10 @@ function WindowPage() {
   useEffect(() => {
     if (ui.feed) store(groupKey, ui.group);
   }, [ui.feed, ui.group]);
+  const deskTab = ui.chosen[desk] ?? "";
+  useEffect(() => {
+    if (ui.feed) store(deskTabKey, deskTab);
+  }, [ui.feed, deskTab]);
 
   // The code room saves the checkout it leaves and looks at the one whose files the window shows.
   useLayoutEffect(() => code.show(treeAt && { project: treeAt.project, dir: treeAt.dir }), [code, treeAt?.project, treeAt?.dir]);
@@ -766,12 +775,12 @@ function WindowPage() {
 
   /** The session whose name is a field now: in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
   const renaming = ui.dialog?.kind === "rename" ? ui.dialog.session : null;
-  const inTree = useCallback((id: string) => isOpen(layout, slotPlace, "agents", false) && hasRow(tree, folded, id), [layout, slotPlace, tree, folded]);
+  const inTree = useCallback((id: string) => isOpen(layoutHere, slotPlace, "agents", false) && hasRow(tree, folded, id), [layoutHere, slotPlace, tree, folded]);
   const renamedInTree = renaming !== null && inTree(renaming);
   const renamedInShells = shellsOpen && ui.shells.some((s) => s.id === renaming);
-  const inTalks = useCallback((id: string | null) => talking && talk.list.some((s) => s.id === id), [talking, talk.list]);
-  const renamedInTalks = inTalks(renaming);
-  const renameNowhere = renaming !== null && !renamedInTree && !renamedInTalks && !renamedInShells && renaming !== shown?.id;
+  const inTabs = useCallback((id: string | null) => showsDesk && talk.tabs.some((s) => s.id === id), [showsDesk, talk.tabs]);
+  const renamedInTabs = inTabs(renaming);
+  const renameNowhere = renaming !== null && !renamedInTree && !renamedInTabs && !renamedInShells && renaming !== shown?.id;
   useEffect(() => {
     if (renameNowhere) dispatch({ type: "dialog", dialog: null, only: "rename" });
   }, [renameNowhere]);
@@ -784,6 +793,17 @@ function WindowPage() {
     if (s && next !== undefined && next !== (s.name ?? "")) attempt(core.rename(id, next));
   };
 
+  const arrangeTabs = (tabs: string[]) => {
+    dispatch({ type: "arrange", tabs });
+    attempt(
+      core.arrangeTabs(tabs).catch((e: unknown) => {
+        events.current?.refresh();
+        throw e;
+      }),
+    );
+  };
+  const tabIds = talk.tabs.map((t) => t.id);
+
   /** The commands of a session's menu. */
   const sessionCommand = (s: Session, c: SessionCommand) => {
     dispatch({ type: "dialog", dialog: null });
@@ -793,9 +813,12 @@ function WindowPage() {
       case "copyId":
         return void wails.copy(s.shortId!);
       case "rename":
-        if (s.kind !== "shell" && !inTree(s.id) && !inTalks(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
+        if (s.kind !== "shell" && !inTree(s.id) && !inTabs(s.id)) dispatch({ type: "session", id: s.id }); // the bar has the field
         dispatch({ type: "map", open: false });
         return dispatch({ type: "dialog", dialog: { kind: "rename", session: s.id } });
+      case "moveLeft":
+      case "moveRight":
+        return arrangeTabs(movedTab(tabIds, s.id, tabIds.indexOf(s.id) + (c === "moveLeft" ? -1 : 1)));
       case "close":
         return close(s);
       case "new": {
@@ -1050,12 +1073,16 @@ function WindowPage() {
     asking: mapAsks.current,
   });
   const askedNow = news.ask?.session;
-  /** Opens Conversations at its prompt bar, which takes the keys. */
-  const newTalk = useCallback(() => {
+  /** Opens the Desk at its prompt bar, which takes the keys. */
+  const newTab = useCallback(() => {
     inShells.current = false;
-    dispatch({ type: "begin" });
+    dispatch({ type: "newTab" });
     talk.bar.current?.focus();
   }, [talk.bar]);
+  const goToWay = useCallback((open: boolean) => {
+    if (open) inShells.current = false;
+    dispatch({ type: "desk", open });
+  }, []);
   /** Goes to the next agent that waits; to the one whose question stands in the island first. */
   const nextWaiting = useCallback(() => dispatch(askedNow ? { type: "session", id: askedNow } : { type: "nextWaiting" }), [askedNow]);
 
@@ -1077,12 +1104,14 @@ function WindowPage() {
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
-          if (ui.group === conversations && !(room && crew.agent)) return newTalk();
+          if (ui.group === desk && !(room && crew.agent)) return newTab();
           return openNew(ui.group, projectPlace(ui)?.dir);
         case "newInFolder":
-          return openNew(conversations);
-        case "conversations":
-          return newTalk();
+          return openNew(desk);
+        case "desk":
+          return goToWay(!showsDesk || ui.map);
+        case "newTab":
+          return newTab();
         case "rename": {
           const named = shell === undefined ? seen : shell;
           return named && dispatch({ type: "dialog", dialog: { kind: "rename", session: named.id } });
@@ -1111,6 +1140,7 @@ function WindowPage() {
         case "map":
           return dispatch({ type: "map" });
         case "view":
+          if (onDesk && !ui.map && c.view !== "shells") return;
           return c.view === "ask" ? askAbout() : c.view === "agents" ? agentsKey() : c.view === "shells" ? shellsKey() : toggleView(c.view);
         case "shell":
           toggleView("shells", true);
@@ -1190,7 +1220,7 @@ function WindowPage() {
           return seen && questionIn(seen) && dropQuestion(seen.id);
       }
     },
-    [ui, seen, shown, room, crew, members, newTalk, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, openTemporaryShell, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
+    [ui, seen, shown, room, crew, members, newTab, goToWay, onDesk, showsDesk, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, openTemporaryShell, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
   );
 
   useEffect(() => {
@@ -1272,10 +1302,9 @@ function WindowPage() {
   const toBoard = () => dispatch({ type: "view", view: "board", open: true });
   /** The rows of the places of every Project, in the Agents and the Projects views. */
   const placeRows: PlaceRowsProps = {
-    place: past ? (past.session ? null : "past") : onBoard ? "board" : onOverview ? "overview" : talking ? "conversations" : null,
+    place: past ? (past.session ? null : "past") : onBoard ? "board" : onOverview ? "overview" : null,
     forYou: forYou(cardSource.cards),
-    asks: askingIn(talk.list),
-    onPlace: (to) => dispatch(to === "past" ? { type: "past" } : to === "conversations" ? { type: "group", key: conversations } : { type: "view", view: to, open: true }),
+    onPlace: (to) => dispatch(to === "past" ? { type: "past" } : { type: "view", view: to, open: true }),
   };
   const now = new Date();
   /** The session on the screen, while another machine has its work, and that work while it is in the list. */
@@ -1314,8 +1343,9 @@ function WindowPage() {
     }
   };
 
+  const sidesAway = onDesk && !ui.map;
   /** The views in their slots, once the core sent the settings. */
-  const slotsAt: SlotPlace | null = prefs.ready ? { layout, place: slotPlace, project: !!projectAt } : null;
+  const slotsAt: SlotPlace | null = prefs.ready ? { layout: layoutHere, place: slotPlace, project: !!projectAt } : null;
   const badges = { changes: changeTotals?.files ?? 0 };
   const openViewMenu = (view: ViewId, at: { x: number; y: number }) => dispatch({ type: "dialog", dialog: { kind: "viewMenu", view, x: at.x, y: at.y } });
   /** Where a moved view opens: none in Settings, where it is moved for the other places. */
@@ -1673,7 +1703,7 @@ function WindowPage() {
               sessions: everySession,
               cards: everyCard,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, desk: onDesk, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -2031,34 +2061,37 @@ function WindowPage() {
                 pill={pill}
               />
             }
+            ways={<Ways onDesk={onDesk && !ui.map} onWay={goToWay} />}
           >
-            <ViewKeys of={["rightTop", "rightBottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} covered={ui.map} />
+            <ViewKeys of={sidesAway ? ["bottom"] : ["rightTop", "rightBottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} covered={ui.map} />
             <i className="gap" />
             <GlassKey title="Search Everywhere" keys="Shift Shift" icon={<Search />} onClick={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })} />
             <GlassKey title="Write a note" keys={keyOf("note")} icon={<NotebookPen />} onClick={openNote} />
-            {room && group && !past && <GlassKey title={talking ? "New conversation" : "New session"} keys={keyOf(talking ? "conversations" : "new")} icon={<Plus />} onClick={() => run({ do: "new" })} />}
+            {room && group && !past && <GlassKey title={onDesk ? "New tab" : "New session"} keys={keyOf("new")} icon={<Plus />} onClick={() => run({ do: "new" })} />}
             <GlassKey title="Settings" keys={keyOf("settings")} icon={<SettingsIcon />} pressed={onSettings} onClick={() => dispatch({ type: "settings" })} />
           </Strip>
         </Region>
-        <Side
-          side="left"
-          at={slotsAt}
-          view={slotView}
-          covered={ui.map}
-          foot={
-            <Dock
-              limits={ui.feed?.limits}
-              notices={ui.feed?.notices}
-              onNoticeSettings={(url) => attempt(wails.openSettings(url))}
-              restarts={restartsDue(sessions).length}
-              onRestarts={() => dispatch({ type: "dialog", dialog: { kind: "restart" } })}
-            >
-              <ViewKeys of={["leftTop", "leftBottom", "bottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} />
-            </Dock>
-          }
-        />
+        {!sidesAway && (
+          <Side
+            side="left"
+            at={slotsAt}
+            view={slotView}
+            covered={ui.map}
+            foot={
+              <Dock
+                limits={ui.feed?.limits}
+                notices={ui.feed?.notices}
+                onNoticeSettings={(url) => attempt(wails.openSettings(url))}
+                restarts={restartsDue(sessions).length}
+                onRestarts={() => dispatch({ type: "dialog", dialog: { kind: "restart" } })}
+              >
+                <ViewKeys of={["leftTop", "leftBottom", "bottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} />
+              </Dock>
+            }
+          />
+        )}
         <div {...under(ui.map)} className="well">
-          <main className={onPage ? "main-area page" : talking ? "main-area talks" : "main-area"}>
+          <main className={onPage ? "main-area page" : "main-area"}>
             <Region name="The main area" place={mainPlace} onAgain={keysBack} onReload={reload}>
               {lost && <CoreLost retryAt={retryAt} why={unreachable} onTryNow={() => events.current?.retryNow()} />}
               {ui.feed?.error && <p className="banner">The Projects cannot be read: {ui.feed.error}</p>}
@@ -2119,7 +2152,7 @@ function WindowPage() {
                   onImport={() => openImport(staysHere)}
                   onAdd={() => openAdd()}
                   onOffers={() => openOffers()}
-                  onStart={(name) => (name ? openNew(name) : newTalk())}
+                  onStart={(name) => (name ? openNew(name) : newTab())}
                   onOpenAgent={openAgent}
                   onShell={() => run({ do: "shell" })}
                   onCopy={wails.copy}
@@ -2165,18 +2198,21 @@ function WindowPage() {
                   onOpen={openConfig}
                 />
               )}
-              {talking && (
-                <ConversationList
-                  list={talk.list}
+              {showsDesk && (
+                <TabRow
+                  label="The tabs of the Desk"
+                  tabs={talk.tabs}
                   current={shown?.id ?? null}
-                  closed={talk.closed}
-                  now={now}
-                  renaming={renamedInTalks ? renaming : null}
-                  onRenamed={renamed}
-                  onNew={newTalk}
+                  start={{ name: "New tab", keys: keyOf("new"), isOpen: !shown }}
+                  renaming={renamedInTabs ? renaming : null}
+                  folderOf={(tab) => (tab.kalfaRole === "conversation" ? "" : baseName(shortHome(tab.dir)))}
                   onOpen={openSession}
-                  onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, x: at.x, y: at.y } })}
-                  onClosed={() => dispatch({ type: "past", agent: noAgent })}
+                  onNew={newTab}
+                  onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
+                  onRenamed={renamed}
+                  onArrange={arrangeTabs}
+                  onMenu={(id, at) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, ...at } })}
+                  onClose={close}
                   onLeave={keysBack}
                 />
               )}
@@ -2187,7 +2223,7 @@ function WindowPage() {
                   session={shown}
                   results={ui.feed?.results ?? noResults}
                   home={params.home}
-                  renaming={renaming === shown.id && !renamedInTree && !renamedInTalks}
+                  renaming={renaming === shown.id && !renamedInTree && !renamedInTabs}
                   onRenamed={(name) => renamed(shown.id, name)}
                   onMain={() => toSession(mainId)}
                   onDeliver={() => deliver(shown.id)}
@@ -2349,7 +2385,7 @@ function WindowPage() {
           <Menu
             label={`The session ${tabTitle(about)}`}
             at={{ x: dialog.x, y: dialog.y }}
-            items={sessionMenu(about).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => sessionCommand(about, command) }))}
+            items={sessionMenu(about, inTabs(about.id) ? { at: tabIds.indexOf(about.id), of: tabIds.length } : undefined).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => sessionCommand(about, command) }))}
             onDismiss={dismiss}
           />
         )}

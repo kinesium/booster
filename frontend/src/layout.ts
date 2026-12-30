@@ -172,6 +172,12 @@ export function isOpen(l: Layout, place: Place, id: ViewId, project: boolean): b
   return openIn(l, place, slotOf(l, id), project) === id;
 }
 
+export function withShellsAlone(l: Layout, place: Place): Layout {
+  const bottom = isOpen(l, place, "shells", false) ? ("shells" as const) : null;
+  const nothing = { leftTop: null, leftBottom: null, rightTop: null, rightBottom: null };
+  return { ...l, slots: { ...noViews(), bottom: ["shells"] }, open: { ...l.open, [place]: { ...nothing, bottom } } };
+}
+
 /** Opens a view in its slot in a place, or folds it; without shown, the other way. Its slot's other view folds. */
 export function toggle(l: Layout, place: Place, id: ViewId, shown?: boolean): Layout {
   const slot = slotOf(l, id);

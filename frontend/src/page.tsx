@@ -9,7 +9,7 @@ import "./styles/tree.css";
 import "./styles/map.css";
 import "./styles/tabs.css";
 import "./styles/room.css";
-import "./styles/conversations.css";
+import "./styles/desk.css";
 import "./styles/activity.css";
 import "./styles/past.css";
 import "./styles/shells.css";

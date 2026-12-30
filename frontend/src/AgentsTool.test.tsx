@@ -29,11 +29,11 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; asks?: number };
+type More = { live?: Session[]; finished?: FinishedSession[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} asks={more.asks ?? 0} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.finished, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onFinished={nothing} onTakeAway={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onFinishedMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
@@ -56,13 +56,10 @@ describe("the Agents tree", () => {
     expect(text.slice(text.indexOf("finki"))).toEqual(["finki", "no store", "a thread file is bad", "Read again"]);
   });
 
-  test("a session of no Project and no Agent stands in Conversations, whose row says how many ask", () => {
+  test("a session of no Project and no Agent is no part of it", () => {
     const text = says(html(tree));
     expect(text).not.toContain("Draft");
     expect(text.slice(0, 5)).toEqual(["Agents", "Map", "Board", "2 for you", "Overview"]);
-    expect(html(tree)).toMatch(/title="Conversations, for talk of no Project \([^)]*\+K begins one\)"/);
-    expect(says(html(tree, [], null, "", { asks: 1 })).join(" ")).toContain("Conversations 1 asks");
-    expect(says(html(tree, [], null, "", { asks: 2 })).join(" ")).toContain("Conversations 2 ask ");
   });
 
   test("a worker, an orchestrator, a request session and a finished one have the short id of their work beside the name; a main one and an older kalfa's have none", () => {
@@ -397,7 +394,6 @@ describe("the Agents tree", () => {
     const text = says(html({ ...tree, agents: [], problems: [] }));
     expect(text).toContain("No Agents and no Projects yet.");
     expect(text).toContain("Open Projects");
-    expect(text).toContain("Conversations");
   });
 
   test("a running shell has no row: it is in the Shells view", () => {

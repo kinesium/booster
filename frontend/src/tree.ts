@@ -74,7 +74,7 @@ export interface ProjectGroup {
 export interface TreeView {
   groups: TreeGroup[];
   projects: ProjectGroup[];
-  /** The sessions that no group has: those of no Project and no Agent, or of an Agent that is not in the registry. They stand in Conversations. */
+  /** The sessions that no group has: those of no Project and no Agent, or of an Agent that is not in the registry. They stand on the Desk. */
   loose: TreeRow[];
   /** Reads of kalfa that failed, and the registry and thread files it left out. */
   faults: string[];

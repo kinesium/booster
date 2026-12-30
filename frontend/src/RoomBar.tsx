@@ -1,4 +1,4 @@
-import { ArrowLeft, GitBranch, GitCompare, Hourglass, Inbox, MessageCircleQuestionMark } from "lucide-react";
+import { ArrowLeft, Folder, GitBranch, GitCompare, Hourglass, Inbox, MessageCircleQuestionMark } from "lucide-react";
 import type { Session, WaitingResult } from "./core";
 import type { Crew } from "./crew";
 import { keepFocus } from "./input";
@@ -56,13 +56,11 @@ export function RoomBar({ crew, session, results, home, renaming, onRenamed, onM
         <SessionNameField key={session.id} session={session} onEnd={onRenamed} />
       ) : (
         <>
-          {session.branch && (
-            <span className="branch">
-              <GitBranch />
-              <span>{session.branch}</span>
-            </span>
-          )}
-          <span className="dir">{shortDir(session.dir, home)}</span>
+          <span className="branch">
+            {session.branch ? <GitBranch /> : <Folder />}
+            <span>{session.branch || shortDir(session.dir, home)}</span>
+          </span>
+          {session.branch && <span className="dir">{shortDir(session.dir, home)}</span>}
         </>
       )}
       <span className="fill" />

@@ -75,7 +75,7 @@ function useAsked<T>(find: ((query: string, signal: AbortSignal) => Promise<T>) 
 
 interface Props {
   sources: Omit<Sources, "files" | "symbols" | "output">;
-  /** Null on the Overview and in Conversations. */
+  /** Null on the Overview and on the Desk. */
   files: FileSource | null;
   symbols: SymbolSource | null;
   output: OutputSource;

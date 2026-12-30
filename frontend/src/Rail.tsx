@@ -40,7 +40,7 @@ interface Press {
  * each with its strongest agent state and its open cards. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
  * A click leaves the keys where they are.
  */
-export function Rail({ frame, groups, current, cards, place, forYou, asks, onPlace, offers, onOffer, onSelect, onMove, onAdd, onImport }: Props) {
+export function Rail({ frame, groups, current, cards, place, forYou, onPlace, offers, onOffer, onSelect, onMove, onAdd, onImport }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const press = useRef<Press | null>(null);
   /** A drag just ended: the click that follows it opens nothing. */
@@ -118,7 +118,7 @@ export function Rail({ frame, groups, current, cards, place, forYou, asks, onPla
       }
     >
       <div className="scroll" onMouseDown={keepFocus}>
-        <PlaceRows place={place} forYou={forYou} asks={asks} onPlace={onPlace} />
+        <PlaceRows place={place} forYou={forYou} onPlace={onPlace} />
         {groups === null && <Skeleton />}
         {groups !== null && projects.length === 0 && (
           <div className="empty-state">

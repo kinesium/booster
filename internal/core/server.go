@@ -316,6 +316,7 @@ func (s *Server) routes() http.Handler {
 		s.reply(w, s.backend.Close(r.PathValue("id")), nil)
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
+	mux.HandleFunc("PUT /api/tabs", s.handleArrange)
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
 	mux.HandleFunc("POST /api/sessions/{id}/sleep", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.backend.Sleep(r.PathValue("id")), nil)
@@ -442,6 +443,18 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 	var req renameRequest
 	if decode(w, r, &req) {
 		s.reply(w, s.backend.Rename(r.PathValue("id"), req.Name), nil)
+	}
+}
+
+type arrangeRequest struct {
+	Sessions []string `json:"sessions"`
+}
+
+func (s *Server) handleArrange(w http.ResponseWriter, r *http.Request) {
+	var req arrangeRequest
+	if decode(w, r, &req) {
+		s.backend.Arrange(req.Sessions)
+		s.reply(w, nil, nil)
 	}
 }
 

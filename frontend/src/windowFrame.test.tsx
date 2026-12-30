@@ -21,7 +21,7 @@ const frame = (more: Partial<FrameState>) => {
 
 describe("the strip", () => {
   const actions = { minimize: noop, toggleMaximize: noop, close: noop, windowMenu: noop };
-  const strip = (f: WindowFrame) => html(<Strip frame={f} actions={actions} island={<b>the island</b>} children={<b>keys</b>} />);
+  const strip = (f: WindowFrame) => html(<Strip frame={f} actions={actions} island={<b>the island</b>} ways={null} children={<b>keys</b>} />);
 
   test("the window's buttons stand at the ends that the desktop names", () => {
     expect(titles(strip(frame({ right: ["minimize", "maximize", "close"] })))).toEqual(["Minimize", "Maximize", "Close"]);
