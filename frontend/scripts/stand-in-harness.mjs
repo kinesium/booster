@@ -74,7 +74,8 @@ const turn = async (prompt) => {
   if (goesOn) {
     acting++;
     await goesOn;
-    if (--acting > 0) return; // it came into a turn that goes on
+    const cameIntoAnotherTurn = --acting > 0;
+    if (cameIntoAnotherTurn) return;
   }
   if (prompt === "work") {
     const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
