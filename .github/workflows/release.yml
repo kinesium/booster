@@ -186,8 +186,11 @@ jobs:
           highest=$(printf '%s\n' "$newest" "$tag" | sort -V | tail -n 1)
           latest=false
           if [ "$highest" = "$tag" ]; then latest=true; fi
-          gh release create "$tag" packed/booster-linux-amd64.tar.gz packed/booster-darwin-arm64.tar.gz \
-            --draft --verify-tag --target "$GITHUB_SHA" --title "booster $NUMBER" --notes-file packed/notes.md --generate-notes --notes-start-tag "$BEFORE"
+          if ! gh release create "$tag" packed/booster-linux-amd64.tar.gz packed/booster-darwin-arm64.tar.gz \
+            --draft --verify-tag --target "$GITHUB_SHA" --title "booster $NUMBER" --notes-file packed/notes.md --generate-notes --notes-start-tag "$BEFORE"; then
+            echo "::error::GitHub did not take the draft of $tag at $GITHUB_SHA, after $BEFORE. With HTTP 403 or 404 above it refuses the commit to a workflow, since the default branch has other files in .github/workflows: a repeat does not help, and docs/releases.md says how a maintainer goes on."
+            exit 1
+          fi
           names=$(target)
           if [ "$names" != "$GITHUB_SHA" ]; then
             echo "::error::The draft of $tag names $names and not its commit $GITHUB_SHA, so it is not published. Installed boosters know by the commit which version was taken back (docs/releases.md)."
