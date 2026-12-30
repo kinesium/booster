@@ -1,6 +1,12 @@
 # Development
 
 `make check` runs what CI runs: gofmt, go vet, the race tests and the page's tests.
+A pull request merges when its CI passes. Before it, `make fmt vet`, which also checks the
+types of the page, and the tests of the change are enough. CI has no Mac, so
+`make check build` runs on one once per release, on the commit of the release, and before
+an install there from a commit that has no release. It uses every core: one at a time on
+a machine.
+
 The build is in [Install](install.md). The other pages for work on booster:
 
 - [plan.md](plan.md): the plan, its parts and what is done

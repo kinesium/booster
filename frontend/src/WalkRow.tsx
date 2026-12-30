@@ -51,6 +51,8 @@ export function doingText({ doing, beats }: Pick<WalkState, "doing" | "beats">):
       return "It hears the walk once as a stranger";
     case "correcting":
       return "It corrects what a check found";
+    case "saying":
+      return "The voice gets ready";
     default:
       return "An agent reads the change";
   }

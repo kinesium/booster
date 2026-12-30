@@ -1,8 +1,10 @@
 package core
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/stevetosak/booster/internal/voice"
@@ -23,6 +25,8 @@ type walkView struct {
 
 type walkRequest struct {
 	Commit string `json:"commit"`
+	// Voice will tell it, "" for none.
+	Voice string `json:"voice"`
 }
 
 type partSound struct {
@@ -62,7 +66,7 @@ func (s *Server) walkRoutes(mux *http.ServeMux) {
 			err = errOldWork
 		}
 		if err == nil {
-			err = s.walks.Make(string(c), work)
+			err = s.walks.Make(string(c), work, s.sayAhead(req.Voice))
 		}
 		s.replyWalk(w, err, nil)
 	})
@@ -89,7 +93,34 @@ func (s *Server) walkRoutes(mux *http.ServeMux) {
 	})
 }
 
-// sayPart has a part of a walk said; the one after the last is the walk's last line.
+// sayAhead has a walk said as soon as it is written, so that it plays at once: its
+// first part before it is ready, and the others behind it.
+func (s *Server) sayAhead(name string) func(context.Context, walk.Walk) {
+	if !slices.Contains(s.voice.Names(), name) {
+		return nil
+	}
+	return func(ctx context.Context, w walk.Walk) {
+		if _, err := s.voice.Say(ctx, name, linesOf(w, 0)); err != nil {
+			return
+		}
+		go func() {
+			for n := 1; n <= len(w.Parts); n++ {
+				if _, err := s.voice.Say(context.Background(), name, linesOf(w, n)); err != nil {
+					return
+				}
+			}
+		}()
+	}
+}
+
+// linesOf is what is said in a part; the one after the last is the walk's last line.
+func linesOf(w walk.Walk, part int) []string {
+	if part == len(w.Parts) {
+		return []string{w.End}
+	}
+	return w.Parts[part].Lines()
+}
+
 func (s *Server) sayPart(r *http.Request) (voice.Said, error) {
 	got, err := s.walks.Walk(r.PathValue("commit"))
 	if err != nil {
@@ -99,11 +130,7 @@ func (s *Server) sayPart(r *http.Request) (voice.Said, error) {
 	if err != nil || n < 0 || n > len(got.Parts) {
 		return voice.Said{}, walk.ErrNone
 	}
-	lines := []string{got.End}
-	if n < len(got.Parts) {
-		lines = got.Parts[n].Lines()
-	}
-	return s.voice.Say(r.Context(), r.URL.Query().Get("voice"), lines)
+	return s.voice.Say(r.Context(), r.URL.Query().Get("voice"), linesOf(got, n))
 }
 
 func (s *Server) replyWalk(w http.ResponseWriter, err error, v any) {
