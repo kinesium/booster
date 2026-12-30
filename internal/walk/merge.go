@@ -40,6 +40,9 @@ var ErrNoWork = errors.New("no merged work with code in it")
 // recent is how many commits of the main line are looked at for one with code.
 const recent = 40
 
+// mergeFormat has git write what parseMerge reads.
+const mergeFormat = "--format=%H%x00%P%x00%cI%x00%B%x01"
+
 // Last is the newest work on the main line of the repository around dir that
 // changes code.
 func Last(dir string) (Merge, error) {
@@ -47,7 +50,7 @@ func Last(dir string) (Merge, error) {
 	if line == "" {
 		return Merge{}, ErrNoWork
 	}
-	out, err := gitcli.Run(dir, nil, "log", "--first-parent", "-n", strconv.Itoa(recent), "--format=%H%x00%P%x00%cI%x00%B%x01", line)
+	out, err := gitcli.Run(dir, nil, "log", "--first-parent", "-n", strconv.Itoa(recent), mergeFormat, line)
 	if err != nil {
 		return Merge{}, err
 	}

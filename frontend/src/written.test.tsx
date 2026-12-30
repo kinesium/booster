@@ -65,7 +65,7 @@ const changes: Changes = {
   ],
 };
 const files = (w: Writes) => renderToStaticMarkup(<FilesTool frame={frame} checkout={checkout} writes={w} onOpen={noop} onFolder={noop} onReveal={noop} />);
-const changed = (w: Writes) => renderToStaticMarkup(<ChangesTool frame={frame} changes={changes} agents={[]} writes={w} reviewing={null} walk={{ state: null, showing: null, make: noop, stop: noop, play: noop, leave: noop }} onReview={noop} onRefresh={noop} />);
+const changed = (w: Writes) => renderToStaticMarkup(<ChangesTool frame={frame} changes={changes} agents={[]} writes={w} reviewing={null} walk={{ state: null, earlier: [], showing: null, make: noop, stop: noop, play: noop, leave: noop }} onReview={noop} onRefresh={noop} />);
 /** Each row in short: its name, "*" for the mark, its number, "-" when it is dimmed. */
 const rows = (html: string) =>
   [...html.matchAll(/<button class="(row[^"]*)"[\s\S]*?<\/button>/g)].map(([row, cls]) =>
