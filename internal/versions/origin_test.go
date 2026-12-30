@@ -88,6 +88,20 @@ func TestATryIsNothingToGoBackTo(t *testing.T) {
 	}
 }
 
+func TestOneInstallAtATime(t *testing.T) {
+	s := In(t.TempDir())
+	free, err := s.Alone()
+	must(t, err)
+	if _, err := s.Alone(); !errors.Is(err, ErrInstalls) {
+		t.Errorf("a second install at the same time: %v", err)
+	}
+	must(t, s.Comes(Origin{Is: Dev, Commit: "abc"})) // the rest of the store goes on
+	free()
+	free, err = s.Alone()
+	must(t, err)
+	free()
+}
+
 func TestWhereABuildCameFrom(t *testing.T) {
 	s := In(t.TempDir())
 	if o := s.OriginOf("abc"); o.Is != Local {

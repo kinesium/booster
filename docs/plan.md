@@ -338,7 +338,7 @@ on a Mac is named.
 `develop → release pull request → the Operator's yes → checks and review → main → release → this machine gets it → the running booster takes it over → it stays, or the version before comes back`
 
 1. A version is one build of booster, window, core and command together, and names its commit.
-2. It comes from one of `[release, develop, local]`: the pipeline made it from `main`, for Linux and for macOS together; the machine built it itself from a commit of `develop`; or `make install` built it on the machine from any branch.
+2. It comes from one of `[release, develop, branch, local]`: the pipeline made it from `main`, for Linux and for macOS together; the machine built it itself, from a commit of `develop` or, as a try, from a branch; or `make install` built it on the machine from any branch.
 3. A release is made only after the Operator's yes to its pull request, from exactly the commit whose full checks and review are good, and nobody changes it later. Its number is `major.minor.patch`: a patch for a fault or a small improvement, which the pipeline raises by itself; a minor for a new feature, which the change that completes it raises on purpose; a major for a large change, on the Operator's word.
 4. In a takeover the running version gives the next one all that it holds, and no program ends.
 5. A takeover waits for no agent, only for booster's own short work, a minute at most, and for the Operator's hands: an open window saves, closes and opens again.
@@ -353,6 +353,7 @@ on a Mac is named.
 14. A crash of the core and a reboot are no takeover.
 15. A machine follows one of `[release, dev]`. The default is `release`. `dev` is for the machines of those who work on booster, and one command sets it, once on each machine. A machine that follows `release` never sees a commit of `develop`.
 16. What a machine on `dev` takes is the newest commit of `develop` whose CI is good. It builds that one itself, from a copy of the source in which nobody works. A change of pages alone makes no build, and one that does not build or that fell does not come again by itself.
+17. A try is a build of a branch before its merge, on one machine that follows `dev`. One command starts it. It ends when `develop` has the branch, or with a click, and `develop` replaces it only then. A try is never the version before.
 
 - [x] (a) The takeover, by `booster takeover`: an agent in a turn, one with an open question and a shell with a running command go on. Seen with Claude Code in an instance of its own on Linux.
 - [x] (b) `make install` takes over; the trial, the version before and the way back; the window opens again as the new version. Seen with a version that brings a new form, falls and goes back with all sessions, and with a window on a display of its own.
@@ -361,7 +362,7 @@ on a Mac is named.
 - [x] (e) The update by itself, with its setting, which is on since the first real update by command worked. Seen on Linux with a real window on a display of its own: the release waited while the pointer moved, took over once it rested, and the window opened again as the new version while a command in a shell ran on. The page's five minutes were ten seconds there.
 - [x] (f) What the window shows of it, picked from pictures: the number beside booster's name, two jellyfish in the island, the word after it, and the rows in Settings. Seen on Linux in a window on a hidden desktop, with builds of three numbers and a stand-in for GitHub: the update by a click, the way back, a refusal and a version that fell.
 - [x] (g) The docs for people who install booster, and the first update of the daily booster: 0.1.0 took over from a local build with 35 sessions at work in 0.9 s, and no program ended.
-- [ ] (h) The builds of `develop` on a machine that follows `dev`, with a version that gives no answer as a second kind of fall.
+- [ ] (h) The builds of `develop` on a machine that follows `dev`, with a version that gives no answer as a second kind of fall, and the try of a branch.
 
 ## 14. The Desk
 

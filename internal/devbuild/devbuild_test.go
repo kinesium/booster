@@ -276,6 +276,31 @@ func TestATryStaysUntilDevelopHasIt(t *testing.T) {
 	w.finds(try, merge, "", "")
 }
 
+func TestTheBranchOfATry(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.commits("main.go")
+	w.git("switch", "-q", "-c", "feat/x")
+	head := w.commits("x.go")
+	is := func(wantIn bool) {
+		t.Helper()
+		c, in, err := w.source.Branch(t.Context(), "feat/x")
+		if err != nil || c.Hash != head || c.Title != "a change of x.go" || in != wantIn {
+			t.Errorf("the branch is at %+v, in develop %v, %v; want %s, %v", c, in, err, head, wantIn)
+		}
+	}
+	is(false)
+	head = w.commits("x.go")
+	is(false)
+	w.merges("feat/x")
+	is(true)
+	for _, name := range []string{"feat/none", "feat/*", "--upload-pack=x", "a:b", "", "a b"} {
+		if c, _, err := w.source.Branch(t.Context(), name); err == nil {
+			t.Errorf("the branch %q is at %+v", name, c)
+		}
+	}
+}
+
 func TestTheQuestionsOfAnHour(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

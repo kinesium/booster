@@ -259,6 +259,26 @@ func TestTheCommandForWhatAMachineFollows(t *testing.T) {
 	}
 }
 
+func TestATryIsForAMachineThatFollowsDevelop(t *testing.T) {
+	i := putInPlace(t)
+	for _, c := range []struct {
+		args []string
+		says string
+	}{
+		{[]string{"feat/x"}, "booster follow dev"},
+		{nil, "usage: booster try <branch>"},
+		{[]string{"-x"}, "usage: booster try <branch>"},
+		{[]string{"feat/x", "feat/y"}, "usage: booster try <branch>"},
+	} {
+		if out, err := i.run(i.at, append([]string{"try"}, c.args...)...); err == nil || !strings.Contains(out, c.says) {
+			t.Errorf("booster try %q says %q, %v; want %q", c.args, out, err, c.says)
+		}
+	}
+	if _, err := os.Stat(sourceIn(filepath.Join(i.dir, ".local", "state", "booster-"+installedAs))); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("there is a copy of the source: %v", err)
+	}
+}
+
 func TestAVersionThatFallsAtOnceEndsNothing(t *testing.T) {
 	i := install(t)
 	pid := i.pid()

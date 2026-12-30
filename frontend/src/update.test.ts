@@ -171,6 +171,15 @@ describe("a machine that follows develop", () => {
     expect(rows(waits("unbuilt", "no Go here"))[1]).toMatchObject({ says: expect.stringContaining("half an hour"), fault: "no Go here" });
   });
 
+  test("tells of a try with its branch, and has the click that ends it", () => {
+    const ofBranch: UpdateView = { ...ofDevelop, is: "try", branch: "feat/x", new: undefined };
+    expect(rows(ofBranch)[0]).toMatchObject({ name: "booster 60022a6", says: expect.stringContaining("a try of feat/x, which ends once develop has that branch") });
+    expect(rows(ofBranch)[1]).toMatchObject({ says: "77aa0b1 is kept on this machine. It comes back when you end the try.", button: { does: "back", text: "End the try" } });
+    expect(rows({ ...ofBranch, before: { number: "0.5.0" } })[1].says).toContain("0.5.0 is kept");
+    expect(updatedWord(ofBranch, { is: "came", at: "" }, 1)).toMatchObject({ title: "booster is a try of feat/x now", came: "Your session worked on." });
+    expect(updatedWord(ofDevelop, { is: "back", at: "" }, 1).title).toBe("booster is 60022a6 again");
+  });
+
   test("a build that was left is no version before", () => {
     expect(rows({ ...ofDevelop, new: undefined, before: { commit: "1f3c9e27ab04", left: true } })[1]).toMatchObject({ name: "The version that was left", button: { text: "Take 1f3c9e2 again" } });
     const left = { ...ofDevelop, new: { ...ofDevelop.new!, left: true }, before: { commit: "1f3c9e27ab04", left: true } };

@@ -118,6 +118,7 @@ export function fellWords(view: UpdateView, news: VersionNews): UpdateWords {
 export function updatedWord(view: UpdateView, news: VersionNews, sessions: number): UpdatedWord {
   const again = news.is === "back";
   const name = calledHere(view);
+  if (view.is === "try" && !again) return { title: `booster is a try of ${view.branch} now`, came: sessionsWork(sessions, "worked"), page: view.page };
   return { title: name ? `booster is ${name} ${again ? "again" : "now"}` : "The version before is back", came: sessionsWork(sessions, "worked"), page: view.page };
 }
 
@@ -140,19 +141,20 @@ const waitsFor: Record<WaitingVersion["is"], string> = {
   unbuilt: "It is built again in half an hour, or when you look now.",
 };
 
-const sentences = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ");
+const sentences = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
 
 export function versionRows(view: UpdateView, now: Date): VersionRow[] {
   const { new: newer, waits: waiting, before, goes, refused } = view;
   const waits = goes ? ({ waits: true } as const) : {};
   const here = calledHere(view);
   const name = booster(here, "A local build of booster");
+  const isTry = view.is === "try";
   if (!view.looks) return [{ key: "this", name, says: "It is a build of a checkout, which does not update itself." }];
   const rows: VersionRow[] = [
     {
       key: "this",
       name,
-      says: lookedText(view, now),
+      says: sentences(isTry && `It is a try of ${view.branch}, which ends once develop has that branch.`, lookedText(view, now)),
       fault: view.fault && `The last look found nothing out: ${view.fault}`,
       page: view.page,
       button: { does: "look", text: view.looking ? "Looking…" : "Look now", ...(view.looking && { waits: true }) },
@@ -180,11 +182,11 @@ export function versionRows(view: UpdateView, now: Date): VersionRow[] {
   // One that was left is kept too; where it is the newest one, its row stands above already.
   if (before && !(kept && newer && kept === called(newer))) {
     const wasLeft = !!before.left;
-    const back = kept ? `Go back to ${kept}` : "Go back";
+    const back = isTry ? "End the try" : kept ? `Go back to ${kept}` : "Go back";
     rows.push({
       key: "before",
       name: wasLeft ? "The version that was left" : "The version before",
-      says: `${kept ? `${kept} is` : "It is"} kept on this machine.${here && !wasLeft ? ` After you go back to it, ${here} does not come again by itself.` : ""}`,
+      says: `${kept ? `${kept} is` : "It is"} kept on this machine.${isTry && !wasLeft ? " It comes back when you end the try." : here && !wasLeft ? ` After you go back to it, ${here} does not come again by itself.` : ""}`,
       fault: refused?.way === "back" ? `It did not take over: ${refused.why}` : undefined,
       button: { does: "back", text: goes === "back" ? "It comes back…" : wasLeft ? `Take ${kept ?? "it"} again` : back, ...waits },
     });

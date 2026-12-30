@@ -192,6 +192,28 @@ func (s Store) lock() (free func(), err error) {
 	return func() { _ = f.Close() }, nil
 }
 
+// ErrInstalls says that another process changes the installed version.
+var ErrInstalls = errors.New("another version of booster is being put in place just now")
+
+// Alone lets one process at a time change the installed version: the core does it by
+// itself, and the Operator in a terminal.
+func (s Store) Alone() (free func(), err error) {
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(s.dir, "install.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	switch err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); {
+	case errors.Is(err, syscall.EWOULDBLOCK):
+		return nil, errors.Join(ErrInstalls, f.Close())
+	case err != nil:
+		return nil, errors.Join(err, f.Close())
+	}
+	return func() { _ = f.Close() }, nil
+}
+
 func (s Store) change(f func(*kept)) error {
 	free, err := s.lock()
 	if err != nil {
