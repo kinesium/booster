@@ -29,7 +29,7 @@ export function ReportPlate({ open, onOpen, ...list }: Props) {
         <EndMark of={newest} />
         <b>{newest.name}</b>
         <span>{endWords(newest)}</span>
-        {others.length > 0 && <span className="more">+{others.length}</span>}
+        {others.length > 0 && <span className="others">+{others.length}</span>}
       </button>
       {open && (
         <div className="report-over" title="" role="region" aria-label="Reports">

@@ -128,7 +128,7 @@ const closed = {
     [8, "feat-booking-schema", "plan-berths", "Berths, guests and stays"], [9, "feat-first-berth", "plan-berths", "A berth with its photo"], [12, "docs-the-words", "", "What a stay is"],
   ],
   ledger: [[2, "feat-month-sums", "plan-year", "The sums per month"], [3, "feat-year-frame", "plan-year", "Two pages with a frame"], [7, "fix-old-bank-file", "", "The bank's file of last year"]],
-  tally: [[3, "feat-week-monday", "plan-first", "The week starts on Monday"], [6, "feat-totals", "plan-first", "A total for each month"], [6, "feat-categories", "plan-first", "Six kinds"], [11, "feat-entry", "plan-first", "One entry in three seconds"]],
+  tally: [[0.1, "feat-bank-file", "", "The bank's file comes in by itself"], [3, "feat-week-monday", "plan-first", "The week starts on Monday"], [6, "feat-totals", "plan-first", "A total for each month"], [6, "feat-categories", "plan-first", "Six kinds"], [11, "feat-entry", "plan-first", "One entry in three seconds"]],
   lighthouse: [[1, "feat-sunset-hour", "plan-lamp", "The hour of the sunset"], [4, "feat-lamp-clock", "plan-lamp", "A clock for the lamp"]],
   atlas: [[2, "feat-south-coast", "plan-coast", "The south coast"], [8, "feat-small-islands", "plan-coast", "Names of the small islands"]],
 };
@@ -143,15 +143,21 @@ export const closedTasksOf = (project) =>
     };
   });
 
-const close = (done, pullRequest) => [
+const close = (done, pullRequest, next) => [
   { name: "Done", text: done },
   { name: "Done when", text: `holds — PR #${pullRequest} is merged, its checks passed` },
+  ...(next ? [{ name: "Next", text: next }] : []),
 ];
 
 /** How each Task was closed whose result waits for the Operator, by its id. */
 export const closes = {
-  "feat-berth-photos": close("Each berth shows up to three photos, and the office adds one from a phone. Eleven berths have no photo of their power post yet.", 61),
+  "feat-berth-photos": close("Each berth shows up to three photos, and the office adds one from a phone. Eleven berths have no photo of their power post yet.", 61, "Take the eleven photos. The card stands in Inbox."),
   "fix-phone-calendar": close("Under 480 px a month is a list of weeks, and a tap opens the day. A week with no guest folds to one line.", 58),
+  "feat-bank-file": [
+    { name: "Done", text: "Tally reads the file when you put it in its folder. It cannot fetch it." },
+    { name: "Done when", text: "not met — the bank gives the file only after a login with your card." },
+    { name: "Next", text: "Say if a file by hand once a month is enough." },
+  ],
 };
 
 /** The Plan that an open Task works on, by the Task's name. */

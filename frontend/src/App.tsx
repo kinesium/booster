@@ -67,7 +67,7 @@ import { ForYou } from "./ForYou";
 import { asksIn, countsIn, forYouList } from "./forYouList";
 import type { ReportsProps } from "./ReportCard";
 import { ReportPlate } from "./ReportPlate";
-import { reportsOf } from "./reports";
+import { reportsOf, workerOf } from "./reports";
 import { ThreadColumn } from "./ThreadColumn";
 import { runsOf } from "./threadRuns";
 import { useIsWide } from "./useWidth";
@@ -963,6 +963,11 @@ function WindowPage() {
   };
   /** Takes the row of a finished session out of the tree. */
   const takeAway = (id: string) => attempt(core.takeAway(id));
+  const reportSeen = (r: Report) => {
+    const worker = workerOf(r, finished);
+    attempt(core.reportSeen(r.id));
+    if (worker) takeAway(worker.id);
+  };
   /**
    * A finished session has no terminal to show, so the Operator comes to the
    * one that got its result, and has seen it then, also when that one is on
@@ -1738,7 +1743,7 @@ function WindowPage() {
               sessions: everySession,
               cards: everyCard,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, desk: onDesk, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, desk: onDesk, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, column: atThread && columnFits, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1939,7 +1944,7 @@ function WindowPage() {
               setOpenPlate(w.session!);
               dispatch({ type: "session", id: w.session! });
             }}
-            onSeen={(id) => attempt(core.reportSeen(id))}
+            onSeen={reportSeen}
             onDismiss={dismiss}
           />,
         );
@@ -2073,7 +2078,7 @@ function WindowPage() {
     chosen: chosenReport,
     now,
     onChoose: setChosenReport,
-    onSeen: (id) => attempt(core.reportSeen(id)),
+    onSeen: reportSeen,
   };
   const newsOfVersion = !dialog && update.view?.news ? versionNews(update.view, update.view.news) : null;
   /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version that fell, else a word: that work is done or came here, or that another version runs. */

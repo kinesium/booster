@@ -25,6 +25,8 @@ export interface ActionPlace {
   transcript: boolean;
   /** The agents' room is on the screen, of an Agent whose main session is live. */
   agent: boolean;
+  /** A main session is on the screen, with room for the column beside it. */
+  column?: boolean;
   /** The code room shows a file. */
   file: boolean;
   /** Written order is on in an open view, and has the files of a session. */
@@ -82,7 +84,7 @@ const entries: Entry[] = [
   { name: "Send the picked cards to a session", keys: "", command: { do: "sendCards" }, when: (p) => p.picked > 0 },
   { name: "New session with the picked cards", keys: "", command: { do: "startCards" }, when: (p) => p.picked > 0 },
   { name: "For you: all that waits for you", keys: "", command: { do: "forYou" } },
-  { name: "Show or fold what runs for this thread and its reports", keys: "", command: { do: "column" }, when: (p) => p.agent },
+  { name: "Show or fold what runs for this thread and its reports", keys: "", command: { do: "column" }, when: (p) => p.column === true },
   { name: "Go to the next waiting agent", keys: keyOf("nextWaiting"), command: { do: "nextWaiting" } },
   { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
   { name: "The Desk", keys: keyOf("desk"), command: { do: "desk" } },

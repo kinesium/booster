@@ -81,7 +81,7 @@ export interface ReportsProps {
   chosen: string | null | undefined;
   now: Date;
   onChoose(id: string | null): void;
-  onSeen(id: string): void;
+  onSeen(of: Report): void;
 }
 
 /** The reports beside a session, of which one is open. */
@@ -90,7 +90,7 @@ export function ReportList({ reports, chosen, now, onChoose, onSeen }: ReportsPr
   return (
     <>
       {reports.map((r) => (
-        <ReportCard key={r.id} report={r} open={r.id === opened} now={now} onToggle={() => onChoose(r.id === opened ? null : r.id)} onSeen={() => onSeen(r.id)} />
+        <ReportCard key={r.id} report={r} open={r.id === opened} now={now} onToggle={() => onChoose(r.id === opened ? null : r.id)} onSeen={() => onSeen(r)} />
       ))}
     </>
   );

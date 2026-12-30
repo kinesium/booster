@@ -12,9 +12,9 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, 
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkoutOf, codeOf, startSession } from "./demo-session.mjs";
+import { checkoutOf, codeOf, resultWaits, startSession } from "./demo-session.mjs";
 import { besideCards, cardFiles } from "./demo-board.mjs";
-import { filesOf, filesSeen, kalfaAnswers, notYetProjects, projects, sessions, unsaved } from "./demo-world.mjs";
+import { filesOf, filesSeen, kalfaAnswers, notYetProjects, projects, reported, sessions, unsaved } from "./demo-world.mjs";
 import { root, scratchHome, wait } from "./scratch.mjs";
 
 const me = fileURLToPath(import.meta.url);
@@ -147,6 +147,7 @@ function agentsAtWork() {
   const ids = {};
   for (const session of sessions) ids[session.id] = startSession(at(), session, { ...env, ...(session.parent && { BOOSTER_SOCKET: socket, BOOSTER_SESSION_ID: ids[session.parent] }) });
   answersOfKalfa((id) => ids[id]);
+  for (const [agent, task] of reported) resultWaits(at(), agent, task, "Done when holds", env);
 }
 
 /** The cards, and what the Operator looked at, lie as files where the core looks for them at its start. */

@@ -133,7 +133,7 @@ func TestAReportOfATask(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			task, how := closed("fix-cart", c.parts...)
-			c.want.Agent, c.want.Project, c.want.ShortID = "shop", "shop", "r5t8"
+			c.want.Agent, c.want.Task, c.want.Project, c.want.ShortID = "shop", "fix-cart", "shop", "r5t8"
 			expect(t, one(t, world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", line}}, cards: c.cards}), c.want)
 		})
 	}
@@ -144,7 +144,7 @@ func TestAnAutonomousTaskThatStoppedIsNotDone(t *testing.T) {
 	task.Mode, task.End = kalfa.ModeAutonomous, &kalfa.End{Is: kalfa.EndStopped, For: "payment"}
 	how.Brief = &kalfa.Brief{Changed: "Nothing yet.", Why: "The label costs money."}
 	got := one(t, world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", "Task fix-cart closed, not met, stopped: payment: x"}}})
-	expect(t, got, Report{Agent: "shop", Project: "shop", ShortID: "r5t8", End: NotDone, Name: "Cart", Says: "Nothing yet.", Proof: "The label costs money."})
+	expect(t, got, Report{Agent: "shop", Task: "fix-cart", Project: "shop", ShortID: "r5t8", End: NotDone, Name: "Cart", Says: "Nothing yet.", Proof: "The label costs money."})
 }
 
 func TestAResultThatWasAcceptedOnTheBoardHasNoReport(t *testing.T) {

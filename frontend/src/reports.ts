@@ -1,6 +1,6 @@
 /** What came of the work that a session gave away, in words. No DOM, no React. */
 
-import type { Report } from "./core";
+import type { FinishedSession, Report } from "./core";
 
 /** "Evening reminder is done", as the name and what follows it. */
 export function endWords(r: Pick<Report, "end">): string {
@@ -37,6 +37,9 @@ export function factsOf(r: Report): Fact[] {
     ...(r.next ? [{ name: "Next step", text: r.next }] : []),
   ];
 }
+
+/** The worker of a report that ended and still waits in the tree for the same look. */
+export const workerOf = (r: Report, finished: readonly FinishedSession[]) => finished.find((f) => !!r.task && f.finished.task === r.task && (f.kalfaAgent ?? f.project) === r.agent);
 
 /** The reports beside a session, the newest first. */
 export const reportsOf = (all: readonly Report[], session: string): Report[] => all.filter((r) => r.session === session).reverse();

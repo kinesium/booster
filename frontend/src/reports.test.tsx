@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { AgentsTree, Session } from "./core";
-import { agent, node, orchestrator, project, report, session, thread } from "./fixtures";
+import { agent, finished, node, orchestrator, project, report, session, thread } from "./fixtures";
 import { ForYou } from "./ForYou";
 import { asksIn, countsIn, forYouList, rowsIn, type Wait } from "./forYouList";
 import { ReportCard } from "./ReportCard";
 import { ReportPlate } from "./ReportPlate";
-import { factsOf, openedIn, reportLine, reportsOf } from "./reports";
+import { factsOf, openedIn, reportLine, reportsOf, workerOf } from "./reports";
 import { ThreadColumn } from "./ThreadColumn";
 import { runsOf, type Run } from "./threadRuns";
 import { treeView } from "./tree";
@@ -41,6 +41,13 @@ test("the newest report of a session is open, until the Operator opens another o
   expect(openedIn(list, "gone")).toBe("b");
   expect(openedIn(list, null)).toBeUndefined();
   expect(openedIn([], undefined)).toBeUndefined();
+});
+
+test("the worker of a report is the finished one of its Task and its Agent", () => {
+  const rows = [finished("a@work", { finished: { task: "label", text: "" } }), finished("b@infra", { finished: { task: "label", text: "" } })];
+  expect(workerOf(report("r", { task: "label" }), rows)?.id).toBe("b");
+  expect(workerOf(report("r", { task: "other" }), rows)).toBeUndefined();
+  expect(workerOf(report("r"), [finished("c@infra", { finished: { task: undefined as never, text: "" } })])).toBeUndefined();
 });
 
 test("an open card has the proof, the next step and Seen, and says that the agent does not know of it yet", () => {

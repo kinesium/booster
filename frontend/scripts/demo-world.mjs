@@ -39,7 +39,11 @@ export const sessions = [
   { id: "fieldnotes", agent: "fieldnotes", role: "main", state: "idle", title: "Notes from the walk", minutes: 90 },
   { id: "atlas", agent: "atlas", role: "main", state: "idle", title: "Tiles for the coast", minutes: 80 },
   { id: "rope", agent: "ropewalk", role: "worker", state: "idle", title: "Lengths of rope by the metre", branch: "feat/rope-by-metre", minutes: 210, next: "The price of a cut", sections: ["A field for the length"], moved: 64 },
+  { id: "fan", role: "conversation", state: "idle", title: "The fan runs at night", minutes: 58 },
 ];
+
+/** The Tasks whose result waited for a main session before the window opened: the Agent, and the Task. */
+export const reported = [["tally", "feat-bank-file"], ["harbor", "feat-berth-photos"]];
 
 /** The workers that an agent starts while the window is open, each of them once. A worker ends of itself, so many seconds after it began. */
 const workersToCome = [
@@ -77,6 +81,10 @@ const talks = {
     tool("Bash", "npm test -- mail", "18 passed"),
     say("A text message costs about 4 cents and needs an account at a provider. A mail is free, but a third of the guests read it too late."),
     question("Which reminders do I build?", "Mail only", "Mail and text"),
+  ],
+  fan: [
+    you("The fan of the desk runs at night. Why?"),
+    say("The backup starts at two, and the disk gets warm. It can start at noon, when you hear nothing of it. Do I move it to noon?"),
   ],
   faster: [
     say("The start reads every month at once. I want a test for it before I change it."),

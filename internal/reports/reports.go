@@ -37,8 +37,10 @@ type Report struct {
 	Session string    `json:"session,omitempty"`
 	At      time.Time `json:"at"`
 	End     End       `json:"end,omitempty"`
-	Name    string    `json:"name"`
-	ShortID string    `json:"shortId,omitempty"`
+	// Task is the closed Task; none for a request.
+	Task    string `json:"task,omitempty"`
+	Name    string `json:"name"`
+	ShortID string `json:"shortId,omitempty"`
 	// Project is the one of the Task.
 	Project string `json:"project,omitempty"`
 	// To is the Agent that a request went to.
@@ -112,7 +114,7 @@ func taskOf(id, agent string, tasks overview.Tasks, projects []project.Detail, a
 }
 
 func (r *Report) ofTask(t overview.WorkedTask, title string) {
-	r.Name, r.ShortID, r.Project = cmp.Or(title, t.Name()), t.ShortID, t.Project
+	r.Task, r.Name, r.ShortID, r.Project = t.ID, cmp.Or(title, t.Name()), t.ShortID, t.Project
 	r.Says, r.Next = t.Closing.Text(kalfa.PartDone), said(t.Closing.Text(kalfa.PartNext))
 	verdict, proof := kalfa.Answer(t.Closing.Text(kalfa.PartDoneWhen))
 	r.Proof = proof

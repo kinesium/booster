@@ -1,5 +1,6 @@
 import { Bot } from "lucide-react";
 import { useContext, useRef, useState } from "react";
+import type { Report } from "./core";
 import { countsIn, rowsIn, type ForYouList, type Wait } from "./forYouList";
 import { ageText } from "./overview";
 import { KeyBox, moved, useSelectedInView } from "./popup";
@@ -13,7 +14,7 @@ interface Props {
   onSession(id: string): void;
   /** Opens a report beside its session. */
   onReport(of: Wait): void;
-  onSeen(id: string): void;
+  onSeen(of: Report): void;
   onDismiss(): void;
 }
 
@@ -62,7 +63,7 @@ export function ForYou({ list, now, onSession, onReport, onSeen, onDismiss }: Pr
                 <h3>{title}</h3>
                 {list[of].map((w) =>
                   read === w.key && w.report ? (
-                    <ReportCard key={w.key} report={w.report} open now={now} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!.id)} />
+                    <ReportCard key={w.key} report={w.report} open now={now} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} />
                   ) : (
                     <button key={w.key} type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onMouseMove={() => rows[at] !== w && setChosen(w.key)} onClick={() => open(w)}>
                       {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}

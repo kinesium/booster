@@ -40,13 +40,14 @@
 .report-mark.done { color: var(--color-ok); }
 .report-mark svg { width: 13px; height: 13px; stroke-width: 2.7; }
 
+.session-bar:has(.report-over) { position: relative; z-index: 4; } /* over the terminal, which has a layer of its own */
 .report-place { position: relative; flex: 0 1 auto; min-width: 60px; }
 .report-plate { --end: var(--color-ink-2); display: flex; align-items: center; gap: 7px; max-width: 320px; width: 100%; height: 26px; padding: 0 12px 0 8px; border-radius: 13px; background: color-mix(in oklab, var(--end) 17%, transparent); color: var(--color-ink-2); font-size: 12.5px; }
 .report-plate:hover { background: color-mix(in oklab, var(--end) 26%, transparent); }
 .report-plate[aria-expanded="true"] { box-shadow: 0 0 0 1px var(--end); }
 .report-plate > span { flex: none; }
-.report-plate .more { color: var(--color-muted); font-variant-numeric: tabular-nums; }
-.report-over { position: absolute; z-index: 5; top: calc(100% + 9px); right: 0; width: 400px; max-width: calc(100vw - 40px); max-height: min(70dvh, 620px); overflow-y: auto; border-radius: 14px; background: var(--color-paper-2); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px rgb(0 0 0 / 0.55); white-space: normal; }
+.report-plate .others { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.report-over { position: absolute; z-index: 5; top: calc(100% + 9px); right: 0; width: 400px; max-width: calc(100vw - 40px); max-height: min(70dvh, 620px); overflow-y: auto; border-radius: 14px; background: var(--color-over); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px rgb(0 0 0 / 0.55); white-space: normal; }
 .report-over .report-card { padding: 14px 16px; border-radius: 0; background: none; }
 .report-over .report-card + .report-card { margin: 0; border-top: 1px solid var(--color-rule); }
 .report-over dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }

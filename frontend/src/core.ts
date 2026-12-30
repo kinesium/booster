@@ -506,6 +506,8 @@ export interface Report {
   at: string;
   /** None where kalfa does not say how it ended. */
   end?: "done" | "not-done" | "asks";
+  /** None for a request. */
+  task?: string;
   name: string;
   shortId?: string;
   project?: string;
