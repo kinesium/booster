@@ -43,7 +43,7 @@ func wakeKeyOf(id string, w cards.Wait) string {
 	return fmt.Sprintf("%s%s:%d", wakeStart, id, w.Since.UnixNano())
 }
 
-func (g *Giver) wakeOwner(id string, w cards.Wait, typed map[string]bool) {
+func (g *Giver) wakeOwner(id string, w cards.Wait, of *cards.Task, typed map[string]bool) {
 	key := wakeKeyOf(id, w)
 	if w.Told != "" {
 		lives, waits := g.session(w.Session, key)
@@ -59,7 +59,10 @@ func (g *Giver) wakeOwner(id string, w cards.Wait, typed map[string]bool) {
 			return
 		}
 	}
-	owner, err := g.deck.SessionOn(w.Task)
+	if of == nil {
+		return
+	}
+	owner, err := g.deck.SessionOn(w.Task, of.Project)
 	if err != nil {
 		return
 	}

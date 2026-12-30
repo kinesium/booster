@@ -352,7 +352,7 @@ func (g *Giver) release(typed map[string]bool) {
 			logged(id, err)
 			continue
 		case w.Over && w.Task != "":
-			g.wakeOwner(id, w, typed)
+			g.wakeOwner(id, w, c.Task, typed)
 			continue
 		case starts.Unsure && !g.knows(w.For):
 			continue
@@ -565,7 +565,7 @@ func (g *Giver) infoOf(id string) session.Info {
 
 func (g *Giver) Tell(list []kalfa.Tell) {
 	for _, t := range list {
-		s, err := g.deck.SessionOn(t.Task)
+		s, err := g.deck.SessionOn(t.Task, t.Projects...)
 		if err == nil {
 			p := session.Prompt{Text: t.Text, Submit: true, WhenIdle: s.Status == nil || s.Status.State != agentstate.Working}
 			if _, err = g.src.Prompt(s.ID, p); err != nil && !p.WhenIdle {

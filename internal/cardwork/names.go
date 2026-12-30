@@ -1,15 +1,16 @@
 package cardwork
 
 import (
-	"cmp"
+	"errors"
 	"fmt"
-	"slices"
 
-	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
+
+var errWhichTask = errors.New("it is not known which Task is meant")
 
 // WorkNames are the names of the work that the sessions have from kalfa, by the
 // session's id: the title of the card that is tied to its Task, else the Task's
@@ -30,25 +31,29 @@ func (d *Deck) WorkNames(sessions []session.Info, projects []project.Detail) map
 	return out
 }
 
-func (d *Deck) SessionOn(task string) (session.Info, error) {
+func (d *Deck) SessionOn(task string, projects ...string) (session.Info, error) {
 	n, err := d.now()
 	if err != nil {
 		return session.Info{}, err
 	}
-	var found *session.Info
-	for _, t := range n.tasks.Live() {
-		if t.ID != task {
-			continue
+	var found []overview.WorkedTask
+	for _, project := range projects {
+		t, err := n.tasks.Find(project, task)
+		switch {
+		case errors.Is(err, overview.ErrNoTask):
+		case err != nil:
+			return session.Info{}, err
+		case t.Status == kalfa.StatusOpen:
+			found = append(found, t)
 		}
-		if slices.ContainsFunc(n.stored, func(c cards.Card) bool { return c.Closed == nil && isTask(c.Task, t) }) {
-			return *t.Session, nil
-		}
-		found = cmp.Or(found, t.Session)
 	}
-	if found == nil {
+	if len(found) > 1 {
+		return session.Info{}, fmt.Errorf("%w: several Projects have an open Task %s", errWhichTask, task)
+	}
+	if len(found) == 0 || found[0].Session == nil {
 		return session.Info{}, fmt.Errorf("%w: none works on the Task %s", session.ErrNoSession, task)
 	}
-	return *found, nil
+	return *found[0].Session, nil
 }
 
 func (n now) workName(s session.Info) string {
