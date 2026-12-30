@@ -138,6 +138,7 @@ func TestAQuestionAndAStartUnderWayAreInWork(t *testing.T) {
 	if d.g.calling != ids[0] {
 		t.Fatalf("under way is %q", d.g.calling)
 	}
+	d.untilItEnds()
 	d.says("the second one, in the line", ids[1], "its owner starts after the one before it")
 	d.held("one starts and one is next", ids[2], HoldWork, heldByWork)
 	d.looks()
