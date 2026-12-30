@@ -13,8 +13,9 @@ const wordsOfKalfa = () => (existsSync(at("home/closes")) ? readFileSync(at("hom
 const rowOf = (s) => `document.querySelector('.atree [data-session="${s.id}"]')`;
 const now = async (s) => (await sessions()).find((o) => o.id === s.id);
 const past = async (s) => (await get("/api/past")).sessions.find((o) => o.id === s.id);
-const hasRow = (what, s) => until(what, `!!${rowOf(s)}`, slow);
-const hasNone = (what, s) => until(what, `!${rowOf(s)}`, slow);
+const sees = async (what, expression) => isTrue(what, !!(await until(what, expression, slow)));
+const hasRow = (what, s) => sees(what, `!!${rowOf(s)}`);
+const hasNone = (what, s) => sees(what, `!${rowOf(s)}`);
 const report = (name) => `[...document.querySelectorAll(".thread-column .report-card")].find((c) => c.querySelector("b").innerText === ${JSON.stringify(name)})`;
 const onHarbor = () => click("ha", { within: `[aria-label="The Agent harbor"]` });
 
@@ -52,7 +53,7 @@ async function closedTasks(main) {
   closes(holds, "holds — the test of the summer time is green.", "The page asks at 19:00.", "none");
   await hasNone("a Task that holds takes its row away at the close", holds);
   closes(unmet, "not met — the printer gives no answer.", "The page of the label is there.", "none");
-  await until("the island says that the other one is not done", says("is not done", ".told"), slow);
+  await sees("the island says that the other one is not done", says("is not done", ".told"));
   await hasNone("a Task that is not met takes its row away too", unmet);
   await until("both have a report", `${reportsIn(".thread-column")} === "Print label is not done | Evening reminder is done"`, slow);
   isTrue("the sessions live, and booster knows that their work is over", (await Promise.all([holds, unmet].map(now))).every((s) => s?.over?.task));
@@ -72,7 +73,7 @@ async function closedTasks(main) {
   await until("the report has the way to its session", `!!${report("Print label")}.querySelector(".act.quiet")`);
   await evaluate(`${report("Print label")}.querySelector(".act.quiet").focus()`);
   await key("Enter");
-  await until("the way in the report shows the session, by the keys", `${rowOf(unmet)}?.getAttribute("aria-current") === "true"`, slow);
+  await sees("the way in the report shows the session, by the keys", `${rowOf(unmet)}?.getAttribute("aria-current") === "true"`);
   await evaluate(`document.querySelector(".stage .term textarea").focus()`);
   await wait(500);
   await key("Enter");
@@ -196,7 +197,7 @@ async function cards(main) {
   await until("its report", `!!${report("A lamp for the pier")}`, slow);
   await eventually("the card asks for the Operator's yes", async () => (await cardNow(lamp)).work?.result ?? (await cardNow(lamp)).result, slow);
   await post(`/api/cards/${lamp.id}/close`, { how: "accepted" });
-  await until("a yes on the Board takes the report away", `!${report("A lamp for the pier")}`, slow);
+  await sees("a yes on the Board takes the report away", `!${report("A lamp for the pier")}`);
   await isInPast("and ends the session", owner);
 
   const next = await shaped("Oil the gate", "The gate makes no noise.");
@@ -205,7 +206,7 @@ async function cards(main) {
   await until("the report offers its next card", `!!${report("Look at gate")}`, slow);
   await click("Start", { within: ".thread-column .next" });
   await ownerOf(next);
-  await until("the report goes once its last next card has begun", `!${report("Look at gate")}`, slow);
+  await sees("the report goes once its last next card has begun", `!${report("Look at gate")}`);
   await isInPast("and its session ends", s);
 }
 
