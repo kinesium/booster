@@ -71,6 +71,8 @@ export interface SessionInfo {
   stopped?: { at: string; why?: string; /** A conversation whose program ended to give back its memory: the next prompt starts it again. */ asleep?: boolean };
   /** How the first prompt of a conversation starts, until its agent takes it. */
   first?: string;
+  /** A shell that closes by itself some time after its last command. */
+  temporary?: boolean;
 }
 
 /** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment. */
@@ -493,6 +495,8 @@ export interface Feed {
   notices?: NoticeFault;
   /** The folder in which each conversation gets a folder of its own. None from a core older than it. */
   conversations?: string;
+  /** How many seconds a temporary shell stays with no command that runs. None where the Operator's shell cannot be temporary, and from an older core. */
+  temporaryAfter?: number;
   /** Why the core started no session of the last one again, and where their list is; none when it did. */
   notRestored?: string;
   error?: string;
@@ -1481,6 +1485,10 @@ export class Core {
   /** The shell of a checkout, or of a folder in no Project: the one that runs there, else a new one. */
   shellOf(dir: string, size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind: "shell", dir, size, perCheckout: true });
+  }
+
+  temporaryShell(dir: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", "/api/sessions", { kind: "shell", dir, size, temporary: true });
   }
 
   rename(id: string, name: string): Promise<void> {

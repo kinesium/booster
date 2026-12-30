@@ -173,6 +173,11 @@ describe("actionsAt", () => {
   test("a pinned shell can follow again", () => {
     expect(names({ group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: true, offers: false, picked: 0, unsorted: false })).toContain("Let Shells follow the session");
   });
+  test("a temporary shell can be opened only where a shell can be temporary", () => {
+    const here = { group: false, project: false, code: false, session: false, prompt: false, question: false, transcript: false, ordered: false, agent: false, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
+    expect(names(here)).not.toContain("Open a temporary shell here");
+    expect(names({ ...here, temporary: true })).toContain("Open a temporary shell here");
+  });
   test("Written order is a Project's, and the list of its sessions needs the order on", () => {
     const here = { group: true, project: true, code: false, session: true, prompt: false, question: false, transcript: false, ordered: false, agent: true, file: false, shellKept: false, offers: false, picked: 0, unsorted: false };
     expect(names(here)).toContain("Written order");
