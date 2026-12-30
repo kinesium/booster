@@ -44,7 +44,7 @@ runs:
     # the headers and the compiler it was made with. Their versions are part of
     # its key, through this file. A cache that a pull request writes is read by
     # that pull request only (GitHub keeps it to the pull request's ref); every
-    # other run reads the ones that the runs on main write.
+    # other run reads the ones that the runs on develop write.
     - name: What the Go cache depends on besides go.sum
       shell: bash
       env:
