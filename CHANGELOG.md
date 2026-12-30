@@ -12,6 +12,13 @@ plate in the bar over the terminal, with the proof and the next step, until you 
 The amber bead opens [For you](docs/window.md#for-you), the one list of what waits for you, of
 every Agent and of the Desk.
 
+A card in Ready gets [an owner](docs/board.md#the-cards-for-agents): a new session that does
+its work from the first line to the merge, while the main session stays free for your talk.
+Start in a report does the same with the next step. An owner whose work changes the same
+files as other work waits for that one, says so on its card, and is woken when it is its turn.
+This needs a kalfa that starts owners; with an older one the main session gets the card as
+before.
+
 ## 0.3
 
 The Desk, for work with an agent by hand. The switch beside booster's name, or

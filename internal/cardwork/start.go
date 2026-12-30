@@ -254,6 +254,14 @@ func (n now) isThere(id string) bool {
 	return true // it is in the archive, deleted, or taken apart
 }
 
+func (n now) hasClosedTask(c cards.Card) bool {
+	if !c.HasWork() {
+		return false
+	}
+	t, err := n.tasks.Find(c.Task.Project, c.Task.ID)
+	return err == nil && t.Status == kalfa.StatusClosed
+}
+
 func (n now) hasResult(c cards.Card) bool {
 	shown := n.show(c)
 	return c.Closed != nil || shown.Work != nil && shown.Work.Result != nil
@@ -275,10 +283,8 @@ func (d *Deck) Wait(id, other, reason string) (Card, error) {
 	if _, err := d.Get(other); err != nil {
 		return Card{}, fmt.Errorf("the card that it waits for: %w", err)
 	}
-	if c, ok := n.cardWith(id); ok && c.HasWork() {
-		if t, err := n.tasks.Find(c.Task.Project, c.Task.ID); err == nil && t.Status == kalfa.StatusClosed {
-			return Card{}, fmt.Errorf("%w: its Task is closed, so nothing of it waits", cards.ErrInvalid)
-		}
+	if c, ok := n.cardWith(id); ok && n.hasClosedTask(c) {
+		return Card{}, fmt.Errorf("%w: its Task is closed, so nothing of it waits", cards.ErrInvalid)
 	}
 	if n.waitsFor(other, id) {
 		return Card{}, fmt.Errorf("%w: %q waits for this card already, so neither would go on", cards.ErrInvalid, other)

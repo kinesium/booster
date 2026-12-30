@@ -518,9 +518,14 @@ func TestAnOwnerTakesItsWaitBack(t *testing.T) {
 	if c, err := d.Unwait(second); err != nil || c.Work.Waits != nil {
 		t.Errorf("%+v, %v", c.Work, err)
 	}
+	d.waits(second, first)
 	d.kalfa.close["feat-paint-the-gate"] = []kalfa.Part{{Name: kalfa.PartDoneWhen, Text: "holds — it is red"}}
 	d.kalfa.tasks[1].Status, d.kalfa.tasks[1].ClosedAt = kalfa.StatusClosed, at(30)
 	d.reread()
+	d.looks()
+	if waits := d.startsOf().Waits; len(waits) != 0 {
+		t.Errorf("its Task is closed, and it still waits: %+v", waits)
+	}
 	if _, err := d.Wait(second, first, "too late"); !errors.Is(err, cards.ErrInvalid) {
 		t.Errorf("a card whose Task is closed waits: %v", err)
 	}

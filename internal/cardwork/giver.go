@@ -337,11 +337,7 @@ func (g *Giver) release(typed map[string]bool) {
 	var n now
 	for _, id := range slices.Sorted(maps.Keys(starts.Waits)) {
 		w, waits := starts.WaitsOn(id)
-		if w.Over && w.Task != "" {
-			g.wakeOwner(id, w, typed)
-			continue
-		}
-		if !waits || starts.Unsure && !g.knows(w.For) {
+		if !waits && w.Task == "" {
 			continue
 		}
 		if n.stored == nil { // the first that waits
@@ -349,6 +345,17 @@ func (g *Giver) release(typed map[string]bool) {
 			if n, err = g.deck.now(); err != nil {
 				return
 			}
+		}
+		switch c, ok := n.cardWith(id); {
+		case ok && w.Task != "" && n.hasClosedTask(c):
+			_, err := g.deck.Store.Unwait(id)
+			logged(id, err)
+			continue
+		case w.Over && w.Task != "":
+			g.wakeOwner(id, w, typed)
+			continue
+		case starts.Unsure && !g.knows(w.For):
+			continue
 		}
 		if n.isThere(w.For) {
 			log.Printf("cards: what the card %s waited for is there", id)
