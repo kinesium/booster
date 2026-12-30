@@ -134,3 +134,24 @@ func (s *Store) Began(id string, g Given) error {
 		return nil
 	})
 }
+
+func (c *Card) shapeOwner(owner *string) error {
+	if owner == nil {
+		return nil
+	}
+	if *owner != "" && !slices.Contains(kalfa.OwnerRoles, *owner) {
+		return fmt.Errorf("%w: the owner of a card's work is one of %s", ErrInvalid, strings.Join(kalfa.OwnerRoles, ", "))
+	}
+	c.Owner = *owner
+	return nil
+}
+
+func (c Card) OwnerRole() string {
+	switch {
+	case slices.Contains(kalfa.OwnerRoles, c.Owner):
+		return c.Owner
+	case c.IsPlan():
+		return kalfa.RoleOrchestrator
+	}
+	return kalfa.RoleWorker
+}

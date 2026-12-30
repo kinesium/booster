@@ -26,9 +26,13 @@ type GiverSources struct {
 	// Open gives the main session of an Agent, which starts when none lives.
 	Open func(ctx context.Context, agent string) (session.Info, error)
 	// Sessions are the live ones, with the keys of the prompts that wait.
-	Sessions func() []session.Info
-	Prompt   func(id string, p session.Prompt) (session.Delivery, error)
-	Withdraw func(id, key string) (bool, error)
+	Sessions   func() []session.Info
+	Prompt     func(id string, p session.Prompt) (session.Delivery, error)
+	Withdraw   func(id, key string) (bool, error)
+	Agents     func() []kalfa.Agent
+	StartOwner func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error)
+	Changed    func(project string)
+	OnLooked   func()
 	// OnChange, when set, runs after what a card of Ready shows may have changed
 	// with no change of the store.
 	OnChange func()
@@ -44,6 +48,9 @@ type GiverSources struct {
 //
 // A card that starts by itself is given in the same way once its time has come.
 //
+// Where kalfa can start the owner of a card itself, the Giver has it do so and types
+// nothing in the main session (owner.go). One start runs at a time, beside the looks.
+//
 // It looks when something changed (Wake) or a card is due, and at no other time. What could not be
 // given waits for a sign that it can be: an Agent in the registry, a main session
 // that lives, room in its line.
@@ -57,13 +64,19 @@ type Giver struct {
 	mu    sync.Mutex
 	typed map[string]bool // the keys of prompts that a session got since the last look
 
+	calling  string
+	outcomes chan outcome
+	holds    map[string]hold
+	renamed  map[string]int
+	tied     map[string]bool
+
 	stop    context.CancelFunc
 	ctx     context.Context
 	running sync.WaitGroup
 }
 
 func NewGiver(deck *Deck, src GiverSources) *Giver {
-	g := &Giver{deck: deck, src: src, wake: make(chan struct{}, 1), gap: 100 * time.Millisecond, typed: map[string]bool{}}
+	g := &Giver{deck: deck, src: src, wake: make(chan struct{}, 1), gap: 100 * time.Millisecond, typed: map[string]bool{}, outcomes: make(chan outcome, 1), holds: map[string]hold{}, renamed: map[string]int{}, tied: map[string]bool{}}
 	g.ctx, g.stop = context.WithCancel(context.Background())
 	deck.wake = g.Wake
 	return g
@@ -145,6 +158,7 @@ func (g *Giver) look(ctx context.Context) {
 		return
 	}
 	typed := g.takeTyped()
+	g.takeOutcome()
 	g.withdrawStrays()
 	list, starts := g.deck.Store.Board()
 	for _, id := range slices.Sorted(maps.Keys(starts.Given)) {
@@ -153,6 +167,13 @@ func (g *Giver) look(ctx context.Context) {
 			continue
 		}
 		i := slices.IndexFunc(list, func(c cards.Card) bool { return c.ID == id })
+		var card *cards.Card
+		if i >= 0 {
+			card = &list[i]
+		}
+		if g.isBeingMade(id, given, card) {
+			continue
+		}
 		if i >= 0 && list[i].Mode != nil && list[i].HasWork() && !given.Begun {
 			logged(id, g.deck.Store.Began(id, given))
 			given.Begun = true
@@ -163,8 +184,11 @@ func (g *Giver) look(ctx context.Context) {
 			g.revoke(id, given, g.whyGone(id, given, i, list))
 		}
 	}
-	g.release()
+	g.release(typed)
 	g.give(ctx)
+	if g.src.OnLooked != nil {
+		g.src.OnLooked()
+	}
 }
 
 // knows says that a card is there, on the Board, in the archive or in another one.
@@ -194,7 +218,7 @@ func (g *Giver) session(id, key string) (lives, waits bool) {
 // settle finds out how far the prompt of a card came; ok is false when no
 // session has it or will have it.
 func (g *Giver) settle(id string, given cards.Given, typed map[string]bool) (_ cards.Given, ok bool) {
-	if given.State == cards.Taken || given.State == cards.Refused {
+	if given.State == cards.Taken || given.State == cards.Refused || given.Call != nil {
 		return given, true
 	}
 	key := keyOf(id, given)
@@ -229,7 +253,7 @@ func (g *Giver) agentOf(project string) string {
 // by telling it why the yes is gone. Where the work has begun there is nothing
 // to take back, and with no why there is nothing to tell.
 func (g *Giver) revoke(id string, given cards.Given, why string) {
-	if given.Begun || given.State == cards.Refused {
+	if given.Begun || given.State == cards.Refused || given.IsCallToMake() {
 		logged(id, g.deck.Store.Ungive(id, given))
 		return
 	}
@@ -290,12 +314,15 @@ func (g *Giver) withdrawStrays() {
 	for id, given := range starts.Given {
 		has[keyOf(id, given)] = true
 	}
+	for id, w := range starts.Waits {
+		has[wakeKeyOf(id, w)] = w.Told != ""
+	}
 	for _, s := range g.src.Sessions() {
 		if s.Waiting == nil {
 			continue
 		}
 		for _, key := range s.Waiting.Keys {
-			if strings.HasPrefix(key, keyStart) && !has[key] {
+			if (strings.HasPrefix(key, keyStart) || strings.HasPrefix(key, wakeStart)) && !has[key] {
 				if _, err := g.src.Withdraw(s.ID, key); err == nil {
 					log.Printf("cards: a prompt of an earlier yes is taken out of the line of session %s", s.ID)
 				}
@@ -305,11 +332,15 @@ func (g *Giver) withdrawStrays() {
 }
 
 // release ends the waits whose other card has its result or is closed.
-func (g *Giver) release() {
+func (g *Giver) release(typed map[string]bool) {
 	_, starts := g.deck.Store.Board()
 	var n now
 	for _, id := range slices.Sorted(maps.Keys(starts.Waits)) {
 		w, waits := starts.WaitsOn(id)
+		if w.Over && w.Task != "" {
+			g.wakeOwner(id, w, typed)
+			continue
+		}
 		if !waits || starts.Unsure && !g.knows(w.For) {
 			continue
 		}
@@ -322,6 +353,9 @@ func (g *Giver) release() {
 		if n.isThere(w.For) {
 			log.Printf("cards: what the card %s waited for is there", id)
 			logged(id, g.deck.Store.WaitIsOver(id, w))
+			if w.Task != "" {
+				g.Wake()
+			}
 		}
 	}
 }
@@ -338,7 +372,19 @@ func (g *Giver) give(ctx context.Context) {
 	answers := map[string]bool{}
 	broken := map[string]trouble{} // by the Agent, so that each is tried once in a look
 	sessions := g.src.Sessions()
+	var cutOff, turns []turn
 	for _, c := range list {
+		if given := starts.Given[c.ID]; given.IsCallToMake() && c.ID != g.calling && c.Closed == nil {
+			if asked[c.ID] {
+				delete(g.holds, c.ID)
+			}
+			if reason, isHeld := g.heldBack(c, given.Yes); isHeld {
+				left[c.ID] = trouble{yes: given.Yes, project: c.Project, reason: reason}
+			} else {
+				cutOff = append(cutOff, turn{card: c, yes: given.Yes, given: given})
+			}
+			continue
+		}
 		yes, ok := c.Yes()
 		if !ok || c.HasWork() || !starts.Here(c) || starts.Waiting[c.ID] {
 			continue
@@ -355,7 +401,7 @@ func (g *Giver) give(ctx context.Context) {
 		agent, known := g.src.KnownOwner(c.Project)
 		if given, ok := starts.Given[c.ID]; ok {
 			switch {
-			case given.State == cards.Taken || given.State == cards.Refused:
+			case given.State == cards.Taken || given.State == cards.Refused || given.Call != nil:
 			case c.Reply == nil && answers[agent] && g.stepBack(c.ID, given):
 				line[c.ID] = before[agent]
 				before[agent]++
@@ -384,6 +430,17 @@ func (g *Giver) give(ctx context.Context) {
 				continue
 			}
 		}
+		if g.startsOwner(c, starts) {
+			if asked[c.ID] {
+				delete(g.holds, c.ID)
+			}
+			if reason, isHeld := g.heldBack(c, yes); isHeld {
+				left[c.ID] = trouble{yes: yes, project: c.Project, reason: reason}
+			} else {
+				turns = append(turns, turn{card: c, yes: yes})
+			}
+			continue
+		}
 		if t, ok := broken[agent]; ok {
 			t.yes, t.project = yes, c.Project
 			left[c.ID] = t
@@ -408,7 +465,16 @@ func (g *Giver) give(ctx context.Context) {
 		before[agent]++
 		answers[agent] = answers[agent] || c.Reply != nil
 	}
-	if g.deck.book.set(left, line) && g.src.OnChange != nil {
+	turns = append(cutOff, turns...)
+	owned := map[string]bool{}
+	for i, t := range turns {
+		owned[t.card.ID], line[t.card.ID] = true, i
+		if g.calling != "" {
+			line[t.card.ID]++
+		}
+	}
+	g.startNext(turns, starts)
+	if g.deck.book.set(left, line, owned) && g.src.OnChange != nil {
 		g.src.OnChange()
 	}
 }
@@ -536,11 +602,11 @@ func (b *book) tried(id string) {
 
 // set replaces what is known of all cards, and says whether that is another
 // thing than before.
-func (b *book) set(troubles map[string]trouble, line map[string]int) bool {
+func (b *book) set(troubles map[string]trouble, line map[string]int, owned map[string]bool) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	same := maps.Equal(b.troubles, troubles) && maps.Equal(b.line, line)
-	b.troubles, b.line = troubles, line
+	same := maps.Equal(b.troubles, troubles) && maps.Equal(b.line, line) && maps.Equal(b.owned, owned)
+	b.troubles, b.line, b.owned = troubles, line, owned
 	return !same
 }
 

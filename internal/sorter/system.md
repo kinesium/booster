@@ -9,9 +9,10 @@ You get JSON: `projects` (the folder of each Project with a new card, and `main`
 One entry in `cards` for each card of `fresh`, by its `id`:
 
 - `topic`: the group it belongs to. A topic is one area of a product or one subject that a person would go through in one sitting, such as "Booking on the phone" or "Mail to guests". It may hold cards of several Projects, and is never just a Project's name. Use a topic of `topics` where one fits, by its exact name. Make a new one only where none fits and at least two cards belong together. Keep topics wide: thirty cards need about four to six of them, not fifteen. A name has two to four plain words. Leave `topic` out for a card that fits nowhere; do not force it.
-- `title`: what the card is about, in at most nine plain words, as a person would say it. Say the wish or the fault, not how to build it.
+- `title`: what the card is about, in at most nine plain words, as a person would say it. Say the wish or the fault, not how to build it. The branch of the work gets these words and others may read that, so name no person and no customer there.
 - `goal`: what is wrong or missing now, and what to change, in one or two short sentences, such as "The mail does not name the gate, so guests call. Name it in the mail."
 - `doneWhen`: what shows that it is finished, in one short sentence, such as "The mail of a new booking names the gate."
+- `owner`: who does the work. Give `orchestrator` only where the note itself asks for several parts that need each other's results, or for changes in several repositories, and else leave it out: one agent then does all of it.
 - `duplicate`: only when another open card asks for the same thing, so that one of them can go with nothing lost. Name the older card as `of`. Two cards about one subject are not duplicates; they share a topic.
 - `built`: only as "Built already" below says.
 

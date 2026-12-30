@@ -2,6 +2,7 @@ package reports
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -110,7 +111,7 @@ func expect(t *testing.T, got, want Report) {
 	t.Helper()
 	want.Session, want.At, want.Waits = "m", at, true
 	want.ID = got.ID
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

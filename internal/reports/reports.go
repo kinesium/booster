@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
@@ -50,6 +51,9 @@ type Report struct {
 	// Proof shows that it is done, or why it is not.
 	Proof string `json:"proof,omitempty"`
 	Next  string `json:"next,omitempty"`
+
+	NotChecked string     `json:"notChecked,omitempty"`
+	NextCards  []NextCard `json:"nextCards,omitempty"`
 	// Waits says that the session's next prompt still brings it to the agent.
 	Waits bool `json:"waits,omitempty"`
 }
@@ -62,6 +66,8 @@ type Sources struct {
 	// Card gives the title of the card that is tied to a Task, and whether the
 	// Operator accepted the Task's result there.
 	Card func(project, task string) (title string, accepted bool)
+
+	Cards func([]session.Info, []project.Detail) func(id string) (cardwork.Card, bool)
 }
 
 // maxName is how many characters a request's summary may have as a name.
@@ -89,6 +95,12 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 					continue
 				}
 				r.ofTask(t, title)
+				if len(t.NextCards) > 0 {
+					find := s.Cards(sessions, projects)
+					for _, id := range t.NextCards {
+						r.NextCards = append(r.NextCards, nextCardOf(id, find))
+					}
+				}
 			}
 		case results.OfRequest:
 			if thread, answer, ok := tasks.Thread(id); ok {
@@ -116,6 +128,7 @@ func taskOf(id, agent string, tasks overview.Tasks, projects []project.Detail, a
 func (r *Report) ofTask(t overview.WorkedTask, title string) {
 	r.Task, r.Name, r.ShortID, r.Project = t.ID, cmp.Or(title, t.Name()), t.ShortID, t.Project
 	r.Says, r.Next = t.Closing.Text(kalfa.PartDone), said(t.Closing.Text(kalfa.PartNext))
+	r.NotChecked = said(t.Closing.Text(kalfa.PartNotChecked))
 	verdict, proof := kalfa.Answer(t.Closing.Text(kalfa.PartDoneWhen))
 	r.Proof = proof
 	switch verdict {
@@ -126,6 +139,7 @@ func (r *Report) ofTask(t overview.WorkedTask, title string) {
 	}
 	if b := t.Closing.Brief; b != nil {
 		r.Says, r.Proof = cmp.Or(b.Changed, r.Says), cmp.Or(b.Proof, b.Why, r.Proof)
+		r.NotChecked = cmp.Or(said(b.NotChecked), r.NotChecked)
 	}
 	if end := t.HowItEnded(); end != nil && end.Is == kalfa.EndStopped {
 		r.End = NotDone

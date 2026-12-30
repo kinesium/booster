@@ -322,7 +322,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
-	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied}
+	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
 	runs := programs(files)
 	var closesAfter time.Duration
 	if runs[session.KindShell].Marks {
@@ -428,6 +428,12 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Sessions: host.List,
 		Prompt:   host.Prompt,
 		Withdraw: host.Withdraw,
+		Agents:   tasks.KnownAgents,
+		StartOwner: func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
+			return kalfaCLI.StartOwner(ctx, e.paths().Socket, s)
+		},
+		Changed:  tasks.Changed,
+		OnLooked: func() { putAwayStarted(told, kept, waiting, did, live(), projects.Overview) },
 		OnChange: feeds.Changed,
 	})
 	watcher := attention.New(notifications, func(id string) {
@@ -479,6 +485,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Cards:       deck,
 		Sorter:      sorts,
 		Results:     waiting,
+		Reports:     told,
 		Activity:    did,
 		Past:        ended,
 		Returns:     bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
@@ -1068,4 +1075,26 @@ func homeDir() string {
 		return "/"
 	}
 	return realpath.Or(home)
+}
+
+func putAwayStarted(told reports.Sources, kept *cards.Store, waiting *results.Store, did *activity.Log, live []session.Info, known func() (project.Overview, error)) {
+	_, starts := kept.Board()
+	if len(starts.From) == 0 || starts.Unsure {
+		return
+	}
+	all, err := known()
+	if err != nil {
+		return
+	}
+	for _, r := range told.Started(live, all.Projects, starts.From) {
+		if err := waiting.PutAway(r.ID); err != nil {
+			log.Printf("reports: one whose next cards all started stays: %v", err)
+			continue
+		}
+		for _, row := range did.Finished(live) {
+			if row.Finished.Task == r.Task && row.KalfaAgent == r.Agent {
+				did.TakeAway(row.ID)
+			}
+		}
+	}
 }

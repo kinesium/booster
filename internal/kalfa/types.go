@@ -57,6 +57,8 @@ type Task struct {
 	Moved *Moved `json:"moved,omitempty"`
 	Mode  string `json:"mode,omitempty"`
 	End   *End   `json:"end,omitempty"`
+
+	NextCards []string `json:"nextCards,omitempty"`
 }
 
 const ModeAutonomous = "autonomous"
@@ -92,6 +94,8 @@ type Brief struct {
 	Proof     string     `json:"proof,omitempty"`
 	Why       string     `json:"why,omitempty"`
 	Undo      string     `json:"undo,omitempty"`
+
+	NotChecked string `json:"notChecked,omitempty"`
 }
 
 type Decision struct {
@@ -215,6 +219,7 @@ type Agent struct {
 	// Autonomous is nil for a kalfa that knows no autonomous work.
 	Autonomous *bool    `json:"autonomous,omitempty"`
 	Replies    []string `json:"-"`
+	Starts     []string `json:"-"`
 }
 
 // HostSession is a session in its host, as a request thread names it.

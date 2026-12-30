@@ -3,6 +3,7 @@ package cardwork
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,7 @@ const (
 	// starts it.
 	StartElsewhere StartState = "elsewhere"
 	StartTimed     StartState = "timed"
+	StartStarting  StartState = "starting"
 )
 
 // Start says what became of the Operator's yes to a card of Ready that has no
@@ -48,11 +50,14 @@ type Start struct {
 	// Machine is the name of the other machine that starts it.
 	Machine string    `json:"machine,omitempty"`
 	Starts  time.Time `json:"starts,omitzero"`
+	Owner   bool      `json:"owner,omitempty"`
 }
 
 // Text is the Start in one line.
 func (s Start) Text() string {
 	switch s.State {
+	case StartStarting:
+		return "its owner starts"
 	case StartGiven:
 		text := fmt.Sprintf("given to session %s", s.Session.ID)
 		if s.Ended {
@@ -68,6 +73,9 @@ func (s Start) Text() string {
 		}
 		return fmt.Sprintf("waits for %s: %s", other, s.Reason)
 	case StartFailed:
+		if s.Owner {
+			return "not started: " + s.Reason
+		}
 		return "not given: " + s.Reason
 	case StartElsewhere:
 		if s.Machine == "" {
@@ -79,6 +87,15 @@ func (s Start) Text() string {
 			return "starts by itself once kalfa has its mark"
 		}
 		return "starts by itself at " + s.Starts.Local().Format("15:04")
+	}
+	if s.Owner {
+		switch s.Before {
+		case 0:
+			return "its owner starts now"
+		case 1:
+			return "its owner starts after the one before it"
+		}
+		return fmt.Sprintf("its owner starts after the %d before it", s.Before)
 	}
 	if s.Before == 1 {
 		return "goes to its Agent after the card before it"
@@ -113,15 +130,16 @@ type book struct {
 	mu       sync.Mutex
 	troubles map[string]trouble
 	line     map[string]int // how many cards stand before one
+	owned    map[string]bool
 	// asked are the cards that the Operator has given again, with what the card
 	// waited for, if it did.
 	asked map[string]*cards.Wait
 }
 
-func (b *book) read() (map[string]trouble, map[string]int) {
+func (b *book) read() (map[string]trouble, map[string]int, map[string]bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.troubles, b.line
+	return b.troubles, b.line, b.owned
 }
 
 // startOf gives the Start of a card; nil for one that stands elsewhere than in
@@ -134,7 +152,15 @@ func (n now) startOf(c cards.Card) *Start {
 		return &Start{State: StartElsewhere, Machine: c.StartsOn()}
 	}
 	s := &Start{State: StartLine}
+	if g, ok := n.starts.Given[c.ID]; ok && g.IsCallToMake() && g.For(c) {
+		s.State, s.Owner = StartStarting, true
+		if t, ok := n.troubles[c.ID]; ok && t.of(c) {
+			s.State, s.Reason = StartFailed, t.reason
+		}
+		return s
+	}
 	if g, ok := n.starts.Given[c.ID]; ok && g.For(c) {
+		s.Owner = g.Call != nil
 		s.State, s.Session, s.At, s.Ended = StartQueued, &g.Session, g.At, !n.lives(g.Session.ID)
 		switch g.State {
 		case cards.Taken:
@@ -155,11 +181,16 @@ func (n now) startOf(c cards.Card) *Start {
 		return s
 	}
 	if t, ok := n.troubles[c.ID]; ok && t.of(c) {
-		s.State, s.Reason = StartFailed, t.reason
+		s.State, s.Reason, s.Owner = StartFailed, t.reason, n.ownsStart(c)
 		return s
 	}
-	s.Before = n.line[c.ID]
+	s.Before, s.Owner = n.line[c.ID], n.owned[c.ID]
 	return s
+}
+
+func (n now) ownsStart(c cards.Card) bool {
+	g, ok := n.starts.Given[c.ID]
+	return n.owned[c.ID] || ok && g.Call != nil
 }
 
 func dueAt(c cards.Card, after time.Duration) time.Time {
@@ -241,9 +272,20 @@ func (d *Deck) Wait(id, other, reason string) (Card, error) {
 	if _, err := d.Get(other); err != nil {
 		return Card{}, fmt.Errorf("the card that it waits for: %w", err)
 	}
+	d.waiting.Lock()
+	defer d.waiting.Unlock()
 	n, err := d.now()
 	if err != nil {
 		return Card{}, err
+	}
+	if c, ok := n.cardWith(id); ok && c.HasWork() {
+		if t, err := n.tasks.Find(c.Task.Project, c.Task.ID); err == nil && t.Status == kalfa.StatusClosed {
+			return Card{}, fmt.Errorf("%w: its Task is closed, so nothing of it waits", cards.ErrInvalid)
+		}
+	}
+	other = n.cardOfTask(other)
+	if n.waitsFor(other, id) {
+		return Card{}, fmt.Errorf("%w: %q waits for this card already, so neither would go on", cards.ErrInvalid, other)
 	}
 	if _, holder, ok := d.Store.Part(other); ok {
 		other = holder
@@ -252,6 +294,40 @@ func (d *Deck) Wait(id, other, reason string) (Card, error) {
 		return Card{}, fmt.Errorf("%w: %s has its result or is closed, so there is nothing to wait for", cards.ErrInvalid, other)
 	}
 	return d.shown(d.Store.Wait(id, other, reason))
+}
+
+func (n now) cardWith(id string) (cards.Card, bool) {
+	i := slices.IndexFunc(n.stored, func(c cards.Card) bool { return c.ID == id })
+	if i < 0 {
+		return cards.Card{}, false
+	}
+	return n.stored[i], true
+}
+
+func (n now) cardOfTask(id string) string {
+	project, task, ok := TaskOf(id)
+	if !ok {
+		return id
+	}
+	for _, c := range n.stored {
+		if c.Closed == nil && c.Task != nil && c.Task.ID == task && strings.EqualFold(c.Task.Project, project) {
+			return c.ID
+		}
+	}
+	return id
+}
+
+func (n now) waitsFor(id, end string) bool {
+	for range len(n.starts.Waits) + 1 {
+		w, waits := n.starts.WaitsOn(id)
+		if !waits {
+			return false
+		}
+		if id = n.cardOfTask(w.For); id == end {
+			return true
+		}
+	}
+	return false
 }
 
 // Unwait takes back that a card waits for another one.
@@ -275,7 +351,7 @@ func (d *Deck) GiveAgain(id string) (Card, error) {
 		return Card{}, err
 	case c.Start == nil:
 		return Card{}, cards.ErrNotReady
-	case c.Start.State == StartLine:
+	case c.Start.State == StartLine || c.Start.State == StartStarting:
 		return Card{}, fmt.Errorf("%w: %s", cards.ErrOnItsWay, c.Start.Text())
 	}
 	stored, ended, err := d.Store.GiveAgain(id)

@@ -47,6 +47,7 @@ type Deck struct {
 	*cards.Store
 	src     Sources
 	sending sync.Mutex // one Send back at a time, so that the words go out once
+	waiting sync.Mutex
 	book    book
 	wake    func() // has the Giver look; see NewGiver
 	clock   func() time.Time
@@ -74,7 +75,7 @@ func (d *Deck) at(sessions []session.Info, projects []project.Detail) now {
 func (d *Deck) started(sessions []session.Info) now {
 	n := now{sessions: sessions, clock: d.clock(), after: d.src.StartAfter}
 	n.stored, n.starts = d.Store.Board()
-	n.troubles, n.line = d.book.read()
+	n.troubles, n.line, n.owned = d.book.read()
 	return n
 }
 
@@ -116,6 +117,17 @@ func (d *Deck) Get(id string) (Card, error) {
 		}
 	}
 	return Card{}, fmt.Errorf("%w: %q", cards.ErrNotFound, id)
+}
+
+func (d *Deck) Finder(sessions []session.Info, projects []project.Detail) func(id string) (Card, bool) {
+	n := d.at(sessions, projects)
+	return func(id string) (Card, bool) {
+		if c, ok := n.cardWith(id); ok {
+			return n.show(c), true
+		}
+		c, err := d.Get(id)
+		return c, err == nil
+	}
 }
 
 func (d *Deck) now() (now, error) {

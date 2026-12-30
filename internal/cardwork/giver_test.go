@@ -761,7 +761,7 @@ func TestStopWaitsForTheLook(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Stop did not return")
 	}
-	if troubles, _ := d.book.read(); len(troubles) != 0 {
+	if troubles, _, _ := d.book.read(); len(troubles) != 0 {
 		t.Errorf("a stop counts as a failure: %+v", troubles)
 	}
 }

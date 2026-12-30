@@ -73,8 +73,8 @@ func cardCommands() []command {
 		{"list", "[-project P] [-column C] [-topic T] [-json]", "list the cards of the Board; -column inbox, ready, work, you, done or archive; -topic: a name or an id", runCardList},
 		{"show", "[-json] <id>", "print one card whole, with the Operator's words and where its work stands; also one of the archive", runCardShow},
 		{"topics", "[-json]", "list the topics, what each is about and how many open cards it has", runCardTopics},
-		{"shape", "[flags] <id>", "say what an open card is: -title, -goal, -done-when, -kind, -mode, -topic, -later, -duplicate-of or -built (booster card shape -h)", runCardShape},
-		{"wait", "-for ID -reason WHY <id>", "say that a card of ready waits for another card, which may be one of a Task (task:…); it is given again when that one has its result or is closed; -for \"\" takes it back", runCardWait},
+		{"shape", "[flags] <id>", "say what an open card is: -title, -goal, -done-when, -kind, -owner, -mode, -topic, -later, -duplicate-of or -built (booster card shape -h)", runCardShape},
+		{"wait", "-for ID -reason WHY <id>", "say that a card of ready, or your own whose Task is open, waits for another card, which may be one of a Task (task:…); it starts, or you get a prompt, when that one has its result or is closed; -for \"\" takes it back", runCardWait},
 		{"refused", "-reason WHY <id>", "say that kalfa refused the start of an autonomous card, in kalfa's words", runCardRefused},
 		{"link", "[-task ID [-task-project P]] [-pr URL] <id>", "tie a card, also a closed one, to its kalfa Task and its pull request; an empty value takes the link away", runCardLink},
 	}
@@ -195,6 +195,10 @@ func workLine(c cardwork.Card) string {
 		parts = append(parts, clip(w.Question.Text()))
 	case w.Result != nil:
 		parts = append(parts, "Done when: "+w.Result.Verdict)
+	case w.Waits != nil:
+		parts = append(parts, clip(w.Waits.Text()))
+	case w.Starting:
+		parts = append(parts, "its owner starts")
 	case w.Name == "":
 		parts = append(parts, w.Problem)
 	case w.Session == "":
@@ -279,6 +283,7 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	row("goal", c.Goal)
 	row("done when", c.DoneWhen)
 	row("kind", c.Kind)
+	row("owner", c.Owner)
 	if c.Mode != nil {
 		row("mode", kalfa.ModeAutonomous)
 		row("needs", strings.Join(partNames(c.Needs), ", "))
@@ -299,7 +304,7 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	row("pull request", c.PullRequest)
 	if work := c.Work; work != nil {
 		row("session", work.Session)
-		if work.Session == "" && work.Status == kalfa.StatusOpen {
+		if work.Session == "" && work.Status == kalfa.StatusOpen && !work.Starting {
 			row("session", "none works on it")
 		}
 		row("checkout", work.Checkout)
@@ -315,6 +320,12 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 				row("end", strings.TrimSpace(r.End.Is+" "+r.End.For+r.End.Page))
 			}
 			row("done", r.Done)
+		}
+		if work.Waits != nil {
+			row("waits", strings.TrimPrefix(work.Waits.Text(), "waits "))
+		}
+		if work.Starting {
+			row("session", "its owner starts")
 		}
 		row("problem", work.Problem)
 	}
@@ -421,10 +432,11 @@ func printTopics(w io.Writer, topics []cards.Topic, list []cardwork.Card) {
 func runCardShape(e env, args []string) error {
 	flags := flag.NewFlagSet("card shape", flag.ContinueOnError)
 	var sh cards.Shape
-	textFlag(flags, &sh.Title, "title", "what it is, in one line")
+	textFlag(flags, &sh.Title, "title", "what it is, in one line; the branch of its work gets these words, and others may read that, so no name of a person or a customer")
 	textFlag(flags, &sh.Goal, "goal", "what changes, in two or three lines, after a look at the code")
 	textFlag(flags, &sh.DoneWhen, "done-when", "how the Operator sees that it is finished")
 	textFlag(flags, &sh.Kind, "kind", "the kind of the work: "+strings.Join(kalfa.WorkKinds, ", "))
+	textFlag(flags, &sh.Owner, "owner", "who does the work: worker, or orchestrator where it has several parts that need each other or changes several repositories; without it a worker, and an orchestrator for a card that is a Plan")
 	textFlag(flags, &sh.Mode, "mode", "guided takes the mark of an autonomous card away; only the Operator gives it, in booster's window")
 	textFlag(flags, &sh.TopicName, "topic", "the name of its topic; one that no topic has makes a new one, so look at booster card topics first; \"\" for none")
 	textFlag(flags, &sh.TopicAbout, "topic-about", "with -topic: what that topic is about, in a few words")
@@ -487,6 +499,10 @@ func runCardWait(e env, args []string) error {
 	c, err := e.client().WaitCard(flags.Arg(0), *other, *reason)
 	if err != nil {
 		return err
+	}
+	if c.Work != nil && c.Work.Waits != nil {
+		fmt.Printf("%s %s. Leave your Task open and end your turn: booster wakes you.\n", c.ID, c.Work.Waits.Text())
+		return nil
 	}
 	if c.Start == nil { // its work began meanwhile
 		fmt.Printf("%s does not wait\n", c.ID)
