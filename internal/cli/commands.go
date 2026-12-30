@@ -111,7 +111,7 @@ func runWindow(e env, args []string) error {
 			return err
 		}
 	}
-	return window.Run(window.Options{App: e.inst.AppName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y, Stands: before, Again: func(program, session string, stands window.Stands) error {
+	return window.Run(window.Options{App: e.inst.AppName(), Name: e.inst.WindowName(), Page: e.page, Core: info, Locate: locate, Home: homeDir(), Session: *show, X: *x, Y: *y, Stands: before, Again: func(program, session string, stands window.Stands) error {
 		return openAgain(e.inst, program, session, stands)
 	}})
 }
