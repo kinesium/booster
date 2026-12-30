@@ -121,6 +121,13 @@ func (d *ownerDesk) untilItEnds() {
 
 func (d *ownerDesk) titled(title string) string {
 	d.t.Helper()
+	id := d.inInbox(title)
+	d.place(id, cards.Ready)
+	return id
+}
+
+func (d *ownerDesk) inInbox(title string) string {
+	d.t.Helper()
 	c, err := d.Add(cards.Draft{Project: "harbor", Text: "the words of the Operator"})
 	if err != nil {
 		d.t.Fatal(err)
@@ -128,7 +135,6 @@ func (d *ownerDesk) titled(title string) string {
 	if _, err := d.Shape(c.ID, cards.Shape{Title: &title}); err != nil {
 		d.t.Fatal(err)
 	}
-	d.place(c.ID, cards.Ready)
 	return c.ID
 }
 
@@ -182,22 +188,28 @@ func TestAReadyCardGetsAnOwner(t *testing.T) {
 	d.called("after more looks and another core", 1)
 }
 
+func (d *ownerDesk) fromReport(id string) cards.StartedFrom {
+	d.t.Helper()
+	from := cards.StartedFrom{Report: "r1", Session: "talk"}
+	if _, err := d.Place(id, cards.Place{Column: new(cards.Ready), From: &from}); err != nil {
+		d.t.Fatal(err)
+	}
+	return from
+}
+
 func TestTheStarterIsTheSessionOfTheReport(t *testing.T) {
 	d := newOwnerDesk(t)
 	c, err := d.Add(cards.Draft{Project: "harbor", Text: "paint the gate"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	from := &cards.StartedFrom{Report: "r1", Session: "talk"}
-	if _, err := d.Place(c.ID, cards.Place{Column: new(cards.Ready), From: from}); err != nil {
-		t.Fatal(err)
-	}
+	from := d.fromReport(c.ID)
 	d.core()
 	d.looks()
 	if call := d.called("from a report", 1); call.Starter != "talk" {
 		t.Errorf("the starter: %q", call.Starter)
 	}
-	if got := d.startsOf().From[c.ID]; got != *from {
+	if got := d.startsOf().From[c.ID]; got != from {
 		t.Errorf("where it came from, once it is in work: %+v", got)
 	}
 
@@ -245,12 +257,13 @@ func TestAStartThatWasCutOffGoesOnOnce(t *testing.T) {
 		for _, isMarked := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, marked %v", cut, isMarked), func(t *testing.T) {
 				d := newOwnerDesk(t)
-				id := ""
+				id, starter := "", ""
 				if isMarked {
 					id = d.shaped("find a boat")
 					d.home.clock = d.home.clock.Add(StartAfter)
 				} else {
-					id = d.titled("Find a boat")
+					id = d.inInbox("Find a boat")
+					starter = d.fromReport(id).Session
 				}
 				d.cut = cut
 				d.look()
@@ -262,7 +275,7 @@ func TestAStartThatWasCutOffGoesOnOnce(t *testing.T) {
 				d.cut = ""
 				d.core()
 				d.looks()
-				if len(d.calls) != 2 || d.calls[0].Branch != d.calls[1].Branch || d.calls[0].Name != d.calls[1].Name {
+				if len(d.calls) != 2 || d.calls[0] != d.calls[1] || d.calls[1].Starter != starter {
 					t.Fatalf("the calls: %+v", d.calls)
 				}
 				if len(d.kalfa.tasks) != 1 || d.started != 1 {
@@ -276,6 +289,52 @@ func TestAStartThatWasCutOffGoesOnOnce(t *testing.T) {
 				d.called("at the end", 2)
 			})
 		}
+	}
+}
+
+func (d *ownerDesk) seesTheTie(id string) {
+	d.t.Helper()
+	ctx, cancel := context.WithCancel(d.t.Context())
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		d.Store.Run(ctx)
+	}()
+	d.Store.Look()
+	within(d.t, 5*time.Second, "the card has its Task", func() bool { c, err := d.Store.Get(id); return err == nil && c.Task != nil })
+	cancel()
+	<-ended
+}
+
+func TestAStartThatEndsAtTheLimitGoesOn(t *testing.T) {
+	for _, cut := range []string{cutBeforeTheTie, cutAfterTheTie, cutAtTheEnd} {
+		t.Run(cut, func(t *testing.T) {
+			d := newOwnerDesk(t)
+			id := d.inInbox("Find a boat")
+			starter := d.fromReport(id).Session
+			d.cut = cut
+			d.look()
+			d.untilItEnds()
+			d.cut = ""
+			if cut != cutBeforeTheTie {
+				d.seesTheTie(id)
+			}
+			d.looks()
+			if cut == cutBeforeTheTie {
+				d.says("until a sign", id, "not started: "+errCutOff.Error())
+				d.called("with no sign", 1)
+				d.desk.start("s1", "other")
+				d.looks()
+			}
+			if again := d.called("then", 2); again != d.calls[0] || again.Starter != starter {
+				t.Errorf("the calls: %+v", d.calls)
+			}
+			if len(d.kalfa.tasks) != 1 || d.started != 1 {
+				t.Errorf("%d Tasks and %d sessions", len(d.kalfa.tasks), d.started)
+			}
+			d.inWork("then", id, "w1")
+			d.noTurnInAMain("then")
+		})
 	}
 }
 
