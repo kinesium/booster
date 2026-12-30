@@ -451,6 +451,12 @@ would know it only after ten. The words leave the bar only when the program has 
 and stay there with the reason when it has not. The main session of an Agent was to begin in
 the same bar; that comes with the threads, each of which begins in it.
 
+Each tab that has not begun has a bar of its own, with its words, its program and its folder,
+and the + opens one more at every click. At first there was one bar for the whole Desk, so
+the + beside an open new tab did nothing. In the trial of 2026-12-30 the Operator took that
+for a fault: a row of tabs promises what a browser does. These tabs are the window's alone and
+end with it, since the core knows only sessions.
+
 **The folder** is its own or a chosen one. A talk gets its own, named by the date and the
 first words, in `~/Conversations`, where it is found without booster; booster's state folder
 would have hidden it. The files that the talk makes stay there after the close. The location

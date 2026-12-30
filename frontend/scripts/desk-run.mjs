@@ -66,6 +66,16 @@ async function chooseByPath(rest) {
   await until("the field of the path has the keys", pathField);
   await type(rest);
 }
+const newOnes = `[...document.querySelectorAll(".row-tab[data-new]")].map((t) => t.querySelector(".name").innerText + (t.getAttribute("aria-current") === "true" ? "*" : "")).join(" | ")`;
+async function openOneMore() {
+  const at = await evaluate(`(() => { const r = document.querySelector(".tab-row > .new-tab").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  await mouse("mouseMoved", at, { button: "none" });
+  await mouse("mousePressed", at);
+  await mouse("mouseReleased", at);
+}
+async function nextTab() {
+  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", modifiers: 2, windowsVirtualKeyCode: 9 });
+}
 async function setPlace(text) {
   const there = `!!document.querySelector('[data-setting="desk.talks"] input')`;
   if (!(await evaluate(there))) await click("Settings");
@@ -217,7 +227,6 @@ await run(async () => {
   await chord("K");
   await until("after a restart the tab is on the Desk still", `document.querySelector(".row-tab .folder")?.innerText === "ferry-web"`, 20_000);
 
-  await chord("T");
   await until("a new tab begins with a folder of its own", `${field} && ${chip} === "A folder of its own"`);
   await type("Widen the pier");
   await chooseByPath("code/harbour");
@@ -228,12 +237,29 @@ await run(async () => {
   await until("Enter opens its main session", `${way} === "Agents" && ${says("main", ".glass-side.left")}`);
   isTrue("and no tab came", (await sessions()).filter((s) => s.kind !== "shell").every((s) => s.id === work.id || s.kalfaAgent === "harbour"));
   await chord("K");
-  await chord("T");
   await until("the words stayed", `document.querySelector(".talk-bar textarea")?.value === "Widen the pier"`);
   await backTab();
   await until("the last folder stands after its own", `${picks} === "Its own | ferry-web | notes | Another folder…"`);
   await click("Its own", { within: ".desk-folders" });
   await until("a click chooses", `${field} && ${chip} === "A folder of its own"`);
+
+  await openOneMore();
+  await until("the + beside a tab that has not begun opens one more", `${field} && ${newOnes} === "Widen the pier | New tab*"`);
+  await openOneMore();
+  await until("and one more beside an empty one", `${field} && ${newOnes} === "Widen the pier | New tab | New tab*"`);
+  await type("Paint the boats");
+  await chooseByPath("code/ferry-web");
+  await key("Enter");
+  await until("each has its own folder", `${field} && ${chip} === "ferry-web"`);
+  await shot("new-tabs");
+  await click("Widen the pier", { within: ".tab-row" });
+  await until("and its own words", `${field} && document.querySelector(".talk-bar textarea").value === "Widen the pier" && ${chip} === "A folder of its own"`);
+  await nextTab();
+  await until("the key of the next tab goes to it", `${field} && ${newOnes} === "Widen the pier | New tab* | Paint the boats"`);
+  await chord("W");
+  await until("the key of a close takes it away and shows the one in its place", `${field} && ${newOnes} === "Widen the pier | Paint the boats*"`);
+  await click("Close Paint the boats", { within: ".tab-row" });
+  await until("and so does its cross", `${field} && ${newOnes} === "Widen the pier*"`);
 
   await setPlace("~/code/ferry-web/talks");
   await until("a place in a repository is refused", says("git repository"));
@@ -242,7 +268,6 @@ await run(async () => {
   await until("the setting is taken", `document.querySelector('[data-setting="desk.talks"] input')?.value === "~/Talks"`);
   await chord("K");
   await until("the bar says the new place", says("It gets a folder in ~/Talks.", ".talk-bar"));
-  await click("New tab", { within: ".tab-row" });
   await until("the bar", field);
   await key("Enter");
   await until("a new talk begins", `document.querySelectorAll(".row-tab[data-session]").length === 2 && ${inTerminal}`);

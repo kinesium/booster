@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { barStep, deskTabs } from "./desk";
 import type { AgentKind, Core, DeskFolder, Session, Size } from "./core";
+import { changedTab, droppedTab, editedTab, newTabAt, noNewTabs, openedTab, type NewTab } from "./newTabs";
 import type { BarHandle } from "./PromptBar";
 import { findWords, intoTerminal } from "./barWay";
 import type { AttachedTerminal } from "./terminal";
@@ -26,84 +27,77 @@ interface Options {
   onKeys(): void;
 }
 
-/** The words that left the field; id is their conversation's, once the core made it. */
-interface Sent {
-  text: string;
-  folder: DeskFolder | null;
-  id?: string;
-}
-
 /** How long the bar looks for its words in the terminal once the program took them, in ms. */
 const findsWithin = 1500;
 /** How long the bar stays over a program that takes nothing, in ms. */
 const staysFor = 20_000;
 
-/** The Desk: its tabs, and the prompt bar from the first word to the terminal. */
+/** The Desk: its tabs, those that have not begun, and the prompt bar from the first word to the terminal. */
 export function useDesk({ core, sessions, tree, open, shown, firstKind, terminal, measure, onShow, onAgent, onKeys }: Options) {
   const tabs = useMemo(() => deskTabs(sessions, tree), [sessions, tree]);
-  const [text, setText] = useState("");
-  const [picked, setKind] = useState<AgentKind | null>(null);
-  const kind = picked ?? firstKind ?? "claude";
-  const [folder, setFolder] = useState<DeskFolder | null>(null);
-  const [fault, setFault] = useState("");
-  const [sent, setSent] = useState<Sent | null>(null);
+  const [news, setNews] = useState(noNewTabs);
+  const [picked, setPicked] = useState<AgentKind | null>(null);
   const bar = useRef<BarHandle>(null);
-  const now = useRef({ shown, onKeys, terminal });
-  now.current = { shown, onKeys, terminal };
+  const showsBar = open && !shown;
+  const at = useMemo(() => newTabAt(news, picked), [news, picked]);
+  /** The one whose words began the session on the screen: the bar is over that terminal still. */
+  const begun = news.list.find((n) => n.sent?.id !== undefined && n.sent.id === shown?.id);
+  const here = begun ?? at;
+  const kind = here.kind ?? firstKind ?? "claude";
+  const now = useRef({ shown, onKeys, terminal, begun });
+  now.current = { shown, onKeys, terminal, begun };
 
-  const choose = useCallback(
-    async (dir: string | null) => {
-      const next = dir === null ? null : await core.deskFolder(dir);
-      setFolder(next);
-      setFault("");
-    },
-    [core],
-  );
+  const edit = (change: Partial<NewTab>) => setNews((t) => editedTab(t, picked, here.key, change));
+  const drop = useCallback((key: string) => setNews((t) => droppedTab(t, key)), []);
+  const show = useCallback((key: string) => setNews((t) => ({ ...t, at: key })), []);
+  const add = useCallback((folder?: DeskFolder) => setNews((t) => openedTab(t, showsBar, picked, folder)), [showsBar, picked]);
+  const setKind = (next: AgentKind) => {
+    setPicked(next);
+    edit({ kind: next });
+  };
+  const choose = async (dir: string | null) => edit({ folder: dir === null ? null : await core.deskFolder(dir), fault: "" });
 
   const begin = () => {
-    if (sent) return;
-    if (folder?.agent) return onAgent(folder.agent);
-    const words = text.trim();
+    if (at.sent) return;
+    if (at.folder?.agent) return onAgent(at.folder.agent);
+    const words = at.text.trim();
     if (!words) return;
-    setFault("");
-    setSent({ text: words, folder });
-    const started = folder ? core.openOnDesk(kind, folder.dir, words, measure()) : core.converse(kind, words, measure());
+    edit({ text: words, fault: "", sent: {} });
+    const started = at.folder ? core.openOnDesk(kind, at.folder.dir, words, measure()) : core.converse(kind, words, measure());
     started.then(
-      (s) => {
-        setSent({ text: words, folder, id: s.id });
-        setText("");
-        setFolder(null);
-      },
-      (e: unknown) => {
-        setSent(null);
-        setFault(e instanceof Error ? e.message : String(e));
-      },
+      (s) => setNews((t) => changedTab(t, at.key, { sent: { id: s.id } })),
+      (e: unknown) => setNews((t) => changedTab(t, at.key, { sent: null, fault: e instanceof Error ? e.message : String(e) })),
     );
   };
 
-  const id = sent?.id;
-  const came = id !== undefined && sessions.some((s) => s.id === id);
-  const atBar = open && !shown;
-  /** The one that began was shown, so the Operator who is elsewhere now went away from it. */
+  /** The last one that was shown, so the Operator who is elsewhere now went away from it. */
   const wasShown = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!came || shown?.id === id) return;
-    if (atBar && wasShown.current !== id) onShow(id);
-    else setSent(null);
-    wasShown.current = id;
-  }, [came, id, atBar, shown?.id, onShow]);
+    for (const { key, sent } of news.list) {
+      const id = sent?.id;
+      if (id === undefined) continue;
+      if (shown?.id === id) wasShown.current = id;
+      else if (wasShown.current === id) drop(key);
+      else if (!sessions.some((s) => s.id === id)) continue;
+      else if (showsBar && key === at.key) {
+        wasShown.current = id;
+        onShow(id);
+      } else drop(key);
+    }
+  }, [news.list, sessions, shown?.id, showsBar, at.key, onShow, drop]);
 
-  /** The bar is over the terminal of the conversation that it began. */
-  const covers = id !== undefined && shown?.id === id;
+  const covers = !!begun;
   const end = useCallback(() => {
-    flushSync(() => setSent(null));
+    const { begun: over } = now.current;
+    if (!over) return;
+    flushSync(() => drop(over.key));
     now.current.onKeys();
-  }, []);
+  }, [drop]);
 
   useEffect(() => {
     if (!covers) return;
     const began = performance.now();
-    const words = sent!.text;
+    const words = begun!.text;
     let [last, since, taken, goes] = ["", began, 0, false];
     const look = () => {
       const at = performance.now();
@@ -137,5 +131,7 @@ export function useDesk({ core, sessions, tree, open, shown, firstKind, terminal
     };
   }, [covers, end]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { tabs, bar, text, setText, kind, setKind, folder: sent ? sent.folder : folder, choose, fault, begin, end, sent, covers, atBar: atBar || covers };
+  const waiting = useMemo(() => (news.list.length > 0 ? news.list.filter((n) => !sessions.some((s) => s.id === n.sent?.id)) : showsBar ? [at] : []), [news.list, sessions, showsBar, at]);
+  const stops = useMemo(() => [...tabs.map((t) => t.id), ...waiting.map((n) => n.key)], [tabs, waiting]);
+  return { tabs, news: waiting, stops, current: shown?.id ?? (showsBar ? at.key : null), here, kind, bar, atBar: showsBar || covers, covers, edit, setKind, choose, begin, end, add, show, drop };
 }

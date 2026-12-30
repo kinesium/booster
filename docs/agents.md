@@ -204,8 +204,12 @@ A new tab (Ctrl+Shift+T, or the + in the row) begins at the prompt bar: type wha
 want to talk about, Tab chooses Claude Code or pi, Shift+Tab the folder, and Enter starts
 it. The words stay in the bar until the program takes them and then go to their line in the
 terminal. When the program first asks something by itself, or after Esc, the terminal shows
-at once. A start that does not work leaves the words in the bar, with the reason. Words that
-were not sent are still there when you come back.
+at once. A start that does not work leaves the words in the bar, with the reason.
+
+Each click on the + opens one more tab, also beside an empty one, so several can wait for
+their first words. Such a tab stands after those with an agent, has its first words as its
+name, and keeps its words, its program and its folder until you start or close it, or close
+the window.
 
 The folder is one of its own, for [a talk](#a-talk), until you choose another one: Shift+Tab
 or a click on it lists those that you used before, and "Another folder…" takes a path and
@@ -222,8 +226,8 @@ session in place of a tab.
 | Move it | Drag it, or take Move left and Move right from its menu, a right click; with the keys on the tab, Alt+Shift+Left and Right |
 | Close it | The cross, a click with the middle button, or Ctrl+Shift+W; an agent that works is asked about first |
 
-A tab stays until you close it, and the row keeps its order when the core or the window
-starts again. A new tab stands at the end. A tab in a folder that is not its own has the
+A tab with an agent stays until you close it, and the row keeps its order when the core or
+the window starts again. A new one stands after the others. A tab in a folder that is not its own has the
 name of that folder beside its name, and one that waits for you is amber. A closed one is
 among [the past sessions](#past-sessions).
 
