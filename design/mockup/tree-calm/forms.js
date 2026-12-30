@@ -34,7 +34,7 @@
   const plain = { lead: (s) => dot(s), word: () => "" };
   const row = (s, where = "", end = false, kind = "worker", from = "", ways = plain) => `<button class="gr two ${where} ${end ? "last" : ""} ${asks(s) ? "asks" : s.state}">${ways.lead(s, kind, from)}<span class="lines"><span class="top"><span class="name">${s.name}</span>${id(s)}<span class="end">${s.age}</span></span><span class="now">${ways.word(kind, from)}${s.now}</span></span></button>`;
   const rowsOf = (a, ways = plain, live = liveOf(a)) => last(live).map(([{ s, kind, from, leads, rows = [] }, end]) => leads
-    ? `<div class="gbranch led ${end ? "last" : ""}">${row(s, "lead", rows.length === 0, kind, from, ways)}${last(rows).map(([r, l]) => row(r, "d1", l, "worker", "", ways)).join("")}</div>` : row(s, "", end, kind, from, ways)).join("");
+    ? `<div class="gbranch led ${end ? "last" : ""}">${row(s, "lead", rows.length === 0, kind, from, ways)}${last(rows).map(([r, l]) => row(r, "d1", l, "worker", from, ways)).join("")}</div>` : row(s, "", end, kind, from, ways)).join("");
   const second = (a) => topic(a.main.state === "waiting" ? a.main.now : a.main.name, a.main.state === "waiting" ? "asks" : "");
   const rest = (list) => `<h3 class="calm-part">Nothing goes on</h3><div class="calm-rest">${list.map((a) => mark(a.name)).join("")}</div>`;
 
@@ -64,8 +64,10 @@
   };
 
   /* The type of a session, in three ways, inside form C. The request has one more worker here, since that is a case of its own. */
-  const signs = { worker: I.Hammer, orchestrator: I.Workflow };
-  const byMark = { word: () => "", lead: (s, kind, from) => `<span class="kind ${kind}">${kind === "request" ? mark(from) : `<i>${signs[kind]}</i>`}<span class="state ${asks(s) ? "waiting" : s.waits ? "waits" : s.state}"></span></span>` };
+  const stateOf = (s) => (asks(s) ? "waiting" : s.waits ? "waits" : s.state);
+  const corner = (s) => `<span class="state ${stateOf(s)}"></span>`;
+  const marks = (draw) => ({ word: () => "", lead: (s, kind, from) => `<span class="kind ${kind} is-${stateOf(s)}">${draw(s, kind, from)}</span>` });
+  const byMark = marks((s, kind, from) => (kind === "request" ? mark(from) : `<i>${kind === "worker" ? I.Hammer : I.Workflow}</i>`) + corner(s));
   const byWord = { lead: (s) => dot(s), word: (kind, from) => `<b class="kind-word">${{ worker: "Worker", orchestrator: "Orchestrator", request: `For ${from}` }[kind]}</b>` };
   const withMore = (a) => ({ ...a, branches: a.branches.map((b) => (b.work?.id === "j2b7" ? { ...b, rows: [{ name: "The page on releases", id: "u7d4", state: "working", now: "corrects the steps", age: "4 min" }] } : b)) });
   const byHeading = (a) => { const live = liveOf(a);
@@ -80,6 +82,24 @@
     c3: { name: "3 · A word on the second line", says: "The type is the first word of the second line. There is no new sign and no new line, but the word takes room from what goes on, so this is cut more.",
       draw: openOne((a) => `<div class="grows">${rowsOf(a, byWord)}</div>`, "by-word") },
   };
+
+  /* Six sets of marks for way 1. */
+  const icon = { worker: I.Hammer, orchestrator: I.Workflow, request: I.ArrowDownLeft };
+  const tinted = (s, kind, from) => `<i style="background-color:oklch(0.5 0.125 ${hue[from || "harbor"][1]});color:oklch(0.98 0.012 ${hue[from || "harbor"][1]})">${icon[kind]}</i>`;
+  const sets = {
+    m1: ["Tools", "A hammer in a circle, a plan in a light square, and the letters of the Agent that asked. This is the set of the picture before.", byMark],
+    m2: ["Tools, and the colour says for whom", "The sign is the type, and the colour is the Agent that the work is for: blue for harbor itself, brown for ledger. A worker of a request has the hammer in brown.", marks((s, kind, from) => tinted(s, kind, from) + corner(s))],
+    m3: ["Robots", "A robot for a worker, a net of points for an orchestrator, and the letters of the Agent that asked. The robot says who works, and not what kind of work it is.", marks((s, kind, from) => (kind === "request" ? mark(from) : `<i>${kind === "worker" ? I.Bot : I.Waypoints}</i>`) + corner(s))],
+    m4: ["Signs in the colour of the state", "The sign has the colour of the state, so there is no dot and no ground. It is light and quiet. An arrow is work that came from another Agent, but the row does not say which one.", marks((s, kind) => icon[kind])],
+    m5: ["Shapes", "A circle is a worker, a diamond an orchestrator, a square work for another Agent. The colour is the state, as today. It is the calmest, but you must learn the shapes.", marks(() => "<u></u>")],
+    m6: ["Letters", "W for a worker, O for an orchestrator, and the letters of the Agent that asked. All marks are of one kind, so the types differ less at a glance.", marks((s, kind, from) => (kind === "request" ? mark(from) : `<i>${kind === "worker" ? "W" : "O"}</i>`) + corner(s))],
+  };
+  const inside = (ways) => (a) => `<div class="grows">${rowsOf(a, ways)}</div>`;
+  const harbor = withMore(agents[0]);
+  window.calmMarks = Object.fromEntries(Object.entries(sets).map(([k, [name, says, ways]], i) => [k, {
+    name: `${i + 1} · ${name}`, says, draw: openOne(inside(ways), `by-mark ${k}`),
+    short: `<section class="slot-view agents-tool"><div class="scroll atree"><div class="by-mark ${k}">${groups(`<section class="ag-group open">${header(harbor, second(harbor))}${inside(ways)(harbor)}</section>`)}</div></div></section>`,
+  }]));
 
   const line = ([kind, text]) => `<p class="${kind}">${text}</p>`;
   const key = (icon, on) => `<span class="glass-key" aria-pressed="${!!on}">${I[icon]}</span>`;

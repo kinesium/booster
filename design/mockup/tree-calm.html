@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>booster: a calmer Agents tree</title>
-<meta name="description" content="The Agents tree of one busy evening as it is today, and three calmer forms of it, side by side. ?types shows three ways to tell the types of session in form C, and ?v=a, b, c, c1, c2, c3 or today shows one of them in the window.">
+<meta name="description" content="The Agents tree of one busy evening as it is today, and three calmer forms of it, side by side. ?types shows three ways to tell the types of session in form C, ?marks six sets of marks for the first way, and ?v=a, b, c, c1 to c3, m1 to m6 or today shows one of them in the window.">
 <!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
@@ -25,11 +25,15 @@
 <script src="tree-calm/world.js"></script>
 <script src="tree-calm/forms.js"></script>
 <script>
-  const asked = new URLSearchParams(location.search), one = { ...window.calmForms, ...window.calmTypes }[asked.get("v")];
+  const asked = new URLSearchParams(location.search), one = { ...window.calmForms, ...window.calmTypes, ...window.calmMarks }[asked.get("v")];
   const types = asked.has("types"), forms = types ? window.calmTypes : window.calmForms;
   document.documentElement.dataset.ground = "dark";
   if (one) document.body.innerHTML = `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${window.calmWindow(one)}</div>`;
-  else {
+  else if (asked.has("marks")) {
+    document.body.className = "sheet";
+    document.body.innerHTML = `<h1>Six sets of marks</h1><p>The same rows in each: two workers, an orchestrator with its worker, and two requests of the Agent ledger, one with a worker. The state is blue for work, amber for a question and a blue ring for a wait. The names are invented.</p><main class="three sets">`
+      + Object.values(window.calmMarks).map(({ name, says, short }) => `<div><h2>${name}</h2><p class="says">${says}</p><div class="pane on-glass">${short}</div></div>`).join("") + "</main>";
+  } else {
     const seen = 800; // what a window of 900 px leaves for the tree
     document.body.className = "sheet";
     document.body.innerHTML = (types ? `<h1>Which type of session is it?</h1><p>Form C, with the main session as the header of its Agent, as today. The three ways differ in how they show an orchestrator, a worker, and work that another Agent asked for (here ledger), which can have a worker of its own. The names are invented.</p><main class="three">` : `<h1>The Agents tree on one busy evening</h1><p>The same moment in each: 12 Agents and 24 sessions, of which 6 work, 11 need an answer from you and 4 are over. In A, B and C work that is over has no row, and each row says what goes on. The red line is where a window of 900 pixels ends. The names are invented.</p><main>`)
