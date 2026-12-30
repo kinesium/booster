@@ -5,7 +5,7 @@ test("the page's settings are the schema's defaults until the settings name them
   expect(pageSettings({})).toEqual({
     theme: "deep-water",
     through: 0.5,
-    blur: 45,
+    blur: 65,
     refraction: 50,
     sessionKind: "claude",
     writtenOrder: false,

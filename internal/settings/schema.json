@@ -34,13 +34,13 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 100,
-      "default": 45,
+      "default": 65,
       "x-group": "Appearance",
       "x-control": "slider"
     },
     "window.refraction": {
       "title": "Refraction",
-      "description": "How much what lies behind the window bends, as under water, on macOS. At 0 it stays straight.",
+      "description": "How much what lies behind the window bends, and how strong the lines of light are, as under water, on macOS. At 0 the glass is flat.",
       "type": "integer",
       "minimum": 0,
       "maximum": 100,

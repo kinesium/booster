@@ -35,14 +35,14 @@ type pageTone struct {
 	Tint string `json:"tint"`
 	// Through is how much of what lies behind shows through, from 0 to 1.
 	Through float64 `json:"through"`
-	// Blur is how soft what lies behind is, in points, and Refraction how much it
-	// bends as in water, from 0 to 100, where the system draws both.
+	// Blur is how soft what lies behind is, and Refraction how much it bends as in
+	// water, both from 0 to 100 (glass.SeaOf), where the system draws them.
 	Blur       float64 `json:"blur"`
 	Refraction float64 `json:"refraction"`
 }
 
 // standardTone has what the page does not say (internal/settings/schema.json).
-var standardTone = pageTone{Through: glass.Standard, Blur: 45, Refraction: 50}
+var standardTone = pageTone{Through: glass.Standard, Blur: 65, Refraction: 50}
 
 // toneOf reads the data of a toneEvent, and what the page said of it.
 func toneOf(data any) (*glass.Tone, pageTone, error) {

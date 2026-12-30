@@ -18,6 +18,7 @@ static const CGFloat tile = 640;
 static NSString *const surface = @"water";
 static NSView *tone;
 static CALayer *behind, *water;
+static NSMutableArray<CALayer *> *lights;
 
 // The layer that shows what lies behind the window and its filters are the
 // system's own and not in its headers. They were tried from macOS 26 on.
@@ -29,10 +30,11 @@ static bool has_glass(void) {
 	return false;
 }
 
-static NSDictionary *at_once(void) { return @{@"bounds" : NSNull.null, @"position" : NSNull.null, @"filters" : NSNull.null, @"hidden" : NSNull.null}; }
+static NSDictionary *at_once(void) { return @{@"bounds" : NSNull.null, @"position" : NSNull.null, @"filters" : NSNull.null, @"hidden" : NSNull.null, @"opacity" : NSNull.null}; }
 
-// flow is one water of tiles over the whole screen, which drifts by a tile in the given time.
-static CALayer *flow(CGImageRef picture, CGPoint way, double seconds) {
+// flow lays a picture as tiles over the whole screen, from the given place on, and
+// lets them drift by a tile in the given time. A slow drift needs few pictures a second.
+static CALayer *flow(CGImageRef picture, CGFloat from, CGPoint way, double seconds) {
 	CALayer *one = [CALayer layer];
 	one.contents = (__bridge id)picture;
 	one.frame = CGRectMake(0, 0, tile, tile);
@@ -42,12 +44,14 @@ static CALayer *flow(CGImageRef picture, CGPoint way, double seconds) {
 	all.instanceTransform = CATransform3DMakeTranslation(0, tile, 0);
 	[row addSublayer:one];
 	[all addSublayer:row];
-	all.position = CGPointMake(-tile, -tile);
+	all.actions = at_once();
+	all.position = CGPointMake(from - tile, from - tile);
 	if (seconds > 0) {
 		CABasicAnimation *drift = [CABasicAnimation animationWithKeyPath:@"position"];
 		drift.byValue = [NSValue valueWithPoint:NSMakePoint(way.x * tile, way.y * tile)];
 		drift.duration = seconds;
 		drift.repeatCount = HUGE_VALF;
+		drift.preferredFrameRateRange = CAFrameRateRangeMake(10, 30, 20);
 		[all addAnimation:drift forKey:@"drift"];
 	}
 	return all;
@@ -67,7 +71,7 @@ static CGImageRef picture_of(const void *px, int size) {
 // lay_on_glass puts what lies behind the window and the tone below the page. The
 // switch that makes the page clear is WebKit's own and not in its headers, so a
 // version without it returns false.
-static bool lay_on_glass(void *window, const void *one, const void *other, int size, double seconds) {
+static bool lay_on_glass(void *window) {
 	NSWindow *host = (__bridge NSWindow *)window;
 	WKWebView *page = [host valueForKey:@"webView"];
 	@try {
@@ -94,18 +98,29 @@ static bool lay_on_glass(void *window, const void *one, const void *other, int s
 	water.frame = behind.bounds;
 	water.autoresizingMask = behind.autoresizingMask;
 	water.masksToBounds = YES;
-	CGImageRef first = picture_of(one, size), second = picture_of(other, size);
-	CALayer *below = flow(first, CGPointMake(1, 0), seconds), *above = flow(second, CGPointMake(-1, 1), seconds * 1.3);
-	CGImageRelease(first);
-	CGImageRelease(second);
-	above.opacity = 0.5;
-	[water addSublayer:below];
-	[water addSublayer:above];
+	lights = [NSMutableArray array];
 	[behind addSublayer:water];
 	[glass.layer addSublayer:behind];
 	host.opaque = NO;
 	host.backgroundColor = NSColor.clearColor;
 	return true;
+}
+
+// pour adds one water: how it bends what lies behind, and the light that it gathers,
+// which makes that brighter or darker and adds nothing where it is black. With the
+// system's setting for less motion the water stands still.
+static void pour(const void *bends, const void *gathers, int size, double across, double down, double seconds, double strength) {
+	if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) seconds = 0;
+	CGImageRef bend = picture_of(bends, size), light = picture_of(gathers, size);
+	CALayer *below = flow(bend, 0, CGPointMake(across, down), seconds), *above = flow(light, -beyond, CGPointMake(across, down), seconds);
+	CGImageRelease(bend);
+	CGImageRelease(light);
+	below.opacity = strength;
+	above.compositingFilter = @"overlayBlendMode";
+	[above setValue:@(strength) forKey:@"strength"];
+	[water addSublayer:below];
+	[behind.superlayer addSublayer:above];
+	[lights addObject:above];
 }
 
 static CAFilter *blurred(double radius) {
@@ -115,9 +130,9 @@ static CAFilter *blurred(double radius) {
 	return f;
 }
 
-// set_water blurs what lies behind the window and bends it, both in points. A last
-// light blur hides what the bend leaves unbent.
-static void set_water(double blur, double bend) {
+// set_water blurs what lies behind the window and bends it, both in points, and shows
+// a share of the light. A last soft blur hides what the bend leaves unbent.
+static void set_water(double blur, double bend, double light) {
 	if (behind == nil) return;
 	NSMutableArray *filters = [NSMutableArray array];
 	if (blur > 0) [filters addObject:blurred(blur)];
@@ -130,6 +145,10 @@ static void set_water(double blur, double bend) {
 		if (blur > 0) [filters addObject:blurred(MIN(blur, 4))];
 	}
 	water.hidden = bend <= 0;
+	for (CALayer *each in lights) {
+		each.hidden = light <= 0;
+		each.opacity = light * [[each valueForKey:@"strength"] doubleValue];
+	}
 	behind.filters = filters;
 }
 
@@ -153,6 +172,7 @@ static int keys_reach(void *window) {
 import "C"
 
 import (
+	"image"
 	"image/color"
 	"log"
 	"sync"
@@ -166,13 +186,17 @@ import (
 	"github.com/stevetosak/booster/internal/glass"
 )
 
-const (
-	waterSize = 512
-	// drifts is how long the water takes for a tile; 0 has it stand still.
-	drifts time.Duration = 0
-	// bends is the farthest that the water moves what lies behind it, both ways together, in points.
-	bends = 240
-)
+const waterSize = 512
+
+// waters are the ways that the waters go, in tiles across and down in their time, and how strong each is.
+var waters = []struct {
+	across, down float64
+	takes        time.Duration
+	strength     float64
+}{{1, 0, 60 * time.Second, 1}, {-1, 1, 78 * time.Second, 0.6}}
+
+// surface is one water as pictures: how it bends the light, and where it gathers it.
+type surface struct{ bends, gathers *image.RGBA }
 
 // ownFrame lays the page on the system's glass, from edge to edge, with the
 // system's three buttons in the page's strip. macOS before 26 has no such glass,
@@ -211,14 +235,16 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 		keysOnThePage := func(s *frameState) { s.Round, s.SystemKeys = true, int(C.keys_reach(win.NativeWindow())) }
 		dress := sync.OnceFunc(func() {
 			application.InvokeSync(func() {
-				one, other := glass.Water(0, waterSize), glass.Water(1, waterSize)
-				laid := bool(C.lay_on_glass(win.NativeWindow(), unsafe.Pointer(&one.Pix[0]), unsafe.Pointer(&other.Pix[0]), waterSize, C.double(drifts.Seconds())))
+				laid := bool(C.lay_on_glass(win.NativeWindow()))
 				if !laid {
 					log.Print("this WebKit has no switch for a clear page: the window has a plain ground")
 				}
 				setTone(win, tone.Load(), 0)
 				setWater(*water.Load())
 				f.change(func(s *frameState) { s.Glass, s.Water = laid, laid; keysOnThePage(s) })
+				if laid {
+					go pour(func() { setWater(*water.Load()) })
+				}
 			})
 		})
 		win.OnWindowEvent(events.Mac.WebViewDidStartProvisionalNavigation, func(*application.WindowEvent) { dress() })
@@ -240,7 +266,24 @@ func setTone(win *application.WebviewWindow, tone *glass.Tone, seconds float64) 
 
 // setWater blurs and bends what lies behind the window, on the main thread.
 func setWater(t pageTone) {
-	C.set_water(C.double(min(100, max(0, t.Blur))), C.double(min(100, max(0, t.Refraction))/100*bends))
+	sea := glass.SeaOf(t.Blur, t.Refraction)
+	C.set_water(C.double(sea.Blur), C.double(sea.Bend), C.double(sea.Light))
+}
+
+// pour makes the pictures of the waters, which the window does not wait for, and lays them on the glass.
+func pour(then func()) {
+	made := make([]surface, len(waters))
+	var all sync.WaitGroup
+	for kind := range waters {
+		all.Go(func() { made[kind] = surface{glass.Water(kind, waterSize), glass.Light(kind, waterSize)} })
+	}
+	all.Wait()
+	application.InvokeSync(func() {
+		for kind, w := range waters {
+			C.pour(unsafe.Pointer(&made[kind].bends.Pix[0]), unsafe.Pointer(&made[kind].gathers.Pix[0]), waterSize, C.double(w.across), C.double(w.down), C.double(w.takes.Seconds()), C.double(w.strength))
+		}
+		then()
+	})
 }
 
 func howItStands(win *application.WebviewWindow) (Stands, bool) { return standing(win) }
