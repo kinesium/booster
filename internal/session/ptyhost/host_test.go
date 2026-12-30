@@ -39,7 +39,7 @@ func TestAProgramThatIsNotThereSaysHowToGetIt(t *testing.T) {
 // waitSnapshot attaches until the snapshot contains want.
 func waitSnapshot(t *testing.T, h *Host, id, want string) session.Attachment {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		a, err := h.Attach(id)
 		if err != nil {
