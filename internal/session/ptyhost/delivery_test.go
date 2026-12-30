@@ -69,11 +69,11 @@ func TestAFirstPromptThatIsNoArgumentIsTyped(t *testing.T) {
 	o := restoreOptions(t)
 	o.timing, o.maxArgument = fastTiming, 12
 	agent := o.Programs[kindAgent]
-	agent.Prompt = []string{promptArg}
+	agent.Prompt, agent.FileMark = []string{promptArg}, "@"
 	o.Programs[kindAgent] = agent
 	h := New(o)
 	t.Cleanup(h.Shutdown)
-	for prompt, isTyped := range map[string]bool{"twelve bytes": false, "thirteen byte": true} {
+	for prompt, isTyped := range map[string]bool{"twelve bytes": false, "thirteen byte": true, "@name hello": true, "hello @name": false} {
 		info, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, Prompt: prompt})
 		if err != nil {
 			t.Fatal(err)

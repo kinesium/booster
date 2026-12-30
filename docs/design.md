@@ -624,8 +624,8 @@ conversation by itself; booster's session follows it.
    that was not handed off.
 8. Without castro on the machine a start says that it is not installed, and "Set up booster" has a line
    for it, never a needed one. A castro whose handoff has no such entry looks cleared.
-9. A first prompt that the system does not take as an argument waits in the session and is typed when the
-   agent is ready. That holds for every kind.
+9. A first prompt that the system or the program does not take as an argument waits in the session and is
+   typed when the agent is ready. That holds for every kind.
 
 The entry `castro-handoff` in the conversation is read, and not castro's record of its open sessions,
 since the entry is there in every release and the record names the earlier conversation only from

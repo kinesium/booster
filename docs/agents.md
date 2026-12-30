@@ -219,7 +219,8 @@ version that this was tried with, and it installs on macOS only.
 
 `BOOSTER_TEST_KALFA=<kalfa.mjs> BOOSTER_TEST_CASTRO=<castro> go test -run WithARealCastro
 ./internal/cli` runs a worker of kalfa in a real castro over a handoff and a restart of the core, with a
-scripted model that costs nothing and a home of its own.
+scripted model that costs nothing and a home of its own. With `BOOSTER_TEST_PI=<pi>`,
+`-run WithARealPi` gives a real pi a first prompt that begins with `@`.
 
 ## The Desk
 
@@ -408,8 +409,9 @@ the prompt waits on and the window says why. `booster prompt -now` and Send to a
 session on the Board do the same with a text in the input, or fail and type
 nothing. `booster close -idle` waits for unsent text as well, also for one that
 was set aside. The first prompt of a new session is an argument of its program, so
-nothing can stand before it. Linux takes no argument of 128 KiB or more: a longer first
-prompt waits in the new session and is typed when the agent is ready.
+nothing can stand before it. Two kinds of first prompt are no argument: one of 128 KiB or more
+on Linux, which the system refuses, and one that begins with `@` for pi and castro, which would read
+it as the name of a file. Such a prompt waits in the new session and is typed when the agent is ready.
 
 The prompts that wait are kept with the sessions and go on waiting after a core
 restart; a close that waits is not kept. When the program ends before they were

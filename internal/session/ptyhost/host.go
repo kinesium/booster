@@ -302,7 +302,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	if r.First != "" {
 		how.resume, how.prompt = false, r.First
 	}
-	if len(how.prompt) > h.opts.maxArgument {
+	if !prog.takesFirst(how.prompt, h.opts.maxArgument) {
 		how.line = append([]waitingPrompt{{text: how.prompt, submit: true}}, how.line...)
 		how.prompt, r.First = "", ""
 	}

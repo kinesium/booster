@@ -851,8 +851,9 @@ func anyAgent(live []session.Info, ended []past.Session) bool {
 // its state, and pi writes its program status without asking for support.
 // What stands in the input shows on Claude Code's screen, and pi reports it.
 // castro is built on pi and takes the same.
-// Both take a first prompt as their last argument; pi reads one that begins
-// with @ as a file unless -- comes before it. zsh reads booster's startup file
+// Both take a first prompt as their last argument. pi reads one that begins with
+// - as a flag unless -- comes before it, and one that begins with @ as a file
+// in any case. zsh reads booster's startup file
 // first, which marks its commands and gives the user's own ZDOTDIR back.
 func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 	shell := os.Getenv("SHELL")
@@ -869,7 +870,7 @@ func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 		shellEnv = append(shellEnv, "ZDOTDIR="+filepath.Dir(files.Zshenv))
 	}
 	onPi := func(name string, source agentstate.Source) ptyhost.Program {
-		return ptyhost.Program{Argv: []string{name, "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: source, Input: ptyhost.InputReported, Aside: agents.PiAside}
+		return ptyhost.Program{Argv: []string{name, "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, FileMark: "@", Env: []string{"PI_PROGRAM_STATUS=1"}, Source: source, Input: ptyhost.InputReported, Aside: agents.PiAside}
 	}
 	return map[session.Kind]ptyhost.Program{
 		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles, Input: ptyhost.InputClaude, Aside: agents.ClaudeAside},

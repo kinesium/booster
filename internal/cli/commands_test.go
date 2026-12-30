@@ -33,6 +33,9 @@ func TestPrograms(t *testing.T) {
 	if pi, castro := got[session.KindPi].Argv[0], got[session.KindCastro].Argv[0]; pi != "pi" || castro != "castro" {
 		t.Errorf("pi runs %q and castro %q", pi, castro)
 	}
+	if claude, pi, castro := got[session.KindClaude].FileMark, got[session.KindPi].FileMark, got[session.KindCastro].FileMark; claude != "" || pi != "@" || castro != "@" {
+		t.Errorf("a file begins with %q for Claude Code, %q for pi and %q for castro", claude, pi, castro)
+	}
 	if len(got[session.KindShell].Prompt) != 0 {
 		t.Errorf("a shell takes a first prompt: %+v", got[session.KindShell])
 	}

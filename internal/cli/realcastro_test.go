@@ -23,7 +23,10 @@ import (
 // (realKalfaEnv).
 const realCastroEnv = "BOOSTER_TEST_CASTRO"
 
-// scriptedModel is a model of castro that costs nothing: it answers by the last words
+// realPiEnv names the program pi, of 1.0.4 or later.
+const realPiEnv = "BOOSTER_TEST_PI"
+
+// scriptedModel is a model of pi and castro that costs nothing: it answers by the last words
 // that it gets.
 const scriptedModel = `
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
@@ -59,15 +62,22 @@ type realCastroRun struct {
 
 func newRealCastroRun(t *testing.T) *realCastroRun {
 	t.Helper()
-	program := os.Getenv(realCastroEnv)
+	r := newRealPiRun(t, "castro", realCastroEnv)
+	r.writes(".castro/kalfa.json", `{"use":"on","moved":"2026-12-30T00:00:00.000Z"}`)
+	return r
+}
+
+// newRealPiRun is a run whose name, pi or castro, is the program that env names.
+func newRealPiRun(t *testing.T, name, env string) *realCastroRun {
+	t.Helper()
+	program := os.Getenv(env)
 	if program == "" {
-		t.Skipf("%s names no castro", realCastroEnv)
+		t.Skipf("%s names no %s", env, name)
 	}
 	r := &realCastroRun{newRealKalfaRun(t)}
 	r.writes("model.ts", scriptedModel)
-	r.writes(".castro/kalfa.json", `{"use":"on","moved":"2026-12-30T00:00:00.000Z"}`)
-	r.writes(".castro/agent/auth.json", `{"booster-test":{"type":"api_key","key":"scripted"}}`)
-	script(t, filepath.Join(r.dir, "bin", "castro"), `echo "castro $BOOSTER_SESSION_ID $*" >> "$HOME/log"
+	r.writes("."+name+"/agent/auth.json", `{"booster-test":{"type":"api_key","key":"scripted"}}`)
+	script(t, filepath.Join(r.dir, "bin", name), `echo "`+name+` $BOOSTER_SESSION_ID $*" >> "$HOME/log"
 export PI_OFFLINE=1 PI_TELEMETRY=0 CASTRO_RELEASES_URL=http://127.0.0.1:1
 exec '`+program+`' -e "$HOME/model.ts" --model booster-test/scripted "$@"
 `)
@@ -256,13 +266,23 @@ func TestAHandoffWithARealCastro(t *testing.T) {
 
 func TestAClearedConversationWithARealCastro(t *testing.T) {
 	r := newRealCastroRun(t)
-	id, _ := r.runs(0, "new", "-kind", "castro", "-dir", r.dir, "-prompt", "Good evening")
-	was := r.within("the first turn ends", func(s session.Info) bool { return rests(s) && strings.Contains(r.said(id), "Heard: Good evening") }, id)
+	id, _ := r.runs(0, "new", "-kind", "castro", "-dir", r.dir, "-prompt", "@name hello")
+	was := r.within("the first turn ends", func(s session.Info) bool {
+		return rests(s) && strings.Contains(r.said(id), "you: @name hello\nagent: Heard: @name hello")
+	}, id)
 	r.runs(0, "prompt", id, "/new")
 	r.within("another conversation begins", func(s session.Info) bool { return s.Agent != was.Agent }, id)
 	r.runs(0, "prompt", id, "And good night")
 	r.within("it answers", func(s session.Info) bool { return rests(s) && strings.Contains(r.said(id), "Heard: And good night") }, id)
-	if said := r.said(id); strings.Contains(said, "Good evening") {
+	if said := r.said(id); strings.Contains(said, "@name hello") {
 		t.Errorf("it has the words of the one before:\n%s", said)
 	}
+}
+
+func TestAFirstPromptWithARealPi(t *testing.T) {
+	r := newRealPiRun(t, "pi", realPiEnv)
+	id, _ := r.runs(0, "new", "-kind", "pi", "-dir", r.dir, "-prompt", "@name hello")
+	r.within("it runs with that text", func(s session.Info) bool {
+		return rests(s) && strings.Contains(r.said(id), "you: @name hello\nagent: Heard: @name hello")
+	}, id)
 }
