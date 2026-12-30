@@ -109,6 +109,8 @@
 .walk-where strong { min-width: 0; color: var(--color-ink-2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .walk-where > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .walk-where > span::before { content: "›"; margin-right: var(--space-2xs); }
+.walk-silent { position: absolute; left: 12px; top: 38px; z-index: 12; max-width: min(560px, calc(100% - 24px)); margin: 0; padding: 6px 14px; border-radius: 14px; background: var(--black-island); color: rgb(255 255 255 / 0.86); font-size: var(--text-xs); overflow-wrap: anywhere; pointer-events: none; }
+.walk[data-beside] .walk-silent { max-width: calc(44% - 24px); }
 .walk-wait { position: absolute; inset: 0; z-index: 11; display: grid; place-items: center; margin: 0; color: var(--color-muted); pointer-events: none; }
 .walk-foot { position: absolute; left: 0; bottom: 14px; z-index: 12; display: grid; justify-items: center; width: 100%; pointer-events: none; transition: width 520ms var(--ease-glide); }
 .walk[data-beside] .walk-foot { width: 44%; }
