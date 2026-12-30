@@ -74,6 +74,54 @@ type kept struct {
 	// TakenBack are the commits that were left for the version before; none of
 	// them comes again by itself.
 	TakenBack []string `json:"takenBack,omitempty"`
+	// Origins say of the last builds with no number where they came from.
+	Origins []Origin `json:"origins,omitempty"`
+}
+
+// Kind is where a build with no number came from.
+type Kind string
+
+const (
+	Local Kind = "local" // the Operator built and installed it by hand
+	Dev   Kind = "dev"   // this machine built it from develop
+	Try   Kind = "try"   // this machine built it from a branch, before the merge
+)
+
+// Origin is where the build of a commit came from. An older booster drops it, and then
+// the build counts as a local one.
+type Origin struct {
+	Is     Kind   `json:"is"`
+	Commit string `json:"commit"`
+	Branch string `json:"branch,omitempty"` // of a try
+}
+
+// mostOrigins are more than the version that runs, the one before and the next one.
+const mostOrigins = 8
+
+// Comes says where the build that is installed next came from.
+func (s Store) Comes(o Origin) error {
+	return s.change(func(k *kept) {
+		k.Origins = slices.DeleteFunc(k.Origins, func(old Origin) bool { return old.Commit == o.Commit })
+		k.Origins = append(k.Origins, o)
+		k.Origins = k.Origins[max(0, len(k.Origins)-mostOrigins):]
+	})
+}
+
+// OriginOf is where the build of a commit came from.
+func (s Store) OriginOf(commit string) Origin {
+	k, err := s.read()
+	if err != nil {
+		log.Printf("where the build of %q came from: %v", commit, err)
+	}
+	return k.originOf(commit)
+}
+
+func (k kept) originOf(commit string) Origin {
+	i := slices.IndexFunc(k.Origins, func(o Origin) bool { return o.Commit == commit })
+	if commit == "" || i < 0 {
+		return Origin{Is: Local, Commit: commit}
+	}
+	return k.Origins[i]
 }
 
 // Change is what became of the installed version.
@@ -144,6 +192,28 @@ func (s Store) lock() (free func(), err error) {
 	return func() { _ = f.Close() }, nil
 }
 
+// ErrInstalls says that another process changes the installed version.
+var ErrInstalls = errors.New("another version of booster is being put in place just now")
+
+// Alone lets one process at a time change the installed version: the core does it by
+// itself, and the Operator in a terminal.
+func (s Store) Alone() (free func(), err error) {
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(s.dir, "install.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	switch err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); {
+	case errors.Is(err, syscall.EWOULDBLOCK):
+		return nil, errors.Join(ErrInstalls, f.Close())
+	case err != nil:
+		return nil, errors.Join(err, f.Close())
+	}
+	return func() { _ = f.Close() }, nil
+}
+
 func (s Store) change(f func(*kept)) error {
 	free, err := s.lock()
 	if err != nil {
@@ -178,15 +248,17 @@ func (s Store) Before(item Item) (Item, error) {
 // nothing to go back to.
 func (s Store) Install(from, at Item) error {
 	if _, err := os.Stat(at.Program()); errors.Is(err, os.ErrNotExist) {
-		return put(from, at)
+		return Put(from, at)
 	}
-	// One that is still on trial is nothing to go back to: the version before it is.
+	// One that is still on trial, or a try, is nothing to go back to: the version before
+	// it is.
 	k, err := s.read()
 	if err != nil {
 		return err
 	}
-	if _, err := s.Before(at); err != nil || k.Trial == nil || k.Trial.Item != at {
-		if err := put(at, s.before(at)); err != nil {
+	passes := k.Trial != nil && k.Trial.Item == at || k.originOf(Commit(at.Program())).Is == Try
+	if _, err := s.Before(at); err != nil || !passes {
+		if err := Put(at, s.before(at)); err != nil {
 			return fmt.Errorf("keep the version before: %w", err)
 		}
 	}
@@ -194,7 +266,7 @@ func (s Store) Install(from, at Item) error {
 	if err := s.change(func(k *kept) { k.Trial = &trial{Item: at} }); err != nil {
 		return err
 	}
-	if err := put(from, at); err != nil {
+	if err := Put(from, at); err != nil {
 		return err
 	}
 	return s.change(func(k *kept) { k.News = newsOf(Came) })
@@ -213,7 +285,8 @@ func (s Store) News() (*News, error) {
 	return k.News, err
 }
 
-// Back exchanges the item and the version before, which needs no trial.
+// Back exchanges the item and the version before. That one ran here already, so it needs
+// no trial, unless it was left: then it may be one that fell.
 func (s Store) Back(at Item) error { return s.goBack(at, newsOf(WentBack)) }
 
 func (s Store) goBack(at Item, news *News) error {
@@ -221,21 +294,27 @@ func (s Store) goBack(at Item, news *News) error {
 	if err != nil {
 		return err
 	}
-	left := Commit(at.Program())
+	left, comes := Commit(at.Program()), Commit(before.Program())
 	aside := Item(filepath.Join(s.dir, "left", filepath.Base(string(at))))
-	if err := put(at, aside); err != nil {
+	if err := Put(at, aside); err != nil {
 		return err
 	}
 	defer os.RemoveAll(filepath.Dir(string(aside)))
-	if err := put(before, at); err != nil {
+	if err := Put(before, at); err != nil {
 		return err
 	}
-	if err := put(aside, before); err != nil {
+	if err := Put(aside, before); err != nil {
 		return err
 	}
 	news.Commit = left
 	return s.change(func(k *kept) {
 		k.Trial, k.News = nil, news
+		if comes != "" && slices.Contains(k.TakenBack, comes) {
+			k.TakenBack = slices.DeleteFunc(k.TakenBack, func(c string) bool { return c == comes })
+			if news.Is == WentBack {
+				k.Trial = &trial{Item: at}
+			}
+		}
 		if left != "" && !slices.Contains(k.TakenBack, left) {
 			k.TakenBack = append(k.TakenBack, left)
 		}
@@ -312,9 +391,9 @@ func (s Store) Next() (string, error) {
 	return dir, os.MkdirAll(dir, 0o700)
 }
 
-// put makes to a copy of from. What is there is replaced as a whole, so a program
+// Put makes to a copy of from. What is there is replaced as a whole, so a program
 // that runs from it keeps its file, and nobody finds half of the new one.
-func put(from, to Item) error {
+func Put(from, to Item) error {
 	dir := filepath.Dir(string(to))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
