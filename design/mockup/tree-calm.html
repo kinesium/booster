@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: a calmer Agents tree</title>
+<meta name="description" content="The Agents tree of one busy evening as it is today, and three calmer forms of it, side by side. ?v=a, b, c or today shows one of them in the window.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/glass.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tree.css">
+<link rel="stylesheet" href="../../frontend/src/styles/map.css">
+<link rel="stylesheet" href="../../frontend/src/styles/room.css">
+<link rel="stylesheet" href="../../frontend/src/styles/island.css">
+<link rel="stylesheet" href="threads/threads.css">
+<link rel="stylesheet" href="tree-calm/tree-calm.css">
+</head>
+<body>
+<script src="threads/icons.js"></script>
+<script src="tree-calm/world.js"></script>
+<script src="tree-calm/forms.js"></script>
+<script>
+  const forms = window.calmForms, one = forms[new URLSearchParams(location.search).get("v")];
+  document.documentElement.dataset.ground = "dark";
+  if (one) document.body.innerHTML = `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${window.calmWindow(one)}</div>`;
+  else {
+    const seen = 800; // what a window of 900 px leaves for the tree
+    document.body.className = "sheet";
+    document.body.innerHTML = `<h1>The Agents tree on one busy evening</h1><p>The same moment in each: 12 Agents and 24 sessions, of which 6 work, 11 need an answer from you and 4 are over. In A, B and C work that is over has no row, and each row says what goes on. The red line is where a window of 900 pixels ends. The names are invented.</p><main>`
+      + Object.values(forms).map(({ name, says }) => `<div><h2>${name}</h2><p class="says">${says}</p><p class="facts"></p></div>`).join("")
+      + Object.keys(forms).map((k) => `<div class="pane on-glass" data-form="${k}">${window.calmTree(forms[k])}<div class="fold" style="top:${seen}px"><span>your window ends here</span></div></div>`).join("") + "</main>";
+    document.querySelectorAll(".pane").forEach((pane, i) => {
+      const [height, rows] = [pane.querySelector(".atree").scrollHeight, pane.querySelectorAll(":is(.gh, .gr, .gsub, .gsent)").length];
+      document.querySelectorAll(".facts")[i].textContent = `${rows} rows, ${height} px high`;
+      if (pane.offsetHeight < seen) pane.querySelector(".fold").remove();
+    });
+  }
+</script>
+</body>
+</html>
