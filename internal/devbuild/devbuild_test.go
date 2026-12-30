@@ -219,6 +219,23 @@ func TestAVersionThatDevelopDoesNotKnow(t *testing.T) {
 	w.finds(Own{Commit: strings.Repeat("a", 40), Built: time.Now().Add(-time.Hour)}, next, "", "")
 }
 
+// TestAReleaseIsNoPartOfDevelop: main has a commit of its own for it.
+func TestAReleaseIsNoPartOfDevelop(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	before, released := w.commits("main.go"), w.commits("main.go")
+	w.git("switch", "-q", "-c", "release", before)
+	w.git("merge", "-q", "--no-ff", "-m", "Release", released)
+	release := w.git("rev-parse", "HEAD")
+	w.git("switch", "-q", "develop")
+	w.good(released)
+	own := Own{Commit: release, Built: time.Now().Add(time.Hour)} // it was put in place just now
+	w.finds(own, "", "", "")
+	next := w.commits("main.go")
+	w.good(next)
+	w.finds(own, next, "", "")
+}
+
 func TestABranchThatIsAheadStays(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -356,6 +373,25 @@ func TestABuildIsOfItsCommit(t *testing.T) {
 	}
 	if _, err := os.Stat(left); err == nil {
 		t.Error("the copy of the source has a file that is in no commit")
+	}
+}
+
+// TestAGitThatWasEndedStopsNoLaterOne: its lock files stay.
+func TestAGitThatWasEndedStopsNoLaterOne(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	own := w.commits("other.txt")
+	w.finds(runs(own), "", "", "")
+	hash := w.makes("go build -trimpath -o")
+	w.good(hash)
+	for _, name := range []string{"index.lock", "HEAD.lock", "refs/remotes/origin/develop.lock"} {
+		if err := os.WriteFile(filepath.Join(w.source.copy(), ".git", name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.finds(runs(own), hash, "", "")
+	if _, err := w.source.Build(t.Context(), hash, t.TempDir()); err != nil {
+		t.Error(err)
 	}
 }
 

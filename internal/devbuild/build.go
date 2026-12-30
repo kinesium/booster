@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,6 +106,7 @@ func (s *Source) lock(ctx context.Context) (free func(), err error) {
 	for {
 		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
+			s.dropLocks()
 			return func() { _ = f.Close() }, nil
 		}
 		if !errors.Is(err, syscall.EWOULDBLOCK) {
@@ -120,6 +122,22 @@ func (s *Source) lock(ctx context.Context) (free func(), err error) {
 
 // git runs git with no login and without the user's configuration: the repository is
 // public, and which login or address git finds there would depend on the folder.
+// dropLocks removes the lock files of a git that was ended in its work: while booster has
+// the copy for itself no other git works there, and one that stays stops each later one.
+func (s *Source) dropLocks() {
+	_ = filepath.WalkDir(filepath.Join(s.copy(), ".git"), func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return nil
+		case d.IsDir() && d.Name() == "objects":
+			return filepath.SkipDir
+		case !d.IsDir() && strings.HasSuffix(path, ".lock"):
+			_ = os.Remove(path)
+		}
+		return nil
+	})
+}
+
 func (s *Source) git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := s.command(ctx, dir, "git", append([]string{"-c", "credential.helper="}, args...)...)
 	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GIT_OPTIONAL_LOCKS=0")

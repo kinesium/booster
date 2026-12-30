@@ -75,6 +75,7 @@ type Source struct {
 
 	mu   sync.Mutex
 	seen seen
+	got  string // the version that runs, once the copy asked for its commit
 }
 
 // seen is what the last look saw: with the same develop and the same version nothing can
@@ -119,6 +120,11 @@ func (s *Source) Newest(ctx context.Context, own Own) (Found, error) {
 		}
 		s.seen = seen{tip: tip, since: time.Now(), commits: commits}
 	}
+	if own.Commit != s.got && isHash(own.Commit) && !s.has(ctx, own.Commit) {
+		// A release is a commit of main. That of a local build may be on this machine alone.
+		_, _ = s.git(ctx, s.copy(), "fetch", "--quiet", "--no-tags", "--", s.Remote, own.Commit)
+	}
+	s.got = own.Commit
 	found, open, err := s.walk(ctx, own)
 	if err != nil || !open || !s.ci.mayAsk(s.seen.since, s.Every) {
 		return found, err
