@@ -4,8 +4,8 @@
  * keys. No DOM, no React.
  */
 
-import { startsItself } from "./autonomous";
-import { takesAnswer } from "./cardAnswer";
+import { isStopped, startsItself } from "./autonomous";
+import { awaitsWords, takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
 import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startsElsewhere, startStuck } from "./cards";
 import type { Card } from "./core";
@@ -118,7 +118,7 @@ const resultMenu = (c: Card, answered: readonly string[]): Offer<CardCommand>[] 
       ];
 
 const answerWays = (c: Card): Way[] =>
-  c.work?.result?.end?.is === "stopped"
+  isStopped(c.work?.result)
     ? [
         { command: "answer", label: "Answer", tip: "The card goes on with your answer, before every new card", asks: true },
         guidedWay,
@@ -213,9 +213,9 @@ const bare = (k: Keys) => !k.ctrlKey && !k.altKey && !k.metaKey && !k.shiftKey;
 export const asksMenu = (k: Keys) => k.key === "ContextMenu" || (k.shiftKey && !k.ctrlKey && !k.altKey && k.key === "F10");
 
 /** The command of a key on a card; the letters by their place, so that they hold with another alphabet. Null for every other key. */
-export function cardKey(k: Keys, c: Card): CardCommand | null {
+export function cardKey(k: Keys, c: Card, answered: readonly string[] = []): CardCommand | null {
   const move = moves.find((name) => isKey(k, name));
-  if (move) return moveCommand(move, c);
+  if (move) return moveCommand(move, c, answered);
   if (isKey(k, "cardSession")) return hasSession(c) ? "session" : null;
   if (!bare(k)) return null;
   if (k.key === "Enter") return "open";
@@ -229,10 +229,10 @@ export function cardKey(k: Keys, c: Card): CardCommand | null {
 const moves = ["moveUp", "moveDown", "moveLeft", "moveRight"] as const;
 
 /** The keys that move a row of the Projects view move a card too. A marked card has no yes yet, so it opens. */
-function moveCommand(move: (typeof moves)[number], c: Card): CardCommand | null {
+function moveCommand(move: (typeof moves)[number], c: Card, answered: readonly string[]): CardCommand | null {
   if (move === "moveRight") {
     if (c.column === "inbox") return c.mark ? "open" : "ready";
-    return c.work?.result ? "accept" : null;
+    return c.work?.result && !awaitsWords(c, answered) ? "accept" : null;
   }
   if (c.column !== "ready") return null;
   return ({ moveLeft: "inbox", moveUp: "up", moveDown: "down" } as const)[move];

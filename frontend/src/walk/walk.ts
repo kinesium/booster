@@ -78,7 +78,7 @@ export interface MergedWork {
 export interface WalkState {
   work: MergedWork | null;
   state: "none" | "making" | "ready" | "failed";
-  doing?: "reading" | "writing" | "hearing" | "correcting";
+  doing?: "reading" | "writing" | "hearing" | "correcting" | "saying";
   beats?: number;
   seconds?: number;
   error?: string;

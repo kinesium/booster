@@ -1,6 +1,12 @@
 # Development
 
 `make check` runs what CI runs: gofmt, go vet, the race tests and the page's tests.
+A pull request merges when its CI passes. Before it, `make fmt vet`, which also checks the
+types of the page, and the tests of the change are enough. CI has no Mac, so
+`make check build` runs on one once per release, on the commit of the release, and before
+an install there from a commit that has no release. It uses every core: one at a time on
+a machine.
+
 The build is in [Install](install.md). The other pages for work on booster:
 
 - [plan.md](plan.md): the plan, its parts and what is done
@@ -84,8 +90,12 @@ The build is in [Install](install.md). The other pages for work on booster:
 
 A release is one build of booster for Linux (x86-64) and one for macOS (Apple silicon),
 both from the same commit of `main`. The workflow `release`
-(`.github/workflows/release.yml`) makes one each time the checks of `main` have passed.
-While one waits for its Mac, later merges wait too, and the next release has them all.
+(`.github/workflows/release.yml`) makes it, and starts only by hand. booster's main
+session proposes a release, with its number, its pull requests and why now, and runs
+`gh workflow run release.yml` only after the Operator's yes. So several merges go out
+together, and a repair of a fault in the newest release is proposed at once. The run
+takes the newest commit of `main` that passed its checks; the summary of its first job
+names the number and the commit.
 
 Its number is `major.minor.patch`. The entry on top of [CHANGELOG.md](../CHANGELOG.md)
 gives the major and the minor, and the change that completes a new feature adds that
@@ -108,9 +118,10 @@ asks a stand-in for GitHub, which answers `/releases/latest`.
 The build for Linux runs in Ubuntu 22.04, because a program needs the C library of the
 system that built it, or a newer one. The build for macOS needs a Mac of GitHub, and
 there is no release without it, since nothing can be added to one that is out. When no
-Mac is free, GitHub cancels the job after some 15 minutes. The workflow looks again every
-three hours, or `gh run rerun <run> --failed` asks at once. The checks need no Mac and
-run on Linux.
+Mac is free, GitHub cancels the job after some 15 minutes, and nothing asks again by
+itself. So whoever started the run watches it until the release is out, and asks again
+with `gh run rerun <run> --failed`. That keeps the commit and the number, so it needs no
+second yes. The checks need no Mac and run on Linux.
 
 `booster version` says the number and the commit. A local build has no number, and one
 that was built in a linked git worktree does not say its commit either, because Go does

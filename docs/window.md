@@ -258,7 +258,8 @@ that the voice is at.
 Space stops it, and the sentence stands there until Space lets it go on. The left and the
 right arrow go to the sentence before and the next one, and a click in the bar at the foot
 goes to that moment. The bar has the speed and the voice too, and it goes away while the
-mouse rests. With the voice off, or on a machine that has none, the sentences stand on the
+mouse rests. Another voice needs up to a minute for its first part: its name has three dots
+until then, and the walk goes on as it was. With the voice off, or on a machine that has none, the sentences stand on the
 stage for as long as one needs to read them. Esc leaves the walk, as a file that opens does.
 It keeps its place until the window closes, and it stops by itself when another room shows.
 

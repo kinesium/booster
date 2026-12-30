@@ -63,20 +63,29 @@ func (d *Deck) startPrompt(c cards.Card) string {
 	return strings.TrimSpace(b.String())
 }
 
+const (
+	ownYeses        = "a payment, a change of infrastructure, an install, a secret"
+	noReasonToLeave = "is no reason to leave the card, also when the repository shows it before the start: start its session all the same. That session works as far as it can without the yes, stops there by itself and brings the question to the card, where the Operator answers it. So ask them nothing about it."
+)
+
+func whenRefused(c cards.Card) string {
+	return fmt.Sprintf(`When kalfa refuses the start, start the work in no other way. Put what it said on the card, for the Operator to read: booster card refused -reason "<the words of kalfa>" %s. Only a refusal of kalfa goes there, and no reason of your own, such as a payment that the work needs.`, c.ID)
+}
+
 func (d *Deck) selfStartPrompt(c cards.Card) string {
 	return strings.TrimSpace(fmt.Sprintf(`Start the work of an autonomous card of booster's Board. The Operator marked it so, and its time has come.
 
-The mark is the Operator's yes to this work, and to nothing that asks for a yes of its own: a payment, a change of infrastructure, an install, a secret. It is worked without them, so ask them nothing about it.
+The mark is the Operator's yes to this work, and to nothing that asks for a yes of its own: %[6]s. That the work needs one of them %[7]s
 
 %[1]s
 1. Start one session for it now, and write no goal, no Done when and no kind of your own: kalfa reads them from the card, and ties the card to the Task.
    - A file of the repository is the result: %[2]s --note %[5]s --branch <type>/<name>
    - No file is, as for research: %[3]s --note %[5]s --name <name>
    - The work has parts that need each other's results, or changes several repositories: %[4]s --note %[5]s --name <name>
-2. When kalfa refuses the start, start the work in no other way. Put what it said on the card, for the Operator to read: booster card refused -reason "<the words of kalfa>" %[5]s
+2. %[8]s
 
 Then end your turn. The session that you started brings the card to its end, and the Operator reads that on the card.`,
-		d.cardText(c), d.command("agents worker"), d.command("agents worker"), d.command("agents orchestrator"), c.ID))
+		d.cardText(c), d.command("agents worker"), d.command("agents worker"), d.command("agents orchestrator"), c.ID, ownYeses, noReasonToLeave, whenRefused(c)))
 }
 
 func (d *Deck) goOnPrompt(c cards.Card) string {
@@ -86,17 +95,17 @@ func (d *Deck) goOnPrompt(c cards.Card) string {
 	}
 	return strings.TrimSpace(fmt.Sprintf(`Start the next Task of an autonomous card of booster's Board. The Operator answered its last one, %[6]s. %[7]s, before every new card.
 
-The answer is the Operator's yes to this, and to nothing that asks for a yes of its own: a payment, a change of infrastructure, an install, a secret. It is worked without them, so ask them nothing about it.
+The answer is the Operator's yes to this and to what its words say, also where they say yes to one of these: %[8]s. It is a yes to nothing else that asks for one of its own. That the work needs another one %[9]s
 
 %[1]s
 1. Start one session for it now, and write no goal, no Done when and no kind of your own: kalfa reads them and the answer from the card, tells the session what the last Task left, and ties the card to the new one. Give a name that no Task of the card had, and no --base.
    - A file of the repository is the result, or its work is undone: %[2]s --note %[5]s --branch <type>/<new name>
    - No file is, as for research: %[3]s --note %[5]s --name <new name>
    - The work has parts that need each other's results, or changes several repositories: %[4]s --note %[5]s --name <new name>
-2. When kalfa refuses the start, start the work in no other way. Put what it said on the card, for the Operator to read: booster card refused -reason "<the words of kalfa>" %[5]s
+2. %[10]s
 
 Then end your turn. The session that you started brings the card to its end, and the Operator reads that on the card.`,
-		d.cardText(c), d.command("agents worker"), d.command("agents worker"), d.command("agents orchestrator"), c.ID, c.Task.ID, what))
+		d.cardText(c), d.command("agents worker"), d.command("agents worker"), d.command("agents orchestrator"), c.ID, c.Task.ID, what, ownYeses, noReasonToLeave, whenRefused(c)))
 }
 
 // command is a command of kalfa, such as "agents worker", by the name that it has here.

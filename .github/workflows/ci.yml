@@ -1,7 +1,7 @@
 # Formatting, vet, the race tests, the page's tests and the build on every pull
 # request, on Linux, where the window builds on GTK3 (WebKitGTK 4.1), as on the
-# Operator's laptop. macOS has no job here: `make check build` runs on a Mac before
-# the merge.
+# Operator's laptop. A pull request merges when this passes. macOS has no job here:
+# `make check build` runs on a Mac once per release, on the commit of the release.
 #
 # The parts of `make check` and `make build` are three jobs side by
 # side, so a pull request waits for the longest one and not for their sum. A

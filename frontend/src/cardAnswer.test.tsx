@@ -1,16 +1,20 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import type { BoardSource, CardMode } from "./board";
+import { firstBoard, type BoardSource, type CardMode } from "./board";
+import { BoardLayer } from "./BoardLayer";
 import { answeredProjects, askOf, awaitsAnswer, changesOf, goOnText, mayGoOn, noAnswer, sendLabel, takesAnswer, turned, written, type CardAnswer } from "./cardAnswer";
-import { cardMenu, cardWays } from "./cardCommands";
+import { cardKey, cardMenu, cardWays } from "./cardCommands";
 import { draftOf } from "./cardDraft";
-import { fixedWhy, nameOf, startSays } from "./cards";
+import { fixedWhy, mayGo, nameOf, startSays, workersOf } from "./cards";
 import { CardGlance, CardSheet } from "./CardSheet";
 import { CardTile, tileProps } from "./CardTile";
 import type { AgentsTree, Card, CardEnd, TreeAgent } from "./core";
 import { FieldKeys } from "./fieldKeys";
-import { card } from "./fixtures";
-import type { BoardWays } from "./useBoard";
+import { card, session } from "./fixtures";
+import { stateCounts } from "./model";
+import { oneEach } from "./oneEach";
+import boardStyles from "./styles/board.css?raw";
+import type { BoardWays, Word } from "./useBoard";
 
 const now = new Date("2026-12-13T12:00:00Z");
 const at = "2026-12-13T11:00:00Z";
@@ -137,6 +141,25 @@ describe("a stopped card", () => {
     expect(goOnText({ ...refused, words: "Yes." }, brief)).toBe("Yes.\n\nIn place of “The deposit is 20 euro.”: a part of the price.");
   });
 
+  test("takes no key and no drag to Done, where it offers no Accept", () => {
+    const right = { key: "ArrowRight", code: "ArrowRight", ctrlKey: false, altKey: true, shiftKey: true, metaKey: false };
+    const accepts = (c: Card, answered: readonly string[]) => [cardKey(right, c, answered), mayGo(c, answered).join(), cardWays(c, answered).some((w) => w.command === "accept")];
+    expect(accepts(stopped, open)).toEqual([null, "", false]);
+    expect(fixedWhy(stopped, open)).toBe("It stopped, and it goes on with your answer.");
+    for (const [c, answered] of [[stopped, []], [done, open], [ended({ is: "design" }), open], [{ ...stopped, mode: undefined }, open]] as const) {
+      expect(accepts(c, answered)).toEqual(["accept", "done", true]);
+      expect(fixedWhy(c, answered)).toBe("");
+    }
+  });
+
+  test("that was made guided says so, and keeps its brief", () => {
+    const guided = { ...stopped, mode: undefined } satisfies Card;
+    expect([tile(stopped), sheet(stopped)].map((html) => html.includes("Autonomous"))).toEqual([true, true]);
+    expect([tile(guided), sheet(guided)].map((html) => html.includes("Autonomous"))).toEqual([false, false]);
+    expect(textOf(sheet(guided))).toContain("|Stopped: a payment.|");
+    expect(waysOf(sheet(guided))).toEqual(["Accept", "Send back", "Go to its session"]);
+  });
+
   test("the glance says the same and has no field", () => {
     const html = renderToStaticMarkup(<CardGlance card={stopped} source={sourceOf(stopped, open)} cards={[stopped]} sessions={[]} home="" now={now} beside={() => null} sheet={{ current: null }} />);
     expect(textOf(html)).toContain("|Stopped: a payment. The service costs 12 euro. Do I take it?|");
@@ -167,6 +190,43 @@ describe("an answered card", () => {
     const text = textOf(sheet(undone));
     expect(text).toContain("|Your words, 2 notes|The nearest one.|Your answer, ");
     expect(text).not.toMatch(/\[go-on|\[undo/);
+  });
+});
+
+test("In work counts no agent for an answered card, whose next Task has not started", () => {
+  const main = session("s@harbor:working");
+  const works = card("w1@harbor", { column: "work", work: { session: "s" } });
+  const answered = { ...works, reply: { is: "go-on", task: "map-one" } } satisfies Card;
+  const working = (...cards: Card[]) => stateCounts(workersOf(cards, [main])).working;
+  expect([working(answered), working(works), working(answered, works)]).toEqual([0, 1, 1]);
+});
+
+describe("an answer that is sent", () => {
+  test("goes once for a double click, and again after it failed", async () => {
+    const alone = oneEach();
+    const calls: string[] = [];
+    const settle: (() => void)[] = [];
+    const send = (card: string) => alone(card, () => new Promise<void>((resolve) => (calls.push(card), settle.push(resolve))));
+    const first = send("m1");
+    await send("m1");
+    void send("m2");
+    expect(calls).toEqual(["m1", "m2"]);
+    settle[0]();
+    await first;
+    await expect(alone("m1", () => Promise.reject(new Error("the core is gone")))).rejects.toThrow("the core is gone");
+    void send("m1");
+    expect(calls).toEqual(["m1", "m2", "m1"]);
+  });
+
+  test("and failed says why over the open card, and every other word stays where it was", () => {
+    const layer = (word: Word, isOpen = true) => {
+      const board = { state: { ...firstBoard, open: isOpen ? stopped.id : null }, source: sourceOf(stopped, open), find: (id: string | null) => (id ? stopped : undefined), archive: null, word, replies: new Map(), answers: new Map(), sheet: { current: null }, root: { current: null }, takeKeys: { current: false }, fieldKeys: new FieldKeys(), at: null } as unknown as BoardWays;
+      return /class="(foot-island[^"]*)"/.exec(renderToStaticMarkup(<BoardLayer board={board} sessions={[]} home="" projects={[]} dialog={null} onDismiss={() => {}} onLeave={() => {}} />))?.[1];
+    };
+    const failed = { text: "It stays as it was: the core is gone", undo: false, over: true };
+    expect([layer(failed), layer(failed, false), layer({ ...failed, over: false })]).toEqual(["foot-island board-word over", "foot-island board-word", "foot-island board-word"]);
+    const layerOf = (rule: RegExp) => rule.exec(boardStyles)?.[1];
+    expect([layerOf(/\.board-sheet \{[^}]*z-index: ([^;]+);/), layerOf(/\.board-word\.over \{[^}]*z-index: ([^;]+);/)]).toEqual(["var(--z-dropdown)", "calc(var(--z-dropdown) + 1)"]);
   });
 });
 

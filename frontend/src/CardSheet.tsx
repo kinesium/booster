@@ -104,7 +104,7 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
       return p.onNext(ev.key);
     }
     const onButton = ev.target instanceof HTMLButtonElement && (ev.key === "Enter" || ev.key === " ") && !isKey(ev, "cardSession");
-    const command = onButton ? null : cardKey(ev, card);
+    const command = onButton ? null : cardKey(ev, card, p.source.answered);
     if (command && command !== "open" && command !== "pick") {
       takeKey(ev);
       run(command);

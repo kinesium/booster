@@ -62,6 +62,8 @@ await steps(async () => {
   await mark(second);
   const taken = await keep(second);
   await inColumn(second, "ready");
+  const goal = "The map begins at the harbor.";
+  isTrue("an agent may write the title and the goal of a marked card before its start", (await onSocket(`/api/cards/${taken.id}/shape`, { title: "The map begins near", goal })) === 200 && noteOf(taken.id).goal === goal);
   await evaluate(`document.querySelector('[data-card="${taken.id}"] .board-name').click()`);
   await until("the time in the open card", says("It starts by itself in 1 min.", ".board-sheet"));
   await shot("7-timed");

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Core } from "./core";
 import type { Spot } from "./walk/tape";
+import { chosenVoice } from "./walk/voice";
 import type { Walk, WalkState } from "./walk/walk";
 
 /** A walk that plays. */
@@ -67,7 +68,7 @@ export function useWalk(core: Core, place: { project: string; dir: string } | nu
   return {
     state,
     showing: showing?.dir === dir ? showing : null,
-    make: () => attempt(core.makeWalk(project, dir, commit).finally(read)),
+    make: () => attempt(core.makeWalk(project, dir, commit, chosenVoice(state?.voices ?? [])).finally(read)),
     stop: () => attempt(core.stopWalk(commit).finally(read)),
     play: () => attempt(core.walk(commit).then(show)),
     leave: useCallback(() => setShowing(null), []),

@@ -2,7 +2,7 @@ import { Archive, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { aboutColumn, archiveGroup, archiveShelves, doneGroups, inboxGroups, inColumn, isFiltered, isOpen, projectsOf, rowKey, shelfGroup, topicGroup, type BoardState, type CardGroup } from "./board";
 import { fitting } from "./boardNav";
-import { columns, projectName, sessionOf } from "./cards";
+import { columns, projectName, workersOf } from "./cards";
 import { CardTile, Marks, tileProps, type TileOf } from "./CardTile";
 import type { Card, Column } from "./core";
 import { keyOf } from "./keys";
@@ -84,7 +84,7 @@ export function Chips({ all, each, project, onChoose, onRest }: { all: number; e
 const infoOf = (id: Column) => columns.find((c) => c.id === id)!;
 
 function Head({ id, list, of, onNew }: { id: Column; list: readonly Card[]; of: BoardOf; onNew?(): void }) {
-  const working = id === "work" ? stateCounts(list.flatMap((c) => sessionOf(c, of.sessions) ?? [])).working : 0;
+  const working = id === "work" ? stateCounts(workersOf(list, of.sessions)).working : 0;
   return (
     <header className="board-head">
       <h3>

@@ -7,6 +7,7 @@ import type { Showing } from "./useWalk";
 import type { CodePane } from "./walk/codePane";
 import { Player, rates, type PlayerView, type Progress } from "./walk/Player";
 import { clockText, sum } from "./walk/tape";
+import { chosenVoice, keepVoice, nameOf } from "./walk/voice";
 
 interface Props {
   showing: Showing;
@@ -19,8 +20,6 @@ interface Props {
 }
 
 const rateKey = "booster.walk.rate";
-const voiceKey = "booster.walk.voice";
-const noVoice = "off";
 
 /** How long the bar and the names stay after the mouse moved, in ms. */
 const stirs = 2400;
@@ -57,7 +56,6 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
         if (gone) return pane.dispose();
         panes.push(pane);
       }
-      const teller = stored(voiceKey);
       const kept = Number(stored(rateKey));
       const rate = rates.includes(kept) ? kept : 1;
       shownRate.current = rate;
@@ -65,8 +63,8 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
         { root: root.current!, stage: page.stage.current!, code: page.code.current!, strip: page.strip.current!, pointer: page.pointer.current!, arrow: page.arrow.current!, line: page.line.current! },
         walk,
         { code: panes[0], strip: panes[1] },
-        (part, voice) => core.walkSound(commit, part, voice),
-        { rate, voice: teller === noVoice ? "" : voices.includes(teller) ? teller : (voices[0] ?? ""), voices, spot: mark.spot, playing: mark.plays },
+        (part, voice, signal) => core.walkSound(commit, part, voice, signal),
+        { rate, voice: chosenVoice(voices), voices, spot: mark.spot, playing: mark.plays },
         {
           changed: (next) => {
             shownRate.current = next.rate;
@@ -121,9 +119,9 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
   };
   const nextVoice = () => {
     const all = [...voices, ""];
-    const voice = all[(all.indexOf(view!.voice) + 1) % all.length];
-    store(voiceKey, voice || noVoice);
-    player.current?.setVoice(voice);
+    const voice = all[(all.indexOf(view!.coming || view!.voice) + 1) % all.length];
+    keepVoice(voice);
+    player.current?.choose(voice);
   };
   const part = walk.parts[view?.part ?? 0];
   const place = part && (view?.part ?? 0) > 0 ? (part.breaks && part.scene !== walk.parts[0].scene ? `${sceneName(walk, part.scene)} › ${part.name}` : part.name) : "";
@@ -161,7 +159,7 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
       </div>
       {view?.silent && (
         <p className="walk-silent" role="status">
-          No voice: {view.silent}
+          {view.silent}
         </p>
       )}
       {(fault || view?.preparing) && (
@@ -191,8 +189,8 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
           </button>
           {voices.length > 0 && (
             <button className="btn sm voice" type="button" title="Who tells it: Pocket TTS by Kyutai, with voices of Alba MacKenna and VCTK (CC BY 4.0)" onClick={nextVoice}>
-              {view?.voice ? <Volume2 /> : <VolumeOff />}
-              <span>{view?.voice ? view.voice.replace(/^./, (c) => c.toUpperCase()) : "No voice"}</span>
+              {view?.coming || view?.voice ? <Volume2 /> : <VolumeOff />}
+              <span>{view?.coming ? `${nameOf(view.coming)}…` : nameOf(view?.voice ?? "")}</span>
             </button>
           )}
         </div>
