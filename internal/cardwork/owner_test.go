@@ -604,9 +604,9 @@ func TestTheTextOfAnOwner(t *testing.T) {
 	d.looks()
 	d.looks()
 	text := d.called("after the first", 2).Text
-	wait, came := strings.Index(text, "booster card wait -for"), strings.Index(text, "The card waited for "+first)
-	if wait < 0 || came < wait || came > 4000 {
-		t.Errorf("the order of the text: %d, %d: %s", wait, came, text)
+	wait, next, came := strings.Index(text, "booster card wait -for"), strings.Index(text, "planner task close --next-card <its id>"), strings.Index(text, "The card waited for "+first)
+	if wait < 0 || next < wait || came < next || came > 4000 {
+		t.Errorf("the order of the text: %d, %d, %d: %s", wait, next, came, text)
 	}
 	long := clipped(strings.Repeat("a🚤", mostText), "c1")
 	if !strings.HasSuffix(long, "… booster card show c1 has the rest.") || len([]rune(long)) > 32_000 {

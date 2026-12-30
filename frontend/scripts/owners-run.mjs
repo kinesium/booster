@@ -19,6 +19,16 @@ const ownerOf = (card, what) =>
     return owner && promptsOf(owner.id).length > 0 && { ...owner, task: now.task.id };
   }, 40_000);
 
+const longName = "Print a larger label that can still be read from a boat which lies at the far end of the pier";
+const showsEachStart = (within) => `(() => {
+  const card = document.querySelector("${within} .report-card"), next = card.querySelector(".next"), twin = next.cloneNode(true);
+  next.after(twin);
+  const { right } = card.getBoundingClientRect();
+  const shown = [next, twin].every((n) => n.querySelector(".act").getBoundingClientRect().right <= right && n.querySelector("span").getBoundingClientRect().width > 90);
+  twin.remove();
+  return shown;
+})()`;
+
 async function startsNext(name) {
   await click("ha", { within: `[aria-label="The Agent harbor"]` });
   await until(`a report offers “${name}”`, says(`${name} Start`, ".thread-column .next"), 15_000);
@@ -56,6 +66,18 @@ await steps(async () => {
   await until("the report lies in the column", report, 15_000);
   await until("it says what nobody checked, and its next card by its name with Start", `${says("The change of the clock on a real phone.", ".thread-column")} && ${says("Print a larger label Start", ".thread-column .next")}`);
   isTrue("nothing started by itself", (await cardNow(next)).column === "inbox");
+  shapes(main, next, "-title", longName);
+  await until("the report has the new name of its next card", says(longName, ".thread-column .next"), 15_000);
+  isTrue("a long name leaves Start in view, also with two next cards", await evaluate(showsEachStart(".thread-column")));
+  await send("Emulation.setDeviceMetricsOverride", { width: 1180, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until("the report is a plate", `!!document.querySelector(".report-plate")`);
+  await evaluate(`document.querySelector(".report-over") || document.querySelector(".report-plate").click()`);
+  await until("the plate is open", says(longName, ".report-over .next"));
+  isTrue("and so it does in the plate", await evaluate(showsEachStart(".report-over")));
+  await shot("0-long-name");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
+  shapes(main, next, "-title", "Print a larger label");
+  await until("the report has the first name again", says("Print a larger label Start", ".thread-column .next"), 15_000);
   await shot("1-report");
   holdsNewSessions(true);
   await click("Start", { within: ".thread-column .next" });

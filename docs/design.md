@@ -1267,6 +1267,12 @@ in Ready, so two owners never wait for each other. This part of the prompt comes
 first, because kalfa keeps only the beginning of a long text in the Task, and it has
 to last over a compaction of the talk.
 
+**What comes next.** The first prompt also says that the close names each next step as a
+card, since the report has Start only for those. kalfa's skill for a worker says the same,
+but Claude Code decides by itself whether it loads a skill: in a trial with real sessions
+the owners closed without it, and one told of the next card only in its last words, which
+no report shows.
+
 **One card has one owner**, also when a core stops in the middle of a start, or ends
 one that took longer than two minutes. The core writes down the role, the name of the
 branch and the session that gets the report before the call. The next try is the same

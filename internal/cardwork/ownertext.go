@@ -16,7 +16,9 @@ func (d *Deck) ownerText(c cards.Card) string {
 Look before you change a file which other work goes on in this repository: booster card list -project %[2]s -column work, and booster card show <its id> for its checkout and its branch. Where such work changes the same files, or yours needs its result, yours waits. Then:
 1. Say it on the card: booster card wait -for <the other card> -reason "<why>" %[1]s. When booster answers that the other one waits for yours already, go on, since yours is first.
 2. Leave your Task open and end your turn. booster wakes you with a prompt when the other card has its result or is closed, so keep no watch on it.
-This holds until your Task is closed, also when you see it late in the work. booster card wait -for "" %[1]s takes it back.`, c.ID, quoted(c.Project))}
+This holds until your Task is closed, also when you see it late in the work. booster card wait -for "" %[1]s takes it back.
+
+Your close is the report that the Operator reads, and they start what comes next from there with one click. So the close names each next step that is no part of this Task, also one that the card's words only mention: %[3]s --next-card <its id>, once for each. A next step that has no card becomes a Note first, with a goal, a Done when and a kind. Start none of them yourself.`, c.ID, quoted(c.Project), d.command("planner task close"))}
 
 	_, starts := d.Store.Board()
 	over, waited := starts.Waits[c.ID]
