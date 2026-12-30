@@ -156,6 +156,9 @@ func (v *Voice) Say(ctx context.Context, name string, beats []string) (Said, err
 	defer context.AfterFunc(v.ended, cancel)()
 	sound, begins, err := v.make(ctx, name, beats)
 	if err != nil {
+		if !errors.Is(ctx.Err(), context.Canceled) {
+			log.Printf("voice: %s says nothing: %v", name, err)
+		}
 		return Said{}, err
 	}
 	if err := os.MkdirAll(v.opts.Sounds, 0o700); err != nil {
@@ -214,13 +217,17 @@ func (v *Voice) make(ctx context.Context, name string, beats []string) ([]int16,
 		return nil, nil, err
 	}
 	defer os.RemoveAll(dir)
+	config, err := v.config(dir)
+	if err != nil {
+		return nil, nil, err
+	}
 	lines := make([]string, len(beats))
 	for i, b := range beats {
 		lines[i] = aloud(b)
 	}
 	out := filepath.Join(dir, "line.wav")
 	if _, err := v.run(ctx, dir, strings.Join(lines, " "), "pocket-tts", "generate", "--quiet", "--temperature", "0.6",
-		"--config", v.home("english.yaml"), "--voice", v.home("voices/"+name+".safetensors"),
+		"--config", config, "--voice", v.home("voices/"+name+".safetensors"),
 		"--max-tokens", "100", "--text", "-", "--output-path", out); err != nil {
 		return nil, nil, err
 	}
@@ -240,6 +247,26 @@ func (v *Voice) make(ctx context.Context, name string, beats []string) ([]int16,
 	}
 	paced, begins, err := breathe(sound, lines, heard)
 	return paced, begins, err
+}
+
+// fileOf finds the lines of english.yaml that name a file.
+var fileOf = regexp.MustCompile(`(?m)^([ \t]*)(weights_path|tokenizer_path):.*$`)
+
+// config writes english.yaml into dir with the model and the tokenizer of this folder,
+// wherever the folder stood when the file was made.
+func (v *Voice) config(dir string) (string, error) {
+	b, err := os.ReadFile(v.home("english.yaml"))
+	if err != nil {
+		return "", err
+	}
+	files := map[string]string{"weights_path": "model.safetensors", "tokenizer_path": "tokenizer.json"}
+	own := fileOf.ReplaceAllStringFunc(string(b), func(line string) string {
+		m := fileOf.FindStringSubmatch(line)
+		path, _ := json.Marshal(v.home(files[m[2]]))
+		return m[1] + m[2] + ": " + string(path)
+	})
+	path := filepath.Join(dir, "english.yaml")
+	return path, os.WriteFile(path, []byte(own), 0o600)
 }
 
 func (v *Voice) hear(ctx context.Context, dir, file string) ([]word, error) {
@@ -269,8 +296,25 @@ func (v *Voice) run(ctx context.Context, dir, input, program string, args ...str
 	cmd.Stdin = strings.NewReader(input)
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", program, err)
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return out, nil
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return nil, fmt.Errorf("%s did not end within %s", program, patience)
+	case errors.As(err, &exit):
+		if says := firstLine(exit.Stderr); says != "" {
+			return nil, fmt.Errorf("%s: %s", program, says)
+		}
 	}
-	return out, nil
+	return nil, fmt.Errorf("%s: %w", program, err)
+}
+
+func firstLine(says []byte) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(string(says)), "\n")
+	line = strings.TrimPrefix(line, "ERROR: ")
+	if r := []rune(line); len(r) > 300 {
+		return string(r[:299]) + "…"
+	}
+	return line
 }

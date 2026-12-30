@@ -92,7 +92,10 @@ For now the voice is a folder that is put there by hand, on a Mac:
 for each voice in `voices/`, and `hear`, the recogniser, built from
 [its source](../internal/voice/hear/hear.swift) with `swiftc`. The core offers a voice only
 when all of the model is there, and runs both programs through `sandbox-exec`, which denies
-them the network. The sound of each part is made once and kept beside the walks.
+them the network. It gives the program the model and the tokenizer of that folder, whatever
+paths `english.yaml` names, so the folder can be moved. The sound of each part is made once
+and kept beside the walks. When a voice fails, the walk goes on with its sentences and says
+why under its title.
 
 ## How to tell that it is used
 
