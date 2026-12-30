@@ -1,34 +1,15 @@
-import { join } from "node:path";
-import { kalfaScene } from "./kalfa-scene.mjs";
-import { openPage, wait } from "./scratch.mjs";
+import { wait } from "./scratch.mjs";
+import { threadScene } from "./thread-scene.mjs";
 
-const { at, env, run, lines, eventually } = kalfaScene({ acts: "reports-agent.mjs" });
-const { base, send, evaluate, shot, until, click, key, says, isTrue, run: steps } = await openPage({ at, env, args: ["-conversations", at("home/Talks")] });
-const harbor = at("home/code/harbor");
-const get = async (path) => (await fetch(`${base}${path}`)).json();
-const sessions = () => get("/api/sessions");
-const startsSession = (...args) => run("booster", ["new", "-kind", "claude", ...args]).split(/\s/).at(-1);
-const promptsOf = (session) => lines().filter((l) => l.session === session).map((l) => l.prompt);
-const as = (session, agent, role) => ({ CLAUDECODE: "1", KALFA_AGENT: agent, KALFA_AGENT_ROLE: role, BOOSTER_SESSION_ID: session, BOOSTER_SOCKET: at("run/booster-self/core.sock"), CLAUDE_CODE_SESSION_ID: lines().find((l) => l.session === session)?.id ?? "" });
-/** Runs kalfa as the agent of a session does, with what booster gives to its programs. */
-const kalfaAs = ({ id, dir, kalfaAgent, kalfaRole }, args, input) => run("kalfa", args, { cwd: dir, input, env: as(id, kalfaAgent, kalfaRole) });
+const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, harbor, sessions, startsSession, promptsOf, kalfaAs, gives, closes, reportsIn } = await threadScene();
 const type = (text) => send("Input.insertText", { text });
 const bead = `document.querySelector(".bead")?.innerText ?? ""`;
-const cards = (within) => `[...document.querySelectorAll('${within} .report-card')].map((c) => c.getAttribute("aria-label")).join(" | ")`;
 const waits = `[...document.querySelectorAll(".for-you section")].map((s) => s.getAttribute("aria-label") + ": " + [...s.querySelectorAll(".who b")].map((b) => b.innerText).join(", ")).join(" | ")`;
 const columns = `document.querySelector(".stage .term canvas, .stage .term .xterm-screen")?.getBoundingClientRect().width ?? 0`;
 
 const isWide = (width) => send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
 
 const opensHarbor = () => click("ha", { within: `[aria-label="The Agent harbor"]` });
-
-async function gives(main, branch, goal) {
-  kalfaAs(main, ["agents", "worker", "--branch", branch, goal, "--done-when", "a test shows it"]);
-  const dir = join("harbor.worktrees", branch.replace("/", "-"));
-  return eventually(`the worker of ${branch} has its prompt`, async () => (await sessions()).find((s) => s.dir.endsWith(dir) && promptsOf(s.id).length === 1));
-}
-const closes = (worker, verdict, done, next) =>
-  kalfaAs(worker, ["planner", "task", "close"], `**Done when:** ${verdict}\n\n**Done:** ${done}\n\n**Found:** none\n\n**Decisions:** none\n\n**Remember:** none\n\n**Next:** ${next}\n`);
 
 await steps(async () => {
   for (const name of ["harbor", "ledger"]) run("booster", ["project", "add", "-name", name, at("home/code", name)]);
@@ -50,7 +31,7 @@ await steps(async () => {
 
   const before = promptsOf(main.id).length;
   closes(reminder, "holds — PR #212 is merged, and the test of the summer time is green.", "The page asks at 19:00 for each boat that is still open. A boat that left asks nothing.", "Print the label from the page. The card stands in Inbox.");
-  await until("the report lies in the column", `${cards(".thread-column")} === "Evening reminder is done"`, 15_000);
+  await until("the report lies in the column", `${reportsIn(".thread-column")} === "Evening reminder is done"`, 15_000);
   isTrue("it has the proof and the next step", await evaluate(`${says("PR #212 is merged", ".thread-column")} && ${says("Print the label from the page", ".thread-column")}`));
   isTrue("a report alone gives no bead", (await evaluate(bead)) === "");
   await shot("2-column");
@@ -67,7 +48,7 @@ await steps(async () => {
   await until("the second report comes as the plate, and no column opens", `document.querySelector(".report-plate b")?.innerText === "Print label" && !document.querySelector(".thread-column")`, 15_000);
   await shot("3-plate");
   await click("Print label", { within: ".session-bar" });
-  await until("a click opens both over the terminal", `${cards(".report-over")} === "Print label is not done | Evening reminder is done"`);
+  await until("a click opens both over the terminal", `${reportsIn(".report-over")} === "Print label is not done | Evening reminder is done"`);
   await shot("4-plate-open");
   isTrue("the terminal keeps its width under it", (await evaluate(columns)) > wide + 200);
   await click("Show what runs for this thread");
@@ -96,7 +77,7 @@ await steps(async () => {
   await click("ha Evening reminder", { within: ".for-you" });
   await until("a report opens beside its session", `document.querySelector(".report-over .report-card .head[aria-expanded=true] b")?.innerText === "Evening reminder"`);
   await click("Seen", { within: ".report-over" });
-  await until("Seen takes it away", `${cards(".report-over")} === "Print label is not done"`);
+  await until("Seen takes it away", `${reportsIn(".report-over")} === "Print label is not done"`);
   await until("and the row of its worker in the tree", `!document.querySelector('[aria-label="The Agent harbor"]').innerText.includes("Evening reminder")`);
 
   kalfaAs(main, ["agents", "request", "new", "--to", "ledger", "--summary", "The price of a berth as a list"], "One line for each berth, please.");
@@ -107,7 +88,7 @@ await steps(async () => {
   kalfaAs(receiver, ["agents", "request", "answer", thread], "docs/prices.md has one line for each berth.");
   const asking = await requestSession("harbor");
   kalfaAs(asking, ["agents", "request", "done", thread], "The list has all 40 berths.");
-  await until("the answer of another Agent is a report too", `${cards(".report-over")}.startsWith("The price of a berth as a list is done | ")`, 15_000);
+  await until("the answer of another Agent is a report too", `${reportsIn(".report-over")}.startsWith("The price of a berth as a list is done | ")`, 15_000);
   await shot("6-request");
   await wait(1000);
   isTrue("no turn started in the main session through all of it", promptsOf(main.id).length === before);
@@ -117,5 +98,5 @@ await steps(async () => {
   await type("How does it stand?");
   await key("Enter");
   await eventually("the Operator's prompt is the next turn", async () => promptsOf(main.id).at(-1) === "How does it stand?" && promptsOf(main.id).length === before + 1);
-  await until("the prompt brought the reports, and they stay until they are seen", `(${unread}) === "" && ${cards(".report-over")}.split(" | ").length === 2`);
+  await until("the prompt brought the reports, and they stay until they are seen", `(${unread}) === "" && ${reportsIn(".report-over")}.split(" | ").length === 2`);
 });
