@@ -337,8 +337,8 @@ turns it off (`sessions.briefs`). The card then has the first sentence of the Ta
 goal, or the session's name, and what the agent does at the moment. An instance other
 than the main one writes the sentences only with `booster core -brief-sessions`. The
 core's log has a line for each run, with its time and tokens and without the
-sentences. `booster list -json` has them as `brief`, and a finished and a past session
-keep the last ones.
+sentences. `booster list -json` has them as `brief`, and a past session
+keeps the last ones.
 
 ## Prompts that wait
 
@@ -460,13 +460,16 @@ Ready. Once a card was started from the report and none of the others is left to
 core takes the report away as by "Seen". The report of a card that was started from another
 one comes back to the same session.
 
+The session that did the work has [no row](#finished-sessions) any more, so the report has the
+way to it: "Ask it" shows it while it lives. It ends when the report goes.
+
 A later result of the same Task or request takes the place of the report before it. A
 Task whose card was accepted on the Board has none, and after 30 days one goes in any
 case. It lies beside the session that gets the result, by the same rule as above, and
 beside none while its Agent has no main session.
 
 The reports are in `results.json` too. The feed has them as `reports`, the oldest first:
-`id`, `at`, `name`, `end` (`done`, `not-done`, or `asks` for a question on a request), and
+`id`, `at`, `name`, `by` (the session that did the work, while it lives), `end` (`done`, `not-done`, or `asks` for a question on a request), and
 where there is one `agent`, `session`, `task`, `shortId`, `project`, `to`, `says`,
 `proof`, `notChecked`, `next`, `nextCards` (each with `id`, `name`, `project`, `state` of
 `open`, `ready`, `begun` or `gone`, and its `start`), and `waits` until a prompt has brought
@@ -478,47 +481,58 @@ real core, the real kalfa and a stand-in for Claude Code.
 
 ## Finished sessions
 
-A worker that did its Task has its session ended by kalfa, and the tree lists
-the sessions that live. So that the Operator learns that it finished, the close
-can say so, and the row stays:
+The work of a worker or an orchestrator is over once its Task is closed, whether or not the
+Done when holds, and that of a request session once its request has ended. Such a session has
+no row in the Agents tree and no box on the map from then on. It lives until the Operator has
+seen its [report](#reports), and until then it answers a prompt about its work. After that it
+is one of the [past sessions](#past-sessions).
+
+Its row is there again while its agent works, has a task in the background or asks something,
+and while an unsent text, an open menu or a prompt that waits keeps it from its end, since
+that needs the Operator. Such a text is never lost: the session ends once it is sent or
+cleared. When kalfa says that the Task is open again, or that the session has a newer one,
+nothing ends and the row is back.
+
+| When it ends | Which session |
+|---|---|
+| Its report is gone: by "Seen", by a yes to the card on the Board, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
+| Together with the session that got its result as a prompt | A worker of an orchestrator or of a request session, and a request session on a thread that an orchestrator sent |
+| After an hour at rest | One with neither, such as after a close that reached no session |
+
+A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
+Enter in its terminal starts it again in its conversation, with its Agent, its role and its
+Task. The one on the screen neither sleeps nor ends by the hour. An end takes neither the
+worktree of a session nor a change in it. `booster core -rest-after 10s` makes the hour
+shorter for a trial.
+
+kalfa says that the work is over with a close that waits for the report:
 
 ```sh
-booster close -idle -finished fix-cart 1a2b3c4d 'the cart adds up, merged as PR #12'
+booster close -idle -until-seen -finished fix-cart 1a2b3c4d 'the cart adds up, merged as PR #12'
+booster close -idle -until-seen -request price-of-a-berth 1a2b3c4d
 ```
 
-`-finished` names the kalfa Task that the session's agent did; it needs `-idle`.
-After the session's id comes one line on what came of it, or `-` for stdin, kept
-as a result's line is. The session ends as with `-idle` alone, and only this
-close makes it a finished one: a session that the Operator closes, whose program
-ends by itself, or that goes on after a core restart while the close waited is
-like any other. A close without the option keeps no row.
+The first form is for a Task, with one line on what came of it or `-` for stdin, and the
+second for a request. `-finished` without `-until-seen`, which an older kalfa sends, means the
+same as the first.
 
 | Status | Meaning |
 |---|---|
-| 0 | The session ended, or stdout says `queued:` and it ends with its agent's turn |
-| 1 | It does not end, and stderr says why: no core runs, no such session, an empty text, or a program that is no agent |
-| 2 | The command line is wrong; a booster older than the option answers 2 as well, and ends nothing |
+| 0 | booster keeps the session and ends it as above |
+| 1 | It does not, and stderr says why: no core runs, no such session, or one that was started for no Task and no request |
+| 2 | The command line is wrong; a booster older than the options answers 2 as well, and changes nothing |
 
-The row stands where the session stood, as high as before, with a grey check,
-the session's name, the line and the time of its end; the card beside it has the
-whole line, and which session has the result. A click, or Enter, opens that
-session and takes the row away; where none lives it starts the Agent's main
-session. A right click offers both, and Delete takes the row away.
+With no such word booster takes the end from the result that kalfa leaves, else from kalfa's
+list of the Tasks and the requests. So the rules hold beside an older kalfa too, though a row
+can go some seconds later there.
 
-The row goes by itself once the Operator looks at the session that got the
-result: the one that started the work while it lives, else the Agent's main
-session. Only a look that begins after the end counts, not one in the first
-second, when a window that showed the session goes on to another one by itself,
-nor one while prompts wait in that session, since the result may be among them.
-Whoever sits in that session all the time keeps the row until they come back to
-it. "Seen" on the worker's [report](#reports) takes the row away as well. The Operator may never open a request session or an orchestrator: the row of
-a worker whose result went there goes when that session ends, if not before.
-After seven days a row goes in any case.
+`over.json` in the core's state folder holds which sessions these are, so all of it goes on
+after a restart of the core and after an update. `GET /api/sessions` gives such a session an
+`over`: `at`, `task` or `thread`, `text`, and `holds` for what keeps it from its end. `POST
+/api/sessions/{id}/over` takes `task` and `text`, or `thread`.
 
-The feed has the rows as `finished`, each a session with its `finished` (`task`,
-`text`), `ended` and `for`, the session that has the result. `DELETE
-/api/sessions/{id}?whenIdle` takes `finished` in its body, and `DELETE
-/api/finished/{id}` takes a row away.
+`node frontend/scripts/calm-rows-run.mjs <empty folder> <kalfa.mjs>` runs all of it with a
+real core, the real kalfa and a stand-in for Claude Code.
 
 ## Past sessions
 

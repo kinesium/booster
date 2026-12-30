@@ -14,7 +14,7 @@ Project. The amber bead beside it counts what asks you something, and a click on
 others ([The memory sync](machines.md#the-memory-sync)). A number beside booster's name is a
 new version: a click on it says what comes and has **Update now**
 ([An update](command-line.md#an-update)). The island opens when an agent asks, with
-the question and the way to it, and for a moment when a worker's work is done. What the
+the question and the way to it, and for a moment when a worker's work has ended. What the
 Operator opens is in it too, from the search and a new note to the questions in red,
 whose yes cannot be taken back. At the top right are the buttons of the views at the
 right, then the search, a new note, a new session and Settings; the buttons of the other
@@ -70,10 +70,9 @@ on it starts its main session ([Main sessions](agents.md#main-sessions)). Lines 
 the sessions it started and branch off to each orchestrator, with its workers
 and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
-started. A row names its repository when that is not the Agent's store, and a
-worker or an orchestrator that closed its Task dims. One that finished and
-ended keeps its row, with a check, what came of it and when, until the Operator
-has seen its result ([Finished sessions](agents.md#finished-sessions)). An Agent has one Project,
+started. A row names its repository when that is not the Agent's store. It goes
+when its Task is closed or its request has ended, and is there again while the agent
+works or asks ([Finished sessions](agents.md#finished-sessions)). An Agent has one Project,
 the repository that is its store; a button at its header's end, there with the
 pointer and the keys, opens the main checkout in the code room. Then comes each Project that no Agent owns, under
 "Projects with no Agent", with its sessions; it is there as soon as you add it. A
@@ -97,7 +96,7 @@ by an open menu. A small card beside a row says, on hover and on focus, what the
 the session is for and where it stands ([What a session is about](agents.md#what-a-session-is-about)).
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right fold and open a group, Right again goes to the buttons at its end, Enter opens,
-Delete takes a finished row away, P shows or hides the recent
+P shows or hides the recent
 [past sessions](agents.md#past-sessions), Esc goes back) and, pressed there, folds it. Two rings at the foot of the left side show how
 much of the Claude account's 5-hour limit (the outer one) and 7-day limit is used; their tip
 has the numbers and the resets.
@@ -119,8 +118,9 @@ there now, the proof or the reason why it is not done, what nobody checked, and 
 that the agent proposes. It starts no turn. The agent learns of it with your next prompt, and
 until then the report says so. Where the next step is a card, Start beside its name moves it
 to Ready, and a [new session](board.md#the-cards-for-agents) does the work while this one stays
-quiet. The report goes once all of its cards have begun. "Seen" takes the report away, together with the row of the worker in the
-Agents tree; so does your yes to the card on the Board. Of several reports one is open, and a
+quiet. The report goes once all of its cards have begun. "Ask it" shows the session that did
+the work, which has no row in the Agents tree any more but still answers a prompt. "Seen" takes
+the report away and ends that session; so does your yes to the card on the Board. Of several reports one is open, and a
 click on another opens that one. What a report is made from is in
 [Reports](agents.md#reports) of the page on the agents.
 
@@ -140,7 +140,7 @@ Ctrl+Shift+M, or Map beside the tree's title, unfolds the tree into the map: eve
 Agent with its sessions and the threads between the Agents, over the whole window.
 Each box says what its session does now, in the colour of its state, and amber is one
 that waits for you. Lights go along the lines when an agent starts, asks, sends a
-message to another one or is done. The pointer on a box shows what belongs to it, and
+message to another one or has ended its work. The pointer on a box shows what belongs to it, and
 then the card of its row. A click goes where a click on the row goes, the arrows and
 Enter do the same, and a right click opens the row's menu. The map folds back when you
 go anywhere, with Esc, and with the key again.
