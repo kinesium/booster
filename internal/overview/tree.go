@@ -355,7 +355,7 @@ func (k known) oldTaskOf(s session.Info) (int, *kalfa.Task) {
 }
 
 func (k known) taskAmong(s session.Info, among func(work) []kalfa.Task) (int, *kalfa.Task) {
-	i, j := project.Locate(s.Dir, k.projects)
+	i, j := project.Locate(s.ProjectDir(), k.projects)
 	if i < 0 {
 		return i, nil
 	}

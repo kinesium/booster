@@ -170,7 +170,6 @@ await steps(async () => {
   await until("its result", says("The search finds a boat by its name", tile(marked.id)));
   isTrue("its Task ends as a guided one, whose result is accepted or sent back", hasClosed() && !(await cardOf(marked.id)).work.result.end && !(await evaluate(`!!document.querySelector('${tile(marked.id)} .on-self')`)) && (await buttons(`${tile(marked.id)} .board-do`)) === "Send back,Accept");
 
-  await eventually("the main session is free", async () => (await cardOf(ready.id)).column === "you");
   holds("main", true);
   const inHand = await toReady("the lamp of the jetty should say when it was last looked at");
   await eventually("the main session has a card in hand", async () => startsOf(inHand.id) === 1);

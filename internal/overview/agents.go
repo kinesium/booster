@@ -130,7 +130,7 @@ func (o owners) agentOf(s session.Info, projects []project.Detail) (int, bool) {
 	if s.Kind == session.KindShell {
 		return 0, false
 	}
-	p, w := project.Locate(s.Dir, projects)
+	p, w := project.Locate(s.ProjectDir(), projects)
 	if p < 0 || w < 0 {
 		return 0, false
 	}

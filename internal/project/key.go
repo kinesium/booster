@@ -74,6 +74,19 @@ func Key(dir string) string {
 	return localHost + "/" + notKeyRuns.ReplaceAllString(strings.ToLower(filepath.Base(dir)), "-")
 }
 
+// KeyAround is the kalfa project key of the repository around dir, as that of its
+// main checkout; "" for a folder in no repository.
+func KeyAround(dir string) string {
+	root := RepoRoot(dir)
+	if root == "" {
+		return ""
+	}
+	if main, err := MainCheckout(dir); err == nil {
+		root = main
+	}
+	return Key(root)
+}
+
 // HasOrigin tells whether the checkout at dir has a remote that is named origin.
 func HasOrigin(dir string) bool {
 	_, err := originOf(dir)

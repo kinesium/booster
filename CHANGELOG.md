@@ -4,6 +4,15 @@ An entry for each major and minor number of the [releases](docs/development.md#r
 the newest on top. The change that completes a new feature adds the entry; faults and
 small improvements need none, since they raise only the patch.
 
+## 0.3
+
+The Desk, for work with an agent by hand. The switch beside booster's name, or
+Ctrl+Shift+K, leads to it and back: a row of tabs that you open, name, move and close, each
+with a Claude Code or a pi that does only what you type. A tab begins with your first words,
+[in a folder of its own](docs/agents.md#a-talk) for a talk, or in one that you choose for
+code that you want to supervise. The Desk takes the place of Folders, and of New session in
+a folder.
+
 ## 0.2
 
 A walk through the last merged work. At the foot of Changes, an agent prepares it from the

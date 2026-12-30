@@ -16,7 +16,7 @@ import (
 func open(t *testing.T) (*Store, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "settings.json")
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestNoFileIsEmpty(t *testing.T) {
 func TestSetKeepsTheOtherKeysAndTheirOrder(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	write(t, path, `{"$schema": "./x.json",   "layout": {"size": {"left": 250}}}`)
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestChangeStartsFromTheFileOnTheDisk(t *testing.T) {
 func TestAKeyOfANewerBooster(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	write(t, path, `{"theme": "ember", "from.tomorrow": {"a": 1}}`)
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestOwnWriteSendsOneState(t *testing.T) {
 func TestRemovedFileIsEmpty(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	write(t, path, `{"layout":`+layout+`}`)
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestRemovedFileIsEmpty(t *testing.T) {
 func TestOpenWithAFaultyFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	write(t, path, `[1, 2]`)
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,5 +351,36 @@ func TestAValueOutOfItsChoicesIsRefused(t *testing.T) {
 		if err := s.Set(key, json.RawMessage(v)); !errors.Is(err, ErrInvalid) {
 			t.Errorf("Set(%s, %s) = %v, want ErrInvalid", key, v, err)
 		}
+	}
+}
+
+func TestACheckRefusesWhatTheSchemaCannotTell(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	s, err := Open(path, Checks{"desk.talks": func(value json.RawMessage) error {
+		if string(value) == `"/taken"` {
+			return errors.New("it is taken")
+		}
+		return nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	if place, chosen := Chosen[string](s, "desk.talks"); chosen {
+		t.Errorf("with no file it is %q", place)
+	}
+	if err := s.Set("desk.talks", json.RawMessage(`"~/Talks"`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set("desk.talks", json.RawMessage(`"/taken"`)); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "it is taken") {
+		t.Errorf("a place that is taken: %v", err)
+	}
+	for _, value := range []string{`"Talks"`, `"~"`, `""`, `"/a\u0000b"`, `"/a\nb"`, `7`} {
+		if err := s.Set("desk.talks", json.RawMessage(value)); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: %v", value, err)
+		}
+	}
+	if place, chosen := Chosen[string](s, "desk.talks"); !chosen || place != "~/Talks" {
+		t.Errorf("it is %q, %v", place, chosen)
 	}
 }

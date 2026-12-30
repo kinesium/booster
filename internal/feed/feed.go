@@ -110,7 +110,7 @@ type Sources struct {
 	Limits         func() *agentwork.Limits // none without it
 	Notices        func() *NoticeFault      // none without it
 	NotRestored    func() string            // "" without it
-	Conversations  string                   // see View.Conversations
+	Conversations  func() string            // see View.Conversations; "" without it
 	TemporaryAfter time.Duration            // see View.TemporaryAfter
 }
 
@@ -211,7 +211,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.src.Conversations, TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
 		}
 
 		var tick <-chan time.Time
@@ -359,6 +359,13 @@ func (f *Feed) notRestored() string {
 	return f.src.NotRestored()
 }
 
+func (f *Feed) conversations() string {
+	if f.src.Conversations == nil {
+		return ""
+	}
+	return f.src.Conversations()
+}
+
 // publish hands v to the subscribers when it differs from the last view.
 func (f *Feed) publish(v View) {
 	f.mu.Lock()
@@ -386,7 +393,7 @@ func place(sessions []session.Info, projects []project.Detail) []Session {
 
 func placeOne(info session.Info, projects []project.Detail) Session {
 	s := Session{Info: info}
-	if i, j := project.Locate(info.Dir, projects); i >= 0 {
+	if i, j := project.Locate(info.ProjectDir(), projects); i >= 0 {
 		w := projects[i].Worktrees[j]
 		s.Project, s.Worktree, s.Branch = projects[i].Name, w.Dir, w.Branch
 	}
