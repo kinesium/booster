@@ -593,6 +593,10 @@ that the Operator opened does the work itself.
 
 ## The Agents tree
 
+A calmer form of the tree has the Operator's yes (2026-12-30) and is built in
+steps: [The calm tree](#the-calm-tree). What follows here is the tree as it is
+until then.
+
 The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
 the Agent's name, then under it what the main session does now. A click on the
@@ -847,6 +851,75 @@ and states), which was too cluttered to tell one Agent from the next. To set
 the Agents apart: a rule between them, and a panel round each. For the lines:
 one at the group's left edge, and a bracket round the group. The
 [map](#the-look) shows all Agents and their threads at once.
+
+### The calm tree
+
+With daily use the tree overwhelmed the Operator: old sessions stayed in it, there were
+too many to move between, and only a blue dot told of the work. A look at one evening
+gave the reasons, and the mockup has that evening with invented names. Of its 34 rows for
+24 sessions, six are of sessions at work. Four belonged
+to Tasks that were closed hours before: a clause of their Done when was still open, though
+the Operator had taken the result, and only a Task whose Done when holds ended its session.
+Requests stood under both Agents, six Agents with nothing to do had a line each, and what
+an agent was doing stood only on the card, which needs the pointer. The statements and the
+steps are in [plan.md](plan.md#18-the-calm-agents-tree), and
+[`design/mockup/tree-calm.html`](../design/mockup/tree-calm.html?picked) has the form that
+the Operator picked, with `?picked`, beside the ones that were rejected.
+
+The tree shows **work that goes on or needs the Operator**, and no longer each session that
+lives. The Agent on the screen is open, and each other one is its header, with the question
+of its main session and with how many of its rows ask and work. So the eye has one Agent
+to read, as the talk is with one at a time, and the questions of all of them are in
+[For you](#threads-owners-and-reports). On that evening 34 rows and 1084 px became 10 rows
+and 563 px, which a window of 900 px shows without scrolling. Two other forms were drawn
+with the same evening. All Agents open, with only their live work, shows each worker without
+a click, but was 893 px high. A list by state, with the work on top, was 676 px high, had
+rows that jump at each change of a state, did not say who started what, and repeated For
+you.
+
+**A row goes when its Task closes**, whether or not each clause of the Done when holds,
+since the Operator reads the difference in the [report](#threads-owners-and-reports). A row
+that stayed until the result was seen had been their wish of 2026-12-13, when nothing else
+told them that a worker was done. The report does so now, beside the main session and in For
+you, and it has the proof and the next step too. The session outlives its row: it can still
+be asked about its work until the report is seen, and is then one of the [past
+sessions](#the-past-sessions). Rejected: a row with a check until the report is seen, which
+makes the tree as long as the reports are unread, and the rule of before, which leaves each
+such session to be closed by hand.
+
+**The second line of a row says what goes on** in at most five words: what the agent does,
+what it asks, in amber, or what it waits for. The run that writes [the
+brief](#what-a-session-is-about) gives these words as well, since the brief has whole
+sentences, of which a row shows half. A turn can last an hour, so the words of a row in
+sight are made anew every five minutes while its agent works. With three such rows in sight
+for eight hours that is some 290 runs a day, where the briefs take about 116: an estimate,
+to be measured when it is built. With no run, the words are those of the agent's program,
+such as the command that it runs.
+
+**The mark of a row says what type of session it is.** The tree told an orchestrator only by
+a bold name and a worker by nothing, and the Operator asked for a difference that the eye
+finds. The sign is the type: a hammer for a worker, a plan for an orchestrator, an arrow for
+a request, a speech bubble for a session that the Operator opened. The colour is that of the
+Agent that the work is for, so a worker for another Agent has the hammer in that Agent's
+colour, and the state is the dot in the corner, as on an Agent's own mark. The main session
+has no sign, since the header is its row. Three ways were drawn: these marks; a heading for
+each type, which adds three lines; and the type as the first word of the second line, which
+cuts what goes on. Of six sets of marks the others were the tools in grey, robots, and
+letters, which do not show the worker of a request; and signs or plain shapes in the colour
+of the state, which do not say which Agent asked. The pills for roles of the first tree
+stay rejected.
+
+**A request is one row**, at the Agent that does the work, and the line under the
+orchestrator that sent it goes. That orchestrator says in its own row what it waits for. A
+request on which no session works has no row. The map shows it, and it comes under Stuck in
+For you once part 17 finds what is stuck.
+
+**Agents at rest** are marks on one line at the foot, with the name on hover. A click opens
+the Agent as before. An Agent is at rest when it has no row and its main session asks nothing
+and has done nothing for an hour, so none jumps to the foot at the end of a turn, and the one on the
+screen never does. The Projects that no Agent owns follow the same rule. Rows stand in the
+order in which their work began, and Agents in that of the registry, so a change of state
+moves neither.
 
 ### The name of a session
 
