@@ -110,7 +110,7 @@ import { RestartDialog } from "./RestartDialog";
 import { SendDialog } from "./SendDialog";
 import { ShareDialog } from "./ShareDialog";
 import { RoomBar } from "./RoomBar";
-import { agentMenu, beside, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
+import { agentMenu, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
@@ -341,7 +341,7 @@ function WindowPage() {
   const shows = (id: ViewId) => isOpen(layoutHere, slotPlace, id, !!projectAt);
   const showSession = useCallback((id: string) => dispatch({ type: "session", id }), []);
   const giveKeysBack = useRef(() => {});
-  const talk = useDesk({ core, sessions, tree, open: showsDesk, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onKeys: () => giveKeysBack.current() });
+  const talk = useDesk({ core, sessions, tree, open: showsDesk, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onAgent: (name) => openAgent(name), onKeys: () => giveKeysBack.current() });
   const mainId = crew.main?.id ?? "";
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
   const [folded, setFolded] = useState(storedFolded);
@@ -821,10 +821,8 @@ function WindowPage() {
         return arrangeTabs(movedTab(tabIds, s.id, tabIds.indexOf(s.id) + (c === "moveLeft" ? -1 : 1)));
       case "close":
         return close(s);
-      case "new": {
-        const { group, dir } = beside(s);
-        return openNew(group, dir);
-      }
+      case "new":
+        return s.project ? openNew(s.project, s.worktree) : attempt(talk.choose(s.dir).then(newTab));
       case "removeAgent":
         return s.kalfaAgent && dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: s.kalfaAgent } });
     }
@@ -1104,10 +1102,8 @@ function WindowPage() {
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
-          if (ui.group === desk && !(room && crew.agent)) return newTab();
+          if (ui.group === desk) return newTab();
           return openNew(ui.group, projectPlace(ui)?.dir);
-        case "newInFolder":
-          return openNew(desk);
         case "desk":
           return goToWay(!showsDesk || ui.map);
         case "newTab":
@@ -1727,22 +1723,10 @@ function WindowPage() {
             onDismiss={dismiss}
           />,
         );
-      case "new":
-        return own(
-          "session",
-          <NewSession
-            core={core}
-            from={startOf(dialog)}
-            sessions={sessions}
-            preferred={dialog.dir}
-            home={params.home}
-            cards={dialog.cards?.length}
-            firstKind={page.sessionKind}
-            now={now}
-            onStart={create}
-            onDismiss={dismiss}
-          />,
-        );
+      case "new": {
+        const from = startOf(dialog);
+        return from && own("session", <NewSession from={from} sessions={sessions} home={params.home} cards={dialog.cards?.length} firstKind={page.sessionKind} onStart={create} onDismiss={dismiss} />);
+      }
       case "note":
         return own(
           "note",
@@ -2237,13 +2221,17 @@ function WindowPage() {
                 {talk.atBar && (
                   <PromptBar
                     handle={talk.bar}
+                    core={core}
+                    home={params.home}
                     text={talk.sent?.text ?? talk.text}
                     kind={talk.kind}
                     sent={!!talk.sent}
                     fault={talk.fault}
-                    folder={shortHome(ui.feed?.conversations ?? "")}
+                    talks={shortHome(ui.feed?.conversations ?? "")}
+                    folder={talk.folder}
                     onText={talk.setText}
                     onKind={talk.setKind}
+                    onFolder={talk.choose}
                     onBegin={talk.begin}
                     onOpen={talk.end}
                   />

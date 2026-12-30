@@ -85,7 +85,6 @@ const entries: Entry[] = [
   { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
   { name: "The Desk", keys: keyOf("desk"), command: { do: "desk" } },
   { name: "New tab on the Desk", keys: "", command: { do: "newTab" } },
-  { name: "New session in a folder", keys: "", command: { do: "newInFolder" } },
   { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
   { name: "The map of every Agent", keys: keyOf("map"), command: { do: "map" } },

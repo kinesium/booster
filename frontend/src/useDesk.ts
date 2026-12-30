@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { barStep, deskTabs } from "./desk";
-import type { AgentKind, Core, Session, Size } from "./core";
+import type { AgentKind, Core, DeskFolder, Session, Size } from "./core";
 import type { BarHandle } from "./PromptBar";
 import { findWords, intoTerminal } from "./barWay";
 import type { AttachedTerminal } from "./terminal";
 import type { TreeView } from "./tree";
 
 interface Options {
-  core: Pick<Core, "converse">;
+  core: Pick<Core, "converse" | "openOnDesk" | "deskFolder">;
   sessions: readonly Session[];
   tree: TreeView | null;
   /** The Desk is on the screen. */
@@ -20,6 +20,8 @@ interface Options {
   terminal(): AttachedTerminal | undefined;
   measure(): Size;
   onShow(id: string): void;
+  /** The folder is the work of a kalfa Agent: its main session shows. */
+  onAgent(name: string): void;
   /** The terminal shows: it takes the keys. */
   onKeys(): void;
 }
@@ -27,6 +29,7 @@ interface Options {
 /** The words that left the field; id is their conversation's, once the core made it. */
 interface Sent {
   text: string;
+  folder: DeskFolder | null;
   id?: string;
 }
 
@@ -36,26 +39,40 @@ const findsWithin = 1500;
 const staysFor = 20_000;
 
 /** The Desk: its tabs, and the prompt bar from the first word to the terminal. */
-export function useDesk({ core, sessions, tree, open, shown, firstKind, terminal, measure, onShow, onKeys }: Options) {
+export function useDesk({ core, sessions, tree, open, shown, firstKind, terminal, measure, onShow, onAgent, onKeys }: Options) {
   const tabs = useMemo(() => deskTabs(sessions, tree), [sessions, tree]);
   const [text, setText] = useState("");
   const [picked, setKind] = useState<AgentKind | null>(null);
   const kind = picked ?? firstKind ?? "claude";
+  const [folder, setFolder] = useState<DeskFolder | null>(null);
   const [fault, setFault] = useState("");
   const [sent, setSent] = useState<Sent | null>(null);
   const bar = useRef<BarHandle>(null);
   const now = useRef({ shown, onKeys, terminal });
   now.current = { shown, onKeys, terminal };
 
+  const choose = useCallback(
+    async (dir: string | null) => {
+      const next = dir === null ? null : await core.deskFolder(dir);
+      setFolder(next);
+      setFault("");
+    },
+    [core],
+  );
+
   const begin = () => {
+    if (sent) return;
+    if (folder?.agent) return onAgent(folder.agent);
     const words = text.trim();
-    if (!words || sent) return;
+    if (!words) return;
     setFault("");
-    setSent({ text: words });
-    core.converse(kind, words, measure()).then(
+    setSent({ text: words, folder });
+    const started = folder ? core.openOnDesk(kind, folder.dir, words, measure()) : core.converse(kind, words, measure());
+    started.then(
       (s) => {
-        setSent({ text: words, id: s.id });
+        setSent({ text: words, folder, id: s.id });
         setText("");
+        setFolder(null);
       },
       (e: unknown) => {
         setSent(null);
@@ -120,5 +137,5 @@ export function useDesk({ core, sessions, tree, open, shown, firstKind, terminal
     };
   }, [covers, end]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { tabs, bar, text, setText, kind, setKind, fault, begin, end, sent, covers, atBar: atBar || covers };
+  return { tabs, bar, text, setText, kind, setKind, folder: sent ? sent.folder : folder, choose, fault, begin, end, sent, covers, atBar: atBar || covers };
 }
