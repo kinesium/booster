@@ -146,7 +146,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
 	temporaryAfter := flags.Duration("temporary-after", ptyhost.TemporaryAfter, "how long a temporary shell stays with no command that runs")
-	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each conversation gets a folder of its own (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
+	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
 	if err := parse(flags, args); err != nil {
@@ -261,11 +261,12 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if err != nil {
 		return nil, err
 	}
-	prefs, err := settings.Open(filepath.Join(config, "settings.json"))
+	prefs, err := settings.Open(filepath.Join(config, "settings.json"), settings.Checks{talksPlace: checkTalksPlace})
 	if err != nil {
 		return nil, err
 	}
 	defer prefs.Close()
+	talksAt := func() conversations.Place { return talksIn(prefs, conversationsAt) }
 	themes, err := theme.Open(filepath.Join(config, "themes"))
 	if err != nil {
 		return nil, err
@@ -327,7 +328,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: conversationsAt, TemporaryAfter: closesAfter})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -385,7 +386,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Scopes:         scopes,
 		TemporaryAfter: *temporaryAfter,
 		ConversationFolder: func(prompt string) (string, error) {
-			return conversations.Place{Dir: conversationsAt}.Make(prompt, time.Now())
+			return talksAt().Make(prompt, time.Now())
 		},
 		OnChange: func() {
 			feeds.Changed()
@@ -598,6 +599,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		briefs.Changed()
 		scopes.Renew()
 		newer.Changed()
+		feeds.Changed()
 	})
 	go notifications.Run(ctx)
 	go newer.Run(ctx) // after Listen: the core's lock
@@ -658,6 +660,24 @@ func conversationsIn(inst instance.Instance) string {
 		return ""
 	}
 	return filepath.Join(homeDir(), "Conversations")
+}
+
+// talksPlace is the setting that names the place of the conversations.
+const talksPlace = "desk.talks"
+
+func checkTalksPlace(value json.RawMessage) error {
+	var text string
+	if err := json.Unmarshal(value, &text); err != nil {
+		return err
+	}
+	return conversations.At(text, homeDir()).Check()
+}
+
+func talksIn(prefs *settings.Store, otherwise string) conversations.Place {
+	if text, chosen := settings.Chosen[string](prefs, talksPlace); chosen {
+		return conversations.At(text, homeDir())
+	}
+	return conversations.Place{Dir: otherwise}
 }
 
 // updatesEvery is how often an instance looks for a release. Another one than the main

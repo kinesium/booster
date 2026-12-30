@@ -1,8 +1,9 @@
-import { Folder } from "lucide-react";
-import { useImperativeHandle, useLayoutEffect, useRef, type KeyboardEvent, type Ref } from "react";
-import type { AgentKind } from "./core";
+import { ChevronDown, Folder } from "lucide-react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import type { AgentKind, DeskFolder } from "./core";
+import { DeskFolders, type FolderCore } from "./DeskFolders";
 import { keepFocus, takeKey } from "./input";
-import { kindNames } from "./model";
+import { baseName, kindNames, shortDir } from "./model";
 
 const kinds: AgentKind[] = ["claude", "pi"];
 
@@ -16,6 +17,8 @@ export interface BarHandle {
 
 interface Props {
   handle: Ref<BarHandle>;
+  core: FolderCore;
+  home: string;
   /** What is typed, or the words on their way to the program. */
   text: string;
   kind: AgentKind;
@@ -24,23 +27,27 @@ interface Props {
   /** Why the last start did not work; "" for none. */
   fault: string;
   /** The folder that holds those of the conversations, as "~/Conversations"; "" while it is not known. */
-  folder: string;
+  talks: string;
+  /** The folder that the Operator chose; null for one of its own. */
+  folder: DeskFolder | null;
   onText(text: string): void;
   onKind(kind: AgentKind): void;
+  onFolder(dir: string | null): Promise<void>;
   onBegin(): void;
   /** Esc shows the terminal behind the bar at once. */
   onOpen(): void;
 }
 
 /**
- * How a conversation begins: a field in the middle of the empty well, with what
- * runs and the folder below the words. Enter starts the agent with them. They
- * stay here until the program has taken them, and then go into the terminal
- * (barWay.ts).
+ * How a tab begins: a field in the middle of the empty well, with what runs and
+ * the folder below the words. Enter starts the agent with them, or goes to the
+ * kalfa Agent that owns the folder. The words stay here until the program has
+ * taken them, and then go into the terminal (barWay.ts).
  */
-export function PromptBar({ handle, text, kind, sent, fault, folder, onText, onKind, onBegin, onOpen }: Props) {
+export function PromptBar({ handle, core, home, text, kind, sent, fault, talks, folder, onText, onKind, onFolder, onBegin, onOpen }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const [choosing, setChoosing] = useState(false);
   const focus = () => (field.current ?? root.current)?.focus({ preventScroll: true });
   useImperativeHandle(handle, () => ({ focus, element: root.current }));
   useLayoutEffect(focus, [sent]);
@@ -66,11 +73,19 @@ export function PromptBar({ handle, text, kind, sent, fault, folder, onText, onK
     if (ev.key === "Enter" && !ev.shiftKey) {
       takeKey(ev);
       onBegin();
+    } else if (ev.key === "Tab" && ev.shiftKey) {
+      takeKey(ev);
+      setChoosing(true);
     } else if (ev.key === "Tab") {
       takeKey(ev);
       onKind(kinds[(kinds.indexOf(kind) + 1) % kinds.length]);
     }
   };
+
+  const name = folder && baseName(shortDir(folder.dir, home));
+  const asks = name && !folder.agent ? `What should it do in ${name}?` : "What do you want to talk about?";
+  const place = folder ? `It works in ${shortDir(folder.dir, home)}.` : talks && `It gets a folder in ${talks}.`;
+  const says = folder?.agent ? `The Agent ${folder.agent} owns this repository and works there by itself. Enter opens its main session, and your words stay here.` : place && `${place} Tab changes what runs, Shift+Tab the folder.`;
 
   return (
     <div className="talk-bar" ref={root} tabIndex={-1} onKeyDown={onKeyDown}>
@@ -81,7 +96,7 @@ export function PromptBar({ handle, text, kind, sent, fault, folder, onText, onK
               <span className="words">{text}</span>
             </p>
           ) : (
-            <textarea ref={field} className="ask" rows={1} value={text} spellCheck aria-label="What do you want to talk about?" placeholder="What do you want to talk about?" onChange={(ev) => onText(ev.target.value)} />
+            <textarea ref={field} className="ask" rows={1} value={text} spellCheck aria-label={asks} placeholder={asks} onChange={(ev) => onText(ev.target.value)} />
           )}
           <div className="with" onMouseDown={keepFocus}>
             {kinds.map((k) => (
@@ -89,20 +104,33 @@ export function PromptBar({ handle, text, kind, sent, fault, folder, onText, onK
                 {kindNames[k]}
               </button>
             ))}
-            <span className="choice folder">
+            <button className="choice folder" type="button" tabIndex={-1} aria-expanded={choosing} title={folder?.dir} disabled={sent} onClick={() => setChoosing(!choosing)}>
               <Folder />
-              A folder of its own
-            </span>
+              <span>{name ?? "A folder of its own"}</span>
+              <ChevronDown />
+            </button>
             <span className="fill" />
             <kbd role={sent ? "status" : undefined}>{sent ? "starts…" : "Enter"}</kbd>
           </div>
         </div>
-        {fault ? (
+        {choosing && !sent ? (
+          <DeskFolders
+            core={core}
+            home={home}
+            talks={talks}
+            chosen={folder}
+            onChoose={onFolder}
+            onClose={(back) => {
+              setChoosing(false);
+              if (back) focus();
+            }}
+          />
+        ) : fault ? (
           <p className="under fault" role="alert">
             It did not start: {fault}
           </p>
         ) : (
-          <p className="under">{sent ? "Esc shows the terminal." : folder && `It gets a folder in ${folder}. Tab changes what runs.`}</p>
+          <p className="under">{sent ? "Esc shows the terminal." : says}</p>
         )}
       </div>
     </div>

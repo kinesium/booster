@@ -5,7 +5,7 @@ import { beforeWork } from "./cards";
 import type { CloseQuestion } from "./closing";
 import type { Card, Feed, Session, Share, SortState } from "./core";
 import { arranged, deskTabs } from "./desk";
-import { afterClose, desk, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
+import { afterClose, checkoutAround, desk, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import type { PastAt } from "./past";
 import { moveItem } from "./railOrder";
 import type { TranscriptAt } from "./transcriptText";
@@ -269,10 +269,12 @@ export function projectPlace(ui: UI): ProjectPlace | null {
   return { project: group.project.name, ...placeIn(ui, group) };
 }
 
-/** The place whose shell the Shells view follows: the checkout on the screen, the folder of a session in no Project, else the home folder. */
+/** The place whose shell the Shells view follows: the checkout on the screen, that around the folder of a tab, else the folder itself, else the home folder. */
 export function followedPlace(ui: UI, home: string): string {
   const group = roomOf(ui) === null ? null : currentGroup(ui);
-  return (group && placeIn(ui, group).dir) || home;
+  const dir = group && placeIn(ui, group).dir;
+  if (!dir) return home;
+  return group.project ? dir : checkoutAround(dir, ui.feed?.projects ?? []);
 }
 
 /** The checkout the code room shows, while it is on the screen. */

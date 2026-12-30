@@ -74,3 +74,47 @@ func TestAPlaceInARepositoryIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestWhichPlacesCanHoldTheConversations(t *testing.T) {
+	home := t.TempDir()
+	file, closed := filepath.Join(home, "notes.txt"), filepath.Join(home, "closed")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(closed, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	repository := filepath.Join(home, "ferry-web")
+	if err := os.MkdirAll(filepath.Join(repository, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(repository, filepath.Join(home, "link")); err != nil {
+		t.Fatal(err)
+	}
+	for text, fault := range map[string]string{
+		"~/Talks":              "",
+		"~/a/b/../c":           "",
+		home + "/Talks/":       "",
+		"Talks":                "starts with",
+		"":                     "starts with",
+		"~/notes.txt":          "is a file",
+		"~/notes.txt/talks":    "cannot be in",
+		"~/closed/talks":       "you may not write",
+		"~/ferry-web/talks":    "git repository",
+		"~/link/not/there/yet": "git repository",
+	} {
+		if fault == "you may not write" && os.Getuid() == 0 {
+			continue
+		}
+		err := At(text, home).Check()
+		if fault == "" && err != nil || fault != "" && (err == nil || !strings.Contains(err.Error(), fault)) {
+			t.Errorf("%q: %v, want %q", text, err, fault)
+		}
+	}
+	if left, err := os.ReadDir(home); err != nil || len(left) != 4 {
+		t.Errorf("a check makes nothing, and there is %v, %v", left, err)
+	}
+	if got := At("~/Talks", home).Dir; got != filepath.Join(home, "Talks") {
+		t.Errorf("~ is %s", got)
+	}
+}

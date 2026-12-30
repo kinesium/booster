@@ -490,7 +490,7 @@ type worktreeID struct{ project, worktree int }
 func place(sessions []session.Info, projects []project.Detail) map[worktreeID][]Session {
 	places := map[worktreeID][]Session{}
 	for _, s := range sessions {
-		i, j := project.Locate(s.Dir, projects)
+		i, j := project.Locate(s.ProjectDir(), projects)
 		at := worktreeID{i, j}
 		places[at] = append(places[at], Session{ID: s.ID, Kind: s.Kind, Dir: s.Dir, Status: s.Status, Shown: s.Shown})
 	}

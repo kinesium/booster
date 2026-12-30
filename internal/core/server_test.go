@@ -122,7 +122,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	if err != nil {
 		t.Fatal(err)
 	}
-	prefs, err := settings.Open(filepath.Join(dir, "settings.json"))
+	prefs, err := settings.Open(filepath.Join(dir, "settings.json"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

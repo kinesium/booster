@@ -622,3 +622,27 @@ func TestTheTreeSaysWhichProjectsAreOpenToAutonomousWork(t *testing.T) {
 		}
 	}
 }
+
+func TestATabOfTheDeskIsInNoAgentAndNoProject(t *testing.T) {
+	tab := in(session.Info{ID: "tab", Desk: true}, "/src/booster-feat")
+	w := treeWorld(tab)
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": {{ID: "feat", Goal: "Build it", Status: kalfa.StatusOpen, Branch: "feat"}}}
+	tree := w.tree(t)
+	if got := outline(tree.Folders); got != "tab" || tree.Folders[0].Task != nil {
+		t.Errorf("the tab stands as %q with the Task %+v", got, tree.Folders[0].Task)
+	}
+	for _, g := range tree.Agents {
+		if lists := outlines(g); len(lists) != 0 {
+			t.Errorf("the Agent %s has %v", g.Name, lists)
+		}
+	}
+	view := w.view(t, false)
+	for _, p := range view.Projects {
+		if len(p.Sessions) != 0 {
+			t.Errorf("the Overview has %+v in %s", p.Sessions, p.Name)
+		}
+	}
+	if len(view.Folders) != 1 {
+		t.Errorf("the Overview has %+v outside every Project", view.Folders)
+	}
+}

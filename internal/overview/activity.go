@@ -109,7 +109,7 @@ func newHistorian(p *placer, all []session.Info, past *activity.Log) *historian 
 	}
 	slices.SortStableFunc(work, func(x, y workTime) int { return x.Started.Compare(y.Started) })
 	for _, w := range work {
-		i, j := project.Locate(w.Dir, p.projects)
+		i, j := project.Locate(w.ProjectDir(), p.projects)
 		h.worked[worktreeID{i, j}] = append(h.worked[worktreeID{i, j}], w)
 		h.times[w.ID] = w
 	}
@@ -189,7 +189,7 @@ func (h *historian) started(s session.Info) Event {
 	at := s.Started
 	_, task := h.taskOf(s)
 	e := Event{Kind: EventStart, At: &at, Session: h.actor(s.ID), By: h.actor(starterOf(s, task)), Place: filepath.Base(s.Dir)}
-	if i, _ := project.Locate(s.Dir, h.projects); i >= 0 {
+	if i, _ := project.Locate(s.ProjectDir(), h.projects); i >= 0 {
 		e.Place, e.Project = h.projects[i].Name, h.projects[i].Name
 	}
 	return e

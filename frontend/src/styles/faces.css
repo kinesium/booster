@@ -149,13 +149,6 @@
 .new-session kbd { display: inline-grid; flex: none; place-items: center; min-width: 20px; height: 20px; padding-inline: 5px; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 42%, transparent); color: inherit; font-size: 11.5px; }
 .new-session .act kbd { margin-left: auto; opacity: 1; }
 .starts kbd { height: 17px; border-radius: 5px; color: var(--color-faint); font-size: 10.5px; }
-/* In Folders, which is no Agent's, the folder field and its list stand over the two keys. */
-.new-session > h2 { padding: 20px var(--at-text) 0; font-size: 15px; }
-.new-session > .field { margin: 12px var(--pad-view) 6px; }
-.new-session > .results { max-height: 40dvh; padding: 0 var(--pad-view); }
-.new-session > footer { display: flex; align-items: center; gap: 12px; padding: 10px var(--pad-view) var(--pad-view) var(--at-text); color: var(--color-muted); font-size: 12.5px; }
-.new-session > footer > .hint { flex: 1; min-width: 0; }
-.new-session > footer > .starters { flex: none; width: 384px; margin: 0; }
 
 /* The Projects as their marks, large, in the light of the chosen one: it lies round the plate, which goes on to the next. */
 .projects { width: min(660px, calc(100vw - 24px)); }

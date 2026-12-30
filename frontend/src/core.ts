@@ -1173,6 +1173,13 @@ export interface FolderChoice {
   project?: string;
 }
 
+/** A folder for a tab of the Desk. */
+export interface DeskFolder {
+  dir: string;
+  /** The kalfa Agent that owns the repository around it: no tab gets the folder then. */
+  agent?: string;
+}
+
 /** What adding a folder as a Project does, as the core tells it before anything changes. */
 export interface ProjectPlan {
   /** The main checkout, or the folder that gets a repository. */
@@ -1527,6 +1534,21 @@ export class Core {
   /** Starts a conversation, whose first prompt the text is; the core makes its folder. */
   converse(kind: AgentKind, prompt: string, size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind, prompt, size, kalfaRole: "conversation" });
+  }
+
+  /** Starts a tab of the Desk in a folder that the Operator chose, with its first prompt. */
+  openOnDesk(kind: AgentKind, dir: string, prompt: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", "/api/sessions", { kind, dir, prompt, size, desk: true });
+  }
+
+  /** The folders of the Desk used before that a tab can have, the last used first. */
+  deskFolders(): Promise<DeskFolder[]> {
+    return this.call("GET", "/api/desk/folders");
+  }
+
+  /** A folder for a tab of the Desk, by its absolute path; it fails with the reason why none can have it. */
+  deskFolder(dir: string): Promise<DeskFolder> {
+    return this.call("GET", `/api/desk/folder?${new URLSearchParams({ dir })}`);
   }
 
   /** The main session of a kalfa Agent: the one that lives, else a new one in the main checkout of the Agent's store. */

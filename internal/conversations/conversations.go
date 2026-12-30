@@ -13,6 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 )
@@ -25,8 +27,44 @@ const (
 
 type Place struct{ Dir string }
 
-func (p Place) Make(prompt string, day time.Time) (string, error) {
+// At is the place that a text names, with "~/" for the home folder.
+func At(text, home string) Place {
+	if below, ok := strings.CutPrefix(text, "~/"); ok {
+		return Place{Dir: filepath.Join(home, below)}
+	}
+	return Place{Dir: filepath.Clean(text)}
+}
+
+// Check says why no conversation can have its folder there; it makes nothing.
+func (p Place) Check() error {
+	if !filepath.IsAbs(p.Dir) {
+		return fmt.Errorf("the place of the conversations starts with / or ~/, and %q does not", p.Dir)
+	}
+	there := p.Dir
+	for {
+		st, err := os.Stat(there)
+		if err == nil && !st.IsDir() {
+			return fmt.Errorf("the conversations cannot be in %s: %s is a file", p.Dir, there)
+		}
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("the conversations cannot be in %s: %w", p.Dir, err)
+		}
+		there = filepath.Dir(there)
+	}
+	if err := unix.Access(there, unix.W_OK|unix.X_OK); err != nil {
+		return fmt.Errorf("the conversations cannot be in %s: you may not write in %s", p.Dir, there)
+	}
 	if err := outsideRepositories(p.Dir); err != nil {
+		return err
+	}
+	return outsideRepositories(realpath.Or(there))
+}
+
+func (p Place) Make(prompt string, day time.Time) (string, error) {
+	if err := p.Check(); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(p.Dir, 0o700); err != nil {

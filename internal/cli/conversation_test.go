@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"context"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -212,5 +215,57 @@ func TestAConversationFromItsStartToItsClose(t *testing.T) {
 	}
 	if env, _ := os.ReadFile(filepath.Join(r.dir, "kalfa-env")); len(env) != 0 {
 		t.Errorf("the core ran kalfa as a session: %s", env)
+	}
+}
+
+func (r *conversationRun) sets(key, value string) (status int) {
+	r.t.Helper()
+	onSocket := &http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "unix", r.paths.Socket)
+	}}}
+	req, err := http.NewRequestWithContext(r.t.Context(), http.MethodPut, "http://core/api/settings/"+key, strings.NewReader(strconv.Quote(value)))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	res, err := onSocket.Do(req)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	return res.StatusCode
+}
+
+func TestTheSettingMovesThePlaceOfNewConversations(t *testing.T) {
+	r := newConversationRun(t, `echo '{"schema":1}'`+"\n")
+	r.starts()
+	begins := func(prompt string) session.Info {
+		id, _ := r.runs(0, "new", "-kind", "claude", "-role", "conversation", "-prompt", prompt)
+		return r.session(id)
+	}
+	in := func(info session.Info) string { return filepath.Base(filepath.Dir(info.Dir)) }
+
+	before := begins("Before the move")
+	if status := r.sets("desk.talks", "~/Elsewhere"); status >= 300 {
+		t.Fatalf("the setting is answered with %d", status)
+	}
+	after := begins("After the move")
+	if in(before) != "Talks" || in(after) != "Elsewhere" {
+		t.Errorf("the folders are %s and %s", before.Dir, after.Dir)
+	}
+	if now := r.session(before.ID); now.Dir != before.Dir {
+		t.Errorf("the older one moved to %s", now.Dir)
+	}
+
+	if err := os.MkdirAll(filepath.Join(r.dir, "repo", ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, place := range []string{"~/repo/talks", "talks", "/dev/null/talks"} {
+		if status := r.sets("desk.talks", place); status != http.StatusBadRequest {
+			t.Errorf("%s is answered with %d", place, status)
+		}
+	}
+	r.restarts()
+	if again := begins("After the restart"); in(again) != "Elsewhere" {
+		t.Errorf("after a restart its folder is %s", again.Dir)
 	}
 }

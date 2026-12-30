@@ -196,8 +196,8 @@ has the Board, the Overview and the rooms of each Project. Desk has a row of tab
 terminal, each with an agent that you work with by hand, and nothing at its sides. A
 click, or Ctrl+Shift+K, leads to the other one as you left it. The limits of the account
 and the buttons of the views are at the sides, so they are on the Agents' side only; the
-button of Shells is then at the top right. How a tab begins, moves and ends is in
-[the Desk](agents.md#the-desk) of the page on the agents.
+button of Shells is then at the top right. How a tab gets its folder, begins, moves and ends
+is in [the Desk](agents.md#the-desk) of the page on the agents.
 
 ## Shells
 
@@ -321,11 +321,8 @@ it, and a lit line goes through the chosen one (Tab picks the next) to a text
 that says what the session should do. The text is its first prompt and may stay
 empty. Enter starts the marked agent, a click either; while the text is empty, 1
 and 2 start Claude Code or pi at once, Up and Down pick the checkout, and Left and
-Right what runs. For a session in a folder of no Project, "New session in a folder" in
-Search Everywhere opens it with a folder field in the place of the text and the
-checkouts: it completes the folder as it is typed, lists the folders used before,
-and adds a repository as a Project with Alt+A; Tab turns what runs and Enter
-starts it.
+Right what runs. A session in a folder of no Project is a tab of
+[the Desk](agents.md#the-desk), where the same key opens a new tab.
 
 ## Settings and themes
 

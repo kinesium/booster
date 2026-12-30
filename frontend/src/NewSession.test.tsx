@@ -1,19 +1,18 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { AgentKind, Core, TreeAgent } from "./core";
+import type { AgentKind, TreeAgent } from "./core";
 import { startPlaces } from "./crew";
 import { agent, project, session } from "./fixtures";
-import { desk, groupsOf } from "./model";
+import { groupsOf } from "./model";
 import { NewSession, sessionsHere } from "./NewSession";
 
-const core = { folders: () => Promise.resolve([]), recent: () => Promise.resolve({ sessions: [], files: [], folders: [] }), addProject: () => Promise.resolve() } as unknown as Pick<Core, "folders" | "recent" | "addProject">;
-/** The menu in a group ("" for no Project) with these sessions; of an Agent, when it owns the Project. */
+/** The menu in a Project with these sessions; of an Agent, when it owns the Project. */
 const draw = (key: string, running: string[], more: { owner?: TreeAgent; cards?: number; preferred?: string; firstKind?: AgentKind } = {}) => {
-  const { owner, ...props } = more;
+  const { owner, preferred, ...props } = more;
   const projects = [project("p", "parser"), project("q")];
   const sessions = running.map(session);
-  const from = startPlaces(groupsOf({ projects, sessions }).find((g) => g.key === key)!, owner, projects, more.preferred);
-  return renderToStaticMarkup(<NewSession core={core} from={from} sessions={sessions} home="/home" now={new Date(0)} onStart={() => {}} onDismiss={() => {}} {...props} />);
+  const from = startPlaces(groupsOf({ projects, sessions }).find((g) => g.key === key)!, owner, projects, preferred)!;
+  return renderToStaticMarkup(<NewSession from={from} sessions={sessions} home="/home" onStart={() => {}} onDismiss={() => {}} {...props} />);
 };
 /** The checkouts, as "true parser", with their Project where they are of several. */
 const checkouts = (html: string) =>
@@ -21,12 +20,12 @@ const checkouts = (html: string) =>
 /** Whose they are, as the head says it. */
 const whose = (html: string) => /<h2>.*?<span class="name">([^<]*)</.exec(html)?.[1];
 
-test("a session counts where it runs: a checkout in a Project, a folder in no Project", () => {
+test("a session counts in the checkout that it runs in", () => {
   const sessions = [session("a@p:idle"), { ...session("b@p"), kind: "pi" as const }, { ...session("c@p:idle"), worktree: "/p/p-parser" }, { ...session("x"), kind: "pi" as const }];
-  expect(sessionsHere(sessions, "claude", "/p/p", true)).toBe(1);
-  expect(sessionsHere(sessions, "pi", "/p/p", true)).toBe(1);
-  expect(sessionsHere(sessions, "claude", "/p/p-parser", true)).toBe(1);
-  expect(sessionsHere(sessions, "pi", "/p/x", false)).toBe(1);
+  expect(sessionsHere(sessions, "claude", "/p/p")).toBe(1);
+  expect(sessionsHere(sessions, "pi", "/p/p")).toBe(1);
+  expect(sessionsHere(sessions, "claude", "/p/p-parser")).toBe(1);
+  expect(sessionsHere(sessions, "pi", "/p/x")).toBe(0);
 });
 
 test("in a Project that no Agent owns its checkouts hang from it, the preferred one first, and a digit starts what runs", () => {
@@ -75,13 +74,4 @@ test("for cards it says that they are the first prompt", () => {
   expect(given(3)).toContain("It starts with 3 cards as its first prompt.");
   expect(given(0)).not.toContain("first prompt");
   expect(given(1)).not.toContain("What should it do?");
-});
-
-test("in no Project a folder field takes the checkouts' place, and the digits are the field's", () => {
-  const html = draw(desk, ["x"]);
-  expect(html).toContain('placeholder="A folder, as ~/Projects/app"');
-  expect(checkouts(html)).toEqual([]);
-  expect(html).not.toContain("<kbd>1</kbd>");
-  expect(html).toContain('Claude Code</span><kbd>Enter</kbd>');
-  expect(html).toContain("Up and Down pick a folder, Tab what runs");
 });
