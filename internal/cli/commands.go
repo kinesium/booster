@@ -65,6 +65,8 @@ import (
 	"github.com/stevetosak/booster/internal/transcript"
 	"github.com/stevetosak/booster/internal/updates"
 	"github.com/stevetosak/booster/internal/versions"
+	"github.com/stevetosak/booster/internal/voice"
+	"github.com/stevetosak/booster/internal/walk"
 	"github.com/stevetosak/booster/internal/window"
 
 	// Its init chooses the integrated GPU before Wails reads the environment;
@@ -436,6 +438,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	asker := ask.New(ask.Options{Env: environ, Choice: func() headless.Choice {
 		return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 	}})
+	walks := walk.New(walk.Options{Folder: filepath.Join(state, walksDir), Env: environ, Record: recordOf(kalfaCLI)})
 	newer, err := updaterOf(e.inst, state, self, updates.Options{
 		Every: *updatesEvery,
 		On:    func() bool { return settings.Get[bool](prefs, "updates.auto") },
@@ -469,6 +472,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		PageOrigin:  window.PageOrigin,
 		Servers:     lsp.NewPool(lsp.Languages(), environ),
 		Asker:       asker,
+		Walks:       walks,
+		Voice:       voice.New(voice.Options{Home: voiceHome(), Sounds: filepath.Join(state, walksDir, "sounds")}),
 		Transcripts: transcripts,
 		Briefs:      briefs,
 		Syncs:       syncs,
@@ -493,6 +498,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 				return "the sort of Inbox"
 			case asker.Asking():
 				return "the answer to a question about code"
+			case walks.Making():
+				return "the walk that an agent writes"
 			}
 			return ""
 		},

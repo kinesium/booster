@@ -36,6 +36,10 @@ func (c Choice) Or(other Choice) Choice {
 // Args are the arguments of a run that may read, then its own.
 func Args(c Choice, own ...string) []string { return args(c, "Read,Grep,Glob,Bash", own) }
 
+// FileArgs are the arguments of a run that reads the files of its folder and runs
+// no command.
+func FileArgs(c Choice, own ...string) []string { return args(c, "Read,Grep,Glob", own) }
+
 // TextArgs are the arguments of a run that only answers: it has no tool at all.
 func TextArgs(c Choice, own ...string) []string { return args(c, "", own) }
 

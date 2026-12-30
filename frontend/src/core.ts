@@ -1,5 +1,8 @@
 /** The core's HTTP API over loopback TCP, as the window's page reaches it. */
 
+import type { PartSound } from "./walk/Teller";
+import type { Walk, WalkState } from "./walk/walk";
+
 export type Kind = "claude" | "pi" | "shell";
 /** The kinds that run an agent; a shell is the Operator's own. */
 export type AgentKind = Exclude<Kind, "shell">;
@@ -1679,6 +1682,33 @@ export class Core {
     return this.call("GET", `${this.filePath("base", project, dir, path)}&${new URLSearchParams({ base })}`);
   }
 
+  /** The last merged work of a checkout's repository, and where its walk stands. */
+  walkState(project: string, dir: string): Promise<WalkState> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/walk?${new URLSearchParams({ dir })}`);
+  }
+
+  /** Has an agent write the walk of that work; a CoreError with status 409 when newer work was merged, or another walk is being written. */
+  makeWalk(project: string, dir: string, commit: string): Promise<unknown> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/walk?${new URLSearchParams({ dir })}`, { commit });
+  }
+
+  stopWalk(commit: string): Promise<unknown> {
+    return this.call("POST", `/api/walks/${commit}/stop`);
+  }
+
+  walk(commit: string): Promise<Walk> {
+    return this.call("GET", `/api/walks/${commit}`);
+  }
+
+  /** The sound of a part of a walk; the one after the last part is its last line. The URL is the caller's to revoke. */
+  async walkSound(commit: string, part: number, voice: string): Promise<PartSound> {
+    const path = `/api/walks/${commit}/parts/${part}`;
+    const query = new URLSearchParams({ voice });
+    const { begins } = await this.call<{ begins: number[] }>("GET", `${path}?${query}`);
+    const sound = await this.send("GET", `${path}/sound?${query}`);
+    return { begins, url: URL.createObjectURL(await sound.blob()) };
+  }
+
   /** The paths of a checkout's files, without what git ignores. */
   paths(project: string, dir: string): Promise<string[]> {
     return this.call("GET", `/api/projects/${encodeURIComponent(project)}/paths?${new URLSearchParams({ dir })}`);
@@ -1973,6 +2003,10 @@ export class Core {
   }
 
   private async call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    return (await (await this.send(method, path, body, signal)).json()) as T;
+  }
+
+  private async send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
     const { base, token } = this.address;
     const res = await fetch(new URL(path, base), {
       method,
@@ -1986,6 +2020,6 @@ export class Core {
     if (!res.ok) {
       throw await faultOf(res, `${method} ${path}`);
     }
-    return (await res.json()) as T;
+    return res;
   }
 }

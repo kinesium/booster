@@ -24,6 +24,7 @@ import "./styles/states.css";
 import "./styles/code.css";
 import "./styles/diff.css";
 import "./styles/ask.css";
+import "./styles/walk.css";
 import "./styles/settings.css";
 import "./styles/setup.css";
 import "./styles/sync.css";

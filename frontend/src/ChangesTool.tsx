@@ -5,6 +5,8 @@ import type { ChangedFile, Changes } from "./core";
 import { keepFocus } from "./input";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { isDimmed } from "./written";
+import type { WalkUse } from "./useWalk";
+import { WalkRow } from "./WalkRow";
 import { OrderBar, OrderButton, WrittenMark, type Writes } from "./WrittenOrder";
 
 interface Props {
@@ -16,6 +18,8 @@ interface Props {
   writes: Writes;
   /** The file whose review is on the screen. */
   reviewing: string | null;
+  /** The walk through the last merged work. */
+  walk: WalkUse;
   onReview(path: string): void;
   onRefresh(): void;
 }
@@ -27,7 +31,7 @@ interface Props {
  * checkout the list holds what is not committed. In Written order a file that
  * the session wrote has its number in the place of its lines.
  */
-export function ChangesTool({ frame, changes, agents, writes, reviewing, onReview, onRefresh }: Props) {
+export function ChangesTool({ frame, changes, agents, writes, reviewing, walk, onReview, onRefresh }: Props) {
   const main = changes !== null && !changes.since;
   return (
     <ViewFrame
@@ -101,6 +105,7 @@ export function ChangesTool({ frame, changes, agents, writes, reviewing, onRevie
           </>
         )}
       </div>
+      <WalkRow walk={walk} />
     </ViewFrame>
   );
 }

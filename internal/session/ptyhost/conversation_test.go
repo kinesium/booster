@@ -350,9 +350,14 @@ func TestTheFirstPromptIsKeptUntilTheAgentTakesIt(t *testing.T) {
 	t.Parallel()
 	for name, next := range map[string]func(*talker, session.Info){
 		"a restart of the core": func(r *talker, _ session.Info) { r.nextCore() },
-		"a takeover and a harness update": func(r *talker, _ session.Info) {
+		"a takeover and a harness update": func(r *talker, info session.Info) {
 			r.nextBuild()
+			before, _ := r.h.get(info.ID)
 			r.h.RestartAgents(true)
+			eventually(r.t, "the host has the new program", func() bool {
+				now, _ := r.h.get(info.ID)
+				return now != before
+			})
 		},
 		"its end and a prompt": func(r *talker, info session.Info) {
 			r.types(info.ID, "crash\r")

@@ -6,10 +6,10 @@ The build is in [Install](install.md). The other pages for work on booster:
 - [plan.md](plan.md): the plan, its parts and what is done
 - [stack.md](stack.md): the choice of each layer
 - [design.md](design.md): the design of the window, and the reasons
-- [supervised.md](supervised.md): a way to write code with an agent beside you, of which
-  the agent's skill is there and the rest is not built yet
 - [walkthrough.md](walkthrough.md): how an agent shows the Operator the code that agents
-  wrote; not built yet
+  wrote; its first step is built
+- [supervised.md](supervised.md): a way to write code by hand with an agent beside you, which
+  the walkthrough replaced
 - [CONTEXT.md](../CONTEXT.md): the words that booster uses
 
 ## The code
@@ -28,6 +28,8 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/cardwork` | The cards with their work: In work and For you from a card's Task and its session, the cards of Tasks that have none, what a card in work refuses, and Send back; the Giver, which gives the cards of Ready to the Agents' main sessions, the autonomous ones once their time has come, and what it says to them; the folders of the cards, as kalfa names them for the Projects |
 | `internal/closings` | How the Tasks of the cards were closed, with the end and the brief of an autonomous one, kept for the time after kalfa has archived them |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
+| `internal/walk` | The walk through the last merged work: which work that is, the folder with its code for the run, what the run is asked (`prompt/`), the check of what it writes, and the walks that are kept |
+| `internal/voice` | The voice of a walk: the program of the voice's folder with no network, the pauses by their meaning, and when each beat begins; `hear/` has the source of the recogniser for macOS |
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code, the sort and the names of the sessions use it |
 | `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts |
 | `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
@@ -73,7 +75,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance, and its frame on Linux: where it stands and what the desktop shows; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `start.ts` opens the window with `opening/`, the jellyfish, before it loads the page; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `autonomous.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `start.ts` opens the window with `opening/`, the jellyfish, before it loads the page; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `autonomous.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff; `walk/` plays a walk: `picture.ts`, `places.ts` and `tape.ts` are its logic, `Stage.ts` draws, `Teller.ts` speaks and `Player.ts` leads them |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the check of a packed release, the desktop entry and the icon, which `booster install` puts beside the program on Linux, and the macOS app with its check |
 | `design/logo` | The drawing of the logo, and what makes the rest from it: `make.mjs` the icon, the mark in the window and the layers of the opening (`frontend/src/logo`), then `packaging/macos/icon.sh` the icon for the Mac |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |

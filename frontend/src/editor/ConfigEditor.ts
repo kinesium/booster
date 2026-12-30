@@ -11,6 +11,8 @@ import type { ShellKey } from "../shellKeys";
 import { FileTexts } from "./files";
 import { setJsonSchemas, startEditor } from "./monaco";
 import { FilePreview } from "./preview";
+import { WalkCode } from "./walkCode";
+import type { CodePane } from "../walk/codePane";
 import { replaceText } from "./replace";
 
 /** The scheme of the models of the config folder's files. */
@@ -133,6 +135,10 @@ class ConfigEditor implements Texts {
 
   preview(host: HTMLElement): Preview {
     return new FilePreview(host);
+  }
+
+  walkCode(host: HTMLElement, kind: "file" | "lines"): CodePane {
+    return new WalkCode(host, kind);
   }
 
   dispose(): void {

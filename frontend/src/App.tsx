@@ -17,6 +17,8 @@ import { checkoutOf, emptyCheckout, isOutside, watchedFolders, type OpenFile } f
 import { CodeFoot } from "./CodeFoot";
 import { CodeRoom, monacoEditors, type Spot } from "./codeRoom";
 import { CodeView } from "./CodeView";
+import { WalkView } from "./WalkView";
+import { useWalk } from "./useWalk";
 import { configPlace, settingsFile } from "./configFiles";
 import { CheckoutButton, CheckoutPicker, pickerClass } from "./CheckoutPicker";
 import { archiveGroup, forYou, groupOf, isOpen as isOpenGroup, openCounts, rowKey } from "./board";
@@ -601,10 +603,12 @@ function WindowPage() {
     if (usagesId !== undefined) dispatch({ type: "dialog", dialog: { kind: "usages" } });
   }, [usagesId]);
 
+  const walkKeys = useRef<{ focus(): void } | null>(null);
   /** Gives the keys to the place: to the map over it, to its session's program, to the editor, or to the Board. */
   const keysToRoom = useCallback(() => {
     if (ui.map) mapFocus.current?.();
     else if (pastShown) pastFocus.current?.();
+    else if (inCode && walkKeys.current) walkKeys.current.focus();
     else if (inCode) code.focus();
     else if (onBoard) board.focus();
     else if (onSetup) setupFocus.current?.();
@@ -638,6 +642,10 @@ function WindowPage() {
     setError("");
     what.catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
+
+  /** The walk through the last merged work; a file that opens takes its place. */
+  const walk = useWalk(core, projectAt, shows("changes"), attempt);
+  const leaveWalk = walk.leave;
 
   /** Writes a setting. A settings file with a fault refuses it, which the file's own banner says. */
   const writeSetting = useCallback(
@@ -835,10 +843,11 @@ function WindowPage() {
         return;
       }
       dispatch({ type: "code", group: group.key, ...reach });
+      leaveWalk();
       code.show({ project: f.project, dir: f.dir }); // at once, so that the file opens in it
       void (how.review ? code.review(f.path) : code.open(f.path, how.at));
     },
-    [ui, code],
+    [ui, code, leaveWalk],
   );
 
   /** Opens the review of the checkout's changes from the agents' room: its first file in the code room, with Changes beside it. */
@@ -848,6 +857,7 @@ function WindowPage() {
     dispatch({ type: "code", group: projectAt.project });
     changeLayout(toggle(layout, "code", "changes", true));
     if (!first) return;
+    leaveWalk();
     code.show({ project: projectAt.project, dir: projectAt.dir }); // at once, so that the review opens in it
     void code.review(first);
   };
@@ -1437,6 +1447,7 @@ function WindowPage() {
                 writes={writes}
                 onOpen={(path) => {
                   dispatch({ type: "code", group: treeAt.project });
+                  leaveWalk();
                   void code.open(path);
                   code.focus();
                 }}
@@ -1455,8 +1466,16 @@ function WindowPage() {
                 changes={changes}
                 agents={agentsIn(projectAt.dir, sessions)}
                 writes={writes}
-                reviewing={active?.review ? active.path : null}
+                reviewing={active?.review && !walk.showing ? active.path : null}
+                walk={{
+                  ...walk,
+                  play: () => {
+                    dispatch({ type: "code", group: projectAt.project });
+                    walk.play();
+                  },
+                }}
                 onReview={(path) => {
+                  leaveWalk();
                   dispatch({ type: "code", group: projectAt.project });
                   void code.review(path);
                   code.focus();
@@ -1568,6 +1587,7 @@ function WindowPage() {
 
   const openHit = (path: string, at: Spot) => {
     dismiss();
+    leaveWalk();
     void code.open(path, at);
   };
 
@@ -2195,7 +2215,8 @@ function WindowPage() {
                 <MovedStrip session={shown} moved={movedRow.moved} closed={movedRow.node.task?.status === "closed"} now={now} onContinue={movedWork && (() => openElsewhere(movedWork))} onClose={() => close(shown)} />
               )}
               {shown && isEnded(shown) && !movedRow?.moved && room === "agents" && !transcript && !past && <EndedStrip session={shown} taskOpen={hasOpenTask(tree, shown.id)} onBack={() => attempt(bringBack(shown.id))} onClose={() => close(shown)} />}
-              <section className="code-room" aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
+              <section className={walk.showing ? "code-room walking" : "code-room"} aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
+                {walk.showing && <WalkView ref={walkKeys} showing={walk.showing} core={core} room={code} seen={inCode && !ui.map} onLeave={leaveWalk} />}
                 <CodeView
                   checkout={checkout}
                   editor={codeState}
