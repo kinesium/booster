@@ -3,10 +3,10 @@
 import type { AgentShown, AgentStatus, Feed, Kind, Project, Session } from "./core";
 import { matchItems, type Matched } from "./match";
 
-/** The key of Conversations: the group of the sessions in no Project. */
-export const conversations = "";
+/** The key of the Desk: the group of the sessions in no Project. */
+export const desk = "";
 
-/** A Project, or Conversations, with its sessions. */
+/** A Project, or the Desk, with its sessions. */
 export interface Group {
   key: string;
   name: string;
@@ -20,14 +20,14 @@ export type GroupState = "waiting" | "working" | "background" | "idle" | "none";
 
 export const kindNames: Record<Kind, string> = { claude: "Claude Code", pi: "pi", shell: "shell" };
 
-/** The Projects in the Operator's order, then Conversations. */
+/** The Projects in the Operator's order, then the Desk. */
 export function groupsOf(feed: Feed): Group[] {
   const groups = feed.projects.map((p) => group(p.name, p.name, p, feed.sessions));
-  return [...groups, group(conversations, "Conversations", null, feed.sessions)];
+  return [...groups, group(desk, "Desk", null, feed.sessions)];
 }
 
 function group(key: string, name: string, project: Project | null, all: Session[]): Group {
-  const sessions = all.filter((s) => (s.project ?? conversations) === key);
+  const sessions = all.filter((s) => (s.project ?? desk) === key);
   return { key, name, project, sessions, state: strongest(sessions) };
 }
 
@@ -92,7 +92,7 @@ export function workingText({ working, background }: { working: number; backgrou
 
 /**
  * The branch and folder that the window names for a group: those of the
- * session on the screen, else of the Project's main checkout. Conversations has
+ * session on the screen, else of the Project's main checkout. The Desk has
  * no branch, and no folder of its own.
  */
 export function placeOf(group: Group, shown: Session | null): { branch: string; dir: string } {
@@ -130,7 +130,7 @@ export function afterClose(before: string[], now: string[], chosen: string | und
   return now[Math.min(Math.max(i, 0), now.length - 1)];
 }
 
-/** The groups whose name matches a query, the best first; Conversations stays last. */
+/** The groups whose name matches a query, the best first; the Desk stays last. */
 export function matchGroups(groups: Group[], query: string): Matched<Group>[] {
   const found = matchItems(groups, query, (g) => ({ label: g.name }));
   return [...found.filter((m) => m.item.project), ...found.filter((m) => !m.item.project)];
@@ -200,14 +200,14 @@ export function reachOf(group: Group, now: string, dir: string): { session?: str
   return hasCheckout(group.project, dir) ? { dir } : null;
 }
 
-const countIn = ({ project, sessions: { length: n } }: Group): string => `${n} ${project ? (n === 1 ? "session" : "sessions") : n === 1 ? "conversation" : "conversations"}`;
+const countIn = ({ project, sessions: { length: n } }: Group): string => `${n} ${project ? (n === 1 ? "session" : "sessions") : n === 1 ? "tab" : "tabs"}`;
 
 /** The whole of what a group holds, as "10 sessions: 3 wait for you, 5 work". */
 export function groupSays(g: Group): string {
   const { waiting, working } = stateCounts(g.sessions);
   const what = [waiting && `${waiting} ${waiting === 1 ? "waits" : "wait"} for you`, working && `${working} ${working === 1 ? "works" : "work"}`].filter(Boolean).join(", ");
   const n = g.sessions.length;
-  if (n === 0) return g.project ? "No session runs in it." : "Talk of no Project. None is open.";
+  if (n === 0) return g.project ? "No session runs in it." : "Talks of no Project. None is open.";
   return `${countIn(g)}${what && `: ${what}`}`;
 }
 

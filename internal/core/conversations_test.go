@@ -47,6 +47,12 @@ func TestAConversationSleepsAndGetsItsResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := c.Arrange([]string{plain.ID, talk.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := c.List(); err != nil || len(list) != 2 || list[0].Tab != 2 || list[1].Tab != 1 {
+		t.Errorf("the tabs as they were arranged: %+v, %v", list, err)
+	}
 	for _, id := range []string{plain.ID, "unknown", ""} {
 		if err := c.Result("", id, "x"); err == nil || !strings.Contains(err.Error(), "invalid result") {
 			t.Errorf("a result with no Agent for %q: %v", id, err)

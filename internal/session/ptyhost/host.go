@@ -697,6 +697,16 @@ func (h *Host) Rename(id, name string) error {
 	return nil
 }
 
+func (h *Host) Arrange(tabs []string) {
+	for i, id := range tabs {
+		if s, err := h.get(id); err == nil {
+			s.setTab(i + 1)
+		}
+	}
+	h.opts.OnChange()
+	h.save()
+}
+
 // SetWorkName gives a session the name of its work, "" to take it away; the next
 // core has it too. The Operator's name stays before it (see session.Info.Called).
 func (h *Host) SetWorkName(id, name string) {

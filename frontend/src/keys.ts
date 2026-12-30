@@ -9,7 +9,7 @@ import { system, type System } from "./system";
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "overview" | "conversations" | "newInFolder" | "search" | "nextWaiting" | "map" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "newAgent" | "setup" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" | "makeAgent" | "removeAgent" | "restart" | "sync" | "elsewhere" | "update" }
+  | { do: "switch" | "new" | "close" | "overview" | "desk" | "newTab" | "newInFolder" | "search" | "nextWaiting" | "map" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "newAgent" | "setup" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" | "makeAgent" | "removeAgent" | "restart" | "sync" | "elsewhere" | "update" }
   /** Opens what brings repositories in; onDone runs once when it closes, with the Projects that came. */
   | { do: "importProjects" | "offers"; onDone?: BringingDone }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
@@ -55,7 +55,7 @@ const commands = {
   deliver: { do: "deliver" },
   board: { do: "board" },
   overview: { do: "overview" },
-  conversations: { do: "conversations" },
+  desk: { do: "desk" },
   map: { do: "map" },
   agents: { do: "view", view: "agents" },
   files: { do: "view", view: "files" },
@@ -103,7 +103,7 @@ const linux: Record<KeyName, Chords> = {
   deliver: ["Ctrl+Shift+D"],
   board: ["Ctrl+Shift+B"],
   overview: ["Ctrl+Shift+O"],
-  conversations: ["Ctrl+Shift+K"],
+  desk: ["Ctrl+Shift+K"],
   map: ["Ctrl+Shift+M"],
   agents: ["Ctrl+Shift+1"],
   files: ["Ctrl+Shift+2"],
@@ -167,7 +167,7 @@ const macos: Record<KeyName, Chords> = {
   deliver: ["Cmd+Shift+D"],
   board: ["Cmd+Shift+B"],
   overview: ["Cmd+Shift+O"],
-  conversations: ["Cmd+Shift+K"],
+  desk: ["Cmd+Shift+K"],
   map: ["Cmd+Shift+M"],
   agents: ["Cmd+Option+1"],
   files: ["Cmd+Option+2"],

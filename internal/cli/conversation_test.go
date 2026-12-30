@@ -141,10 +141,7 @@ func (r *conversationRun) fallsAsleep(id string) {
 	if !proctest.Running(r.t, pid) {
 		r.t.Fatalf("its program does not run: %q", r.log("pid "))
 	}
-	eventually(r.t, "it falls asleep", func() bool {
-		status, _, _ := booster(r.t, r.paths.Socket, "sleep", id)
-		return status == 0
-	})
+	eventually(r.t, "it falls asleep", func() bool { return r.client.Sleep(id) == nil })
 	if proctest.Running(r.t, pid) || !r.session(id).IsAsleep() {
 		r.t.Fatalf("it does not sleep, or its program runs on: %q, %+v", r.log(""), r.session(id))
 	}
@@ -197,7 +194,9 @@ func TestAConversationFromItsStartToItsClose(t *testing.T) {
 	r.runs(0, "result", "-session", id, "an answer that was refused")
 	shell, _ := r.runs(0, "new", "-dir", r.dir)
 	r.runs(1, "result", "-session", shell, "x")
-	r.runs(1, "sleep", shell)
+	if err := r.client.Sleep(shell); err == nil {
+		t.Error("a shell sleeps")
+	}
 	r.runs(0, "close", id)
 	if _, stderr := r.runs(1, "prompt", id, "too late"); !strings.Contains(stderr, session.ErrNoSession.Error()) {
 		t.Errorf("a closed one says %q", stderr)

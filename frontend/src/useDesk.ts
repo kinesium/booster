@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { barStep, conversationsOf } from "./conversations";
-import { noAgent, type AgentKind, type Core, type Session, type Size } from "./core";
+import { barStep, deskTabs } from "./desk";
+import type { AgentKind, Core, Session, Size } from "./core";
 import type { BarHandle } from "./PromptBar";
 import { findWords, intoTerminal } from "./barWay";
 import type { AttachedTerminal } from "./terminal";
 import type { TreeView } from "./tree";
 
 interface Options {
-  core: Pick<Core, "converse" | "pastSessions">;
+  core: Pick<Core, "converse">;
   sessions: readonly Session[];
   tree: TreeView | null;
-  /** Conversations is on the screen. */
+  /** The Desk is on the screen. */
   open: boolean;
   /** The session on the screen. */
   shown: Session | null;
@@ -35,9 +35,9 @@ const findsWithin = 1500;
 /** How long the bar stays over a program that takes nothing, in ms. */
 const staysFor = 20_000;
 
-/** The place Conversations: its list, and the prompt bar from the first word to the terminal. */
-export function useConversations({ core, sessions, tree, open, shown, firstKind, terminal, measure, onShow, onKeys }: Options) {
-  const list = useMemo(() => conversationsOf(sessions, tree), [sessions, tree]);
+/** The Desk: its tabs, and the prompt bar from the first word to the terminal. */
+export function useDesk({ core, sessions, tree, open, shown, firstKind, terminal, measure, onShow, onKeys }: Options) {
+  const tabs = useMemo(() => deskTabs(sessions, tree), [sessions, tree]);
   const [text, setText] = useState("");
   const [picked, setKind] = useState<AgentKind | null>(null);
   const kind = picked ?? firstKind ?? "claude";
@@ -120,17 +120,5 @@ export function useConversations({ core, sessions, tree, open, shown, firstKind,
     };
   }, [covers, end]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [closed, setClosed] = useState<number>();
-  const live = list.map((s) => s.id).join();
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    core.pastSessions({ text: "", agent: noAgent, limit: 1 }).then(
-      (found) => alive && setClosed(found.found),
-      () => {}, // the way to them stays, with no number
-    );
-    return () => void (alive = false);
-  }, [core, open, live]);
-
-  return { list, closed, bar, text, setText, kind, setKind, fault, begin, end, sent, covers, atBar: atBar || covers };
+  return { tabs, bar, text, setText, kind, setKind, fault, begin, end, sent, covers, atBar: atBar || covers };
 }

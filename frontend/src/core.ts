@@ -72,6 +72,7 @@ export interface SessionInfo {
   restart?: RestartHold;
   /** Its agent's program ended and it keeps its place; why says why it did not start again. None while the program runs. */
   stopped?: { at: string; why?: string; /** A conversation whose program ended to give back its memory: the next prompt starts it again. */ asleep?: boolean };
+  tab?: number;
   /** How the first prompt of a conversation starts, until its agent takes it. */
   first?: string;
   /** A shell that closes by itself some time after its last command. */
@@ -1491,6 +1492,10 @@ export class Core {
   /** Starts an agent; with a prompt, it works on that at once. */
   create(kind: AgentKind, dir: string, size: Size, prompt = ""): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind, dir, size, ...(prompt && { prompt }) });
+  }
+
+  arrangeTabs(sessions: readonly string[]): Promise<void> {
+    return this.call("PUT", "/api/tabs", { sessions });
   }
 
   /** Starts a conversation, whose first prompt the text is; the core makes its folder. */

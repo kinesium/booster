@@ -11,7 +11,7 @@ import { ProjectMark, ProjectMarks } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 
 interface Props {
-  /** The Projects in the Operator's order, then Conversations. */
+  /** The Projects in the Operator's order, then the Desk. */
   groups: Group[];
   onSelect(key: string): void;
   /** Opens Add a Project with what was typed. */
@@ -37,7 +37,7 @@ interface Choice {
 }
 
 /**
- * Opens a Project by its mark or its name; Conversations stays last, then the way to
+ * Opens a Project by its mark or its name; the Desk stays last, then the way to
  * a repository of kalfa's Agents that is not here, when there is one with that
  * name, and Add a Project. With no Project of the name, the first of these two
  * is chosen. The island takes the light of the chosen one's mark.
