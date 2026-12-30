@@ -32,12 +32,13 @@ await steps(async () => {
   await until("the choice is there again for the open one", pressed("Autonomous"));
   const card = await keep(first);
   isTrue("the card says what it needs", (await until("its line in Inbox", `document.querySelector(".self-line.needs")?.innerText`)).startsWith("Needs a goal, a Done when and a kind of work"));
+  const becomesReady = inColumn(first, "ready");
   const guided = await (await fetch(`${base}/api/cards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: "ledger", text: "the sums of the year" }) })).json();
   const shaped = (body) => onSocket(`/api/cards/${guided.id}/shape`, body);
   isTrue("an agent may write the topic of a card, and is refused its mark", (await shaped({ topicName: "Sums" })) === 200 && (await shaped({ mode: "autonomous" })) === 403 && (await shaped({ topicName: "Sums", mode: "autonomous" })) === 403);
   await shot("3-inbox");
 
-  const ready = await inColumn(first, "ready");
+  const ready = await becomesReady;
   isTrue("with its goal, Done when and kind it stands in Ready with the time of its start", ready.kind === "small" && ready.start.state === "timed" && Date.parse(ready.start.starts) - Date.parse(ready.mode.changed) === waits);
   const stored = noteOf(card.id);
   isTrue("nothing of Ready is written: kalfa has it in its inbox", stored.state === "inbox" && stored.mode.is === "autonomous");
