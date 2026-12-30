@@ -20,7 +20,7 @@ func holdMac(context.Context) (func() (time.Duration, error), error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := unix.Setpriority(unix.PRIO_PROCESS, 0, yielding); err != nil {
+	if err := yield(); err != nil {
 		return nil, err
 	}
 	awake := exec.Command("/usr/bin/caffeinate", "-i", "-s", "-w", strconv.Itoa(os.Getpid()))
@@ -32,6 +32,14 @@ func holdMac(context.Context) (func() (time.Duration, error), error) {
 		now, err := asleepSinceBoot()
 		return now - before, err
 	}, nil
+}
+
+func yield() error {
+	now, err := unix.Getpriority(unix.PRIO_PROCESS, 0)
+	if err != nil || now >= yielding { // the system lets no program take a higher one again
+		return err
+	}
+	return unix.Setpriority(unix.PRIO_PROCESS, 0, yielding)
 }
 
 // asleepSinceBoot is by how much the clock that stands still in a sleep is behind the
