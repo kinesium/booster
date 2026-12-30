@@ -230,7 +230,7 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
           {isAutonomous(card) ? (
             <SelfLine text={aside} stuck={startStuck(card)} held={isHeld(card)} />
           ) : (
-            <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
+            <span className={startStuck(card) ? "board-start stuck" : isHeld(card) ? "board-start held" : "board-start"} title={aside}>
               {aside}
             </span>
           )}

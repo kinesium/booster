@@ -38,7 +38,7 @@ describe("a held card", () => {
     const html = column("ready", source([marked("a", byEnds), marked("b", byCard), guided("c", byPause)]));
     expect(textOf(html)).toContain("|Held: five results wait|");
     expect(html.match(/class="self-line held"/g)).toHaveLength(2);
-    expect(html).toContain('class="board-start" title="Held: starts are paused"');
+    expect(html).toContain('class="board-start held" title="Held: starts are paused"');
     expect(textOf(sheet(marked("a", byWork)))).toContain("|Held: two are in work in harbor. |It starts by itself once one of them has its result. |");
     expect(startSays(marked("a", byLimit(3)), [], now)?.next).toBe("It goes on by itself then.");
   });

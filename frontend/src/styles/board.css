@@ -102,6 +102,9 @@
 .self-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .self-line:is(.needs, .held) { color: var(--color-ink-2); }
 .self-line.stuck { color: var(--color-stop); }
+.self-line.held { align-items: flex-start; }
+.self-line.held svg { margin-top: 2.5px; }
+.self-line.held span, .board-start.held { white-space: normal; }
 .end-word { color: var(--color-ink); font-weight: 640; }
 .board-now { display: flex; gap: var(--space-xs); height: 18px; color: var(--color-ink-2); font-size: var(--text-xs); line-height: 18px; }
 /* The way to the session takes the place of the age under the pointer; where none runs, it stays. */
