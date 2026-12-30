@@ -78,7 +78,7 @@ func (w world) sources(t *testing.T) Sources {
 	if _, err := o.View(context.Background(), true); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
+	for range len(projects) + 1 {
 		select {
 		case <-read:
 		case <-time.After(5 * time.Second):
