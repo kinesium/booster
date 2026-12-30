@@ -103,6 +103,14 @@ describe("a word that work ended", () => {
     expect(words(take(said, feed([]), at()))).toEqual(["a"]);
   });
 
+  test("gets the end of the Task when the report has it later", () => {
+    const f = feed([over("a@p:idle")]);
+    const said = take(opened(feed([])), f, at());
+    expect(said.words.map((w) => [w.end, w.text])).toEqual([[undefined, "result of a"]]);
+    const known = take(said, { ...f, reports: [report("r", { by: "a", end: "done", says: "The gate is red." })] }, at());
+    expect(known.words.map((w) => [w.end, w.text])).toEqual([["done", "The gate is red."]]);
+  });
+
   test("is none for a request, whose report tells its end", () => {
     const asked: Session = { ...over("a@p:idle"), over: { at: "1", thread: "r1" } };
     expect(words(take(opened(feed([])), feed([asked]), at()))).toEqual([]);

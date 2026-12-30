@@ -34,7 +34,7 @@ func TestTheWorkOfASession(t *testing.T) {
 		task("first", over, "w", "", -3*time.Hour), task("second", over, "w", "", -time.Hour),
 		task("closed", over, "went-on", "", -time.Hour), task("newer", open, "went-on", "", 0),
 		task("feat", over, "", "feat", -time.Hour),
-	}}
+	}, "/src/kalfa": {task("feat", open, "", "other", 0)}}
 	w.viewUntilTheTasksAreKept(t)
 	on := func(id, role, dir string) session.Info { return in(of(id, role, "m"), dir) }
 	for _, c := range []struct {
@@ -54,7 +54,7 @@ func TestTheWorkOfASession(t *testing.T) {
 		{on("w", kalfa.RoleMain, "/src/booster"), "", "", false, 0},
 	} {
 		got, ok := w.Tasks(nil, w.projects).WorkOf(c.s)
-		if ok != (c.task+c.thread != "") || got.Task != c.task || got.Thread != c.thread || got.Open != c.isOpen || ok && got.Began.IsZero() {
+		if ok != (c.task+c.thread != "") || got.Task != c.task || got.Thread != c.thread || got.Open != c.isOpen || got.SameID != (c.task == "feat") || ok && got.Began.IsZero() {
 			t.Errorf("%s: %+v, %v", c.s.ID, got, ok)
 		}
 		if ok && !c.isOpen && !got.Ended.Equal(noon.Add(c.ended)) {

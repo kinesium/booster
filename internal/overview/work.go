@@ -17,6 +17,7 @@ type SessionWork struct {
 	Ended        time.Time // of work that is not open
 	Began        time.Time // when the read of kalfa that says so began
 	Starter      string    // the session that gets its result
+	SameID       bool      // another Project has a Task with the same id
 }
 
 // Works are the pieces of work of the sessions that have one, by the sessions' ids.
@@ -43,7 +44,7 @@ func (t Tasks) WorkOf(s session.Info) (_ SessionWork, ok bool) {
 	}
 	isRequest := s.KalfaRole == kalfa.RoleRequest
 	if task != nil && isTaskOf(*task, s) && (!isRequest || task.Status == kalfa.StatusOpen) {
-		return SessionWork{Task: task.ID, Open: task.Status == kalfa.StatusOpen, Ended: task.ClosedMoment(), Began: t.last[i].list.began, Starter: starterOf(s, task)}, true
+		return SessionWork{Task: task.ID, Open: task.Status == kalfa.StatusOpen, Ended: task.ClosedMoment(), Began: t.last[i].list.began, Starter: starterOf(s, task), SameID: t.isElsewhere(i, task.ID)}, true
 	}
 	if !isRequest {
 		return SessionWork{}, false
@@ -62,6 +63,15 @@ func (t Tasks) WorkOf(s session.Info) (_ SessionWork, ok bool) {
 		return SessionWork{}, false
 	}
 	return SessionWork{Thread: last.ID, Ended: last.Last.At, Began: t.asked, Starter: askerOf(*last)}, true
+}
+
+func (t Tasks) isElsewhere(project int, task string) bool {
+	for i, w := range t.work {
+		if i != project && slices.ContainsFunc(slices.Concat(w.tasks, w.old), func(o kalfa.Task) bool { return o.ID == task }) {
+			return true
+		}
+	}
+	return false
 }
 
 // isTaskOf says that a Task is the session's own, and not that of another session

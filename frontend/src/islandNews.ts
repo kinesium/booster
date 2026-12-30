@@ -80,7 +80,9 @@ export function takeNews(n: News, feed: Feed, block: SyncBlock | undefined, at: 
   const isSeen = (a: Asked) => ("block" in a ? at.looksAtSync : a.session === at.shown);
   const asks = [...n.asks, ...newAsks].filter((a) => !isSeen(a) && stands.some((s) => askKey(s) === askKey(a)));
   const newWords = done.filter((w) => fresh(w.key));
-  const words = at.busy || asks.length > 0 ? [] : [...n.words, ...newWords].slice(-maxWords);
+  /** The end of the Task can be known some moments after the word. */
+  const nowKnown = (w: Word) => (w.end ? w : (done.find((d) => d.end && d.key === w.key) ?? w));
+  const words = at.busy || asks.length > 0 ? [] : [...n.words.map(nowKnown), ...newWords].slice(-maxWords);
   const told = [...stands.map(askKey), ...done.map((w) => w.key)];
   if (told.every((k) => n.told.has(k)) && sameList(asks, n.asks) && sameList(words, n.words)) return n;
   return { told: new Set([...n.told, ...told]), asks, words };

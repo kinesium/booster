@@ -199,6 +199,23 @@ func TestWorkThatIsOpenAgain(t *testing.T) {
 	}
 }
 
+func TestAResultOfAnotherTaskWithTheSameIDEndsNothing(t *testing.T) {
+	w := newWorld(t, worker("w", "m"))
+	w.kalfaSays("w", "cart", true)
+	works := w.works["w"]
+	works.SameID = true
+	w.works["w"] = works
+	w.now = w.now.Add(time.Second)
+	w.reportOn("cart")
+	w.after(time.Second)
+	w.over()
+	w.reports = nil
+	w.after(time.Second)
+	w.says("w", "cart")
+	w.after(time.Second)
+	w.over("w")
+}
+
 func TestATurnThatMayHaveOpenedTheTaskIsReadFirst(t *testing.T) {
 	w := newWorld(t, worker("w", "m"))
 	w.reportOn("cart")
@@ -289,6 +306,27 @@ func TestADroppedRequestThatNoWordCameOn(t *testing.T) {
 	w.over("q")
 	w.after(After - time.Second)
 	w.after(time.Second, "end q")
+}
+
+func TestTheResultAndTheWordOfOneCloseAreOneEnd(t *testing.T) {
+	w := newWorld(t, worker("w", "m"))
+	w.turn("w", agentstate.Working)
+	w.now = w.now.Add(time.Minute)
+	w.reportOn("cart")
+	w.kalfaSays("w", "cart", false)
+	w.after(time.Second)
+	at := w.ends.Over()["w"].At
+	w.says("w", "cart")
+	if got := w.ends.Over()["w"]; !got.At.Equal(at) || got.Text != "merged" {
+		t.Errorf("the word on the same close made it %+v, from %v", got, at)
+	}
+	w.after(time.Minute)
+	w.turn("w", agentstate.Working)
+	w.after(time.Second)
+	w.says("w", "cart")
+	if got := w.ends.Over()["w"]; !got.At.Equal(w.now) {
+		t.Errorf("a close in a later turn is of %v, want %v", got.At, w.now)
+	}
 }
 
 func TestATaskThatIsClosedTwice(t *testing.T) {

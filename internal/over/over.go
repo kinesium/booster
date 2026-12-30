@@ -123,7 +123,10 @@ func (e *Ends) Say(id string, how session.Over) error {
 	if !isMarked || m.Task != how.Task || m.Thread != how.Thread {
 		m = mark{Over: how}
 	}
-	m.At, m.Text = e.now().Round(0), how.Text
+	if isSameEnd := !m.At.IsZero() && !stateSince(sessions[i]).After(m.At); !isSameEnd {
+		m.At = e.now().Round(0)
+	}
+	m.Text = how.Text
 	next[id] = m
 	if err := e.keep(next); err != nil {
 		return err
@@ -287,7 +290,7 @@ func (e *Ends) stepsOf(v view, now time.Time) (steps []step, wait time.Duration)
 			e.due[id] = now
 		}
 		switch {
-		case isDue && isShown && turnEnded(s).After(e.due[id]):
+		case isDue && isShown && stateSince(s).After(e.due[id]):
 		case isDue && v.isStale(m, s, now):
 			wait = min(wait, askAgain)
 		case isDue:
@@ -312,7 +315,7 @@ func (e *Ends) restOf(m mark, s session.Info, now time.Time) (rest time.Duration
 		return 0, false
 	}
 	since := m.At
-	for _, at := range []time.Time{turnEnded(s), e.leftAt[s.ID]} {
+	for _, at := range []time.Time{stateSince(s), e.leftAt[s.ID]} {
 		if at.After(since) {
 			since = at
 		}
@@ -320,7 +323,7 @@ func (e *Ends) restOf(m mark, s session.Info, now time.Time) (rest time.Duration
 	return now.Sub(since), true
 }
 
-func turnEnded(s session.Info) time.Time {
+func stateSince(s session.Info) time.Time {
 	switch {
 	case s.Stopped != nil:
 		return s.Stopped.At
@@ -396,8 +399,8 @@ func (v view) markOf(s session.Info, had mark, isMarked bool, now time.Time) (ma
 		asked.Task, asked.Thread = w.Task, w.Thread
 	}
 	report := v.reportOf(asked, s)
-	if asked.Thread != "" && !isMarked && w.Open {
-		report = nil // the other Agent only asked back
+	if !isMarked && w.Open && (asked.Thread != "" || w.SameID) {
+		report = nil // the other Agent only asked back, or the result can be of the other Task
 	}
 	switch {
 	case isKnown && w.Open && w.Began.After(endOf(had, report)):
@@ -462,6 +465,6 @@ func (v view) wholeOf(m mark, s session.Info) string {
 // the work again.
 func (v view) isStale(m mark, s session.Info, now time.Time) bool {
 	w, ok := v.work[s.ID]
-	at := turnEnded(s)
+	at := stateSince(s)
 	return ok && w.Task != "" && s.Stopped == nil && at.After(m.At) && at.After(w.Began) && now.Sub(at) < readTakes
 }
