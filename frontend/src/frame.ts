@@ -12,6 +12,8 @@ export interface FrameLook {
   own: boolean;
   /** The window draws what lies behind it below the page, whose ground is clear then. */
   glass: boolean;
+  /** The glass can be blurred and bent as the settings say. */
+  water?: boolean;
   /** The page rounds its corners: the window has room round it, and shows what lies behind. */
   round: boolean;
   maximized: boolean;

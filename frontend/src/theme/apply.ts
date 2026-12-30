@@ -50,12 +50,20 @@ export interface GlassTone {
   tint: string;
   /** How much of what lies behind shows through, from 0 to 1. */
   through: number;
+  /** What the settings say of the glass where the system draws it. */
+  water?: Water;
+}
+
+/** How soft what lies behind the window is, and how much it bends, both from 0 to 100. */
+export interface Water {
+  blur: number;
+  refraction: number;
 }
 
 /** The tone of a theme's glass, with the colour of the Agent on the screen; before the first theme that of tokens.css. */
-export function glassTone(theme: Theme | null, hue: number | null = null, through = standardThrough): GlassTone {
+export function glassTone(theme: Theme | null, hue: number | null = null, through = standardThrough, water?: Water): GlassTone {
   const tint = theme ? Object.fromEntries(themeTokens(theme, hue))["--glass-tint"] : getComputedStyle(document.documentElement).getPropertyValue("--glass-tint");
-  return { light: theme?.ground === "light", tint, through };
+  return { light: theme?.ground === "light", tint, through, ...(water && { water }) };
 }
 
 /** The theme the settings name; Deep water when it is no theme or one with a fault; null before the core sent any. */

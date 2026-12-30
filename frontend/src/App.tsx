@@ -434,9 +434,10 @@ function WindowPage() {
     return () => e.close();
   }, []);
 
-  const { glass } = useLook(frame);
-  const settingDefs = settingsFor(glass);
-  const through = glass ? page.through : standardThrough;
+  const look = useLook(frame);
+  const settingDefs = settingsFor(look);
+  const through = look.glass ? page.through : standardThrough;
+  const water = useMemo(() => ({ blur: page.blur, refraction: page.refraction }), [page.blur, page.refraction]);
 
   // The theme on the page, then in the editor and the terminals, which read it from the page. The glass alone takes the colour of the Agent.
   // Until the core sends the themes the window has the look of the last one (start.ts).
@@ -446,11 +447,11 @@ function WindowPage() {
     if (theme) applyTheme(document.documentElement, theme, hue, through);
   }, [theme, hue, through]);
   useEffect(() => {
-    if (theme) wails.tone(glassTone(theme, hue, through));
-  }, [theme, hue, through]);
+    if (theme) wails.tone(glassTone(theme, hue, through, water));
+  }, [theme, hue, through, water]);
   useEffect(() => {
-    if (theme) keepLook(theme, through);
-  }, [theme, through]);
+    if (theme) keepLook(theme, through, water);
+  }, [theme, through, water]);
   useLayoutEffect(() => {
     themeEditor().catch((e: unknown) => setError(`The editor cannot take the theme ${theme?.name ?? ""}: ${e instanceof Error ? e.message : String(e)}`));
   }, [theme]);

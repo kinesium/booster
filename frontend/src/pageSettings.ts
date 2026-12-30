@@ -7,16 +7,20 @@
 
 import schema from "../../internal/settings/schema.json";
 import type { AgentKind } from "./core";
+import type { FrameLook } from "./frame";
 import { readSchema, valueOf, type SettingDef } from "./settingDefs";
 
 /** The settings the Settings place draws, from the schema the core checks with. */
 export const settingDefs: readonly SettingDef[] = readSchema(schema);
 
 const transparency = "window.transparency";
+const blur = "window.blur";
+const refraction = "window.refraction";
 
-/** The settings that do something in a window with its own glass, or in one without: nothing can show through that one. */
-export function settingsFor(glass: boolean): readonly SettingDef[] {
-  return glass ? settingDefs : settingDefs.filter((d) => d.key !== transparency);
+/** The settings that do something in this window: through one without glass nothing can show, and not each glass can be blurred and bent. */
+export function settingsFor({ glass, water }: Pick<FrameLook, "glass" | "water">): readonly SettingDef[] {
+  const idle = [...(glass ? [] : [transparency]), ...(water ? [] : [blur, refraction])];
+  return settingDefs.filter((d) => !idle.includes(d.key));
 }
 
 export interface PageSettings {
@@ -24,6 +28,9 @@ export interface PageSettings {
   theme: string;
   /** How much of what lies behind the window shows through it, from 0 to 1. */
   through: number;
+  /** How soft what lies behind the window is, and how much it bends, both from 0 to 100. */
+  blur: number;
+  refraction: number;
   /** What New session's menu has first. */
   sessionKind: AgentKind;
   /** Files and Changes open with Written order on. */
@@ -54,6 +61,8 @@ export function pageSettings(settings: Readonly<Record<string, unknown>>): PageS
   return {
     theme: read(settings, "theme", isString),
     through: read(settings, transparency, isNumber) / 100,
+    blur: read(settings, blur, isNumber),
+    refraction: read(settings, refraction, isNumber),
     sessionKind: read(settings, "sessions.kind", isKind),
     writtenOrder: read(settings, "files.writtenOrder", isBoolean),
     autosave: read(settings, "editor.autosave", isBoolean),

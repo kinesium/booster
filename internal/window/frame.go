@@ -34,6 +34,8 @@ type frameState struct {
 	// Glass says that the window draws what lies behind it below the page, whose
 	// ground is clear then.
 	Glass bool `json:"glass"`
+	// Water says that the glass can be blurred and bent as the settings say.
+	Water bool `json:"water,omitempty"`
 	// Round says that the page rounds its corners: the window has room round it,
 	// and what lies behind shows through them.
 	Round     bool `json:"round"`

@@ -81,7 +81,7 @@ var shares = []struct{ through, word, lit float64 }{
 // grounds are what can lie behind a word on the glass of a theme: every kind
 // of light behind it in the theme's tone, with each light of the theme at its
 // brightest and away, and under the grain, whose mean is a grey of 1.6 %. Each is
-// there as booster's own glass and on the glass of macOS. made is what else is
+// there as booster's own glass and as one colour over a blur of the system. made is what else is
 // made of booster's own.
 func grounds(t *testing.T, th Theme, turn, through float64, made ...func(*glass.Tone, *image.RGBA)) [][3]float64 {
 	t.Helper()
@@ -101,8 +101,8 @@ func grounds(t *testing.T, th Theme, turn, through float64, made ...func(*glass.
 			out = append(out, grain.over(ground))
 		}
 	}
-	laid := tone.OverMacOS()
-	onMacOS := paint{rgb: [3]float64{float64(laid.R) / 255, float64(laid.G) / 255, float64(laid.B) / 255}, alpha: float64(laid.A) / 255}
+	laid := tone.Over()
+	overBlur := paint{rgb: [3]float64{float64(laid.R) / 255, float64(laid.G) / 255, float64(laid.B) / 255}, alpha: float64(laid.A) / 255}
 	for i := range 27 {
 		part := func(n int) uint8 { return []uint8{0, 128, 255}[n%3] }
 		px := image.NewRGBA(image.Rect(0, 0, 1, 1))
@@ -116,10 +116,9 @@ func grounds(t *testing.T, th Theme, turn, through float64, made ...func(*glass.
 	if len(made) > 0 {
 		return out
 	}
-	black, white := glass.MacOS(tone.Bright())
-	for _, v := range []uint8{black, white} {
-		grey := float64(v) / 255
-		lit(onMacOS.over([3]float64{grey, grey, grey}))
+	for i := range 27 {
+		part := func(n int) float64 { return []float64{0, 0.5, 1}[n%3] }
+		lit(overBlur.over([3]float64{part(i), part(i / 3), part(i / 9)}))
 	}
 	return out
 }

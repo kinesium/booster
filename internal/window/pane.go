@@ -35,17 +35,24 @@ type pageTone struct {
 	Tint string `json:"tint"`
 	// Through is how much of what lies behind shows through, from 0 to 1.
 	Through float64 `json:"through"`
+	// Blur is how soft what lies behind is, in points, and Refraction how much it
+	// bends as in water, from 0 to 100, where the system draws both.
+	Blur       float64 `json:"blur"`
+	Refraction float64 `json:"refraction"`
 }
 
-// toneOf reads the data of a toneEvent: the tone, and how much shows through.
-func toneOf(data any) (*glass.Tone, float64, error) {
+// standardTone has what the page does not say (internal/settings/schema.json).
+var standardTone = pageTone{Through: glass.Standard, Blur: 45, Refraction: 50}
+
+// toneOf reads the data of a toneEvent, and what the page said of it.
+func toneOf(data any) (*glass.Tone, pageTone, error) {
 	b, err := json.Marshal(data)
 	if err != nil {
-		return nil, 0, err
+		return nil, pageTone{}, err
 	}
-	t := pageTone{Through: glass.Standard}
+	t := standardTone
 	if err := json.Unmarshal(b, &t); err != nil {
-		return nil, 0, err
+		return nil, pageTone{}, err
 	}
 	tint := color.NRGBA{A: 255}
 	form, parts := "#%02x%02x%02x", []any{&tint.R, &tint.G, &tint.B}
@@ -53,9 +60,9 @@ func toneOf(data any) (*glass.Tone, float64, error) {
 		form, parts = form+"%02x", append(parts, &tint.A)
 	}
 	if _, err := fmt.Sscanf(t.Tint, form, parts...); err != nil {
-		return nil, 0, fmt.Errorf("the tint %q: %w", t.Tint, err)
+		return nil, pageTone{}, fmt.Errorf("the tint %q: %w", t.Tint, err)
 	}
-	return glass.NewTone(t.Light, tint, t.Through), t.Through, nil
+	return glass.NewTone(t.Light, tint, t.Through), t, nil
 }
 
 // pane is the glass of the window, which is drawn below the page. Once the

@@ -28,6 +28,27 @@
       "x-group": "Appearance",
       "x-control": "slider"
     },
+    "window.blur": {
+      "title": "Blur",
+      "description": "How soft what lies behind the window is, on macOS. At 0 it is sharp, and its words lie under those of the window.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 45,
+      "x-group": "Appearance",
+      "x-control": "slider"
+    },
+    "window.refraction": {
+      "title": "Refraction",
+      "description": "How much what lies behind the window bends, as under water, on macOS. At 0 it stays straight.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 50,
+      "x-unit": "%",
+      "x-group": "Appearance",
+      "x-control": "slider"
+    },
     "layout": {
       "title": "Where each view sits",
       "description": "Drag a view's button to another group, or use its menu; the window writes the slots, the open views of each place and the sizes here. Reset the layout removes it.",

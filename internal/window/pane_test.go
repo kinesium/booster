@@ -86,14 +86,24 @@ func TestThePageTellsTheTone(t *testing.T) {
 		{map[string]any{"light": false, "tint": "#0b2a4580", "through": 0.25}, glass.NewTone(false, color.NRGBA{0x0b, 0x2a, 0x45, 0x80}, 0.25), 0.25},
 		{map[string]any{"light": true, "tint": "#f0f4f8"}, glass.NewTone(true, color.NRGBA{0xf0, 0xf4, 0xf8, 255}, glass.Standard), glass.Standard},
 	} {
-		got, through, err := toneOf(c.data)
-		if err != nil || through != c.through || got.Of(white) != c.want.Of(white) || got.Of(color.Black) != c.want.Of(color.Black) {
-			t.Errorf("%v: %v, %v through, over white %v, want %v", c.data, err, through, got.Of(white), c.want.Of(white))
+		got, said, err := toneOf(c.data)
+		if err != nil || said.Through != c.through || got.Of(white) != c.want.Of(white) || got.Of(color.Black) != c.want.Of(color.Black) {
+			t.Errorf("%v: %v, %v through, over white %v, want %v", c.data, err, said.Through, got.Of(white), c.want.Of(white))
 		}
 	}
 	for _, data := range []any{nil, "dark", map[string]any{"tint": "red"}, map[string]any{"tint": "#12"}} {
 		if _, _, err := toneOf(data); err == nil {
 			t.Errorf("%v is a tone", data)
 		}
+	}
+}
+
+func TestThePageTellsTheWater(t *testing.T) {
+	_, said, err := toneOf(map[string]any{"tint": "#0b2a45", "blur": 12, "refraction": 0})
+	if err != nil || said.Blur != 12 || said.Refraction != 0 {
+		t.Errorf("%+v, %v", said, err)
+	}
+	if _, said, _ = toneOf(map[string]any{"tint": "#0b2a45"}); said.Blur != standardTone.Blur || said.Refraction != standardTone.Refraction {
+		t.Errorf("a page that says nothing of the water has %+v", said)
 	}
 }

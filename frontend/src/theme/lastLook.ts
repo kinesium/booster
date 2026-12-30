@@ -6,7 +6,7 @@
 
 import type { Theme } from "../core";
 import { store, stored } from "../stored";
-import { applyTokens, glassTone, themeTokens, type GlassTone } from "./apply";
+import { applyTokens, glassTone, themeTokens, type GlassTone, type Water } from "./apply";
 
 const key = "booster.look";
 
@@ -16,8 +16,8 @@ interface Look {
   tone: GlassTone;
 }
 
-export function keepLook(theme: Theme, through: number): void {
-  const look: Look = { tokens: themeTokens(theme, null, through), ground: theme.ground, tone: glassTone(theme, null, through) };
+export function keepLook(theme: Theme, through: number, water?: Water): void {
+  const look: Look = { tokens: themeTokens(theme, null, through), ground: theme.ground, tone: glassTone(theme, null, through, water) };
   store(key, JSON.stringify(look));
 }
 

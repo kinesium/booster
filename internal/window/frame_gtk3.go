@@ -64,13 +64,13 @@ func ownFrame(app *application.App, f *frame, options *application.WebviewWindow
 		})
 		app.Event.On(drawnEvent, func(*application.CustomEvent) { reveal() })
 		app.Event.On(toneEvent, func(e *application.CustomEvent) {
-			tone, through, err := toneOf(e.Data)
+			tone, said, err := toneOf(e.Data)
 			if err != nil {
 				log.Printf("the glass keeps its tone: %v", err)
 				return
 			}
 			p.in(tone)
-			d.softens(glass.Softness(through))
+			d.softens(glass.Softness(said.Through))
 		})
 		app.Event.On(windowMenuEvent, func(*application.CustomEvent) {
 			application.InvokeSync(func() { C.frame_menu(win.NativeWindow()) })
