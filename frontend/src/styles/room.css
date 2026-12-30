@@ -24,7 +24,7 @@
 .handoff .add { color: var(--color-ok); }
 .handoff .del { color: var(--color-stop); }
 
-/* The results that the next prompt brings, and the prompts that wait in the session: in the colour of what waits for the
+/* The question that the session asks, and the prompts that wait in it: in the colour of what waits for the
    Operator when only they can let those go on. */
 .held-prompt { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; color: var(--color-muted); font-size: var(--text-xs); }
 .held-prompt.yours { color: var(--color-waiting); }
