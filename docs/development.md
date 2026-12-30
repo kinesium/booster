@@ -1,5 +1,8 @@
 # Development
 
+The daily work is on `develop`, the default branch: a branch starts from it, and its pull
+request goes back to it. `main` holds only what was released.
+
 `make check` runs what CI runs: gofmt, go vet, the race tests and the page's tests.
 A pull request merges when its CI passes. Before it, `make fmt vet`, which also checks the
 types of the page, and the tests of the change are enough. CI has no Mac, so
