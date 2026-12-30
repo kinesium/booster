@@ -42,7 +42,7 @@ html:has(body.sheet) { height: auto; overflow: visible; }
   if (one) document.body.innerHTML = `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${one.draw(asked.get("at") ?? "talk")}</div>`;
   else {
     document.body.className = "sheet";
-    document.body.innerHTML = `<h1>The Desk, in three forms</h1><p>The same five tabs in each: three talks, and work in two folders. The Agents tree and Activity are away. A click shows a form at full size. The names are invented.</p><main>`
+    document.body.innerHTML = `<h1>The Desk, in three forms</h1><p>The same five tabs in each: three talks, and work in two folders. The Agents tree and Activity are away. A click shows a form at full size. The Operator picked A (2026-12-30). The names are invented.</p><main>`
       + Object.entries(forms).map(([v, { name, says }]) => `<div><h2>${v.toUpperCase()} · ${name}</h2><p>${says}</p></div>`).join("")
       + Object.entries(states).map(([s, name]) => `<h3>${name}</h3>` + Object.keys(forms).map((v) => `<a class="shown" href="?v=${v}&at=${s}"><iframe src="?v=${v}&at=${s}" title="${v}, ${name}"></iframe></a>`).join("")).join("") + "</main>";
   }

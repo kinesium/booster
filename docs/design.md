@@ -264,9 +264,10 @@ writes to the disk and lets sessions start there; a notification, for something
 that can wait; and the offers among the Projects in the rail, where they would
 look like ones that can be opened.
 
-What belongs to no Project and no Agent has its place in [Conversations](#conversations),
-a row of the tree and of the rail below the Board and the Overview. It has the agents'
-room only, since it has no worktree to read.
+What the Operator does with an agent by hand has its place on [the Desk](#the-desk), one
+switch away from the Agents. It has tabs with a terminal and no code room. Until it is
+built, Conversations stands there, a row of the tree and of the rail below the Board and
+the Overview.
 
 The selected Agent fills the window with one of two rooms, one key apart:
 
@@ -348,7 +349,7 @@ Over any place the [island](#the-look) opens for **Search Everywhere**, the
 together, with a Changed view). Search Everywhere has JetBrains' tabs (All, Projects, Files, Symbols,
 Sessions, Cards, Settings, Actions and Output), Tab moves to the next, and each
 place shows only the tabs it has: its Files are those of the checkout on the
-screen, so the Overview and Conversations have none. Every group matches with VS
+screen, so the Overview and a talk on the Desk have none. Every group matches with VS
 Code's fuzzyScorer, which the editor's packages carry. Symbols are the
 checkout's own, from its language servers; they show only in their own tab,
 since a search starts the servers it asks. Settings finds each setting, and
@@ -396,105 +397,87 @@ their Plans (clear, but tall), and every Task by when it was last worked on
 (Plans only as a fold). For its look, the Overview with Now as one lit sheet from
 top to foot, as the mockup draws it, and one with a sheet per Project (2026-12-24).
 
-## Conversations
+## The Desk
 
-Some talk belongs to no Project: a fan that runs at night, two offers for a heating, an idea
-that may become an app, or one change that several Agents have to make. Such talk had no
-place in booster. A main session knows one repository and stays free for its work, and
-Folders, the last group of the tree at that time, asked for a folder before a word was said.
-**Conversations** is the place for it, designed with the Operator on 2026-12-28 and in the
-place of Folders since 2026-12-29 ([agents.md](agents.md#conversations) says how it works,
-and [plan.md](plan.md#14-conversations) which parts are still to come). What it is made of
-stands as statements in the plan. The mockup
-[`design/mockup/conversations.html`](../design/mockup/conversations.html) has the pictures,
-with `?sheet=bar` for the ones that were picked.
+An Agent works by itself: it takes a Task, starts others and comes back with a result. Some
+work is wanted the other way round. A talk about a heating or a holiday belongs to no
+repository, and in some code the Operator wants to see each step and to say yes to it. That
+work stayed in a terminal multiplexer beside booster, with a tab for each piece of it. **The
+Desk** is the place for this second way of work, designed with the Operator on 2026-12-30:
+tabs that they arrange, with an agent in each that does what is typed there and nothing
+else. What it is made of stands as statements in [plan.md](plan.md#14-the-desk), and the
+mockup [`design/mockup/desk.html`](../design/mockup/desk.html) has the three forms that were
+drawn, of which the Operator chose the first.
 
-A conversation is one session about one subject. One long session for every subject was
-rejected, since it fills one context and mixes the answers. Many open ones cost
-little while nobody talks, because one that was idle for an hour goes to sleep: its
-program ends, which gives back the 190 MB that Claude Code takes, and the next message
-starts it again in its talk. After an hour the prompt cache is gone too, so the new start
-costs no more tokens than the message would. What holds back a restart of an agent also
-keeps a conversation awake: a background task, a planned wakeup, text that is not sent,
-a question of the program itself. A question in its last words keeps its amber mark while
-it sleeps.
+It takes the place of **Conversations**, a design of 2026-12-28 of which two steps are built
+([agents.md](agents.md#conversations) says how these work until the Desk is there). That one
+put a list with days and states beside the tree, and planned a plate for each request, a
+switch between Shared and Local and dialogs that a talk fills in. With the window's views
+open the terminal had a quarter of it, and the same names stood in the list and in Activity.
+The Operator took their yes back: a simple place to talk with an agent had become a second
+tree.
 
-**The place** is a row of the tree below the Board and the Overview, and one key
-(Ctrl+Shift+K) opens it from anywhere. The list is a column in the well beside the
-terminal: a line for each open conversation with its state, its name and when it last
-moved, today's over the earlier ones, and at the foot the way to the closed ones, which
-are [past sessions](#the-past-sessions) of no Agent. The tree stays, so a request can be
-seen where it arrives, under the Agent that got it. The bar over the terminal has the
-folder and a plate for each request, with the Agent's mark and what became of it. Rejected:
-the list in the tree's place, which looks like one more view, and one sheet for each
-conversation with what it is for and who has work from it, which says more but hides the
-Agents and holds fewer. The key leads to the prompt bar, since who comes from another
-place has something new to say, while a click on the row opens the place as it was left.
-The list also has the sessions of no Project and no Agent that began in another way, so
-no session is without a row. In a narrow well it keeps only the marks.
+**In the window** a switch at the top left, Agents or Desk, says which of the two ways of
+work is on the screen, and leads to the other one as it was left; one key does the same. On
+the Desk the left side and Activity are away, and the terminal has the whole width under one
+row of tabs. The switch takes the place of the row under the Board and the Overview. The bar
+between the tabs and the terminal has the folder, and the tab of a chosen folder also has its
+name, since two pieces of work can have like names. Shells opens below, in the folder of the
+tab, by its key or its button at the top right. Rejected: a narrow column with the places at
+the left, one more thing that stands there for a click a day, and a terminal of 110
+characters in the middle, which reads well in a talk and wraps the output of a test.
 
-**The prompt bar** is how a talk begins: a field in the middle of the empty well, with
-what runs and the folder below the words. After the first prompt it goes into the
-terminal. Its ground shrinks to the line of that prompt, the words go along, and the
-terminal comes up round them. The Operator chose it over the island and over a field that
-always stands above the list, and wanted the same for the **main sessions**: an Agent's
-main session that has had no prompt yet shows the bar in place of an empty terminal, with
-the Agent's mark and no choice of a folder. Its program runs behind the bar already, while
-a conversation's starts with the first words, since its name and its folder come from
-them. Esc shows the terminal at once, for the program's own commands, and so does a
-question that the program asks by itself, such as whether the folder can be trusted. No
-hook tells of that one, so the bar opens the terminal once the screen of a program that
-starts has stood still for 0.7 seconds; the core would know it only after ten. The
-words leave the bar only when the program has taken them, and stay there with the reason
-when it has not. After a `/clear` no bar comes, since kalfa then goes on with the work by
-itself.
+**A tab** holds one agent in one folder, and the Operator names it, moves it and closes it.
+It has the form of a [thread](#threads-owners-and-reports): the same row, the same keys and
+the same start, so the two ways of work differ in what an agent may do and not in how the
+window is used. A tab stays until it is closed, also over a restart of the core, and a closed
+one is a [past session](#the-past-sessions), which the search finds. It does not sleep as a
+thread does. A resumed Claude Code has lost the approvals that were given for the session,
+and work under supervision is made of these. An agent's session that something else started,
+of no Project and no Agent, gets a tab too, so none is without a place. Left out until they
+are missed: groups of tabs, which one row does not need before it is full, a split, of which
+the multiplexer had none in use, and a tab with a plain shell, which stands in Shells.
 
-**The folder.** A program needs a folder to run in, and the files that a talk makes need
-a place. A conversation gets one of its own, named by the date and the subject, in
-`~/Conversations`, where it is found without booster; booster's state folder would have
-hidden it. The location is a setting, and a new one counts for new conversations only,
-because Claude Code finds a talk by its folder. It must lie in no git repository, or kalfa
-would take the conversation for a session of that repository; the setting refuses such a
-place. The name of the folder stays when the conversation gets another name, and the
-folder stays after the close. In place of its own a conversation can have a folder that
-the Operator names, such as `~/Downloads`. For a folder of a Project booster offers a
-session of that Project.
+**The prompt bar** is how a tab begins: a field in the middle of the empty well, with what
+runs and the folder below the words. After the first prompt it goes into the terminal. Its
+ground shrinks to the line of that prompt, the words go along, and the terminal comes up
+round them. The Operator chose it on 2026-12-28 and kept it. Esc shows the terminal at once,
+for the program's own commands, and so does a question that the program asks by itself, such
+as whether the folder can be trusted. No hook tells of that one, so the bar opens the
+terminal once the screen of a program that starts has stood still for 0.7 seconds; the core
+would know it only after ten. The words leave the bar only when the program has taken them,
+and stay there with the reason when it has not. The main session of an Agent was to begin in
+the same bar; that comes with the threads, each of which begins in it.
 
-**What a conversation may do.** It works in its folder and on the machine, reads the
-Personal memory, the repositories and what every Agent does, and changes no repository
-that an Agent owns. Work for such a repository leaves it as a request, one for each Agent,
-and only after the Operator's word: between Agents a request goes by itself, but talk
-about an idea is no order. It starts no worker in an Agent's repository, since that would
-pass by the Agent that knows it. A fact goes to the Personal memory, an idea for later to
-Inbox, and a subject that becomes a project to the dialog New Agent, which the
-conversation fills in and the Operator says yes to.
+**The folder** is its own or a chosen one. A talk gets its own, named by the date and the
+first words, in `~/Conversations`, where it is found without booster; booster's state folder
+would have hidden it. The files that the talk makes stay there after the close. The location
+is a setting, and a new one counts for new talks only, because Claude Code finds a talk by
+its folder. It must lie in no git repository, or kalfa would take the talk for a session of
+that repository; the setting refuses such a place. Work has a folder that the Operator
+chooses, from those used before or by its path. A repository that an Agent owns is not taken:
+there the bar leads to that Agent, since its rules have the Operator's session give the work
+away, and supervised work in it goes on in the session of its worker. A tab stands on the
+Desk alone, also when booster has the repository as a Project; the code room of that Project
+is reached as always.
 
-**The border with kalfa** was settled in the request thread
-`a-conversation-in-booster-that-has-no-agent-sends-requests`. kalfa knows a conversation by
-the role `conversation`, which booster gives it as it does the others, and by no Agent: an
-Agent for all conversations would own every thread of theirs and could be sent requests.
-What kalfa has for one, a question or an answer, comes into the conversation as a prompt
-once it is idle, and the conversation checks the answer and ends the thread itself, since
-no repository stands behind it in which another session could do so. `booster prompt`
-therefore takes a prompt for a conversation that sleeps or is closed as well: it keeps it,
-starts the program again under the same id, opens a closed conversation, and types the
-prompt when the session is free. Exit 0 says that booster has it, and with any other the
-result waits in kalfa.
+**What the agent does** is what the Operator types. It starts no worker and takes no card,
+nothing types into its tab, and booster sets no mode for its permissions, so Claude Code asks
+as it does in any terminal. A tab that waits counts in the amber bead and stands in For you.
+A talk can still send a request to an Agent when the Operator asks for one in words. The
+answer starts no turn, as a report starts none in a thread: it is a plate in the bar, and the
+agent reads it with the next prompt.
 
-Outside every repository kalfa counts a session as Local, so it could write neither to the
-shared Personal memory nor to a thread of a Shared Agent. A conversation with a folder of
-its own is Shared, which booster says with `KALFA_PLACE=shared`. It then reads nothing of a
-Local Project through kalfa; that it opens no file of one is a rule at its start and no
-guard. A mark in the folder in place of the variable was rejected, since what lies in a
-folder can come from anywhere. A folder that the Operator names is Local, because it may
-hold the files of others, and the bar says what follows: the memory stays on the machine
-and no request goes to an Agent. A switch beside it, off at first, makes the conversation
-Shared. booster's core runs kalfa without both variables, since it reads both homes.
-
-A conversation has no Task, Section or Recap, since these belong to a repository; the talk
-and the threads are its record. In pi the requests and the prompts work, but kalfa tells pi
-nothing at the start of a session. A conversation stays on the machine where it began.
-Whether it can go on on another one is open.
+**The border with kalfa** needs no change for the Desk. kalfa knows a talk by the role
+`conversation`, settled in the request thread
+`a-conversation-in-booster-that-has-no-agent-sends-requests`: it works for no Agent, is
+refused workers, and counts as Shared, which booster says with `KALFA_PLACE=shared`, since a
+session outside every repository is Local otherwise and could write neither to the shared
+Personal memory nor to a thread of a Shared Agent. booster's core runs kalfa without both
+variables, since it reads both homes. A tab in a chosen folder starts without the role. For a
+conversation kalfa leaves out what it remembers of the repository, which work on code needs.
+Without the role it is a session as in any terminal: kalfa refuses it workers, and requests
+too. That a session stands on the Desk is therefore a mark of booster's own.
 
 ## Threads, owners and reports
 
@@ -513,11 +496,14 @@ drawn, and with `?picked` the one that the Operator chose.
 what its main session was. One long session mixes the subjects in one context, and a new
 one for each subject had no place to stand. Rejected: branches in one session, of which only
 one can work at a time and which only pi has, and labels on the parts of one chat, whose
-context stays mixed. A thread sleeps when nobody talks to it, as a
-[conversation](#conversations) does, so many open ones cost little; the sleep that was built
-there therefore stays, whatever becomes of its command. A thread and a talk of no Agent look
-the same and begin in the same prompt bar. The difference is what they may do: a thread
-gives work to owners.
+context stays mixed. A thread that was idle for an hour goes to sleep: its program ends, which
+gives back the 130 to 190 MB that Claude Code takes, and the next message starts it again in
+its talk. After an hour the prompt cache is gone too, so the new start costs no more tokens
+than the message would. A background task, a planned wakeup, text that is not sent and a
+question of the program itself keep it awake. This sleep was built for Conversations. A thread
+and a tab of [the Desk](#the-desk) look the same and begin in the same prompt bar. The
+difference is what they may do: a thread gives work to owners, and the agent on the Desk does
+the work itself while the Operator watches.
 
 **An owner** holds one Task from its start to its report, so there is one session to ask and
 one that asks. An orchestrator for every Task was the first idea. It does not remove the
@@ -540,7 +526,7 @@ the thread gets the report with the next prompt, so that it can talk about it. I
 checks the proof in a turn of its own: kalfa checks at the close what a program can check,
 such as the merge, and the report says what nobody checked.
 
-**For you** is the one list of what waits, for all Agents: questions, stuck Tasks and
+**For you** is the one list of what waits, for all Agents and the Desk: questions, stuck Tasks and
 reports. Today the amber bead only counts and leads to the next one, the column For you of
 the Board has no session without a Task, and a session can wait for days without being seen.
 The bead opens the list in the island. It counts the questions and the stuck Tasks and not
@@ -2728,7 +2714,7 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+Space | switch the room |
 | Ctrl+Shift+B | the Board, and back to the same Project and room |
 | Ctrl+Shift+O | the Overview, and back in the same way |
-| Ctrl+Shift+K | Conversations, at the prompt bar |
+| Ctrl+Shift+K | The Desk, and back to the place before; until it is built, Conversations at the prompt bar |
 | Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
