@@ -89,8 +89,8 @@ signature names the exact build, so after an update macOS may ask again whether
 booster may read a folder such as Documents. `make install` replaces the whole
 app, and the command is a small script, since a program started through a link
 does not know that it is in an app. CI has no Mac:
-`make check build` runs on a developer's Mac before a merge, on Apple silicon;
-other Macs are not tested. The check of the installed app
+`make check build` runs on one once per release ([Development](development.md)), on Apple
+silicon; other Macs are not tested. The check of the installed app
 (`packaging/macos/check-app.sh`) is run by hand, on a Mac where booster and Claude
 Code were never used: it presses real keys, clicks a notification and quits with
 Cmd+Q.
