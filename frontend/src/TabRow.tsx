@@ -16,11 +16,16 @@ interface Props {
   label: string;
   tabs: readonly Session[];
   current: string | null;
-  start: { name: string; keys: string; isOpen: boolean };
+  /** Those whose agent has not begun. */
+  news: readonly { key: string; name: string; folder: string }[];
+  /** How a new one opens. */
+  start: { name: string; keys: string };
   renaming: string | null;
   folderOf(tab: Session): string;
   onOpen(id: string): void;
   onNew(): void;
+  onShowNew(key: string): void;
+  onCloseNew(key: string): void;
   onRename(id: string): void;
   onRenamed(id: string, name: string | null): void;
   onArrange(tabs: string[]): void;
@@ -37,7 +42,7 @@ interface Press {
 
 const middleButton = 1;
 
-export function TabRow({ label, tabs, current, start, renaming, folderOf, onOpen, onNew, onRename, onRenamed, onArrange, onMenu, onClose, onLeave }: Props) {
+export function TabRow({ label, tabs, current, news, start, renaming, folderOf, onOpen, onNew, onShowNew, onCloseNew, onRename, onRenamed, onArrange, onMenu, onClose, onLeave }: Props) {
   const row = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
   const justDragged = useRef(false);
@@ -45,6 +50,7 @@ export function TabRow({ label, tabs, current, start, renaming, folderOf, onOpen
   const [drag, setDrag] = useState<{ from: number; before: number } | null>(null);
   const ids = tabs.map((t) => t.id);
   const order = ids.join();
+  const alone = tabs.length + news.length === 1;
 
   useLayoutEffect(() => {
     if (!keepsFocus.current) return;
@@ -53,7 +59,7 @@ export function TabRow({ label, tabs, current, start, renaming, folderOf, onOpen
   });
   useEffect(() => {
     row.current?.querySelector(renaming ? ".row-tab:has(.name-field)" : '[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current, renaming, order, start.isOpen]);
+  }, [current, renaming, order, news.length]);
 
   const middles = () =>
     [...(row.current?.querySelectorAll("[data-session]") ?? [])].map((tab) => {
@@ -160,13 +166,20 @@ export function TabRow({ label, tabs, current, start, renaming, folderOf, onOpen
     <nav className={drag ? "tab-row dragging" : "tab-row"} aria-label={label} onMouseDown={keepFocus} onKeyDown={keys}>
       <div className="scroll" ref={row} onWheel={wheel}>
         {tabs.map(tabOf)}
-        {start.isOpen && (
-          <div className="row-tab" aria-current="true">
-            <button className="open" type="button" data-nav onClick={onNew}>
-              <span className="name">{start.name}</span>
+        {news.map(({ key, name, folder }) => (
+          <div key={key} className="row-tab" data-new={key} aria-current={key === current} onAuxClick={(ev) => ev.button === middleButton && !alone && onCloseNew(key)}>
+            <button className="open" type="button" data-nav onClick={() => onShowNew(key)}>
+              <span className="name">{name}</span>
+              {folder && <span className="folder">{folder}</span>}
             </button>
+            {!alone && (
+              <button className="x" type="button" tabIndex={-1} title="Close" onClick={() => onCloseNew(key)}>
+                <X />
+                <span className="visually-hidden">Close {name}</span>
+              </button>
+            )}
           </div>
-        )}
+        ))}
       </div>
       <button className="new-tab" type="button" data-nav title={titled(start.name, start.keys)} onClick={onNew}>
         <Plus />

@@ -36,7 +36,7 @@ interface Props {
  * the marks and back.
  */
 export function ImportProjects({ core, home, first, onAdded, onAgent, onDismiss }: Props) {
-  const folders = useFolders(core, home, first, true);
+  const folders = useFolders(core, home, first);
   const [at, setAt] = useState(-1);
   const [ticked, setTicked] = useState<readonly string[]>([]);
   const [agents, setAgents] = useState<readonly string[]>([]);

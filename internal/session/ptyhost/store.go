@@ -43,7 +43,7 @@ type record struct {
 	KalfaRole  string `json:"kalfaRole,omitempty"`
 	KalfaPlace string `json:"kalfaPlace,omitempty"`
 	StartedBy  string `json:"startedBy,omitempty"`
-	// First is the first prompt of a conversation until its agent takes it. Until
+	// First is the first prompt of a tab of the Desk until its agent takes it. Until
 	// then there is no talk to resume.
 	First string `json:"first,omitempty"`
 	// Asleep is since when a conversation sleeps. A booster from before it starts
@@ -59,6 +59,7 @@ type record struct {
 	// Temporary is the Spec's.
 	Temporary bool `json:"temporary,omitempty"`
 	Tab       int  `json:"tab,omitempty"`
+	Desk      bool `json:"desk,omitempty"`
 }
 
 type savedPrompt struct {
@@ -72,7 +73,7 @@ func recordOf(i session.Info) record {
 	if i.IsAsleep() {
 		asleep = i.Stopped.At
 	}
-	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary, Tab: i.Tab}
+	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary, Tab: i.Tab, Desk: i.Desk}
 }
 
 func (r record) info() session.Info {
@@ -92,6 +93,7 @@ func (r record) info() session.Info {
 		StartedBy:  r.StartedBy,
 		Temporary:  r.Temporary,
 		Tab:        r.Tab,
+		Desk:       r.Desk,
 	}
 }
 

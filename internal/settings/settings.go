@@ -35,10 +35,15 @@ type State struct {
 	Fault    string          `json:"fault,omitempty"`
 }
 
+// Checks say of a setting, by its key, why a new value cannot be used, where the
+// schema alone cannot tell.
+type Checks map[string]func(value json.RawMessage) error
+
 // Store holds the settings of an instance and watches their file.
 type Store struct {
-	path  string
-	watch *watch.Folder // nil when the folder cannot be watched
+	path   string
+	checks Checks
+	watch  *watch.Folder // nil when the folder cannot be watched
 
 	mu    sync.Mutex
 	disk  []byte // the file at the last read or write; nil when there is none
@@ -50,11 +55,11 @@ type Store struct {
 // Open reads the settings at path and starts to watch the file. There is no
 // file before the first change. A file with a fault leaves the settings
 // empty, and the fault in the State.
-func Open(path string) (*Store, error) {
+func Open(path string, checks Checks) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: path, good: object{values: map[string]json.RawMessage{}}, subs: map[chan State]struct{}{}}
+	s := &Store{path: path, checks: checks, good: object{values: map[string]json.RawMessage{}}, subs: map[chan State]struct{}{}}
 	s.mu.Lock()
 	s.load(s.readFile())
 	s.mu.Unlock()
@@ -107,6 +112,16 @@ func Get[T any](s *Store, key string) T {
 	return v
 }
 
+// Chosen decodes a setting that the settings name; false where only its default
+// holds.
+func Chosen[T any](s *Store, key string) (v T, chosen bool) {
+	s.mu.Lock()
+	value, ok := s.good.values[key]
+	s.mu.Unlock()
+	chosen = ok && json.Unmarshal(value, &v) == nil
+	return v, chosen
+}
+
 // Subscribe gives the State and then each new one; a subscriber that falls
 // behind gets only the newest. stop ends it.
 func (s *Store) Subscribe() (states <-chan State, stop func()) {
@@ -129,6 +144,11 @@ func (s *Store) Set(key string, value json.RawMessage) error {
 	}
 	if !names(key) {
 		return fmt.Errorf("%w: %v", ErrInvalid, checker.Check(object{}.with(key, value).file()))
+	}
+	if check := s.checks[key]; check != nil {
+		if err := check(value); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
 	}
 	return s.change(func(o object) object { return o.with(key, value) })
 }

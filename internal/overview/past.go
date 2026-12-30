@@ -173,7 +173,7 @@ func (o *Overview) placeOf(s session.Info) past.Place {
 	if err != nil {
 		return at
 	}
-	i, j := project.Locate(s.Dir, overview.Projects)
+	i, j := project.Locate(s.ProjectDir(), overview.Projects)
 	if i < 0 {
 		return at
 	}

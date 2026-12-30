@@ -49,6 +49,8 @@ type Spec struct {
 	// Temporary asks for a shell that ends by itself some time after its last
 	// command finished. It needs a shell that marks its commands (OSC 133).
 	Temporary bool `json:"temporary,omitempty"`
+	// Desk asks for a tab of the Desk in a folder that the Operator chose.
+	Desk bool `json:"desk,omitempty"`
 }
 
 // Size is a terminal size in cells.
@@ -128,6 +130,8 @@ type Info struct {
 	// takes it.
 	First string `json:"first,omitempty"`
 	Tab   int    `json:"tab,omitempty"`
+	// Desk tells a tab of the Desk in a folder that the Operator chose.
+	Desk bool `json:"desk,omitempty"`
 }
 
 // Brief is what a session is about, for whoever rests on its row.
@@ -148,6 +152,15 @@ type Stop struct {
 }
 
 func (i Info) IsConversation() bool { return i.KalfaRole == kalfa.RoleConversation }
+
+// ProjectDir is the folder by which a session belongs to a Project; none for a tab
+// of the Desk, which stands there alone also in a Project's checkout.
+func (i Info) ProjectDir() string {
+	if i.Desk {
+		return ""
+	}
+	return i.Dir
+}
 
 func (i Info) IsAsleep() bool { return i.Stopped != nil && i.Stopped.Asleep }
 
@@ -418,6 +431,7 @@ var (
 	// for a program that is no agent.
 	ErrBadAgent        = errors.New("bad kalfa Agent")
 	ErrBadConversation = errors.New("bad conversation")
+	ErrBadTab          = errors.New("bad tab of the Desk")
 	ErrAwake           = errors.New("the conversation cannot sleep now")
 	// ErrBadFinish refuses a Finish that says nothing, or one of a program that
 	// is no agent.

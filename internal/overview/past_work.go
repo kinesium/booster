@@ -57,6 +57,9 @@ func (k known) past(one past.Session) (PastSession, int, *kalfa.Task) {
 // pastProject is the place of the Project that a past session worked in; -1 for
 // none. The worktree of a session that says nothing of it may be gone.
 func (k known) pastProject(one past.Session) int {
+	if one.Desk {
+		return -1
+	}
 	if i := projectNamed(one.Project, k.projects); one.Project != "" && i >= 0 {
 		return i
 	}

@@ -50,7 +50,7 @@ export function NewAgent({ core, home, first, now, size, onAgent, onMade, onSetu
   const [rest, setRest] = useState(nothingTyped);
   const change = (more: Partial<Typed>) => setRest((t) => ({ ...t, ...more }));
   const isGitHub = rest.way === "github";
-  const folders = useFolders(core, home, first, true);
+  const folders = useFolders(core, home, first);
   const repositories = useRepositories(core, isGitHub, rest.from, (from) => change({ from, into: "" }));
   useSelectedInView(list, isGitHub ? repositories.at : folders.at);
   const [tried, setTried] = useState<Tried | null>(null);
