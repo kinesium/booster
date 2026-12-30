@@ -19,7 +19,7 @@ func TestARealRunDraws(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range folders {
-		if !f.IsDir() {
+		if at, err := os.Stat(filepath.Join(root, f.Name())); err != nil || !at.IsDir() {
 			continue
 		}
 		t.Run(f.Name(), func(t *testing.T) {
