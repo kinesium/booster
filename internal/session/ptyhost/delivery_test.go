@@ -65,6 +65,35 @@ func TestPromptToAnIdleAgentIsTypedAtOnce(t *testing.T) {
 	readUntil(t, a, "hello")
 }
 
+func TestAFirstPromptThatIsNoArgumentIsTyped(t *testing.T) {
+	o := restoreOptions(t)
+	o.timing, o.maxArgument = fastTiming, 12
+	agent := o.Programs[kindAgent]
+	agent.Prompt = []string{promptArg}
+	o.Programs[kindAgent] = agent
+	h := New(o)
+	t.Cleanup(h.Shutdown)
+	for prompt, isTyped := range map[string]bool{"twelve bytes": false, "thirteen byte": true} {
+		info, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, Prompt: prompt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waits := info.Waiting != nil; waits != isTyped {
+			t.Errorf("%q waits in the session: %v", prompt, waits)
+		}
+		a := waitSnapshot(t, h, info.ID, "args:")
+		defer a.Detach()
+		if !isTyped {
+			continue
+		}
+		report(t, h, info.ID, agentstate.Report{Event: agentstate.Started})
+		readUntil(t, a, prompt)
+	}
+	if linux, mac := maxArgument("linux"), maxArgument("darwin"); linux != 131071 || mac <= 1<<20 {
+		t.Errorf("Linux takes %d bytes and macOS %d", linux, mac)
+	}
+}
+
 func TestPromptWaitsForTheTurnToEnd(t *testing.T) {
 	h, id, a := deliveryHost(t, fastTiming)
 	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})

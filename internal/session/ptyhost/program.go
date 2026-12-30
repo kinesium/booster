@@ -3,6 +3,7 @@ package ptyhost
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"math"
 	"slices"
 	"strings"
 
@@ -39,6 +40,16 @@ const (
 	idArg     = "{id}"
 	promptArg = "{prompt}"
 )
+
+// maxArgument is how many bytes one argument of a program has at most: Linux
+// takes 128 KiB with the zero byte at its end (MAX_ARG_STRLEN), and macOS
+// counts only all of them together.
+func maxArgument(system string) int {
+	if system == "linux" {
+		return 128<<10 - 1
+	}
+	return math.MaxInt
+}
 
 func (p Program) hasSession() bool { return len(p.Start) > 0 }
 

@@ -15,6 +15,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -88,6 +89,9 @@ type Options struct {
 	// timing paces the prompts that wait for an agent's next turn; the zero
 	// value takes defaultTiming. Only the tests change it.
 	timing deliveryTiming
+	// maxArgument is how many bytes of a first prompt the system takes as an
+	// argument of the program; 0 for its own limit.
+	maxArgument int
 	// tasksPoll is how often the background tasks of an idle agent are looked
 	// at; 0 takes the const of that name. Only the tests change it.
 	tasksPoll time.Duration
@@ -140,6 +144,9 @@ func New(opts Options) *Host {
 	}
 	if opts.TaskClosed == nil {
 		opts.TaskClosed = func(session.Info) bool { return false }
+	}
+	if opts.maxArgument == 0 {
+		opts.maxArgument = maxArgument(runtime.GOOS)
 	}
 	if opts.timing == (deliveryTiming{}) {
 		opts.timing = defaultTiming
@@ -294,6 +301,10 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	r.Dir = realpath.Or(r.Dir)
 	if r.First != "" {
 		how.resume, how.prompt = false, r.First
+	}
+	if len(how.prompt) > h.opts.maxArgument {
+		how.line = append([]waitingPrompt{{text: how.prompt, submit: true}}, how.line...)
+		how.prompt, r.First = "", ""
 	}
 	argv := prog.command(r.Agent, how.resume, how.prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
