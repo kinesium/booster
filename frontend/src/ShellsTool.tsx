@@ -1,4 +1,4 @@
-import { Eye, Pin, Plus, SquareTerminal, X } from "lucide-react";
+import { Eye, Pin, Plus, SquareTerminal, Timer, X } from "lucide-react";
 import { useEffect, useRef, type MouseEvent, type WheelEvent } from "react";
 import type { Session } from "./core";
 import { keepFocus, takeKey } from "./input";
@@ -36,7 +36,18 @@ interface Props {
 export function ShellsTool({ frame, shells, renaming, onRenamed, onMenu, onClose, onLeave, searching, onSearchClose }: Props) {
   const { tabs, shown, label, starting, attach, stage } = shells;
   const wide = frame.slot === "bottom";
-  const strip = <ShellTabs tabs={tabs} shown={shown.shell?.id ?? shown.place} renaming={renaming} onRenamed={onRenamed} onPick={shells.pick} onMenu={onMenu} onClose={onClose} />;
+  const stays = shells.temporaryStays;
+  const strip = (
+    <div className="shell-strip">
+      <ShellTabs tabs={tabs} shown={shown.shell?.id ?? shown.place} stays={stays} renaming={renaming} onRenamed={onRenamed} onPick={shells.pick} onMenu={onMenu} onClose={onClose} />
+      {stays && (
+        <button className="icon-btn" type="button" title={`Open a temporary shell in ${label}. It closes by itself ${stays} after its last command.`} onMouseDown={keepFocus} onClick={shells.startTemporary}>
+          <Timer />
+          <span className="visually-hidden">Open a temporary shell</span>
+        </button>
+      )}
+    </div>
+  );
   const terminal = searching ? shells.terminals.shown() : undefined;
   return (
     <ViewFrame
@@ -99,6 +110,8 @@ interface TabsProps {
   tabs: ShellTab[];
   /** The key of the tab on the screen. */
   shown: string;
+  /** Shells.temporaryStays. */
+  stays: string;
   renaming: string | null;
   onRenamed(id: string, name: string | null): void;
   onPick(tab: ShellTab): void;
@@ -106,8 +119,14 @@ interface TabsProps {
   onClose(shell: Session): void;
 }
 
+function tip({ shell }: ShellTab, stays: string): string {
+  if (!shell) return "The shell of your home folder";
+  const closes = shell.temporary && `Temporary: it closes by itself${stays && ` ${stays}`} after its last command.`;
+  return [shell.dir, shell.title, closes].filter(Boolean).join("\n");
+}
+
 /** The running shells, and the home folder's place, as tabs; a wheel moves a strip that is too long. */
-function ShellTabs({ tabs, shown, renaming, onRenamed, onPick, onMenu, onClose }: TabsProps) {
+function ShellTabs({ tabs, shown, stays, renaming, onRenamed, onPick, onMenu, onClose }: TabsProps) {
   const strip = useRef<HTMLDivElement>(null);
   // The shown tab stays in view, or the one whose name is a field; a new name changes the widths.
   useEffect(() => {
@@ -128,11 +147,12 @@ function ShellTabs({ tabs, shown, renaming, onRenamed, onPick, onMenu, onClose }
           role="tab"
           aria-selected={t.key === shown}
           className="shell-tab"
-          title={t.shell ? [t.shell.dir, t.shell.title].filter(Boolean).join("\n") : "The shell of your home folder"}
+          title={tip(t, stays)}
           onClick={() => onPick(t)}
           onContextMenu={menu(t.shell)}
         >
-          <SquareTerminal />
+          {t.shell?.temporary ? <Timer /> : <SquareTerminal />}
+          {t.shell?.temporary && <span className="visually-hidden">Temporary: </span>}
           <span className="name">{t.label}</span>
           {t.shell && t.shell.id === renaming ? <SessionNameField session={t.shell} onEnd={(name) => onRenamed(t.shell!.id, name)} /> : t.more && <span className="which">{t.more}</span>}
           {t.shell && (

@@ -13,7 +13,7 @@ export type Command =
   /** Opens what brings repositories in; onDone runs once when it closes, with the Projects that came. */
   | { do: "importProjects" | "offers"; onDone?: BringingDone }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */
-  | { do: "shell" | "followSession" }
+  | { do: "shell" | "temporaryShell" | "followSession" }
   /** In the code room: the list of checkouts. */
   | { do: "checkout" }
   /** With cards picked on the Board: sends them to a running session, or starts one with them. */

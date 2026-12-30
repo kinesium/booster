@@ -387,9 +387,10 @@ function WindowPage() {
     home: params.home,
     followed: followedPlace(ui, params.home),
     open: shellsOpen,
+    temporaryAfter: ui.feed?.temporaryAfter,
     onError: setError,
   });
-  const { terminals: shellTerminals, takeKeys: shellsTakeKeys, pick: pickShell, openHere: openShellHere, follow: followShells } = shells;
+  const { terminals: shellTerminals, takeKeys: shellsTakeKeys, pick: pickShell, openHere: openShellHere, startTemporary: openTemporaryShell, follow: followShells } = shells;
   const shownShell = shells.shown.shell;
   /** The Shells view had the keys last, which a dialog over the window does not change: it gets them back. */
   const inShells = useRef(false);
@@ -1120,6 +1121,9 @@ function WindowPage() {
         case "shell":
           toggleView("shells", true);
           return openShellHere();
+        case "temporaryShell":
+          toggleView("shells", true);
+          return openTemporaryShell();
         case "followSession":
           return followShells(true);
         case "checkout":
@@ -1192,7 +1196,7 @@ function WindowPage() {
           return seen && questionIn(seen) && dropQuestion(seen.id);
       }
     },
-    [ui, seen, shown, room, crew, members, newTalk, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
+    [ui, seen, shown, room, crew, members, newTalk, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, openTemporaryShell, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
   );
 
   useEffect(() => {
@@ -1675,7 +1679,7 @@ function WindowPage() {
               sessions: everySession,
               cards: everyCard,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={

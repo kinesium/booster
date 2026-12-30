@@ -102,6 +102,10 @@ _Avoid_: mode, workspace
 A terminal for the Operator's own commands, one per checkout and one in the home folder, shown in the Shells view and never among the Agent sessions.
 _Avoid_: terminal (the widget that draws a session), session
 
+**Temporary shell**:
+A shell beside the one of its checkout that closes by itself some time after its last command.
+_Avoid_: one-off shell, scratch shell, asleep (a conversation whose program ended until its next prompt)
+
 **Work name**:
 What booster calls an Agent session by the work that it does now: the title of its Card, the name of its kalfa Task or what its request thread asks, else a name that a small model makes from the Operator's last prompts. A name that the Operator gave the session stands before it, and the program's title after it.
 _Avoid_: title (the program's own), label

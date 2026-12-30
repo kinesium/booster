@@ -11,8 +11,8 @@ import (
 )
 
 // errNoShell refuses the one session of a checkout for a program that is no
-// shell: a checkout may have any number of agents.
-var errNoShell = errors.New("only a shell is one per checkout")
+// shell, or a temporary one: a checkout may have any number of these.
+var errNoShell = errors.New("only a shell that stays is one per checkout")
 
 // createRequest is what a client asks for when it starts a session. With
 // PerCheckout it asks for the shell of the checkout that Dir is in (of Dir
@@ -24,9 +24,10 @@ type createRequest struct {
 
 // shellOf gives the shell of a folder's checkout, started when none runs. A
 // checkout with more shells, as `booster new` starts them, gives the first one
-// started. The lock makes two requests at once give the same shell.
+// started, and never a temporary one, which would close under its user. The lock
+// makes two requests at once give the same shell.
 func (s *Server) shellOf(spec session.Spec) (session.Info, error) {
-	if spec.Kind != session.KindShell {
+	if spec.Kind != session.KindShell || spec.Temporary {
 		return session.Info{}, fmt.Errorf("%w: %q", errNoShell, spec.Kind)
 	}
 	s.shells.Lock()
@@ -37,7 +38,7 @@ func (s *Server) shellOf(spec session.Spec) (session.Info, error) {
 	}
 	place := checkoutAround(spec.Dir, o.Projects)
 	for _, info := range s.backend.List() {
-		if info.Kind == session.KindShell && checkoutAround(info.Dir, o.Projects) == place {
+		if info.Kind == session.KindShell && !info.Temporary && checkoutAround(info.Dir, o.Projects) == place {
 			return info, nil
 		}
 	}

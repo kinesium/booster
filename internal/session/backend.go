@@ -46,6 +46,9 @@ type Spec struct {
 	// StartedBy is the id of the session whose program asks for this one;
 	// none when the Operator does, from the window or outside booster.
 	StartedBy string `json:"startedBy,omitempty"`
+	// Temporary asks for a shell that ends by itself some time after its last
+	// command finished. It needs a shell that marks its commands (OSC 133).
+	Temporary bool `json:"temporary,omitempty"`
 }
 
 // Size is a terminal size in cells.
@@ -114,6 +117,9 @@ type Info struct {
 	// Backend.CloseWhenIdle); nil while a session lives, and for one that ended
 	// for another reason.
 	Finished *Finish `json:"finished,omitempty"`
+	// Temporary tells a shell that ends by itself after its last command (see
+	// Spec).
+	Temporary bool `json:"temporary,omitempty"`
 	// Stopped says that the agent's program ended and the session keeps its
 	// place, for the Operator to bring it back or to close it; nil while the
 	// program runs.
@@ -403,6 +409,9 @@ var (
 	ErrDraft = errors.New("the session holds text that is not sent, and it cannot be set aside: send it or clear it first")
 	// ErrNoInput refuses a prompt that would answer a question or a menu.
 	ErrNoInput = errors.New("the session shows a question or a menu and no input: answer it or close it first")
+	// ErrNotTemporary refuses a temporary session for a program that is no shell,
+	// or for a shell that does not mark its commands.
+	ErrNotTemporary = errors.New("this session cannot be temporary")
 	// ErrBadAgent refuses a kalfa Agent or role that is malformed, or one
 	// for a program that is no agent.
 	ErrBadAgent        = errors.New("bad kalfa Agent")

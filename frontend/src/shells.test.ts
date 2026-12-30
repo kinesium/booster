@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { project, shell } from "./fixtures";
-import { followSession, HomeShell, keep, placeLabel, shellTabs, shownShell, type ShellTab } from "./shells";
+import { followSession, HomeShell, inWords, keep, normalShell, placeLabel, shellTabs, shownShell, type ShellTab } from "./shells";
 
 const home = "/home/me";
 const projects = [project("booster", "one"), project("kalfa")];
 /** A tab in short: its name, what tells it from the others of its place, and its shell. */
 const short = (t: ShellTab) => [t.label, t.more, t.shell?.id ?? "-"].filter(Boolean).join(" ");
 const tabs = (...shells: ReturnType<typeof shell>[]) => shellTabs(shells, projects, home).map(short);
+const temporary = (text: string, dir?: string) => ({ ...shell(text, dir), temporary: true });
 
 describe("the tabs", () => {
   test("every running shell has one, so a second shell of a checkout has too, at the first one's side", () => {
@@ -27,6 +28,16 @@ describe("the tabs", () => {
   test("a shell in a folder of a checkout counts as the checkout's", () => {
     expect(tabs(shell("a@booster"), { ...shell("b@booster"), dir: "/p/booster/docs" })).toEqual(["booster a", "booster 2 b", "~ -"]);
   });
+
+  test("a temporary shell comes after its place's own, and has the same number with and without that one", () => {
+    expect(tabs(temporary("t@booster"), shell("a@booster"), shell("b@booster"))).toEqual(["booster a", "booster 2 b", "booster 3 t", "~ -"]);
+    expect(tabs(temporary("t@booster"), temporary("u@booster"))).toEqual(["booster 2 t", "booster 3 u", "~ -"]);
+    expect(tabs(temporary("t", home))).toEqual(["~ -", "~ 2 t"]);
+  });
+});
+
+test.each([[1, "1 second"], [20, "20 seconds"], [60, "1 minute"], [600, "10 minutes"]])("inWords %i", (seconds, want) => {
+  expect(inWords(seconds)).toBe(want);
 });
 
 test.each([
@@ -67,6 +78,16 @@ describe("the shell that shows", () => {
   test("gives way when the picked place has no shell left; the home folder's starts again", () => {
     expect(show(keep(followSession, { place: "/p/kalfa", shell: c }), "/p/booster", [a])).toBe("/p/booster a");
     expect(show(keep(followSession, { place: home, shell: null }), "/p/booster", [a])).toBe("/home/me - kept");
+  });
+
+  test("is a temporary one only while it is the picked one, and follows the session again after its end", () => {
+    const t = temporary("t@kalfa");
+    expect(show(followSession, "/p/kalfa", [t])).toBe("/p/kalfa -");
+    expect(normalShell([t, c], "/p/kalfa")).toBe(c);
+    const pick = keep(followSession, { place: "/p/kalfa", shell: t });
+    expect(show(pick, "/p/booster", [a, c, t])).toBe("/p/kalfa t kept");
+    expect(show(pick, "/p/booster", [a, c])).toBe("/p/booster a");
+    expect(show(keep(pick, { place: "/p/kalfa", shell: c }), "/p/booster", [a, c, t])).toBe("/p/kalfa c kept");
   });
 });
 

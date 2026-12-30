@@ -48,6 +48,7 @@ type ptySession struct {
 
 	mu      sync.Mutex
 	scr     *screen
+	expiry  *expiry   // nil for a session that is not temporary
 	called  string    // the last title that said something
 	first   string    // record.First
 	drawnAt time.Time // when the program last wrote

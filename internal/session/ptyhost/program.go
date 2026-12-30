@@ -30,6 +30,9 @@ type Program struct {
 	// Aside are the keys that set that text aside until the next prompt is
 	// sent, after which the agent puts it back by itself; "" when it cannot.
 	Aside string
+	// Marks says that the program marks the start and the end of each command
+	// (OSC 133), without which no session of it is temporary.
+	Marks bool
 }
 
 const (

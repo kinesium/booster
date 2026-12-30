@@ -144,6 +144,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
+	temporaryAfter := flags.Duration("temporary-after", ptyhost.TemporaryAfter, "how long a temporary shell stays with no command that runs")
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each conversation gets a folder of its own (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
@@ -316,7 +317,12 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: conversationsAt})
+	runs := programs(files)
+	var closesAfter time.Duration
+	if runs[session.KindShell].Marks {
+		closesAfter = *temporaryAfter
+	}
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: conversationsAt, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -366,12 +372,13 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	}, feeds.Changed)
 	scopes := scope.New(e.inst.AppName(), func() int { return settings.Get[int](prefs, "sessions.memoryLimit") })
 	host = ptyhost.New(ptyhost.Options{
-		Scrollback: func() int { return settings.Get[int](prefs, "terminal.scrollback") },
-		Programs:   programs(files),
-		Env:        environ,
-		Socket:     e.paths().Socket,
-		StateFile:  filepath.Join(state, sessionsFile),
-		Scopes:     scopes,
+		Scrollback:     func() int { return settings.Get[int](prefs, "terminal.scrollback") },
+		Programs:       runs,
+		Env:            environ,
+		Socket:         e.paths().Socket,
+		StateFile:      filepath.Join(state, sessionsFile),
+		Scopes:         scopes,
+		TemporaryAfter: *temporaryAfter,
 		ConversationFolder: func(prompt string) (string, error) {
 			return conversations.Place{Dir: conversationsAt}.Make(prompt, time.Now())
 		},
@@ -809,16 +816,26 @@ func anyAgent(live []session.Info, ended []past.Session) bool {
 // its state, and pi writes its program status without asking for support.
 // What stands in the input shows on Claude Code's screen, and pi reports it.
 // Both take a first prompt as their last argument; pi reads one that begins
-// with @ as a file unless -- comes before it.
+// with @ as a file unless -- comes before it. zsh reads booster's startup file
+// first, which marks its commands and gives the user's own ZDOTDIR back.
 func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/bash"
 	}
+	var shellEnv []string
+	isZsh := filepath.Base(shell) == "zsh"
+	if isZsh {
+		zdot := os.Getenv("ZDOTDIR")
+		if zdot != "" {
+			shellEnv = append(shellEnv, "BOOSTER_ZDOTDIR="+zdot)
+		}
+		shellEnv = append(shellEnv, "ZDOTDIR="+filepath.Dir(files.Zshenv))
+	}
 	return map[session.Kind]ptyhost.Program{
 		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles, Input: ptyhost.InputClaude, Aside: agents.ClaudeAside},
 		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs, Input: ptyhost.InputReported, Aside: agents.PiAside},
-		session.KindShell:  {Argv: []string{shell, "-l"}},
+		session.KindShell:  {Argv: []string{shell, "-l"}, Env: shellEnv, Marks: isZsh},
 	}
 }
 
@@ -877,6 +894,7 @@ func runNew(e env, args []string) error {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
 	kind := flags.String("kind", string(session.KindShell), "claude, pi or shell")
 	dir := flags.String("dir", homeDir(), "working folder; a conversation gets one of its own")
+	temporary := flags.Bool("temp", false, fmt.Sprintf("a shell that closes by itself %v after its last command; it needs zsh", ptyhost.TemporaryAfter))
 	agent := flags.String("agent", "", "the kalfa Agent the session works for")
 	role := flags.String("role", "", "the session's role for its Agent: "+kalfa.RoleNames()+"; or, with no Agent, "+kalfa.RoleConversation)
 	prompt := flags.String("prompt", "", "the agent's first prompt")
@@ -893,7 +911,15 @@ func runNew(e env, args []string) error {
 		}
 		abs = ""
 	}
-	info, err := e.client().Create(session.Spec{Kind: session.Kind(*kind), Dir: abs, KalfaAgent: *agent, KalfaRole: *role, StartedBy: e.callingSession(), Prompt: *prompt})
+	info, err := e.client().Create(session.Spec{
+		Kind:       session.Kind(*kind),
+		Dir:        abs,
+		KalfaAgent: *agent,
+		KalfaRole:  *role,
+		StartedBy:  e.callingSession(),
+		Prompt:     *prompt,
+		Temporary:  *temporary,
+	})
 	if err != nil {
 		return err
 	}
