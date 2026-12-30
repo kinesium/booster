@@ -1698,17 +1698,39 @@ that NetworkManager would wait for, which covers each sleep and needs `sudo` on 
 machine, and over the runs in between alone.
 
 **After a run** the state decides. Offline, something that still waits, a sync of
-another process or no answer at all repair themselves, so the run comes again after
-five seconds, and each time after twice as long, up to five minutes. A wake or the
-network begins that anew. What blocks a sync needs a person, so only the usual events
-and the timer try it again. Each run has a limit of twenty seconds, which kalfa keeps
-by itself; a run that is cut off from outside could leave a lock behind. The limit also
-keeps the reason of a block near to a wake. With a stand-in for kalfa, and a core that
-was stopped for a while in place of a sleep, the reason was there after 1.3 s, after
-6.6 s when the first run found no network, and after 26.3 s when a run from before the
-sleep had to come to its limit first; with the kalfa of 2026-12-26 and a remote on the
-same disk it was 1.5 s, and 1.6 s until the window's island had it on the screen. A machine
-that really slept was not measured yet.
+another process or no answer at all repair themselves, so the run comes again after five
+seconds, and each time after twice as long, up to thirty seconds while a window is open
+and up to five minutes with none. A wake or the network begins that anew. An internet
+that comes back behind a Wi-Fi with the same address is no event, so only the next try
+finds it: it begins less than a minute later, also when a try that takes its whole limit
+had just begun. A shorter wait would only cost more, since each try offline is 26 short
+git processes (2026-12-30). A window that opens in a long wait has its run within thirty
+seconds too. What blocks a sync needs a person, so only the usual events and the timer
+try it again.
+
+Each run has a limit of twenty seconds. kalfa keeps it for the network and not for its
+git on this machine, so a run on a busy machine can pass it. booster ends such a run
+five seconds later, with SIGTERM to all its programs and after two more seconds with
+SIGKILL to what still lives. A git that gets SIGKILL at once leaves its lock file or a
+half-made worktree in the Shared home. kalfa removes a lock of the index after a minute,
+but one of a branch and such a worktree block each later run until a person removes
+them. After SIGTERM git takes them away itself, but for a lock that is not 0.1 ms old:
+of twelve runs that were ended while git held one, none left any, and the next run was
+in step (2026-12-30).
+
+The limit also keeps the reason of a block near to a wake. With a stand-in for kalfa,
+and a core that was stopped for a while in place of a sleep, the reason was there after
+1.3 s, after 6.6 s when the first run found no network, and after 26.3 s when a run from
+before the sleep had to come to its limit first; with the kalfa of 2026-12-26 and a
+remote on the same disk it was 1.5 s, and 1.6 s until the window's island had it on the
+screen. A machine that really slept was not measured yet.
+
+**`core.log` has a line for each run after a wake or the network,** up to the first one
+that does not fail: what started it, how long it took, how it ended, and when the next
+one comes. A state that stays the same writes no line of its own, so without these
+nobody could read later why a machine was offline for minutes after a wake. A block ends
+them too, since it is not tried again by itself; the line has its kind and not its
+reason, which can name what the Operator wrote. A usual run has no line.
 
 **Only booster's own change of a card starts a run,** never a file that a sync brought,
 nor what a look at the folders repairs in it. Else two machines would answer each other
