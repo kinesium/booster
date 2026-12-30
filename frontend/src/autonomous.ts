@@ -8,7 +8,7 @@ export function modeOf(project: string, tree: Pick<AgentsTree, "agents"> | null)
   return tree.agents.some((a) => a.autonomous && a.repositories.some((r) => r.project === project)) ? "open" : "closed";
 }
 
-export const isAutonomous = (c: Card) => !!c.mode || !!c.work?.result?.end;
+export const isAutonomous = (c: Card) => !!c.mode;
 
 export const startsItself = (c: Card) => !!c.mode && c.column === "ready";
 

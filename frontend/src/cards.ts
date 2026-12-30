@@ -1,6 +1,7 @@
 /** A card of the Board: what it is called, what it says and where a hand may put it. No DOM, no React. */
 
 import { startsIn, startsItself } from "./autonomous";
+import { awaitsWords } from "./cardAnswer";
 import type { Card, CardClosed, CardMark, CardNote, Column, Session, Topic } from "./core";
 import { findCard, isTopic } from "./joined";
 import { keyOf } from "./keys";
@@ -94,14 +95,15 @@ export const beforeWork = (c: Card) => !c.made && (c.column === "inbox" || c.col
 export const mayPlace = (c: Card) => c.column === "inbox" && !c.mark;
 
 /** The columns that a hand may put it in. */
-export function mayGo(c: Card): Column[] {
+export function mayGo(c: Card, answered: readonly string[] = []): Column[] {
   if (c.column === "inbox") return c.mark ? ["done"] : ["ready", "done"];
   if (c.column === "ready") return startsItself(c) ? ["inbox", "done"] : ["inbox", "ready", "done"];
-  return c.work?.result ? ["done"] : [];
+  return c.work?.result && !awaitsWords(c, answered) ? ["done"] : [];
 }
 
 /** Why no hand moves it; "" for a card that one does. */
-export function fixedWhy(c: Card): string {
+export function fixedWhy(c: Card, answered: readonly string[] = []): string {
+  if (awaitsWords(c, answered)) return "It stopped, and it goes on with your answer.";
   if (c.reply) return "You answered it, and its agent starts the next Task by itself.";
   if (c.work?.question) return "The agent waits for an answer: the card goes back to In work with it.";
   if (c.column === "work") return "Its session says where it stands: it moves when the agent asks or ends.";
@@ -212,6 +214,8 @@ export const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text
 
 /** The session that works on a card, while it lives. */
 export const sessionOf = (c: Card, sessions: readonly Session[]) => sessions.find((s) => s.id === c.work?.session);
+
+export const workersOf = (cards: readonly Card[], sessions: readonly Session[]) => cards.flatMap((c) => (c.reply ? [] : (sessionOf(c, sessions) ?? [])));
 
 /** What a card's session does now, as the mark and the words of a line. */
 export interface Doing extends Now {
