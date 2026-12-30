@@ -2095,6 +2095,7 @@ function WindowPage() {
         <Glass frame={frame} />
         <Region name="The strip" line frame={(view) => <header className="window-strip">{view}</header>}>
           <Strip
+            name={params.name}
             frame={frame}
             actions={wails}
             update={newVersion ? { number: newVersion, onOpen: () => run({ do: "update" }) } : undefined}

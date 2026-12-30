@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/devbuild"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/takeover"
@@ -122,7 +123,7 @@ func update(e env, store versions.Store, at versions.Item) error {
 }
 
 // updaterOf has the core of the installed program self update it.
-func updaterOf(inst instance.Instance, state, self string, o updates.Options) (*updates.Updater, error) {
+func updaterOf(inst instance.Instance, state, self string, environ []string, o updates.Options) (*updates.Updater, error) {
 	built, err := os.Stat(self)
 	if err != nil {
 		return nil, err
@@ -130,9 +131,43 @@ func updaterOf(inst instance.Instance, state, self string, o updates.Options) (*
 	at := itemOf(self)
 	o.Source, o.Own, o.Item, o.Built = releases, thisBuild, at, built.ModTime()
 	o.Store, o.File = versions.In(state), filepath.Join(state, "update-told.json")
+	o.Follows = func() updates.Follows { return updates.ReadFollows(state) }
+	o.Develop = devbuild.New(sourceIn(state), environ, min(time.Minute, max(o.Every, time.Second)))
 	o.Install = func(item versions.Item) error { return fromCore(byItself(inst, item, "install", string(at))) }
 	o.Back = func() error { return fromCore(byItself(inst, at, "update", "-back")) }
 	return updates.New(o), nil
+}
+
+// sourceIn is the folder of the builds that this machine makes for itself.
+func sourceIn(state string) string { return filepath.Join(state, "devbuild") }
+
+func runFollow(e env, args []string) error {
+	if len(args) > 1 {
+		return usageError("usage: booster follow [dev|release]")
+	}
+	state, err := e.inst.StateDir()
+	if err != nil {
+		return err
+	}
+	if len(args) == 0 {
+		fmt.Println(updates.ReadFollows(state))
+		return nil
+	}
+	follows, err := updates.ParseFollows(args[0])
+	if err != nil {
+		return usageError("%v", err)
+	}
+	if err := updates.SetFollows(state, follows); err != nil {
+		return err
+	}
+	fmt.Println(map[updates.Follows]string{
+		updates.Dev:      "this machine follows develop: each good commit is built here and takes over at your click, or by itself once you are away",
+		updates.Releases: "this machine follows the releases: a build of develop stays until you take a release, in the window or with `booster update`",
+	}[follows])
+	if err := e.client().Follows(); err != nil && !errors.Is(err, core.ErrNoCore) {
+		return fmt.Errorf("the core that runs sees it at its next look: %w", err)
+	}
+	return nil
 }
 
 // byItself is a command of the booster at the item, as the Operator gives it in a

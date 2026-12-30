@@ -1,10 +1,12 @@
 package core
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/devbuild"
 	"github.com/stevetosak/booster/internal/updates"
 	"github.com/stevetosak/booster/internal/versions"
 )
@@ -30,6 +32,30 @@ func TestOnlyTheWindowChangesTheVersion(t *testing.T) {
 		}
 	}
 	window.until("that it looks", func(e event) bool { return e.Type == "update" && looks.View().Looking })
+}
+
+// TestTheCommandSaysWhatTheMachineFollows: the core sees it at once, and not at its next
+// look.
+func TestTheCommandSaysWhatTheMachineFollows(t *testing.T) {
+	state := t.TempDir()
+	looks := updates.New(updates.Options{Own: versions.Build{Number: "1.2.0"}, Store: versions.In(state), Every: time.Hour,
+		Develop: noDevelop{}, Follows: func() updates.Follows { return updates.ReadFollows(state) }})
+	p, _, info := startCoreAt(t, coreDir(t), func(any, string) {}, func(c *Config) { c.Updates = looks })
+	go looks.Run(t.Context())
+	window := listen(t, info)
+	if err := updates.SetFollows(state, updates.Dev); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewClient(p).Follows(); err != nil {
+		t.Fatal(err)
+	}
+	window.until("that it follows develop", func(e event) bool { return e.Type == "update" && looks.View().Follows == updates.Dev })
+}
+
+type noDevelop struct{ updates.Develop }
+
+func (noDevelop) Newest(context.Context, devbuild.Own) (devbuild.Found, error) {
+	return devbuild.Found{}, nil
 }
 
 // TestABuildOfACheckoutKeepsItsVersion: its window has no click that changes it.

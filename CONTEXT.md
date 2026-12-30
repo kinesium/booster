@@ -151,7 +151,7 @@ One booster core with its own folders and sessions: the main instance is the dai
 _Avoid_: profile, environment
 
 **Version**:
-One build of booster: the window, the Core and the command together. A release has a number and comes from the pipeline; a local version is built on the machine and has none.
+One build of booster: the window, the Core and the command together. A release has a number and comes from the pipeline; a local version is built on the machine and has none; a dev build is one that a machine makes by itself from the newest good commit of `develop`.
 _Avoid_: package, distribution
 
 **Takeover**:

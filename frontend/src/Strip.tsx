@@ -9,11 +9,12 @@ import { useLook } from "./useLook";
 export type WindowActions = Pick<Platform, "minimize" | "toggleMaximize" | "close" | "windowMenu">;
 
 interface Props {
+  name: string;
   frame: WindowFrame;
   actions: WindowActions;
   island: ReactNode;
   ways: ReactNode;
-  /** A new version of booster, whose number stands beside its name. */
+  /** A new version of booster, whose number stands beside the name. */
   update?: { number: string; onOpen(): void };
   /** The buttons at the right end. */
   children: ReactNode;
@@ -29,7 +30,7 @@ const besideKeys = 16;
  * the desktop has for a title bar. Where the page draws the frame, the window's
  * own buttons stand at the ends that the desktop names.
  */
-export function Strip({ frame, actions, island, ways, update, children }: Props) {
+export function Strip({ name, frame, actions, island, ways, update, children }: Props) {
   const look = useLook(frame);
   const onGround = (ev: MouseEvent) => look.own && !(ev.target as Element).closest("button");
   return (
@@ -51,7 +52,7 @@ export function Strip({ frame, actions, island, ways, update, children }: Props)
         <WindowKeys keys={look.left} maximized={look.maximized} actions={actions} />
         <span className="home">
           <i className="mark" aria-hidden="true" />
-          <span className="name">booster</span>
+          <span className="name">{name}</span>
           {update && (
             <button className="new-version" type="button" title={`booster ${update.number} is here`} onClick={update.onOpen}>
               {update.number}
