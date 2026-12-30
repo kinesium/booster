@@ -271,14 +271,14 @@ func TestTheTreeHasTheRecentPastSessions(t *testing.T) {
 func TestThePlaceOfASession(t *testing.T) {
 	w := treeWorld()
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": {{ID: "feat", Branch: "feat", Status: kalfa.StatusOpen}}}
-	w.view(t, false)
+	w.viewUntilTheTasksAreKept(t)
 	settled := w.kalfa.runs.Load()
 	for dir, want := range map[string]past.Place{
 		"/src/booster-feat/frontend": {Project: "booster", Branch: "feat", Task: "feat"},
 		"/src/booster":               {Project: "booster", Branch: "main"},
 		"/tmp":                       {},
 	} {
-		if got := w.placeOf(in(of("w", kalfa.RoleWorker, "m"), dir)); got != want {
+		if got, _ := w.placeOf(in(of("w", kalfa.RoleWorker, "m"), dir)); got != want {
 			t.Errorf("%s: %+v, want %+v", dir, got, want)
 		}
 	}
@@ -314,6 +314,37 @@ func TestTheEndOfASessionIsKept(t *testing.T) {
 	}
 	if one.Task != "another" || one.Result != "merged" || one.Branch != "feat" {
 		t.Errorf("one that its close ended: %+v", one)
+	}
+}
+
+func TestAnEndBeforeTheTasksAreReadKeepsItsTask(t *testing.T) {
+	open := closed("feat", "feat", "2026-11-30")
+	open.Status, open.Closed = kalfa.StatusOpen, ""
+	for name, c := range map[string]struct {
+		role string
+		task kalfa.Task
+	}{
+		"a worker whose Task is closed": {kalfa.RoleWorker, closed("feat", "feat", "2026-11-30")},
+		"one of the Operator's own":     {"", open},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := pastWorld(t, nil)
+			w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": {c.task}}
+			w.kalfa.gate = make(chan struct{})
+			placed := func(want past.Place) {
+				t.Helper()
+				var one past.Session
+				for until := time.Now().Add(time.Minute); one.Place != want; time.Sleep(time.Millisecond) {
+					if one, _ = w.src.Past.Find("w"); one.Place != want && time.Now().After(until) {
+						t.Fatalf("got %+v, want %+v", one.Place, want)
+					}
+				}
+			}
+			w.Ended(in(of("w", c.role, "m"), "/src/booster-feat"), noon)
+			placed(past.Place{Project: "booster", Branch: "feat"})
+			close(w.kalfa.gate)
+			placed(past.Place{Project: "booster", Branch: "feat", Task: "feat"})
+		})
 	}
 }
 

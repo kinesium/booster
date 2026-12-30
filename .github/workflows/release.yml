@@ -147,6 +147,9 @@ jobs:
   # The release is a draft until it has both files, and nobody can change it after that.
   # A repeated run takes away the draft of the one before, leaves a release that is out
   # as it is, and puts none above a newer one.
+  #
+  # Installed boosters read the commit of a release in its target. Without --target GitHub
+  # writes the default branch there, also when the tag is on the commit.
   publish:
     needs: [gate, linux, macos]
     if: github.event_name == 'push'
@@ -168,6 +171,7 @@ jobs:
         run: |
           tag="v$NUMBER"
           releases="repos/$GITHUB_REPOSITORY/releases"
+          target() { gh release view "$tag" --json targetCommitish --jq .targetCommitish; }
           with_tag() { gh api --paginate "$releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and .draft == $1) | .id"; }
           out=$(with_tag false)
           if [ -n "$out" ]; then
@@ -182,6 +186,18 @@ jobs:
           highest=$(printf '%s\n' "$newest" "$tag" | sort -V | tail -n 1)
           latest=false
           if [ "$highest" = "$tag" ]; then latest=true; fi
-          gh release create "$tag" packed/booster-linux-amd64.tar.gz packed/booster-darwin-arm64.tar.gz \
-            --draft --verify-tag --title "booster $NUMBER" --notes-file packed/notes.md --generate-notes --notes-start-tag "$BEFORE"
+          if ! gh release create "$tag" packed/booster-linux-amd64.tar.gz packed/booster-darwin-arm64.tar.gz \
+            --draft --verify-tag --target "$GITHUB_SHA" --title "booster $NUMBER" --notes-file packed/notes.md --generate-notes --notes-start-tag "$BEFORE"; then
+            echo "::error::GitHub did not take the draft of $tag at $GITHUB_SHA, after $BEFORE. With HTTP 403 or 404 above it refuses the commit to a workflow, since the default branch has other files in .github/workflows: a repeat does not help, and docs/releases.md says how a maintainer goes on."
+            exit 1
+          fi
+          names=$(target)
+          if [ "$names" != "$GITHUB_SHA" ]; then
+            echo "::error::The draft of $tag names $names and not its commit $GITHUB_SHA, so it is not published. Installed boosters know by the commit which version was taken back (docs/releases.md)."
+            exit 1
+          fi
           gh release edit "$tag" --draft=false --latest="$latest"
+          names=$(target || true)
+          if [ "$names" != "$GITHUB_SHA" ]; then
+            echo "::warning::$tag is out and names $names and not its commit $GITHUB_SHA. Installed boosters know by the commit which version was taken back (docs/releases.md), and only a newer release repairs that."
+          fi

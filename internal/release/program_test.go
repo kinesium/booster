@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -76,15 +77,23 @@ type world struct {
 	Tags      map[string]string
 	Releases  []outRelease
 	RefuseTag bool
-	Fail      string // a call that holds this gets no answer
-	Asked     []string
+
+	RefuseTarget bool   // a draft with --target, as for the token of a workflow
+	DraftAt      string // the target that GitHub writes into a new draft, whatever it is told
+	OutAt        string // the same for a release that becomes public
+
+	Fail  string // a call that holds this gets no answer
+	Asked []string
 }
+
+const defaultBranch = "develop"
 
 type outRelease struct {
 	ID     int
 	Tag    string
 	Draft  bool
 	Latest bool
+	Target string
 	Files  []string
 }
 
@@ -180,8 +189,18 @@ func (w *world) answer(call string, args []string) (said, failed string) {
 		if w.Tags[args[2]] == "" {
 			return "", "the tag is not there"
 		}
-		w.Releases = append(w.Releases, outRelease{ID: 100 + len(w.Asked), Tag: args[2], Draft: true, Files: args[3:5]})
+		if w.RefuseTarget && after("--target") != "" {
+			return "", "HTTP 403: Resource not accessible by integration"
+		}
+		w.Releases = append(w.Releases, outRelease{
+			ID: 100 + len(w.Asked), Tag: args[2], Draft: true, Files: args[3:5],
+			Target: cmp.Or(w.DraftAt, after("--target"), defaultBranch),
+		})
 		return "", ""
+	case strings.HasPrefix(call, "release view ") && after("--json") == "targetCommitish" && after("--jq") == ".targetCommitish":
+		if r := at(args[2]); r != nil {
+			return r.Target + "\n", ""
+		}
 	case strings.HasPrefix(call, "release edit ") && field("--draft") == "false":
 		r := at(args[2])
 		if r == nil {
@@ -194,6 +213,7 @@ func (w *world) answer(call string, args []string) (said, failed string) {
 			r.Latest = true
 		}
 		r.Draft = false
+		r.Target = cmp.Or(w.OutAt, r.Target)
 		return "", ""
 	case len(args) == 2:
 		path, _, _ := strings.Cut(args[1], "?")

@@ -55,14 +55,14 @@ func script(t *testing.T, job string) string {
 	return strings.Join(lines, "")
 }
 
-func runJob(t *testing.T, job string, w world, env ...string) (after world, err error) {
+func runJob(t *testing.T, job string, w world, env ...string) (after world, said string, err error) {
 	t.Helper()
 	gh, now := w.gitHub(t)
 	cmd := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script(t, job))
 	cmd.Env = append(append(os.Environ(), gh...), env...)
 	out, err := cmd.CombinedOutput()
 	t.Logf("%s", out)
-	return now(), err
+	return now(), string(out), err
 }
 
 func TestTheTagIsOnTheCommitOfMain(t *testing.T) {
@@ -80,7 +80,7 @@ func TestTheTagIsOnTheCommitOfMain(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			after, err := runJob(t, "tag", world{Tags: c.tags, RefuseTag: c.refuses}, "TAG=v0.2.1", "GITHUB_SHA="+mergeCommit)
+			after, _, err := runJob(t, "tag", world{Tags: c.tags, RefuseTag: c.refuses}, "TAG=v0.2.1", "GITHUB_SHA="+mergeCommit)
 			if (err == nil) != c.goesOn {
 				t.Errorf("the job ended with %v", err)
 			}
@@ -96,7 +96,7 @@ func TestThePublication(t *testing.T) {
 	files := []string{"packed/booster-linux-amd64.tar.gz", "packed/booster-darwin-arm64.tar.gz"}
 	before := outRelease{ID: 1, Tag: "v0.2.0", Latest: true}
 	newer := outRelease{ID: 2, Tag: "v0.2.10", Latest: true}
-	draft := outRelease{ID: 3, Tag: "v0.2.9", Draft: true, Files: files[:1]}
+	draft := outRelease{ID: 3, Tag: "v0.2.9", Draft: true, Target: defaultBranch, Files: files[:1]}
 	for name, c := range map[string]struct {
 		releases []outRelease
 		fail     string
@@ -110,11 +110,12 @@ func TestThePublication(t *testing.T) {
 		"the draft of another release stays":     {[]outRelease{before, {ID: 6, Tag: "v0.3.0", Draft: true}}, "", []string{"v0.2.0", "v0.3.0 draft", "v0.2.9 latest"}, false},
 		"GitHub does not say what is there":      {[]outRelease{before, draft}, "--paginate", []string{"v0.2.0 latest", "v0.2.9 draft"}, true},
 		"GitHub does not say what the newest is": {[]outRelease{before}, "/latest", []string{"v0.2.0 latest"}, true},
+		"GitHub does not say what the draft is":  {[]outRelease{before}, "release view", []string{"v0.2.0 latest", "v0.2.9 draft"}, true},
 		"the last step fails":                    {[]outRelease{before}, "release edit", []string{"v0.2.0 latest", "v0.2.9 draft"}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			after, err := runJob(t, "publish", world{Tags: map[string]string{"v0.2.9": mergeCommit}, Releases: c.releases, Fail: c.fail}, "NUMBER=0.2.9", "BEFORE=v0.2.0")
+			after, _, err := runJob(t, "publish", world{Tags: map[string]string{"v0.2.9": mergeCommit}, Releases: c.releases, Fail: c.fail}, "NUMBER=0.2.9", "BEFORE=v0.2.0", "GITHUB_SHA="+mergeCommit)
 			if (err != nil) != c.fails {
 				t.Errorf("the job ended with %v", err)
 			}
@@ -131,12 +132,58 @@ func TestThePublication(t *testing.T) {
 				if r.ID >= 100 && !slices.Equal(r.Files, files) {
 					t.Errorf("%s has the files %q", r.Tag, r.Files)
 				}
+				if r.ID >= 100 && r.Target != mergeCommit {
+					t.Errorf("%s names %q and not its commit", r.Tag, r.Target)
+				}
 			}
 			if !slices.Equal(got, c.want) {
 				t.Errorf("the releases are %q, want %q", got, c.want)
 			}
 		})
 	}
+}
+
+// TestAReleaseNamesItsCommit: installed boosters read the commit of a release in its
+// target, to know a version that was taken back.
+func TestAReleaseNamesItsCommit(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		draftAt, outAt string
+		out            bool
+		says           string
+	}{
+		"GitHub keeps the commit":           {"", "", true, ""},
+		"the draft names the branch":        {defaultBranch, "", false, "::error::The draft of v0.2.9 names " + defaultBranch + " and not its commit " + mergeCommit},
+		"the draft names another commit":    {otherCommit, "", false, "::error::The draft of v0.2.9 names " + otherCommit + " and not its commit " + mergeCommit},
+		"the draft has a short id":          {mergeCommit[:12], "", false, "::error::"},
+		"the commit is lost on the way out": {"", defaultBranch, true, "::warning::v0.2.9 is out and names " + defaultBranch + " and not its commit " + mergeCommit},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := world{Tags: map[string]string{"v0.2.9": mergeCommit}, DraftAt: c.draftAt, OutAt: c.outAt}
+			after, said, err := runJob(t, "publish", w, "NUMBER=0.2.9", "BEFORE=v0.2.0", "GITHUB_SHA="+mergeCommit)
+			if (err == nil) != c.out {
+				t.Errorf("the job ended with %v", err)
+			}
+			if len(after.Releases) != 1 || after.Releases[0].Draft == c.out {
+				t.Errorf("the releases are %+v", after.Releases)
+			}
+			wantText(t, "the job", said, c.says)
+			if c.says == "" && strings.Contains(said, "::") {
+				t.Errorf("the job says %q", said)
+			}
+		})
+	}
+}
+
+func TestARefusedDraftSaysTheWay(t *testing.T) {
+	t.Parallel()
+	w := world{Tags: map[string]string{"v0.2.9": mergeCommit}, RefuseTarget: true}
+	after, said, err := runJob(t, "publish", w, "NUMBER=0.2.9", "BEFORE=v0.2.0", "GITHUB_SHA="+mergeCommit)
+	if err == nil || len(after.Releases) > 0 {
+		t.Errorf("the job ended with %v, and the releases are %+v", err, after.Releases)
+	}
+	wantText(t, "the job", said, "HTTP 403", "::error::GitHub did not take the draft of v0.2.9 at "+mergeCommit+", after v0.2.0.", "docs/releases.md")
 }
 
 // TestNothingElseStartsARelease: a pull request is a trial, and the jobs that can write
