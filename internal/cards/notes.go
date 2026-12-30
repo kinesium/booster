@@ -801,6 +801,7 @@ func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int,
 			return sent, err
 		}
 		sent++
+		d.told = append(d.told, list.Tell...)
 		for _, n := range list.Notes {
 			d.kalfa.notes[n.ID] = n
 		}
@@ -909,6 +910,7 @@ func (d *disk) changeOf(name string, p pending, now kalfa.Note, there, operator 
 	if !there { // it is new, or it went and the Operator wrote on it since
 		set := fitting(changes(object{}, want, object{}), object{}, want, topic, operator)
 		maps.Copy(set, place)
+		delete(set, "reply")
 		maps.DeleteFunc(set, func(_ string, v any) bool { return v == nil })
 		if topic {
 			return kalfa.Change{"topic": idOf(name), "set": set}

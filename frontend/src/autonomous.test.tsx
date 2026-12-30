@@ -12,13 +12,13 @@ import { card } from "./fixtures";
 
 const now = new Date("2026-12-13T12:00:00Z");
 const inMinutes = (n: number) => new Date(now.getTime() + n * 60_000).toISOString();
-const source = (cards: Card[] = []): BoardSource => ({ cards, topics: [], projects: ["harbor"], current: "", sort: {}, problems: [] }) as unknown as BoardSource;
+const source = (cards: Card[] = []): BoardSource => ({ cards, topics: [], projects: ["harbor"], current: "", sort: {}, problems: [], answered: [] }) as unknown as BoardSource;
 const mode = { at: inMinutes(-4), changed: inMinutes(-4) };
 const whole = { title: "The map opens at the harbor", goal: "Show every pier.", doneWhen: "A test shows them.", kind: "small", mode };
 const timed = card("m1@harbor", { ...whole, column: "ready", start: { state: "timed", starts: inMinutes(11) } });
 const guided = card("g1@harbor", { title: "The tides", goal: "g", column: "ready", start: { state: "line" } });
 
-const tile = (c: Card) => renderToStaticMarkup(<CardTile {...tileProps(c, { cards: [c], sessions: [], home: "", now, project: "", picked: [], open: null, landed: new Set(), at: null }, 1)} />);
+const tile = (c: Card) => renderToStaticMarkup(<CardTile {...tileProps(c, { cards: [c], sessions: [], home: "", now, project: "", picked: [], open: null, landed: new Set(), at: null, answered: [] }, 1)} />);
 const sheet = (c: Card) => renderToStaticMarkup(<CardGlance card={c} source={source([c])} cards={[c]} sessions={[]} home="" now={now} beside={() => null} sheet={{ current: null }} />);
 const textOf = (html: string) => html.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|");
 

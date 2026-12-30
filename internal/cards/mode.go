@@ -45,6 +45,8 @@ func (c Card) Yes() (at time.Time, ok bool) {
 		return time.Time{}, false
 	case c.Column == Ready && c.Approved != nil:
 		return *c.Approved, true
+	case c.StartsItself() && c.Reply != nil:
+		return c.Reply.Written, true
 	case c.StartsItself():
 		return c.Mode.Changed, true
 	}
@@ -69,7 +71,7 @@ func (sh Shape) hasWords() bool {
 func (c *Card) putOff(later bool) {
 	c.Later = later
 	if later {
-		c.Mode = nil
+		c.unmark()
 	}
 }
 
@@ -85,7 +87,7 @@ func (c *Card) shapeMode(to *string) error {
 	switch {
 	case to == nil:
 	case *to == modeGuided:
-		c.Mode = nil
+		c.unmark()
 	case *to == kalfa.ModeAutonomous:
 		return ErrMode
 	default:

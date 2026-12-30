@@ -1,8 +1,10 @@
 import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, Laptop, Navigation, PackageCheck, Pencil, PenLine, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { endWord, isAutonomous, needsSays } from "./autonomous";
+import { askOf, takesAnswer } from "./cardAnswer";
+import { Decisions, EarlierTasks, UndoForm, useAnswering, type Answering } from "./AnswerForm";
 import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
-import { asksMenu, asksMove, cardKey, cardWays, type CardCommand } from "./cardCommands";
+import { asksMenu, asksMove, cardKey, cardWays, type CardCommand, type Way } from "./cardCommands";
 import { draftOf, editOf, fieldNames, isChanged, mayKeep, type FieldName } from "./cardDraft";
 import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, oneLine, projectName, sentence, sessionOf, startSays, startsElsewhere, verdictText } from "./cards";
 import { DoingText, EndMark, Joined, Progress } from "./CardTile";
@@ -75,6 +77,8 @@ export function CardGlance(p: Props & { sheet: RefObject<HTMLElement> }) {
 export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(key: "ArrowUp" | "ArrowDown"): void }) {
   const { card, board, mode } = p;
   const style = usePlace(board.sheet, p);
+  const answering = useAnswering(card, board, mode, p.source.answered);
+  const undoes = mode === "undo" && !!answering;
   useEffect(() => {
     if (mode === "read") board.sheet.current?.focus({ preventScroll: true });
   }, [card.id, mode, board.sheet]);
@@ -113,13 +117,21 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
   return (
     <article className="board-sheet of-glass on-glass" role="dialog" aria-label={nameOf(card)} tabIndex={-1} ref={board.sheet} style={style} onKeyDown={onKeyDown}>
       <Head {...p} board={board} onClose={close} />
-      {mode === "edit" ? <EditForm card={card} board={board} now={p.now} /> : <Told {...p} onOther={() => run("other")}>{mode === "back" && <BackForm card={card} board={board} />}</Told>}
-      {mode === "read" && (
+      {mode === "edit" ? (
+        <EditForm card={card} board={board} now={p.now} />
+      ) : (
+        <Told {...p} answering={undoes ? null : answering} onOther={() => run("other")}>
+          {mode === "back" && <BackForm card={card} board={board} />}
+          {undoes && <UndoForm card={card} board={board} />}
+        </Told>
+      )}
+      {(mode === "read" || mode === "answer" || (mode === "undo" && !undoes)) && (
         <div className="board-ways">
-          {cardWays(card).map((w) => {
+          {waysNow(card, p.source.answered, answering).map((w) => {
             const Icon = wayIcons[w.command];
+            const sends = !!answering && (w.command === "answer" || (w.command === "change" && answering.isOpen));
             return (
-              <button key={w.command} className={w.primary ? "btn primary" : "btn"} type="button" title={w.tip} onClick={() => run(w.command)}>
+              <button key={w.command} className={["btn", w.primary && "primary", w.asks && "asks"].filter(Boolean).join(" ")} type="button" title={w.tip} disabled={sends && !answering.ready} onClick={() => (sends ? answering.send() : run(w.command))}>
                 {Icon && <Icon />}
                 {w.label}
               </button>
@@ -131,13 +143,20 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
   );
 }
 
+function waysNow(card: Card, answered: readonly string[], answering: Answering | null): Way[] {
+  const ways = cardWays(card, answered);
+  if (!answering?.isOpen) return ways;
+  const rest = ways.filter((w) => w.command !== "change").map((w) => (w.command === "accept" ? { ...w, label: "Accept as it is", primary: false } : w));
+  return [{ command: "change", label: answering.sendLabel, tip: keyOf("submit"), primary: true }, ...rest];
+}
+
 const pointUnder = (el: HTMLElement): Point => {
   const r = el.getBoundingClientRect();
   return { x: r.left + 24, y: r.top + 40 };
 };
 
 const wayIcons: Partial<Record<CardCommand, LucideIcon>> = {
-  ready: ArrowRight, inbox: Undo2, split: Split, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, again: RotateCcw, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, edit: Pencil, session: SquareTerminal, start: SquarePlus,
+  ready: ArrowRight, inbox: Undo2, split: Split, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, again: RotateCcw, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, change: Reply, answer: Reply, undoWork: Undo2, edit: Pencil, session: SquareTerminal, start: SquarePlus,
 };
 
 /** Whose card it is and where it stands: buttons where the Operator may change it. */
@@ -196,17 +215,19 @@ function placeName(card: Card, source: BoardSource): string {
 }
 
 /** What the card says: what it needs from the Operator now, its goal, what was done, and the Operator's own words. */
-function Told({ card, cards, sessions, home, now, onOther, children }: Props & { onOther?(): void; children?: ReactNode }) {
+function Told({ card, cards, source, sessions, home, now, answering, onOther, children }: Props & { answering?: Answering | null; onOther?(): void; children?: ReactNode }) {
   const { end, brief } = card.work?.result ?? {};
   if (end && brief)
     return (
       <div className="board-body">
-        <Brief end={end} brief={brief} />
+        <Brief end={end} brief={brief} asks={takesAnswer(card, source.answered)} answering={answering} />
+        <EarlierTasks card={card} />
         {card.joined ? <Parts card={card} now={now} /> : <Words notes={card.notes} now={now} />}
         {children}
       </div>
     );
   const raw = isRaw(card);
+  const said = saidOf(card.notes);
   const done = card.work?.result?.done ?? card.closed?.done;
   const written = !raw && card.notes.length > 0 && card.column === "inbox" && writtenParts(card); // without a note, anybody can have written it with kalfa
   return (
@@ -224,7 +245,7 @@ function Told({ card, cards, sessions, home, now, onOther, children }: Props & {
           <p className="board-address">{card.pullRequest}</p>
         </>
       )}
-      {card.joined ? <Parts card={card} now={now} /> : raw && card.notes.length === 1 && !card.title ? <Quote note={card.notes[0]} now={now} whole /> : <Words notes={card.notes} now={now} />}
+      {card.joined ? <Parts card={card} now={now} /> : raw && said.length === 1 && !card.title ? <Quote note={said[0]} now={now} whole /> : <Words notes={card.notes} now={now} />}
       {written && <p className="dim">An agent wrote {written}.</p>}
       {mayPlace(card) && card.yours?.includes("place") && <p className="dim board-yours">You put it here, so the agent leaves it here.</p>}
       {children}
@@ -234,8 +255,9 @@ function Told({ card, cards, sessions, home, now, onOther, children }: Props & {
 
 const changedTitle: Record<CardEnd["is"], string> = { done: "What changed", design: "What it will be", stopped: "Done so far" };
 
-function Brief({ end, brief }: { end: CardEnd; brief: CardBrief }) {
+function Brief({ end, brief, asks, answering }: { end: CardEnd; brief: CardBrief; asks: boolean; answering?: Answering | null }) {
   const decisions = brief.decisions ?? [];
+  const { question, advice } = asks ? askOf(brief.why ?? "") : { question: "", advice: brief.why ?? "" };
   return (
     <>
       {end.is === "design" && (
@@ -252,25 +274,23 @@ function Brief({ end, brief }: { end: CardEnd; brief: CardBrief }) {
         <div className="board-lead stopped">
           <StateMark state="waiting" bare />
           <div>
-            <p>{endWord(end, 0)}</p>
-            {brief.why && <p className="dim board-told">{sentence(brief.why)}</p>}
+            <p>
+              {endWord(end, 0)}
+              {question && ` ${sentence(question)}`}
+            </p>
+            {advice && <p className="dim board-told">{sentence(advice)}</p>}
           </div>
         </div>
       )}
+      {end.is === "stopped" && answering?.field("words", "Your answer", "Your answer")}
       <Part title={changedTitle[end.is]} text={brief.changed} />
       {decisions.length > 0 && (
         <>
           <h4>Decided for you</h4>
-          <ul className="decided" role="list">
-            {decisions.map((d, i) => (
-              <li key={i}>
-                <b>{d.text}</b>
-                {d.alternative && <span>Or: {d.alternative}</span>}
-              </li>
-            ))}
-          </ul>
+          <Decisions brief={brief} answering={answering} />
         </>
       )}
+      {end.is === "done" && answering?.isOpen && answering.answer.words !== undefined && answering.field("words", "What else should change?", decisions.length > 0 ? "What else should change?" : "What should change?")}
       <Part title="How to see it" text={brief.see} />
       <Part title="The proof" text={brief.proof && sentence(brief.proof)} />
       <Part title="To undo it" text={brief.undo} />
@@ -363,7 +383,10 @@ function Piece({ part, of, now, waits }: { part: Card; of: Card; now: Date; wait
   );
 }
 
-function Words({ notes, now }: { notes: readonly CardNote[]; now: Date }) {
+const saidOf = (notes: readonly CardNote[]) => notes.filter((n) => !n.first || n.text.trim());
+
+function Words({ notes: all, now }: { notes: readonly CardNote[]; now: Date }) {
+  const notes = saidOf(all);
   if (notes.length === 0) return null;
   return (
     <>

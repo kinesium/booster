@@ -56,10 +56,11 @@ type lastTasks struct {
 
 // Closing is how a Task was closed.
 type Closing struct {
-	At    time.Time // when; a Task that was closed at another moment is read again
-	Parts []kalfa.Part
-	Brief *kalfa.Brief
-	Err   string // why kalfa did not give them
+	At     time.Time // when; a Task that was closed at another moment is read again
+	Parts  []kalfa.Part
+	Brief  *kalfa.Brief
+	Before []kalfa.Earlier
+	Err    string // why kalfa did not give them
 }
 
 // Text is a closing part; "" when the close has none.
@@ -357,7 +358,7 @@ func withKept(had map[string]Closing, kept map[string]closings.Closed) map[strin
 	}
 	for id, c := range kept {
 		if read, ok := out[id]; !ok || read.Err != "" {
-			out[id] = Closing{At: c.Task.ClosedMoment(), Parts: c.Parts, Brief: c.Brief}
+			out[id] = Closing{At: c.Task.ClosedMoment(), Parts: c.Parts, Brief: c.Brief, Before: c.Before}
 		}
 	}
 	return out
@@ -370,7 +371,7 @@ func toKeep(tasks []kalfa.Task, read map[string]Closing) []closings.Closed {
 	for _, t := range tasks {
 		if c, ok := read[t.ID]; ok && c.Err == "" {
 			t.Record = ""
-			out = append(out, closings.Closed{Task: t, Parts: c.Parts, Brief: c.Brief})
+			out = append(out, closings.Closed{Task: t, Parts: c.Parts, Brief: c.Brief, Before: c.Before})
 		}
 	}
 	return out
@@ -393,7 +394,7 @@ func (o *Overview) closingsOf(p project.Detail, tasks []kalfa.Task, linked []str
 		}
 		reads = append(reads, func() {
 			end, err := o.src.Kalfa.Closing(context.Background(), p.Dir, t.ID)
-			c := Closing{At: at, Parts: end.Parts, Brief: end.Brief}
+			c := Closing{At: at, Parts: end.Parts, Brief: end.Brief, Before: end.Before}
 			if err != nil {
 				c.Err = err.Error()
 			}

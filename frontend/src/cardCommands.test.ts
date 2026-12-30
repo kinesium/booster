@@ -96,7 +96,7 @@ describe("the keys on a card", () => {
 test("a group's menu and its keys", () => {
   const src: BoardSource = {
     cards: [card("1@p", { fresh: true }), card("2@p", { topic: "t" }), card("3@p", { ...marked }), card("4@p", { later: true }), card("5@p", { topic: "t" })],
-    topics: [{ id: "t", name: "Parsing" }], problems: [], sort: { running: false }, projects: ["p"], current: "p",
+    topics: [{ id: "t", name: "Parsing" }], problems: [], sort: { running: false }, projects: ["p"], current: "p", answered: [],
   };
   const groups = inboxGroups(src, noFilter, new Date(2026, 11, 13));
   const of = (kind: string) => groups.find((g) => g.kind === kind)!;

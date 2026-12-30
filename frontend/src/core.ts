@@ -231,6 +231,7 @@ export type Column = "inbox" | "ready" | "work" | "you" | "done";
 
 /** The Operator's own words on a card, as they wrote them. */
 export interface CardNote {
+  first?: string;
   text: string;
   written: string;
   /** What the window showed when it was written. */
@@ -283,6 +284,21 @@ export interface CardResult {
   at: string;
   end?: CardEnd;
   brief?: CardBrief;
+  before?: CardEarlier[];
+}
+
+export interface CardEarlier {
+  id: string;
+  closedAt?: string;
+  end?: CardEnd;
+  brief?: CardBrief;
+}
+
+export interface CardReply {
+  is: "go-on" | "undo";
+  task: string;
+  text?: string;
+  written?: string;
 }
 
 export interface CardEnd {
@@ -404,6 +420,7 @@ export interface Card {
   start?: CardStart;
   kind?: string;
   mode?: { at?: string; changed?: string };
+  reply?: CardReply;
   needs?: CardPart[];
   /** What the Operator found missing in the last result. */
   sentBack?: { words: string; at: string; session: { id: string; title: string }; task: { project: string; id: string } };
@@ -843,6 +860,7 @@ export interface TreeAgent {
   /** The key of its own repository; none for an Agent with no store, and so no main session. */
   store?: string;
   autonomous?: boolean;
+  replies?: string[];
   systems: string[];
   /** Its main session, when it has one live. */
   main?: string;
@@ -1600,6 +1618,18 @@ export class Core {
   /** Sends a result back: the agent gets the words as its next prompt. The size is of the terminal of a session that starts for it. */
   sendCardBack(id: string, words: string, size: Size): Promise<Card> {
     return this.call("POST", cardPath(id, "sendback"), { words, size });
+  }
+
+  answerCard(id: string, is: CardReply["is"], text: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "reply"), { is, text });
+  }
+
+  guideCard(id: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "guided"));
+  }
+
+  leaveCard(id: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "leave"));
   }
 
   /** Deletes a card for good. */

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
+	"github.com/stevetosak/booster/internal/kalfa"
 )
 
 // The files in the state folder of the instance.
@@ -47,6 +48,7 @@ type disk struct {
 	// last. What a look repairs in the files that a sync brought does not count: two
 	// machines would answer each other for ever.
 	wrote bool
+	told  []kalfa.Tell
 }
 
 type (

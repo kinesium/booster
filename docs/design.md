@@ -1359,10 +1359,11 @@ its read-only tools.
 
 ### Autonomous cards
 
-This is a design with the Operator's yes (2026-12-29), and the first of its steps is
-built: the switch in the note box, the fifteen minutes, the start and the brief ([what
-is there](#what-is-there-of-the-autonomous-cards)). The rest of this section says how it
-is to be. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
+This is a design with the Operator's yes (2026-12-29), and the first two of its steps are
+built: the switch in the note box, the fifteen minutes, the start and the brief, and then
+the answers to a card that came back ([what is
+there](#what-is-there-of-the-autonomous-cards)). The rest of this section says how it is
+to be. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
 here are the form in the window and the reasons.
 
 Cards pile up in Inbox because each one needs the Operator's hand to start and their
@@ -1473,11 +1474,36 @@ back, since a mark is a yes and only the Operator's own click gives one.
 
 The end and the brief come from the Task's close and are kept with the other results,
 since kalfa does not name a Task once it is archived. The brief takes the place of the goal
-and the Done when in the open card. Until the next step of the Plan it has the two answers
-of every result, Accept and Send back; Change, Undo and an answer to a stopped card are not
-there yet. Neither are the limits, the pause and Start now, the switch on an open card, a
-way to open a Project from the window, and a release that waits: a merge of an autonomous
-card makes one, as every merge does.
+and the Done when in the open card.
+
+The Operator answers in the card. Change beside a decision shows the other way as what
+they want, with a field for more, and one Send gives all of it. Undo the work asks why,
+and the reason may stay empty. A stopped card shows its reason and its question first, and
+Answer, Make it guided and Put it back stand under them. Only the window can answer, as
+with the mark. An older kalfa does not take these answers, and neither does a Project that
+was closed since. There the card has Accept and Send back, as every result does, and so
+has a card that ended at a design, until the step of the Plan that builds after one.
+
+An answer is kept in the card's own Note. kalfa writes it as the newest of the Operator's
+words, under a first line that says what it is and to which Task, and renews the mark with
+it. So a waiting answer needs no store of its own, and a core that stops before the start
+finds it again. That first line is for the programs: booster shows it nowhere, not in a
+name, a sort or a prompt, and gives it back whole when it writes the words.
+
+An answered card stands in In work, since its work has begun, and goes to the main session
+at once and before every new card. A new card that waits in the line of that session steps
+back behind it; one whose prompt was typed already does not. The prompt names the same
+command as a first start, with a new branch: kalfa reads from the Note whether it is a
+change, an answer or an undo, and from where the branch starts. The next Task has the
+Operator's words, and its brief also shows what the Tasks before it did. A card whose work
+was undone is in Inbox again, guided and with no Task.
+
+A card that is made guided while an agent works on it keeps its Task. kalfa says what
+changes for that agent, and booster types it into the session of the Task.
+
+Not there yet are the limits, the pause and Start now, the switch on an open card, a way to
+open a Project from the window, and a release that waits: a merge of an autonomous card
+makes one, as every merge does.
 
 ### The cards on more than one machine
 

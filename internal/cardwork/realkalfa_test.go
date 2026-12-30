@@ -1280,3 +1280,115 @@ func TestAnAutonomousCardWithARealKalfa(t *testing.T) {
 		t.Errorf("the Operator is told %q", p)
 	}
 }
+
+func (h *realHome) task(card, id, header string) {
+	h.t.Helper()
+	err := filepath.WalkDir(filepath.Join(h.dir, "data", "kalfa"), func(path string, e os.DirEntry, err error) error {
+		if err != nil || e.Name() != card+".json" {
+			return err
+		}
+		name, err := filepath.Rel(h.dir, filepath.Join(filepath.Dir(filepath.Dir(path)), "tasks", id+".md"))
+		if err != nil {
+			return err
+		}
+		h.write(name, "---\nschema: 1\ngoal: Show each month.\nbranch: feat/"+id+"\ndone-when: A test shows twelve.\nkind: small\nmode: autonomous\nstarted: 2026-01-05\nstarted-at: 2026-01-05T09:00:00.000Z\n"+header+"---\n")
+		return filepath.SkipAll
+	})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestAnAnswerWithARealKalfa(t *testing.T) {
+	const (
+		open    = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"
+		done    = "status: closed\nclosed: 2026-01-06\nclosed-at: 2026-01-06T10:00:00.000Z\nupdated: 2026-01-06T10:00:00.000Z\n"
+		stopped = "end:\n  is: stopped\n  for: payment\n" + done
+		design  = "end:\n  is: design\n" + done
+	)
+	h := newRealHome(t, newKalfaEnv)
+	h.kalfa("ledger", "", "agents", "add", ".", "--name", "clerk")
+	agents, _, err := h.client.Agents(context.Background(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || !slices.Contains(agents[0].Replies, kalfa.ReplyGoOn) {
+		t.Skip("this kalfa takes no answer")
+	}
+	h.kalfa("", "", "agents", "change", "clerk", "--autonomous", "open")
+	s := h.store()
+	var told []kalfa.Tell
+	s.OnTell(func(list []kalfa.Tell) { told = append(told, list...) })
+	marked := func(id, header string) cards.Card {
+		t.Helper()
+		c := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for " + id, Autonomous: true}))(t)
+		h.task(c.ID, id, header)
+		return must(s.Link(c.ID, cards.Links{Task: &cards.Task{ID: id}}))(t)
+	}
+	words := func(id string) (out []string) {
+		for _, w := range h.note(id)["words"].([]any) {
+			out = append(out, w.(map[string]any)["text"].(string))
+		}
+		return out
+	}
+
+	c := marked("month-one", done)
+	for what, of := range map[string]cards.Task{"another Task": {Project: "ledger", ID: "month-zero"}, "another Project": {Project: "harbor", ID: "month-one"}} {
+		if _, err := s.Reply(c.ID, kalfa.ReplyGoOn, "A switch.", of); !errors.Is(err, cards.ErrInvalid) {
+			t.Errorf("an answer to %s: %v", what, err)
+		}
+	}
+	first := c.Mode.At
+	c = must(s.Reply(c.ID, kalfa.ReplyGoOn, "A switch.\nIn blue.", *c.Task))(t)
+	if c.Reply == nil || c.Reply.Is != kalfa.ReplyGoOn || c.Reply.Task != "month-one" || c.Reply.Text != "A switch.\nIn blue." || !c.Mode.At.After(first) || c.HasWork() {
+		t.Fatalf("an answered card: %+v, %+v", c, c.Reply)
+	}
+	if got, want := words(c.ID), []string{"[go-on month-one]\nA switch.\nIn blue.", "a line for month-one"}; !slices.Equal(got, want) {
+		t.Errorf("kalfa has the words %q\nwant %q", got, want)
+	}
+	if again := must(h.store().Get(c.ID))(t); !reflect.DeepEqual(again, c) {
+		t.Errorf("the next core reads %+v\nwant %+v", again, c)
+	}
+
+	c = marked("month-two", stopped)
+	c = must(s.Reply(c.ID, kalfa.ReplyUndo, "", *c.Task))(t)
+	if c.Reply == nil || c.Reply.Is != kalfa.ReplyUndo || words(c.ID)[0] != "[undo month-two]" {
+		t.Errorf("an undo with no words: %+v, kalfa has %q", c.Reply, words(c.ID))
+	}
+	c = must(s.Leave(c.ID))(t)
+	if c.Task != nil || c.Mode != nil || c.Reply != nil || c.Column != cards.Inbox || h.note(c.ID)["task"] != nil {
+		t.Errorf("a card that is put back: %+v, kalfa has %v", c, h.note(c.ID))
+	}
+	c = must(s.Edit(c.ID, cards.Edit{Text: new("a line for each month")}))(t)
+	if got, want := words(c.ID), []string{"[undo month-two]", "a line for each month"}; !slices.Equal(got, want) {
+		t.Errorf("after an edit kalfa has the words %q\nwant %q", got, want)
+	}
+
+	c = marked("month-three", open)
+	if _, err := s.Reply(c.ID, kalfa.ReplyGoOn, "A switch.", *c.Task); !errors.Is(err, kalfa.ErrRefused) {
+		t.Errorf("an answer to a Task in work: %v", err)
+	}
+	if again := must(s.Get(c.ID))(t); !reflect.DeepEqual(again, c) || len(told) > 0 {
+		t.Errorf("a refused answer left %+v\nwant %+v, told %+v", again, c, told)
+	}
+	if c = must(s.Guide(c.ID))(t); c.Mode != nil || c.Task == nil {
+		t.Errorf("made guided in work: %+v", c)
+	}
+	if len(told) != 1 || told[0].Task != "month-three" || told[0].Text == "" {
+		t.Errorf("the session of its Task hears %+v", told)
+	}
+
+	c = marked("month-drawn", design)
+	if _, err := s.Reply(c.ID, kalfa.ReplyGoOn, "Build it.", *c.Task); !errors.Is(err, kalfa.ErrRefused) {
+		t.Errorf("an answer to a design: %v", err)
+	}
+
+	c = marked("month-four", done)
+	h.kalfa("", "", "agents", "change", "clerk", "--autonomous", "closed")
+	if _, err := s.Reply(c.ID, kalfa.ReplyGoOn, "A switch.", *c.Task); !errors.Is(err, kalfa.ErrRefused) {
+		t.Errorf("an answer in a closed Project: %v", err)
+	}
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("the Operator is told %q", p)
+	}
+}

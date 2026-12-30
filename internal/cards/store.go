@@ -36,6 +36,7 @@ type Store struct {
 	places   Places // nil: the cards lie in the state folder
 	onChange func()
 	onShared func() // see OnShared
+	onTell   func([]kalfa.Tell)
 	now      func() time.Time
 	wake     chan struct{}
 
@@ -84,6 +85,8 @@ func New(dir string, places Places, onChange func()) *Store {
 // UseNotes has the cards of a home be Notes of kalfa, where kalfa says that they are.
 // It comes before Load.
 func (s *Store) UseNotes(n Notes) { s.disk.kalfa.from = n }
+
+func (s *Store) OnTell(fn func([]kalfa.Tell)) { s.onTell = fn }
 
 // OnShared has fn run after each change that booster itself made of what goes to the
 // Operator's other machines; never for what a sync brought. fn must not block. It comes
@@ -272,7 +275,7 @@ func (s *state) moveTo(c *Card, project string) error {
 	})
 	delete(s.at, c.ID)
 	if !strings.EqualFold(project, was) {
-		c.Mode = nil
+		c.unmark()
 		c.Unasked = !s.where.asked // nobody knows yet whether the other machines get it
 	}
 	return nil
@@ -295,7 +298,7 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 		}
 		before := p.Before
 		if p.Column != nil && *p.Column == Inbox {
-			c.Mode = nil
+			c.unmark()
 		}
 		if p.Column != nil && *p.Column != c.Column {
 			if err := c.putIn(*p.Column, s.clock(), st.machine); err != nil {
@@ -347,7 +350,8 @@ func (c *Card) putIn(to Column, now time.Time, machine string) error {
 		if c.Mark != nil {
 			return fmt.Errorf("%w: an agent marked it: confirm the mark or refuse it first", ErrInvalid)
 		}
-		c.Approved, c.ReadyOn, c.Later, c.Mode = &now, machine, false, nil
+		c.Approved, c.ReadyOn, c.Later = &now, machine, false
+		c.unmark()
 	case Done:
 		return fmt.Errorf("%w: a card comes to Done when it is closed", ErrInvalid)
 	default:
@@ -564,9 +568,13 @@ func (s *Store) Link(id string, l Links) (Card, error) {
 			if t.Project == "" {
 				t.Project = c.Project
 			}
+			if c.Task == nil || *c.Task != t {
+				c.Reply = nil
+			}
 			c.Task = &t
 			if t.ID == "" {
-				c.Task, c.Mode = nil, nil
+				c.Task = nil
+				c.unmark()
 			}
 			if g, ok := st.starts.Given[id]; ok {
 				g.Begun = c.Task != nil
@@ -698,11 +706,14 @@ func (s *Store) apply(c change) (state, error) {
 	s.writing.Lock()
 	now, gone, err := s.settled(c)
 	s.publish(now)
-	wrote := s.disk.wrote
-	s.disk.wrote = false
+	wrote, told := s.disk.wrote, s.disk.told
+	s.disk.wrote, s.disk.told = false, nil
 	s.writing.Unlock()
 	if wrote && s.onShared != nil {
 		s.onShared()
+	}
+	if len(told) > 0 && s.onTell != nil {
+		s.onTell(told)
 	}
 	now.gone = gone
 	return now, err

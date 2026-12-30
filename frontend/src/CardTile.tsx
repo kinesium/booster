@@ -1,7 +1,8 @@
 import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck, PenLine, SendHorizontal, SquareTerminal } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
-import { closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { takesAnswer } from "./cardAnswer";
+import { answeredOf, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -26,6 +27,7 @@ interface Props {
   landed: boolean;
   /** The Tab key comes to it. */
   tab: boolean;
+  answers: boolean;
 }
 
 /** What a tile is made from. */
@@ -39,6 +41,7 @@ export interface TileOf {
   open: string | null;
   landed: ReadonlySet<string>;
   at: string | null;
+  answered: readonly string[];
 }
 
 export function tileProps(card: Card, t: TileOf, turn?: number): Props {
@@ -47,12 +50,13 @@ export function tileProps(card: Card, t: TileOf, turn?: number): Props {
     owner: !t.project,
     age: ageText(movedAt(card), t.now, movedOnADay(card)),
     aside: card.column === "done" ? endText(card, t.cards) : card.column === "ready" ? startText(card, t.sessions, t.now) : markText(card, t.cards) || needsText(card),
-    doing: card.column === "work" ? doingOf(card, sessionOf(card, t.sessions), t.home, t.now) : null,
+    doing: card.reply ? answeredOf(card, t.sessions, t.now) : card.column === "work" ? doingOf(card, sessionOf(card, t.sessions), t.home, t.now) : null,
     turn,
     picked: t.picked.includes(card.id),
     open: t.open === card.id,
     landed: t.landed.has(card.id),
     tab: t.at === card.id,
+    answers: takesAnswer(card, t.answered),
   };
 }
 
@@ -238,6 +242,7 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
 
 /** Work that goes on is a line, as in the Agents tree: its agent's state, its name, and what the agent does now. */
 function WorkBody({ card, owner, doing }: Props) {
+  if (card.reply) return <AnsweredBody card={card} owner={owner} text={doing?.words ?? ""} />;
   const goes = card.work?.session ? "Go to its session" : "Start a session for it";
   return (
     <div className="board-top">
@@ -262,6 +267,18 @@ function WorkBody({ card, owner, doing }: Props) {
   );
 }
 
+const AnsweredBody = ({ card, owner, text }: { card: Card; owner: boolean; text: string }) => (
+  <div className="board-top">
+    <div className="board-text">
+      <div className="board-top">
+        <p className="board-name">{nameOf(card)}</p>
+        {owner && <Owner card={card} />}
+      </div>
+      <SelfLine text={text} stuck={startStuck(card)} />
+    </div>
+  </div>
+);
+
 /** What a session does now, with a command or a path in the code's face. */
 export function DoingText({ doing }: { doing: Doing }) {
   return (
@@ -279,7 +296,7 @@ export function DoingText({ doing }: { doing: Doing }) {
 }
 
 /** What waits for the Operator, in the three parts of a card in Ready: its name, the question or what was done, and at the foot whose it is with the ways to answer it. */
-function ForYouBody({ card, owner, age }: Props) {
+function ForYouBody({ card, owner, age, answers }: Props) {
   const { question, result } = card.work ?? {};
   const verdict = result && verdictText(result.verdict);
   return (
@@ -310,11 +327,22 @@ function ForYouBody({ card, owner, age }: Props) {
             Answer
           </button>
         )}
-        {result && (
+        {result && answers && isStopped(result) && (
+          <button className="board-do asks" type="button" tabIndex={-1} data-do="answer" title="The card goes on with your answer, before every new card">
+            Answer
+          </button>
+        )}
+        {result && !(answers && isStopped(result)) && (
           <>
-            <button className="board-do" type="button" tabIndex={-1} data-do="sendBack" title="Say what is missing; the agent gets it as its next prompt">
-              Send back
-            </button>
+            {answers ? (
+              <button className="board-do" type="button" tabIndex={-1} data-do="change" title="Say what should be another way; the card goes on with it">
+                Change
+              </button>
+            ) : (
+              <button className="board-do" type="button" tabIndex={-1} data-do="sendBack" title="Say what is missing; the agent gets it as its next prompt">
+                Send back
+              </button>
+            )}
             <button className="board-do main" type="button" tabIndex={-1} data-do="accept" title={`The card goes to Done (${keyOf("moveRight")})`}>
               Accept
             </button>

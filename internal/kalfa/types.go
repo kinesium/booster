@@ -1,6 +1,9 @@
 package kalfa
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
 
 // The types mirror kalfa's src/cli/json.ts, the contract of its --json
 // output; a field booster does not use is left out.
@@ -97,8 +100,33 @@ type Decision struct {
 }
 
 type Close struct {
-	Parts []Part `json:"close"`
-	Brief *Brief `json:"brief"`
+	Parts  []Part    `json:"close"`
+	Brief  *Brief    `json:"brief"`
+	Before []Earlier `json:"before"`
+}
+
+type Earlier struct {
+	ID       string     `json:"id"`
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
+	End      *End       `json:"end,omitempty"`
+	Brief    *Brief     `json:"brief,omitempty"`
+}
+
+const (
+	ReplyGoOn = "go-on"
+	ReplyUndo = "undo"
+)
+
+var replyLine = regexp.MustCompile(`^\[(?:go-on|undo) \S+\](?:\n|$)`)
+
+func SplitReply(words string) (first, text string) {
+	first = replyLine.FindString(words)
+	return first, words[len(first):]
+}
+
+type Tell struct {
+	Task string `json:"task"`
+	Text string `json:"text"`
 }
 
 var WorkKinds = []string{"small", "screen", "structure", "direction", "research"}
@@ -185,7 +213,8 @@ type Agent struct {
 	Repositories []string `json:"repositories"`
 	Systems      []string `json:"systems"` // the live systems it owns
 	// Autonomous is nil for a kalfa that knows no autonomous work.
-	Autonomous *bool `json:"autonomous,omitempty"`
+	Autonomous *bool    `json:"autonomous,omitempty"`
+	Replies    []string `json:"-"`
 }
 
 // HostSession is a session in its host, as a request thread names it.

@@ -194,6 +194,10 @@ _Avoid_: supervised (work whose code the Operator writes), automatic, manual
 What an autonomous Card brings back, on one screen: what changed, each decision with its alternative, how to see it, the proof with its gaps, and how to undo it.
 _Avoid_: report, summary, result (which each closed Task has)
 
+**Answer**:
+The Operator's word to an autonomous Card that came back: a refused decision, what a stopped one asked for, or the undo of its work. The Card goes on with it by itself, before every new one.
+_Avoid_: reply (kalfa's name of it in the Note), send back (which a guided Card gets)
+
 **Sort**:
 The Core's own run of an agent over the Cards that are new in Inbox: it gives them a Topic, a title, a goal and a Done when, and marks duplicates and what is already built for the Operator to confirm. It starts no work.
 _Avoid_: triage, grooming, cleanup

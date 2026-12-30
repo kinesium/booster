@@ -44,13 +44,21 @@ design ready, or stopped with the reason, and only a stopped one is amber. The o
 then holds the brief: what changed, what was decided and what else was possible, how to
 see it, the proof, and how to undo it. When kalfa refuses the start, the card says why.
 
-Without an open Project there is no switch. What the design has beyond this, such as an
-answer to one decision, the limits and the pause, is not built yet
+The answer is given there too. Change beside a decision takes the other way, with a field
+for more, and one Send gives every change; Accept takes the card as it is, and Undo the
+work has an agent take back what was merged. A stopped card has its question first, with
+Answer, Make it guided and Put it back. An answered card goes on by itself, before every
+new one, and comes back with a new brief; an undone one is in Inbox again, guided. With a
+kalfa from before these answers, and after a design, the card has Accept and Send back.
+
+Without an open Project there is no switch. What the design has beyond this, such as the
+limits and the pause, is not built yet
 ([docs/design.md](design.md#what-is-there-of-the-autonomous-cards)). `node
-frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the whole way in
-headless Chrome after a `make build`, in a home of its own in that folder, with the real
-kalfa and a stand-in for Claude Code. The folder needs a short path, since a socket lies
-in it.
+frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the way from the
+mark to the brief in headless Chrome after a `make build`, and
+`autonomous-answers-run.mjs` beside it the three answers. Each has a home of its own in
+that folder, with the real kalfa and a stand-in for Claude Code. The folder needs a short
+path, since a socket lies in it.
 
 ## The keys on a card
 
@@ -132,12 +140,13 @@ of the repository's Plan page under the card's title, and the card counts the st
 that are done there.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, makes it
-autonomous, merges it, closes it, accepts its result or sends it back, puts it back or deletes it.
+autonomous, merges it, closes it, accepts its result, answers it or sends it back, puts it back or deletes it.
 The core refuses an agent each of these, and also a change of what the Operator
 gave a card or a topic themselves (a title, a goal, a place, a topic's name). It
 tells the two apart by the way in: the window has the core's token, and what comes
 over the Unix socket is an agent's. A card whose work has begun takes no move, no edit
-and no mark from anybody: its result is accepted or sent back. A closed card only
+and no mark from anybody: its result is accepted, sent back or, on an autonomous one,
+answered. A closed card only
 gets a topic, with `booster card shape -topic`, when it has none.
 
 Five minutes after the last new note the core has Claude Code sort what is new
