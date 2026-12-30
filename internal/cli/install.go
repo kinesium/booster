@@ -14,7 +14,9 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime/pprof"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -213,33 +215,108 @@ type trial struct {
 	item    versions.Item
 	running *versions.Trial // nil when the version is not on trial
 	fell    bool
+	// kept is what this core took from the version before, once more: that version gets
+	// it back whatever became of the first one. Nil when it took nothing.
+	kept *takeover.Taken
+
+	mu   sync.Mutex // held for good by a watch that gives this core's place away
+	left bool       // the core ends as it was told to
 }
 
 var errFell = errors.New("this version fell in its trial")
 
+const (
+	// silentTime is how long a version on trial may give no answer. The slowest takeover
+	// that was measured was silent for 2.4 s.
+	silentTime = 30 * time.Second
+	askEvery   = 500 * time.Millisecond
+)
+
+// coreAnswers is the question to a core on trial; a test has one that goes silent.
+var coreAnswers = (*core.Client).Answers
+
 // begin is for the one core of the instance.
-func (t *trial) begin(state, self string) error {
+func (t *trial) begin(state, self string, taken *takenCore) error {
 	t.store, t.item = versions.In(state), itemOf(self)
 	var err error
 	t.running, t.fell, err = t.store.Begin(t.item)
 	if t.fell {
 		return errFell
 	}
+	if err == nil && t.running != nil && taken != nil {
+		t.kept, err = taken.files.Copy()
+	}
 	return err
 }
 
-// passAfter lets the version stay once it ran for that long.
-func (t *trial) passAfter(d time.Duration) {
+// watch ends the trial. The version stays once its core has answered for the time stays,
+// and falls once it was silent for the time silent: it then becomes the version before,
+// which goes on with the sessions. Nothing outside of this process could do that, since
+// the terminals of the sessions are open in it alone.
+func (t *trial) watch(e env, args []string, stays, silent time.Duration) {
 	if t.running == nil {
 		return
 	}
-	time.AfterFunc(d, func() {
-		if err := t.running.Pass(); err != nil {
-			log.Printf("the end of the trial: %v", err)
+	client := core.NewClient(e.paths())
+	var first time.Time
+	for heard := time.Now(); ; time.Sleep(min(askEvery, stays, silent)) {
+		ctx, stop := context.WithDeadline(context.Background(), heard.Add(silent))
+		answers := coreAnswers(client, ctx)
+		stop()
+		now := time.Now()
+		switch {
+		case answers:
+			heard = now
+			if first.IsZero() {
+				first = now
+			}
+			if now.Sub(first) >= stays {
+				t.pass(stays)
+				return
+			}
+		case now.Sub(heard) >= silent:
+			t.falls(e, args, fmt.Errorf("it gave no answer for %v", silent))
 			return
 		}
-		log.Printf("this version held for %v and stays", d)
-	})
+	}
+}
+
+func (t *trial) pass(d time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.left {
+		return
+	}
+	if err := t.running.Pass(); err != nil {
+		log.Printf("the end of the trial: %v", err)
+		return
+	}
+	log.Printf("this version held for %v and stays", d)
+	if t.kept != nil {
+		t.kept.Close()
+		t.kept = nil
+	}
+}
+
+// falls gives this core's place to the version before, from beside a core that hangs. It
+// returns only when that is not possible.
+func (t *trial) falls(e env, args []string, why error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.left {
+		return
+	}
+	log.Printf("%v; what the core does:", why)
+	_ = pprof.Lookup("goroutine").WriteTo(log.Writer(), 1)
+	log.Print(t.back(e, args, nil, why))
+}
+
+// leaves is for a core that ends as it was told to, or that could not begin: the watch
+// changes nothing from then on. It does not return while the watch gives the place away.
+func (t *trial) leaves() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.left = true
 }
 
 // failed says whether the core could not begin, on a version that is on trial.
@@ -254,8 +331,12 @@ func (t *trial) back(e env, args []string, taken *takenCore, why error) error {
 		return errors.Join(why, err)
 	}
 	next := takeover.Next{Program: t.item.Program(), Args: append([]string{"core"}, args...), Env: originalEnviron(), Dir: e.paths().Dir}
-	if taken != nil {
-		log.Print(takeover.Exec(taken.files.GiveOn(next)))
+	files := t.kept
+	if files == nil && taken != nil {
+		files = taken.files
+	}
+	if files != nil {
+		log.Print(takeover.Exec(files.GiveOn(next)))
 	}
 	return errors.Join(why, takeover.Become(next.Program, append([]string{next.Program}, next.Args...), next.Env))
 }

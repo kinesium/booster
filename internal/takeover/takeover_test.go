@@ -135,6 +135,34 @@ func TestAnExecThatFailsChangesNothing(t *testing.T) {
 	}
 }
 
+func TestACopyStaysOpen(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	took := &Taken{state: []byte(`{}`), files: map[string]*os.File{"write": w}, bytes: map[string][]byte{"long": []byte("lines")}}
+	again, err := took.Copy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := filesOfAChild(t)
+	took.Close()
+	if _, err := took.Copy(); err == nil {
+		t.Error("a file that is closed is copied")
+	}
+	if _, err := again.File("write").WriteString("on"); err != nil || string(again.Bytes("long")) != "lines" {
+		t.Errorf("the copy closed with the first one: %v", err)
+	}
+	if n := filesOfAChild(t); n != before {
+		t.Errorf("a child has %s files and had %s: the copy is open in it", n, before)
+	}
+	again.Close()
+	if rest, err := io.ReadAll(r); err != nil || string(rest) != "on" {
+		t.Errorf("what came is %q, %v", rest, err)
+	}
+}
+
 func TestAChildThatHangsInItsStartHoldsNoTakeover(t *testing.T) {
 	var lock sync.RWMutex
 	lock.RLock()

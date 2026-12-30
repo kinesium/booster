@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -34,6 +36,9 @@ const (
 	// startsNever can take over when it is asked, and then the system does not start it.
 	startsNever = "\nstarts never"
 	losesSignal = "\nloses a signal"
+	// hangsAtOnce never comes to its first answer, and hangsLater answers for a while.
+	hangsAtOnce = "\nhangs at once"
+	hangsLater  = "\nhangs later"
 )
 
 const fallNowFile = "fall-now"
@@ -75,11 +80,24 @@ func runFaults() {
 	if strings.HasSuffix(string(program), losesSignal) && loseASignal != nil {
 		loseASignal()
 	}
+	// A core reads this file with the socket and the terminals in its hands.
+	cards := filepath.Join(os.Getenv("HOME"), ".local", "state", "booster-"+installedAs, "cards-here.json")
+	if info, err := os.Stat(cards); err == nil && info.Mode()&os.ModeNamedPipe != 0 {
+		_ = os.Remove(cards) // from a build that hung
+	}
 	themes := filepath.Join(os.Getenv("HOME"), ".config", "booster-"+installedAs, "themes")
 	if info, err := os.Stat(themes); err == nil && !info.IsDir() {
 		_ = os.Remove(themes) // from a build that fell at once
 	}
 	switch {
+	case strings.HasSuffix(string(program), hangsAtOnce):
+		_ = os.Remove(cards)
+		_ = syscall.Mkfifo(cards, 0o600)
+	case strings.HasSuffix(string(program), hangsLater):
+		coreAnswers = func(c *core.Client, ctx context.Context) bool {
+			_, err := os.Stat(filepath.Join(os.Getenv("HOME"), fallNowFile))
+			return err != nil && c.Answers(ctx)
+		}
 	case strings.HasSuffix(string(program), fallsAtOnce):
 		_ = os.RemoveAll(themes)
 		_ = os.WriteFile(themes, nil, 0o600)
@@ -277,6 +295,62 @@ func TestAVersionThatFallsLaterGivesWayAtTheNextStart(t *testing.T) {
 	}
 	if list, err := i.client.List(); err != nil || len(list) != 1 || list[0].ID != i.busy.ID {
 		t.Errorf("the sessions are %+v, %v, want the one from before", list, err)
+	}
+}
+
+func TestAVersionThatNeverAnswersEndsNothing(t *testing.T) {
+	i := putInPlace(t)
+	i.args = append(i.args, "-silent", "2s")
+	i.start()
+	i.works()
+	pid := i.pid()
+	out, err := i.run(i.build(hangsAtOnce), "install", i.at)
+	if err == nil || !strings.Contains(out, "the version before runs again") {
+		t.Errorf("the install says %q, %v", out, err)
+	}
+	if b, err := os.ReadFile(i.at); err != nil || strings.HasSuffix(string(b), hangsAtOnce) {
+		t.Errorf("the version that hung is still there (%v)", err)
+	}
+	if i.pid() != pid || !i.runsOn() || i.client.Ping() != nil {
+		t.Error("the command in the session does not run on in a core that answers")
+	}
+	if news, err := i.state().News(); err != nil || news == nil || news.Is != versions.Fell || !strings.Contains(news.Why, "no answer for 2s") {
+		t.Errorf("the Operator is told %+v, %v", news, err)
+	}
+	if out, err := i.run(i.build("\nthe next"), "install", i.at); err != nil || i.pid() != pid || !i.runsOn() {
+		t.Errorf("the next version does not take over: %v: %s", err, out)
+	}
+}
+
+func TestAVersionThatGoesSilentGivesTheSessionsBack(t *testing.T) {
+	i := putInPlace(t)
+	i.args = []string{"-trial", "10m", "-silent", "2s"}
+	i.start()
+	i.works()
+	pid := i.pid()
+	if out, err := i.run(i.build(hangsLater), "install", i.at); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	made, err := i.client.Create(session.Spec{Kind: session.KindShell, Dir: i.dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(i.dir, fallNowFile), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the version before runs again", func() bool {
+		news, err := i.state().News()
+		return err == nil && news != nil && news.Is == versions.Fell && i.client.Ping() == nil
+	})
+	if b, err := os.ReadFile(i.at); err != nil || strings.HasSuffix(string(b), hangsLater) {
+		t.Errorf("the version that went silent is still there (%v)", err)
+	}
+	if i.pid() != pid || !i.runsOn() {
+		t.Error("the command in the session does not run on in the version before")
+	}
+	list, err := i.client.List()
+	if err != nil || len(list) != 2 || !slices.ContainsFunc(list, func(s session.Info) bool { return s.ID == made.ID }) {
+		t.Errorf("the sessions are %+v, %v, want also the one that the fallen version made", list, err)
 	}
 }
 

@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
@@ -88,7 +90,9 @@ type News struct {
 	Is Change `json:"is"`
 	// Number is the release that fell; "" for a local build. After another change it
 	// is the version that runs.
-	Number string    `json:"number,omitempty"`
+	Number string `json:"number,omitempty"`
+	// Commit is that of the version that was left; "" when it does not say one.
+	Commit string    `json:"commit,omitempty"`
 	Why    string    `json:"why,omitempty"` // it fell
 	At     time.Time `json:"at"`
 }
@@ -113,7 +117,39 @@ func (s Store) read() (kept, error) {
 	return k, err
 }
 
+// lockWait is how long a change waits for one of another process. A lock that is held
+// for longer is that of a process that hangs, and the change goes on without it.
+const lockWait = 5 * time.Second
+
+// lock has the changes of several processes come one after the other: the core ends a
+// trial while the command of an install or of the way back writes the same file.
+func (s Store) lock() (free func(), err error) {
+	if err := os.MkdirAll(s.dir, 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(s.dir, "versions.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for deadline := time.Now().Add(lockWait); ; time.Sleep(5 * time.Millisecond) {
+		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
+			log.Printf("the lock of %s: %v; the change goes on without it", s.file(), err)
+			break
+		}
+	}
+	return func() { _ = f.Close() }, nil
+}
+
 func (s Store) change(f func(*kept)) error {
+	free, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer free()
 	k, err := s.read()
 	if err != nil {
 		return err
@@ -166,13 +202,9 @@ func (s Store) Install(from, at Item) error {
 
 // Fall is Back for a version that did not hold, with its number and the reason.
 func (s Store) Fall(at Item, number string, why error) error {
-	if err := s.Back(at); err != nil {
-		return err
-	}
-	return s.change(func(k *kept) {
-		k.News = newsOf(Fell)
-		k.News.Number, k.News.Why = number, why.Error()
-	})
+	news := newsOf(Fell)
+	news.Number, news.Why = number, why.Error()
+	return s.goBack(at, news)
 }
 
 // News is the last change of the installed version; nil for none that is known.
@@ -182,7 +214,9 @@ func (s Store) News() (*News, error) {
 }
 
 // Back exchanges the item and the version before, which needs no trial.
-func (s Store) Back(at Item) error {
+func (s Store) Back(at Item) error { return s.goBack(at, newsOf(WentBack)) }
+
+func (s Store) goBack(at Item, news *News) error {
 	before, err := s.Before(at)
 	if err != nil {
 		return err
@@ -199,8 +233,9 @@ func (s Store) Back(at Item) error {
 	if err := put(aside, before); err != nil {
 		return err
 	}
+	news.Commit = left
 	return s.change(func(k *kept) {
-		k.Trial, k.News = nil, newsOf(WentBack)
+		k.Trial, k.News = nil, news
 		if left != "" && !slices.Contains(k.TakenBack, left) {
 			k.TakenBack = append(k.TakenBack, left)
 		}
