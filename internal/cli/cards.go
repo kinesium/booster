@@ -50,7 +50,8 @@ their yes, so it needs no move to ready. With a goal, a Done when that a check c
 prove and a kind of work it stands in ready and starts by itself a while later;
 "needs" names what is missing. Only the Operator gives the mark. An agent may take
 it away: booster card shape -mode guided <id>. An agent changes its words only on the
-machine where it was marked. When kalfa refuses the start of such a card, the session
+machine where it was marked, and not once the Operator has answered it ("reply"), until
+its next Task has started. When kalfa refuses the start of such a card, the session
 that was asked says so on it with booster card refused.
 
 Nobody moves a card to work or you: it stands there by its kalfa Task and that

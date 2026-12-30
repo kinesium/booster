@@ -50,6 +50,9 @@ work has an agent take back what was merged. A stopped card has its question fir
 Answer, Make it guided and Put it back. An answered card goes on by itself, before every
 new one, and comes back with a new brief; an undone one is in Inbox again, guided. With a
 kalfa from before these answers, and after a design, the card has Accept and Send back.
+Work that needs a payment, a change of infrastructure, an install or a secret starts all
+the same: its agent does what it can without that yes, and the card comes back as stopped
+with the question.
 
 Without an open Project there is no switch. What the design has beyond this, such as the
 limits and the pause, is not built yet
@@ -144,10 +147,12 @@ autonomous, merges it, closes it, accepts its result, answers it or sends it bac
 The core refuses an agent each of these, and also a change of what the Operator
 gave a card or a topic themselves (a title, a goal, a place, a topic's name). It
 tells the two apart by the way in: the window has the core's token, and what comes
-over the Unix socket is an agent's. A card whose work has begun takes no move, no edit
-and no mark from anybody: its result is accepted, sent back or, on an autonomous one,
-answered. A closed card only
-gets a topic, with `booster card shape -topic`, when it has none.
+over the Unix socket is an agent's. A card whose work has begun takes no move and no
+edit by hand, and no mark from anybody: its result is accepted, sent back or, on an
+autonomous one, answered. An agent may still write a title, a goal and a Done when that
+the Operator did not give, but not on an answered card before its next Task has started,
+since that Task gets the goal that the Operator answered. A closed card only gets a topic,
+with `booster card shape -topic`, when it has none.
 
 Five minutes after the last new note the core has Claude Code sort what is new
 in Inbox: each card gets a topic, a title, a goal and a Done when, and a mark

@@ -63,13 +63,19 @@ const finish = (more) => {
   hook("Stop", { last_assistant_message: "Done.", background_tasks: [], session_crons: [], ...more });
   state(false);
 };
-const turn = (prompt) => {
+let acting = 0;
+const turn = async (prompt) => {
   appendFileSync(file, `you: ${prompt}\n`);
   tellTranscript(prompt);
   state(true);
   hook("UserPromptSubmit", { prompt });
   draw();
-  acts?.(prompt, id);
+  const goesOn = acts?.(prompt, id);
+  if (goesOn) {
+    acting++;
+    await goesOn;
+    if (--acting > 0) return; // it came into a turn that goes on
+  }
   if (prompt === "work") {
     const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
   } else if (prompt === "ask") {

@@ -6,8 +6,8 @@ const note = (kind, text) => appendFileSync(`${home}/acts.log`, `${JSON.stringif
 const startsBefore = (card) => readFileSync(`${home}/acts.log`, "utf8").split("\n").filter((l) => l.startsWith('{"kind":"start"') && JSON.parse(l).card === card).length;
 const git = (...args) => spawnSync("git", args, { encoding: "utf8" }).stdout.trim();
 
-function waitsFor(name) {
-  while (existsSync(`${home}/holds-${name}`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+async function waitsFor(name) {
+  while (existsSync(`${home}/holds-${name}`)) await new Promise((done) => setTimeout(done, 50));
 }
 
 function kalfa(id, args, input) {
@@ -42,12 +42,12 @@ function works(task, after, ends) {
   if (ends === "done") reachesMain();
 }
 
-export function acts(prompt, id) {
+export async function acts(prompt, id) {
   const card = /^The card (\S+), of the Project/m.exec(prompt)?.[1];
   if (card) {
     const turn = startsBefore(card) + 1;
     note("start", { card, prompt });
-    waitsFor("main");
+    await waitsFor("main");
     if (!prompt.includes(`kalfa agents worker --note ${card}`)) return;
     const { status, says } = kalfa(id, ["agents", "worker", "--note", card, "--branch", `feat/card-${card}${turn > 1 ? `-${turn}` : ""}`]);
     if (status !== 0) spawnSync("booster", ["card", "refused", "-reason", says.split("\n")[0], card]);
@@ -57,7 +57,7 @@ export function acts(prompt, id) {
   if (!task) return note("other", { prompt });
   note("work", { task, prompt });
   const [, of, again] = /card-([^-]+)(-\d+)?$/.exec(task) ?? [];
-  waitsFor(of);
+  await waitsFor(of);
   const { after } = JSON.parse(kalfa(id, ["planner", "task", "show", "--task", task, "--json"]).out).task;
   const own = `${home}/ends-as-${of}`;
   const ends = again ? "done" : readFileSync(existsSync(own) ? own : `${home}/ends-as`, "utf8").trim();
@@ -66,7 +66,9 @@ export function acts(prompt, id) {
   const said = /(?:wants|answers|They say): "([^]*?)"\. /.exec(prompt)?.[1] ?? "no words";
   const changed = after ? `${after.reply === "undo" ? "The search is as it was before" : "The search goes on after the answer"}: ${said}` : "The search finds a boat by its name, and shows the berth where it lies tonight.";
   const parts = [["Done when", answer], ["Done", changed], ["Found", "none"], ["Decisions", "- A boat that left shows its last berth, in grey. Alternative: it shows nothing\n- Only the office finds boats by name. Alternative: guests find them too"], ["Remember", "none"], ["Next", "none"], ...more];
-  kalfa(id, ["planner", "task", "close", "--task", task, ...flags], parts.map(([name, text]) => `**${name}:** ${text}\n`).join("\n"));
+  const close = (flags, parts) => kalfa(id, ["planner", "task", "close", "--task", task, ...flags], parts.map(([name, text]) => `**${name}:** ${text}\n`).join("\n"));
+  const isGuidedNow = close(flags, parts).status !== 0;
+  if (isGuidedNow) close([], parts.slice(0, parts.length - more.length));
 }
 
 export function sorts(args, stdin) {
