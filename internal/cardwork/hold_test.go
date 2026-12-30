@@ -539,3 +539,28 @@ func TestTheFirstStartOfACoreReadsWhoStartsOwners(t *testing.T) {
 	}
 	d.noTurnInAMain("before anything else read the Agents")
 }
+
+func TestAHeldAnswerLetsAGuidedCardGo(t *testing.T) {
+	d := newOwnerDesk(t)
+	answered := d.ended("the map", "map-one", nil)
+	d.several(3, "a berth")
+	d.due()
+	d.answer(answered, kalfa.ReplyGoOn, "Go on.")
+	guided := d.ready("harbor", "open the gate")
+	d.looks()
+	d.held("while two are in work", answered, HoldWork, heldByWork)
+	if got := d.calls[len(d.calls)-1].Note; got != guided || len(d.calls) != 3 {
+		t.Errorf("the guided card did not start: %+v", d.calls)
+	}
+}
+
+func TestAnAnswerThatNothingHoldsGoesBeforeAGuidedCard(t *testing.T) {
+	d := newOwnerDesk(t)
+	answered := d.ended("the map", "map-one", nil)
+	guided := d.ready("harbor", "open the gate")
+	d.answer(answered, kalfa.ReplyGoOn, "Go on.")
+	d.looks()
+	if len(d.calls) != 2 || d.calls[0].Note != answered || d.calls[1].Note != guided {
+		t.Errorf("the starts: %+v", d.calls)
+	}
+}

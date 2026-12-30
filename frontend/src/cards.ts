@@ -219,7 +219,7 @@ export function startSays(c: Card, sessions: readonly Session[], now: Date): { t
       if (s.owner) return { text: "Its owner did not start.", reason: s.reason, next: "It is tried again once that has changed. Give it again tries it now.", bad: true };
       return { text: "Not given to an agent.", reason: s.reason, next: s.session ? "Give it again once that has changed." : "It is given by itself once that has changed.", bad: true };
     case "held":
-      return { text: `${startText(c, sessions, now)}.`, next: c.reply && s.hold !== "limit" ? `${afterHold(s.hold)} It goes before every new card.` : afterHold(s.hold) };
+      return { text: `${startText(c, sessions, now)}.`, next: c.reply && s.hold !== "limit" ? `${afterHold(s.hold)} It goes before every new autonomous card.` : afterHold(s.hold) };
     case "elsewhere":
       return s.machine
         ? { text: `The machine ${s.machine} starts it.`, next: c.reply ? "You answered it there." : c.mode ? "You marked it there." : "You moved it to Ready there. Start it here only when that machine has not begun it." }

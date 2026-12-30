@@ -64,7 +64,7 @@ describe("a held card", () => {
     expect(answeredOf(answered, [], now).words).toBe("Held: two are in work in harbor");
     expect(column("work", source([answered]))).toContain('class="self-line held"');
     expect(cardWays(answered).map((w) => w.command)).toEqual(["now", "guided"]);
-    expect(startSays(answered, [], now)?.next).toContain("It goes before every new card.");
+    expect(startSays(answered, [], now)?.next).toContain("It goes before every new autonomous card.");
   });
 });
 

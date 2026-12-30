@@ -330,7 +330,7 @@ function ForYouBody({ card, owner, age, answers }: Props) {
           </button>
         )}
         {result && answers && isStopped(result) && (
-          <button className="board-do asks" type="button" tabIndex={-1} data-do="answer" title="The card goes on with your answer, before every new card">
+          <button className="board-do asks" type="button" tabIndex={-1} data-do="answer" title="The card goes on with your answer, before every new autonomous card">
             Answer
           </button>
         )}

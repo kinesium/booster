@@ -685,7 +685,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             goTo(card.id, byKeys.current);
           }
           land([card.id]);
-          say(is === "undo" ? `An agent takes the work of ${quoted(card)} back, before every new card.` : `${quoted(card)} goes on with your answer, before every new card.`);
+          say(is === "undo" ? `An agent takes the work of ${quoted(card)} back, before every new autonomous card.` : `${quoted(card)} goes on with your answer, before every new autonomous card.`);
         },
         (e: unknown) => sayOf(card, `${quoted(card)} stays as it was: ${why(e)}`),
       );
