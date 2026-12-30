@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 
+	"github.com/stevetosak/booster/internal/oneline"
 	"github.com/stevetosak/booster/internal/realpath"
 )
 
@@ -21,6 +22,11 @@ const (
 	Dev  = "dev"
 	// EnvName names an instance for one run, before the build's own.
 	EnvName = "BOOSTER_INSTANCE"
+	// EnvWindowName names the window of an instance on trial, so that several can
+	// be told apart. The main instance does not take it.
+	EnvWindowName = "BOOSTER_WINDOW_NAME"
+
+	windowNameLimit = 24
 )
 
 // stamped is the instance a build is made for; `make install` sets it to
@@ -58,6 +64,14 @@ func (i Instance) folder() string {
 // AppName names the instance to the desktop: its desktop entry, its windows'
 // class and its notifications.
 func (i Instance) AppName() string { return i.folder() }
+
+// WindowName is what the title bar says.
+func (i Instance) WindowName() string {
+	if i.Name == Main {
+		return "booster"
+	}
+	return cmp.Or(oneline.Of(os.Getenv(EnvWindowName), windowNameLimit), "booster")
+}
 
 // CoreUnit is the name of the systemd user service the core runs as, where
 // there is a systemd.

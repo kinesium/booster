@@ -30,6 +30,8 @@ const PageOrigin = "wails://localhost"
 type Options struct {
 	// App names the instance to the desktop.
 	App string
+	// Name stands in the title bar, the page's and the system's.
+	Name string
 	// Page is the built page: index.html and its assets.
 	Page fs.FS
 	// Core tells the page where the core listens and which token it takes.
@@ -81,7 +83,7 @@ func Run(opts Options) error {
 		},
 	})
 	options := application.WebviewWindowOptions{
-		Title:            "booster",
+		Title:            opts.Name,
 		Width:            1400,
 		Height:           900,
 		BackgroundColour: windowGround,
@@ -146,9 +148,10 @@ const (
 	closeLimit   = 3 * time.Second
 )
 
-// pageURL hands the core's address and token to the page in its query.
+// pageURL hands the core's address and token, and what the page shows first, to
+// the page in its query.
 func pageURL(opts Options) string {
 	a := addressOf(opts.Core)
-	q := url.Values{"core": {a.Base}, "token": {a.Token}, "home": {opts.Home}, "session": {opts.Session}}
+	q := url.Values{"core": {a.Base}, "token": {a.Token}, "home": {opts.Home}, "session": {opts.Session}, "name": {opts.Name}}
 	return "/?" + q.Encode()
 }

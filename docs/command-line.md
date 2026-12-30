@@ -22,6 +22,8 @@ bin/booster restart                 # starts each agent's session again on the h
 bin/booster takeover                # this build takes the place of the core that runs, and the programs of all sessions run on (see An update)
 bin/booster install <path>          # puts this build in the place of the booster at the path, keeps the one from before and takes over; make install runs it
 bin/booster update                  # gets the newest release from GitHub and lets it take over; -back goes back to the version before (see An update)
+bin/booster follow dev              # this machine builds and takes each good commit of develop by itself; release goes back to the releases, and with no word it says which (see The builds of develop)
+bin/booster try feat/x              # builds the newest commit of a branch and lets it take over, before its merge, on a machine that follows develop (see A try of a branch)
 bin/booster version                 # the number of the release and its commit, or a local build and its commit
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
@@ -89,11 +91,53 @@ files of the version that runs, is refused and changes nothing. One that the sys
 not start, or that cannot begin, gives way at once to the version before, and one that
 gives no answer for 30 seconds does too; no program ends. When its core falls later in
 that minute the programs end with it, and the next start brings the version before, with
-the sessions in their conversations. `core.log` has the reason.
+the sessions in their conversations. The window says which version did not hold and why,
+and so does a notice of the desktop, for whoever is not at the window. `core.log` has the
+reason too.
 
 `booster update -back` exchanges the installed version and the one before, in the same
-way. A core from before the takeover cannot give its place: `make install` then says
-that `booster stop` starts the new version.
+way. One that was left comes on trial again, since it may be one that fell. A core from
+before the takeover cannot give its place: `make install` then says that `booster stop`
+starts the new version.
+
+### The builds of develop
+
+Those who work on booster can have each change as soon as it is merged, with no release in
+between. `booster follow dev` sets that for the machine, once; every other machine follows
+the releases and sees nothing of it. booster then looks at `develop` at its start, after a
+wake, when the network returns and each minute while a window is open. It takes the newest
+commit whose CI is good, builds it on the machine and says in the window that it is here,
+with the first seven signs of the commit in the place of a number. From there on it is
+[an update](#an-update) like any other: a click, or five quiet minutes with **Update by
+itself** on, a minute on trial, and the way back. It also replaces a build that
+`make install` put in place.
+
+Of several new commits only the newest is built. A change of the pages alone makes no
+build. A commit whose CI is red is not taken, but the newest good one below it is.
+**Settings, Updates** says what a newer commit waits for: its CI, the build, or a repair
+where it does not build on this machine. Such a build comes again after half an hour, or at
+**Look now**. A commit that was taken back, by a fall or by the way back, does not come
+again by itself, and an older one does not come in its place.
+
+The machine needs what a build [from the source](install.md#from-the-source) needs. The
+builds are made in `devbuild` in the instance's state folder, at a low priority, from a
+clone that is apart from every checkout, and no login is used. `booster follow release`
+goes back: the build that runs stays until a click or `booster update` takes the newest
+release.
+
+### A try of a branch
+
+`booster try <branch>`, on a machine that follows `develop`, builds the newest commit of a
+branch at GitHub and lets it take over, with no wait for its CI or its merge. The command
+works in a session of booster too, since the takeover ends no program. The same command
+again takes what came into the branch since.
+
+While a try runs, `develop` does not replace it. It ends by itself once `develop` has the
+branch: from there on it is a build of `develop`, and the next good commit takes its place.
+**End the try** in **Settings, Updates**, or `booster update -back`, ends it before that and
+brings back the version that ran before the try. A branch that is merged in another form,
+as one commit for all of its own, never comes into `develop` as itself, so its try ends only
+with the click.
 
 On Linux the core runs as its own systemd user service, `booster-core` (another
 instance's is `booster-<instance>-core`), started with `systemd-run --user` and
@@ -209,7 +253,9 @@ is none there: it compresses memory and asks which app to quit.
 Each build belongs to an instance with its own core and folders: the one
 `make install` builds is the main instance, every other build is the dev
 instance, so a booster built while working on booster never reaches the
-daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run.
+daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run, and
+`BOOSTER_WINDOW_NAME=<name>` is what its title bar says; the main instance's says
+`booster` in any case.
 Outside the main instance each program the core starts has
 `DISABLE_AUTOUPDATER=1`. Claude Code keeps its versions below `XDG_DATA_HOME`
 and the link that starts it below `HOME`, so in an instance with a scratch

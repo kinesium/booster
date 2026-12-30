@@ -195,7 +195,7 @@
     },
     "updates.auto": {
       "title": "Update by itself",
-      "description": "A new release takes over once nobody touched the window for five minutes. The agents and the commands in the sessions work on. A local build is never replaced by itself. Off: the window says that a release is here, and it comes at your click.",
+      "description": "A new version takes over once nobody touched the window for five minutes. The agents and the commands in the sessions work on. A release never replaces a local build by itself. Off: the window says that a version is here, and it comes at your click.",
       "type": "boolean",
       "default": true,
       "x-group": "Updates"

@@ -69,7 +69,8 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/setup` | The first setup: the state of each step, the tools and how a missing one comes to this system, and what was skipped |
 | `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
 | `internal/versions` | The version that is installed and the one before it, the trial, and a version's number and commit |
-| `internal/updates` | The newest release at GitHub: which one it is, and its file, checked and unpacked; the update by itself |
+| `internal/updates` | The newest release at GitHub: which one it is, and its file, checked and unpacked; which versions the machine follows; the update by itself |
+| `internal/devbuild` | The builds of a machine that follows `develop`: the newest commit whose CI is good, and its build from a copy of the source |
 | `internal/release` | The command of a release: the next number, from the changelog and the tags; the gate of the pipeline; the two results that a release waits for |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
@@ -109,6 +110,12 @@ runs that release's own `booster install`, so what an install does can change fr
 release to the next. A trial of it needs no release: a build with
 `-ldflags '-X github.com/stevetosak/booster/internal/updates.api=http://127.0.0.1:<port>'`
 asks a stand-in for GitHub, which answers `/releases/latest`.
+
+A trial of [the builds of develop](command-line.md#the-builds-of-develop) needs a stand-in
+for the repository too: `internal/devbuild.remote` is what git reads, and
+`internal/devbuild.api` answers `/actions/workflows/ci.yml/runs`. The machine builds the
+next version itself, with no such flags, so the `develop` of the stand-in has a commit that
+sets both in the code.
 
 The build for Linux runs in Ubuntu 22.04, because a program needs the C library of the
 system that built it, or a newer one.
