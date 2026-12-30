@@ -115,6 +115,17 @@ type world struct {
 	*Overview
 }
 
+func (w *world) viewUntilTheTasksAreKept(t *testing.T) {
+	t.Helper()
+	kept := make(chan struct{}, len(w.projects))
+	w.src.OnTasks = func() { kept <- struct{}{} }
+	w.view(t, true)
+	for range w.projects {
+		<-kept
+	}
+	w.src.OnTasks = nil
+}
+
 func newWorld(projects ...project.Detail) *world {
 	w := &world{kalfa: &fakeKalfa{}, projects: projects, now: noon}
 	w.Overview = New(Sources{

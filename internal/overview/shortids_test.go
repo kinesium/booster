@@ -56,13 +56,7 @@ func shortIDsWorld(t *testing.T, short bool) *world {
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": tasks, "/src/booster": late}
 	w.kalfa.requests = threads
 	w.kalfa.errs = map[string]error{}
-	kept := make(chan struct{}, len(w.projects))
-	w.src.OnTasks = func() { kept <- struct{}{} }
-	w.view(t, true)
-	for range w.projects {
-		<-kept
-	}
-	w.src.OnTasks = nil
+	w.viewUntilTheTasksAreKept(t)
 	return w
 }
 

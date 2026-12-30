@@ -271,7 +271,7 @@ func TestTheTreeHasTheRecentPastSessions(t *testing.T) {
 func TestThePlaceOfASession(t *testing.T) {
 	w := treeWorld()
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": {{ID: "feat", Branch: "feat", Status: kalfa.StatusOpen}}}
-	w.view(t, false)
+	w.viewUntilTheTasksAreKept(t)
 	settled := w.kalfa.runs.Load()
 	for dir, want := range map[string]past.Place{
 		"/src/booster-feat/frontend": {Project: "booster", Branch: "feat", Task: "feat"},
