@@ -4,11 +4,11 @@ import { keepFocus } from "./input";
 import { KeyBox } from "./popup";
 import type { TwoVersions, UpdatedWord, UpdateWords } from "./update";
 
-/** The threads between the two jellyfish, one from each arm: its colour, its way, and where its light rests. */
+/** The threads between the two jellyfish, one from each arm: its colour (the lights in design/logo/jellyfish.mjs), its way, and where its light rests. */
 const threads = [
-  { colour: "#6fdcff", way: "M99 77 C180 112 330 112 420 77", at: 36 },
-  { colour: "#ffb02e", way: "M104 88 C200 134 340 132 427 92", at: 58 },
-  { colour: "#45e0bd", way: "M116 80 C210 62 340 62 441 82", at: 80 },
+  { colour: "#86c4ff", way: "M99 77 C180 112 330 112 420 77", at: 36 },
+  { colour: "#ffa53d", way: "M104 88 C200 134 340 132 427 92", at: 58 },
+  { colour: "#5fdcc4", way: "M116 80 C210 62 340 62 441 82", at: 80 },
 ];
 /** Where the lights are while the version that runs keeps the sessions. */
 const atHome = 5;
