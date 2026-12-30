@@ -55,6 +55,12 @@ make check      # gofmt, go vet, the race tests and the page's tests (Vitest)
 make demo       # the window with stand-in agents at invented work, beside the daily booster; they ask, start a worker and finish by themselves, or on a typed word, the memory sync comes to each of its states, and it all ends when the window closes
 ```
 
+After a build, `node frontend/scripts/demo.mjs --name "harbour fix"` opens the same window
+with that name in its title bar in place of `booster`, so that several can be told apart. A
+name has at most 24 characters, and a short one leaves the switch beside it in view while the
+island is open. An agent that opens one for the Operator gives it the name or the short id of
+its work.
+
 `git pull` and `make install` are an update too, and nothing in the sessions ends.
 `booster update` puts the newest release in the place of such a build. With
 `booster follow dev` the machine does the same as these two by itself, for each good commit
