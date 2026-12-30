@@ -126,13 +126,13 @@ func TestResolveFails(t *testing.T) {
 
 func TestWithoutIdentity(t *testing.T) {
 	environ := []string{"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_BRIDGE_SESSION_ID=b", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5",
-		"BOOSTER_SESSION_ID=s1", "BOOSTER_SOCKET=/run/core.sock", "BOOSTER_INSTANCE=dev", "HERDR_PANE_ID=p", "TERM=screen",
+		"BOOSTER_SESSION_ID=s1", "BOOSTER_SOCKET=/run/core.sock", "BOOSTER_INSTANCE=dev", "BOOSTER_WINDOW_NAME=n", "HERDR_PANE_ID=p", "TERM=screen",
 		"TERM_SESSION_ID=w0", "ITERM_SESSION_ID=w0", "LC_TERMINAL=iTerm2", "__CFBundleIdentifier=com.apple.Terminal", "LC_ALL=C"}
 	got := WithoutIdentity(environ)
 	if want := []string{"PATH=/bin", "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS=5", "LC_ALL=C"}; !slices.Equal(got, want) {
 		t.Errorf("WithoutIdentity = %v, want %v", got, want)
 	}
-	if len(environ) != 14 || environ[1] != "CLAUDECODE=1" {
+	if len(environ) != 15 || environ[1] != "CLAUDECODE=1" {
 		t.Errorf("WithoutIdentity changed its argument: %v", environ)
 	}
 }

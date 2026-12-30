@@ -252,7 +252,9 @@ is none there: it compresses memory and asks which app to quit.
 Each build belongs to an instance with its own core and folders: the one
 `make install` builds is the main instance, every other build is the dev
 instance, so a booster built while working on booster never reaches the
-daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run.
+daily core. `BOOSTER_INSTANCE=<name>` names another instance for one run, and
+`BOOSTER_WINDOW_NAME=<name>` is what its title bar says; the main instance's says
+`booster` in any case.
 Outside the main instance each program the core starts has
 `DISABLE_AUTOUPDATER=1`. Claude Code keeps its versions below `XDG_DATA_HOME`
 and the link that starts it below `HOME`, so in an instance with a scratch
