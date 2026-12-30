@@ -1,0 +1,56 @@
+/* What the mockup of the Desk adds to the page's own styles and to those of the threads' tabs. */
+.window > .well.desk-wide { grid-column: 1 / -1; margin-left: var(--gap-well); }
+.main-area { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.thr-tab .name { overflow: hidden; text-overflow: ellipsis; }
+.thr-tab { max-width: 260px; }
+.desk-in { flex: none; color: var(--color-faint); font-size: 12px; font-weight: 400; }
+.thr-tab.waiting .name { color: var(--color-waiting-text); }
+
+/* The switch between the two ways of work, at the left of the strip. */
+.desk-ways { display: inline-flex; gap: 2px; margin-left: 18px; padding: 3px; border-radius: 12px; background: color-mix(in oklab, var(--color-ink) 9%, transparent); font-size: 12.5px; }
+.desk-ways > span { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px 0 10px; border-radius: 9px; color: var(--color-ink-2); }
+.desk-ways > .on { background: color-mix(in oklab, var(--color-ink) 17%, transparent); color: var(--color-ink); font-weight: 620; }
+.desk-ways svg { width: 14px; height: 14px; }
+.desk-line { width: 1px; height: 18px; margin: 0 6px; background: var(--color-rule); }
+
+/* The narrow column of places. */
+.desk-rail { align-items: center; width: 68px; padding-bottom: 14px; }
+.desk-rail nav { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.desk-rail nav > span { display: grid; justify-items: center; gap: 4px; width: 56px; padding: 8px 0 6px; border-radius: 11px; color: var(--color-ink-2); }
+.desk-rail nav > .on { background: color-mix(in oklab, var(--color-ink) 14%, transparent); color: var(--color-ink); }
+.desk-rail nav svg { width: 17px; height: 17px; }
+.desk-rail small { font-size: 10.5px; }
+.desk-rail .fill { flex: 1; }
+
+/* The start of a tab, with the folders open. */
+.desk-empty { position: relative; flex: 1; }
+.desk-empty .talk-new { top: 26%; }
+.caret { display: inline-block; width: 2px; height: 20px; margin-left: 2px; background: var(--color-working); vertical-align: -4px; }
+.choice[aria-pressed] { cursor: default; }
+.desk-folders { width: 330px; margin: 8px 0 0 126px; padding: 6px; border-radius: 14px; background: #25292f; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px rgb(0 0 0 / 0.5); list-style: none; }
+.desk-folders li { display: flex; align-items: baseline; gap: 10px; padding: 6px 11px; border-radius: 9px; color: var(--color-muted); font-size: 12.5px; }
+.desk-folders b { color: var(--color-ink); font-weight: 560; }
+.desk-folders .on { background: color-mix(in oklab, var(--color-ink) 12%, transparent); }
+
+/* Claude Code's own question, and the shell below. */
+.desk-asks { margin-top: 18px; padding: 12px 0 0; border-top: 1px solid #7d8ce0; }
+.talk-term .desk-asks p { margin: 0 0 9px; padding: 0 0 0 10px; }
+.talk-term .desk-asks p::before { content: none; }
+.talk-term .desk-asks .cmd { padding-left: 26px; }
+.talk-term .desk-asks .pick { color: #a9b4ff; }
+.talk-term .desk-asks p:nth-last-child(-n + 3) { margin-bottom: 0; }
+.desk-shell { flex: none; height: 176px; border-top: 1px solid var(--color-rule); }
+.desk-shell header { display: flex; align-items: center; gap: 10px; padding: 7px 12px 2px 18px; }
+.desk-shell h2 { font-size: 13px; }
+.desk-shell .thr-tab { height: 28px; }
+.desk-shell .thr-tab svg { width: 13px; height: 13px; }
+.desk-shell .fill { flex: 1; }
+.desk-shell pre { margin: 8px 18px; color: #e9eaec; font: 14px/18px var(--font-code); }
+.desk-shell pre span { color: #858c96; }
+
+/* The sheet in the middle. */
+.desk-sheet .thr-tabs { justify-content: flex-start; }
+.desk-sheet :is(.talk-term, .desk-shell) { width: 960px; margin-inline: auto; box-sizing: border-box; }
+.desk-sheet .talk-term { padding-top: 26px; }
+.desk-at { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding-right: 8px; color: var(--color-muted); font-size: 12.5px; white-space: nowrap; }
+.desk-at svg { width: 13px; height: 13px; }
