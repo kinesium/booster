@@ -57,8 +57,9 @@ make demo       # the window with stand-in agents at invented work, beside the d
 
 After a build, `node frontend/scripts/demo.mjs --name "harbour fix"` opens the same window
 with that name in its title bar in place of `booster`, so that several can be told apart. A
-name has at most 24 characters. An agent that opens one for the Operator gives it the name
-of its work.
+name has at most 24 characters, and a short one leaves the switch beside it in view while the
+island is open. An agent that opens one for the Operator gives it the name or the short id of
+its work.
 
 `git pull` and `make install` are an update too, and nothing in the sessions ends.
 `booster update` puts the newest release in the place of such a build.
