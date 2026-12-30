@@ -34,6 +34,8 @@ export interface ActionPlace {
   unsorted: boolean;
   /** The Shells view keeps a shell that the Operator picked. */
   shellKept: boolean;
+  /** A shell can be temporary. */
+  temporary?: boolean;
   /** A repository of kalfa's Agents is no Project here, put away or not. */
   offers: boolean;
   owner?: "agent" | "none";
@@ -94,6 +96,7 @@ const entries: Entry[] = [
   { name: "Ask about code", keys: keyOf("ask"), command: { do: "view", view: "ask" }, when: (p) => p.project },
   { name: "Shells view", keys: keyOf("shells"), command: { do: "view", view: "shells" } },
   { name: "Open a shell here", keys: "", command: { do: "shell" } },
+  { name: "Open a temporary shell here", keys: "", command: { do: "temporaryShell" }, when: (p) => p.temporary === true },
   { name: "Let Shells follow the session", keys: "", command: { do: "followSession" }, when: (p) => p.shellKept },
   { name: "Show another checkout", keys: "", command: { do: "checkout" }, when: (p) => p.code },
   { name: "Settings", keys: keyOf("settings"), command: { do: "settings" } },

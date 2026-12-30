@@ -81,6 +81,10 @@ type Options struct {
 	// closed; nil for never. It may read git, and may not call the Host.
 	TaskClosed func(session.Info) bool
 
+	// TemporaryAfter is how long a temporary shell stays with no command that
+	// runs; 0 takes the const of that name.
+	TemporaryAfter time.Duration
+
 	// timing paces the prompts that wait for an agent's next turn; the zero
 	// value takes defaultTiming. Only the tests change it.
 	timing deliveryTiming
@@ -169,6 +173,9 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	if known && spec.Prompt != "" && len(prog.Prompt) == 0 {
 		return session.Info{}, fmt.Errorf("%w: %s", session.ErrNoPrompt, spec.Kind)
 	}
+	if known && spec.Temporary && !prog.Marks {
+		return session.Info{}, prog.notTemporary(spec.Kind)
+	}
 	if spec.KalfaAgent != "" || spec.KalfaRole != "" {
 		if known && !prog.hasSession() {
 			return session.Info{}, fmt.Errorf("%w: %s runs no agent", session.ErrBadAgent, spec.Kind)
@@ -177,7 +184,17 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 			return session.Info{}, fmt.Errorf("%w: %v", session.ErrBadAgent, err)
 		}
 	}
-	r := record{ID: newID(), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, Started: time.Now(), KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole, StartedBy: spec.StartedBy}
+	r := record{
+		ID:         newID(),
+		Kind:       spec.Kind,
+		Dir:        spec.Dir,
+		Size:       spec.Size,
+		Started:    time.Now(),
+		KalfaAgent: spec.KalfaAgent,
+		KalfaRole:  spec.KalfaRole,
+		StartedBy:  spec.StartedBy,
+		Temporary:  spec.Temporary,
+	}
 	if prog.hasSession() {
 		r.Agent = newAgentID()
 	}
@@ -288,6 +305,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 		return session.Info{}, fmt.Errorf("start %s: %w", argv[0], err)
 	}
 
+	r.Temporary = r.Temporary && prog.Marks
 	s := h.newSession(r, prog, prog.hasSession())
 	if err := s.runs(cmd.Process, f); err != nil {
 		_ = f.Close() // the program ends with its terminal
@@ -331,6 +349,10 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 	}
 	if h.opts.OnTyped != nil {
 		s.delivery.told = func(key string) { h.opts.OnTyped(r.ID, key) }
+	}
+	if r.Temporary {
+		s.expiry = newExpiry(cmp.Or(h.opts.TemporaryAfter, TemporaryAfter), s.closeQuiet)
+		s.scr.osc.onCommand = s.expiry.heard
 	}
 	if isAgent {
 		s.agent = agentstate.NewTracker(prog.Source, h.opts.OnChange)

@@ -56,6 +56,8 @@ type record struct {
 	// Question is what the agent's last text or its open dialog asks, which
 	// stays open.
 	Question agentstate.Question `json:"question,omitzero"`
+	// Temporary is the Spec's.
+	Temporary bool `json:"temporary,omitempty"`
 }
 
 type savedPrompt struct {
@@ -69,11 +71,26 @@ func recordOf(i session.Info) record {
 	if i.IsAsleep() {
 		asleep = i.Stopped.At
 	}
-	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy}
+	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary}
 }
 
 func (r record) info() session.Info {
-	return session.Info{KalfaPlace: r.KalfaPlace, ID: r.ID, Kind: r.Kind, Dir: r.Dir, Agent: r.Agent, Name: r.Name, WorkName: r.WorkName, Brief: r.Brief, Size: r.Size, Started: r.Started, KalfaAgent: r.KalfaAgent, KalfaRole: r.KalfaRole, StartedBy: r.StartedBy}
+	return session.Info{
+		KalfaPlace: r.KalfaPlace,
+		ID:         r.ID,
+		Kind:       r.Kind,
+		Dir:        r.Dir,
+		Agent:      r.Agent,
+		Name:       r.Name,
+		WorkName:   r.WorkName,
+		Brief:      r.Brief,
+		Size:       r.Size,
+		Started:    r.Started,
+		KalfaAgent: r.KalfaAgent,
+		KalfaRole:  r.KalfaRole,
+		StartedBy:  r.StartedBy,
+		Temporary:  r.Temporary,
+	}
 }
 
 // save writes the live sessions and the due main ones to the state file. While

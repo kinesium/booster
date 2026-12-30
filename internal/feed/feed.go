@@ -53,6 +53,9 @@ type View struct {
 	NotRestored string `json:"notRestored,omitempty"`
 	// Conversations is the folder in which each conversation gets its own.
 	Conversations string `json:"conversations,omitempty"`
+	// TemporaryAfter is how many seconds a temporary shell stays with no command
+	// that runs; none where the Operator's shell cannot be temporary.
+	TemporaryAfter int `json:"temporaryAfter,omitempty"`
 	// Error says why the Projects cannot be read; the list is then the last
 	// one that could.
 	Error string `json:"error,omitempty"`
@@ -103,11 +106,12 @@ type Sources struct {
 	// without it.
 	Results func([]session.Info) []results.Waiting
 	// Offers gives the repositories that no Project has; none without it.
-	Offers        func([]project.Detail) []offers.Offer
-	Limits        func() *agentwork.Limits // none without it
-	Notices       func() *NoticeFault      // none without it
-	NotRestored   func() string            // "" without it
-	Conversations string                   // see View.Conversations
+	Offers         func([]project.Detail) []offers.Offer
+	Limits         func() *agentwork.Limits // none without it
+	Notices        func() *NoticeFault      // none without it
+	NotRestored    func() string            // "" without it
+	Conversations  string                   // see View.Conversations
+	TemporaryAfter time.Duration            // see View.TemporaryAfter
 }
 
 const (
@@ -207,7 +211,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.src.Conversations, Error: fault}))
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.src.Conversations, TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
 		}
 
 		var tick <-chan time.Time

@@ -3,7 +3,7 @@ import type { Core, Project, Session } from "./core";
 import { keptElement } from "./Kept";
 import type { Platform } from "./platform";
 import { TerminalPool } from "./pool";
-import { followSession, HomeShell, keep, placeLabel, placeOfShell, shellTabs, shownShell, type ShellShown, type ShellTab } from "./shells";
+import { followSession, HomeShell, inWords, keep, normalShell, placeLabel, placeOfShell, shellTabs, shownShell, type ShellShown, type ShellTab } from "./shells";
 import { setCurrentLook, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 
 interface Options {
@@ -17,6 +17,8 @@ interface Options {
   followed: string;
   /** The view is on the screen. */
   open: boolean;
+  /** Feed.temporaryAfter. */
+  temporaryAfter: number | undefined;
   onError(message: string): void;
 }
 
@@ -52,6 +54,10 @@ export interface Shells {
   follow(yes: boolean): void;
   /** Opens a shell in the shown place, which has none, with the keys. */
   start(): void;
+  /** How long a temporary shell stays after its last command, in words; "" where none can start. */
+  temporaryStays: string;
+  /** Opens a temporary shell in the shown place and keeps it, with the keys. */
+  startTemporary(): void;
   /** Follows the session on the screen and shows the shell of its checkout, opened when none runs, with the keys. */
   openHere(): void;
 }
@@ -64,7 +70,7 @@ const startShows = 2000;
  * A shell that shows because the session on the screen changed leaves the keys
  * where they are.
  */
-export function useShells({ core, platform, shells, projects, home, followed, open, onError }: Options): Shells {
+export function useShells({ core, platform, shells, projects, home, followed, open, temporaryAfter, onError }: Options): Shells {
   const [stage] = useState(() => keptElement("terminals"));
   const [homeShell] = useState(() => new HomeShell());
   const [pick, setPick] = useState(followSession);
@@ -73,6 +79,8 @@ export function useShells({ core, platform, shells, projects, home, followed, op
   const [starting, setStarting] = useState<string | null>(null);
   /** The place whose shell is to take the keys once it shows. */
   const [keysFor, setKeysFor] = useState<string | null>(null);
+  /** The temporary shell that the core started and has not listed yet. */
+  const [coming, setComing] = useState<string | null>(null);
   const [homeReady, setHomeReady] = useState(true);
   const pool = useRef<TerminalPool | null>(null);
 
@@ -92,6 +100,14 @@ export function useShells({ core, platform, shells, projects, home, followed, op
     pool.current?.sync(live.map((s) => s.id), id, false);
   }, [live, id]);
 
+  useLayoutEffect(() => {
+    const shell = live.find((s) => s.id === coming);
+    if (!shell) return;
+    setComing(null);
+    setPick((p) => keep(p, { place: placeOfShell(shell), shell }));
+    setKeysFor(placeOfShell(shell));
+  }, [live, coming]);
+
   // After the terminals: the shell that the Operator asked for takes the keys once it shows, unless another place shows by then.
   useLayoutEffect(() => {
     if (keysFor === null) return;
@@ -102,7 +118,7 @@ export function useShells({ core, platform, shells, projects, home, followed, op
 
   // A kept place whose last shell ended gives way for good.
   useEffect(() => {
-    if (pick.kept !== null && !kept) setPick((p) => ({ ...p, kept: null }));
+    if (pick.kept !== null && !kept) setPick((p) => ({ ...p, kept: null, passing: null }));
   }, [pick.kept, kept]);
 
   const startIn = useCallback(
@@ -120,7 +136,7 @@ export function useShells({ core, platform, shells, projects, home, followed, op
     [core, onError],
   );
 
-  const homeRuns = live.some((s) => placeOfShell(s) === home);
+  const homeRuns = normalShell(live, home) !== undefined;
   const looked = open && place === home;
   const known = shells !== null;
   useLayoutEffect(() => {
@@ -147,13 +163,13 @@ export function useShells({ core, platform, shells, projects, home, followed, op
     setPick((p) => keep(p, tab));
     setKeysFor(tab.place);
   }, []);
-  const follow = useCallback((yes: boolean) => setPick((p) => (yes ? { ...p, kept: null } : keep(p, shown))), [shown]);
+  const follow = useCallback((yes: boolean) => setPick((p) => (yes ? { ...p, kept: null, passing: null } : keep(p, shown))), [shown]);
   const takeKeys = useCallback(() => setKeysFor(place), [place]);
   const onKeysTaken = useCallback(() => setKeysFor(null), []);
   const openIn = useCallback(
     (dir: string) => {
       setKeysFor(dir);
-      if (!live.some((s) => placeOfShell(s) === dir)) startIn(dir);
+      if (!normalShell(live, dir)) startIn(dir);
     },
     [live, startIn],
   );
@@ -161,6 +177,13 @@ export function useShells({ core, platform, shells, projects, home, followed, op
     follow(true);
     openIn(followed);
   }, [follow, openIn, followed]);
+
+  const startTemporary = useCallback(() => {
+    core.temporaryShell(place, pool.current!.measure()).then(
+      (s) => setComing(s.id),
+      (e: unknown) => onError(e instanceof Error ? e.message : String(e)),
+    );
+  }, [core, place, onError]);
 
   const runs = shown.shell !== null;
   return {
@@ -177,6 +200,8 @@ export function useShells({ core, platform, shells, projects, home, followed, op
     pick: pickTab,
     follow,
     start: () => openIn(place),
+    temporaryStays: temporaryAfter ? inWords(temporaryAfter) : "",
+    startTemporary,
     openHere,
   };
 }
