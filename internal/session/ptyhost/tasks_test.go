@@ -79,7 +79,12 @@ func TestATaskThatReportsNoEnd(t *testing.T) {
 	report(t, h, id, agentstate.Report{Event: agentstate.Prompted})
 	report(t, h, id, agentstate.Report{Event: agentstate.Finished, Background: 2, Programs: 2})
 	runs(t, h, id, 2)
-	time.Sleep(200 * time.Millisecond)
+	eventually(t, "the core finds both tasks", func() bool {
+		s, _ := h.get(id)
+		s.tasks.mu.Lock()
+		defer s.tasks.mu.Unlock()
+		return len(s.tasks.leaders) == 2
+	})
 	runs(t, h, id, 2)
 	for i, pid := range pids {
 		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
