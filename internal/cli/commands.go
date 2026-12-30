@@ -125,6 +125,7 @@ func runCore(e env, args []string) error {
 	}
 	var trial trial
 	next, err := serveCore(e, args, taken, &trial)
+	trial.leaves()
 	if trial.failed(err) {
 		return trial.back(e, args, taken, err)
 	}
@@ -149,6 +150,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
+	silent := flags.Duration("silent", silentTime, "how long a new version may give no answer before the version before takes its place")
 	if err := parse(flags, args); err != nil {
 		return nil, err
 	}
@@ -181,9 +183,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if err != nil {
 		return nil, err
 	}
-	if err := trial.begin(state, self); err != nil {
+	if err := trial.begin(state, self, taken); err != nil {
 		return nil, err
 	}
+	go trial.watch(e, args, *trialTime, *silent)
 	resolved := taken.environ(originalEnviron())
 	environ := childEnviron(e.inst, resolved)
 	files, err := agents.Write(state, self, environ)
@@ -627,8 +630,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			}
 		}
 	})
-	trial.passAfter(*trialTime)
 	desktop.Main(srv.Serve)
+	trial.leaves()
 	endOwnWork()
 	if err := trial.running.Pause(); err != nil { // to stop is no fall
 		log.Printf("the trial of this version: %v", err)
