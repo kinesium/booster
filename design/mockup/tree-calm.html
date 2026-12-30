@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>booster: a calmer Agents tree</title>
-<meta name="description" content="The Agents tree of one busy evening as it is today, and three calmer forms of it, side by side. ?types shows three ways to tell the types of session in form C, ?marks six sets of marks for the first way, and ?v=a, b, c, c1 to c3, m1 to m6 or today shows one of them in the window.">
+<meta name="description" content="The Agents tree of one busy evening as it is today, and three calmer forms of it, side by side. ?picked shows the form that the Operator chose, ?types three ways to tell the types of session in form C, ?marks six sets of marks for the first way, and ?v=a, b, c, c1 to c3, m1 to m6 or today shows one of them in the window.">
 <!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
@@ -25,7 +25,7 @@
 <script src="tree-calm/world.js"></script>
 <script src="tree-calm/forms.js"></script>
 <script>
-  const asked = new URLSearchParams(location.search), one = { ...window.calmForms, ...window.calmTypes, ...window.calmMarks }[asked.get("v")];
+  const asked = new URLSearchParams(location.search), one = { ...window.calmForms, ...window.calmTypes, ...window.calmMarks }[asked.has("picked") ? "m2" : asked.get("v")];
   const types = asked.has("types"), forms = types ? window.calmTypes : window.calmForms;
   document.documentElement.dataset.ground = "dark";
   if (one) document.body.innerHTML = `<div class="window" style="width:1440px;height:900px"><div class="glass plain"><i class="lights"></i><i class="grain"></i><i class="rim"></i></div>${window.calmWindow(one)}</div>`;
