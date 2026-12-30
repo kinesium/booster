@@ -30,6 +30,23 @@ func TestCurrent(t *testing.T) {
 	}
 }
 
+func TestWindowName(t *testing.T) {
+	for _, c := range []struct{ instance, env, want string }{
+		{"demo-1", "", "booster"},
+		{"demo-1", " \n\x1b", "booster"},
+		{"demo-1", "harbour fix", "harbour fix"},
+		{"demo-1", "two\nlines\x07\u202e", "two lines"},
+		{"demo-1", "a name that is too long for it", "a name that is too long…"},
+		{Dev, "harbour fix", "harbour fix"},
+		{Main, "harbour fix", "booster"},
+	} {
+		t.Setenv(EnvWindowName, c.env)
+		if got := (Instance{Name: c.instance}).WindowName(); got != c.want {
+			t.Errorf("%s with %q: %q, want %q", c.instance, c.env, got, c.want)
+		}
+	}
+}
+
 // TestChildEnv: only the main instance leaves Claude Code's updater on.
 func TestChildEnv(t *testing.T) {
 	for name, want := range map[string][]string{Main: nil, Dev: {"DISABLE_AUTOUPDATER=1"}, "try-2": {"DISABLE_AUTOUPDATER=1"}} {
