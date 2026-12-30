@@ -129,8 +129,9 @@ func SplitReply(words string) (first, text string) {
 }
 
 type Tell struct {
-	Task string `json:"task"`
-	Text string `json:"text"`
+	Task     string   `json:"task"`
+	Text     string   `json:"text"`
+	Projects []string `json:"-"`
 }
 
 var WorkKinds = []string{"small", "screen", "structure", "direction", "research"}
