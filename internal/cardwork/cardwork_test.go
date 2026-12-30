@@ -28,9 +28,10 @@ var noon = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
 func at(minutes int) *time.Time { return new(noon.Add(time.Duration(minutes) * time.Minute)) }
 
-// fakeKalfa answers with the Tasks of the Project harbor, or fails.
+// fakeKalfa answers with the Tasks of the Projects harbor and ledger, or fails.
 type fakeKalfa struct {
 	tasks  []kalfa.Task
+	ledger []kalfa.Task
 	close  map[string][]kalfa.Part
 	briefs map[string]*kalfa.Brief
 	before map[string][]kalfa.Earlier
@@ -38,10 +39,13 @@ type fakeKalfa struct {
 }
 
 func (f *fakeKalfa) Tasks(_ context.Context, dir string) ([]kalfa.Task, error) {
-	if dir != "/src/harbor" {
-		return nil, nil
+	switch dir {
+	case "/src/harbor":
+		return slices.Clone(f.tasks), f.err
+	case "/src/ledger":
+		return slices.Clone(f.ledger), f.err
 	}
-	return slices.Clone(f.tasks), f.err
+	return nil, nil
 }
 func (f *fakeKalfa) Closing(_ context.Context, _, id string) (kalfa.Close, error) {
 	return kalfa.Close{Parts: f.close[id], Brief: f.briefs[id], Before: f.before[id]}, nil
