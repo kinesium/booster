@@ -1,6 +1,6 @@
 # What is new in booster
 
-An entry for each major and minor number of the [releases](docs/development.md#releases),
+An entry for each major and minor number of the [releases](docs/releases.md),
 the newest on top. The change that completes a new feature adds the entry; faults and
 small improvements need none, since they raise only the patch.
 
