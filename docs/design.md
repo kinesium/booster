@@ -2490,22 +2490,32 @@ The glass is what lies behind the window, blurred and in the theme's tone, under
 a soft light from two corners and a fine grain. The Operator wants it on every
 system, and each has its own way there.
 
-On macOS the window lies on the system's own glass (`NSGlassEffectView`, from macOS
-26 on), so other windows shine through as well, and the system keeps it in step with a
-move. A page that can be seen through needs a switch that WebKit does not document,
-which is no loss to an app outside Apple's store (decision 44). The glass has two
-styles, and booster takes the regular one: the clear one is nearly sharp in the window
-in front, where the lines of a terminal behind it lay under booster's own words. The
-regular one holds the light by itself, from `#0f0f0f` over black to `#636363` over
-white in a dark theme and from `#acacac` to `#fafafa` in a light one (measured on 26.3),
-which is about the band that booster's own glass has at the most transparent. So one
-see-through colour over it makes the tone of a theme: solid at 0, and nearly gone at
-100. The test of the themes' contrast holds the words on it as on Linux.
+On macOS (from 26 on) the system draws what lies behind the window, so other windows shine
+through as well, and it keeps that in step with a move. Apple documents none of the parts:
+WebKit's switch for a page that can be seen through, the layer with what lies behind
+(`CABackdropLayer`) and its filters (`CAFilter`). That is no loss to an app outside Apple's
+store (decision 44). On a macOS without the layer or its filters the window has a plain
+ground and the title bar of the system; a macOS that changes what they do is noticed only on
+the screen.
 
-The system's three buttons stand in the page's strip, which leaves room for them. The
-older material (`NSVisualEffectView`) puts a grey of its own over what lies behind, so
-little of a colour comes through; an older macOS therefore has a plain ground and the
-title bar of the system.
+Apple's own glass (`NSGlassEffectView`) was built first, and the Operator saw a window that
+is "just transparent, not a glass effect". Its blur is weak, and it bends light only at its
+edge. The older material (`NSVisualEffectView`) puts a grey of its own over what lies behind.
+So booster sets the blur itself, and lays water on the glass: the picture of a surface of
+waves says for each point how far what lies behind it moves. A soft picture has little left
+to bend, so what makes it water to the eye is the light. Rays that fall evenly on the same
+waves gather in lines, and where they do, what lies behind is brighter, and darker between
+them. The light adds nothing of its own: over black it is black. Two waters flow over each
+other, by a tile in a minute, so that the whole never looks the same.
+
+Over all of it lies the tone of the theme as one see-through colour. Whatever the water does,
+what lies below the tone is between black and white, so the tone alone decides whether a
+word can be read, and the test of the themes' contrast holds it as on Linux.
+
+The sliders Blur and Refraction go in steps that look alike. The eye sees a blur by its
+share, so the radius grows with the square of the slider: with equal steps the first tenth
+made a third of the whole change, and the rest seemed dead. The bend grows with the blur too,
+since a soft picture hides a small one.
 
 GNOME blurs nothing behind a window, so on Linux booster makes the glass itself.
 On X11 the desktop keeps each window whole, also where another one covers it, so

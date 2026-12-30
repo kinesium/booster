@@ -198,7 +198,7 @@ var waters = []struct {
 // surface is one water as pictures: how it bends the light, and where it gathers it.
 type surface struct{ bends, gathers *image.RGBA }
 
-// ownFrame lays the page on the system's glass, from edge to edge, with the
+// ownFrame lays the page on the glass, from edge to edge, with the
 // system's three buttons in the page's strip. macOS before 26 has no such glass,
 // and there the window keeps its title bar.
 func ownFrame(app *application.App, f *frame, options *application.WebviewWindowOptions, at *point, _ *Stands) func(*application.WebviewWindow) {

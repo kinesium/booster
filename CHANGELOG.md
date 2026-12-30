@@ -13,9 +13,9 @@ with a Claude Code or a pi that does only what you type. A tab begins with your 
 code that you want to supervise. The Desk takes the place of Folders, and of New session in
 a folder.
 
-On macOS 26 the window is [a pane of glass](docs/window.md#the-island-and-the-glass), as it
-is on Linux: what lies behind it shows through, as much as the slider Transparency in
-Settings says.
+On macOS 26 the window is [a pane of glass](docs/window.md#the-island-and-the-glass) under
+slow water: what lies behind it shows through, blurred, bent and lit as at the bottom of a
+pool. Three sliders in Settings say how much: Transparency, Blur and Refraction.
 
 ## 0.2
 
