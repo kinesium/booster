@@ -7,8 +7,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
+
+	"github.com/stevetosak/booster/internal/gitcli"
 )
 
 const checksUsage = `usage: go run ./internal/release checks <full commit id> [--urgent "<reason>"]`
@@ -133,9 +137,17 @@ func passOnMac(ctx context.Context, s surroundings, commit string) (bool, error)
 	return err == nil, nil
 }
 
+// changesMake are the variables through which this shell, or a make that started the
+// program, would change what the checks do: with -n in MAKEFLAGS everything passes.
+var changesMake = []string{"MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEFILES", "MAKELEVEL", "MAKEOVERRIDES", "TAGS", "TESTFLAGS", "GOFLAGS"}
+
 func runMake(ctx context.Context, out io.Writer, dir string, args ...string) error {
 	cmd := exec.CommandContext(ctx, "make", args...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, out, out
+	cmd.Env = slices.DeleteFunc(gitcli.WithoutRepoEnv(os.Environ()), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return slices.Contains(changesMake, name)
+	})
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = 10 * time.Second
 	return cmd.Run()

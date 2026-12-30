@@ -24,8 +24,12 @@ const (
 // TestMain: the test program is also the release program, a gh with a GitHub of its own,
 // and a full suite that wants the lock.
 //
-// The tests run side by side, so what cuts off the git of the tested code holds for all.
+// The tests run side by side, so the environment of the tested code is the same for all:
+// a git that is cut off, and variables that may not reach the checks.
 func TestMain(m *testing.M) {
+	for _, name := range []string{"MAKEFLAGS", "TAGS", "GOFLAGS"} {
+		os.Setenv(name, "n")
+	}
 	os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	switch {

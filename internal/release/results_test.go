@@ -15,7 +15,7 @@ import (
 	"github.com/stevetosak/booster/internal/gittest"
 )
 
-const passes = "fetch check build:\n\t@echo $@ $(TESTFLAGS)\n"
+const passes = "fetch check build:\n\t@echo $@ $(TAGS) $(GOFLAGS) $(TESTFLAGS)\n"
 
 // proposed is a repository with release/0.2.1 on its newest commit, which has this
 // Makefile, and GitHub with a green CI on it.
