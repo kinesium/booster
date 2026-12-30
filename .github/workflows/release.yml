@@ -1,25 +1,18 @@
-# Makes a release of booster, for Linux and for macOS, each time the checks of main
-# have passed.
+# Makes a release of booster, for Linux and for macOS. It starts only by hand, after the
+# Operator's yes to a proposal (docs/development.md, Releases).
 #
 # It takes the newest commit of main that passed its checks, and gives it the next
-# number (internal/release). The end of a run of ci is only the sign to look, so
-# neither a run that failed nor one of somebody's fork says what is released.
+# number (internal/release). It ends at once when that commit is in a release already.
 #
 # macOS is built here and only here, on a Mac of GitHub. Not always is one free: GitHub
-# then cancels the job after some 15 minutes, and there is no release. So the workflow
-# also looks every three hours, and ends at once when nothing is new. The checks run on
-# Linux (ci.yml).
+# then cancels the job after some 15 minutes, and there is no release. Whoever started
+# the run asks again with `gh run rerun <run> --failed`, which keeps the commit and the
+# number. The checks run on Linux (ci.yml).
 #
 # A pull request that changes how a release is made builds the one for Linux, as a
 # trial.
 name: release
 on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
-  schedule:
-    - cron: "23 */3 * * *"
   workflow_dispatch:
   pull_request:
     paths: [".github/workflows/release.yml", "internal/release/**", "packaging/**", "Makefile"]
@@ -162,7 +155,7 @@ jobs:
           COMMIT: ${{ needs.next.outputs.commit }}
         run: |
           # GitHub lets no workflow release a commit when main has other workflows by
-          # now. The commit that changed them gets a release of its own.
+          # now. The next release then has the commit that changed them too.
           if ! git diff --quiet "$COMMIT" HEAD -- .github/workflows; then
             echo "::notice::$NUMBER is not published: main has changed its workflows since $COMMIT"
             exit
