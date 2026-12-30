@@ -39,8 +39,8 @@ type GiverSources struct {
 //
 // A session has one card in its line at a time; the next one follows when the
 // agent took that. So the cards come in the order of Ready as it is then, what
-// else a session gets, as the result of a worker, stands between them and not
-// behind all of them, and no number of cards fills the line.
+// else a session gets stands between them and not behind all of them, and no
+// number of cards fills the line.
 //
 // A card that starts by itself is given in the same way once its time has come.
 //
