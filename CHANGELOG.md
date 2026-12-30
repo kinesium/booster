@@ -4,6 +4,16 @@ An entry for each major and minor number of the [releases](docs/releases.md),
 the newest on top. The change that completes a new feature adds the entry; faults and
 small improvements need none, since they raise only the patch.
 
+## 0.6
+
+An icon for each Agent. In the place of its two letters an Agent can have [an
+icon](docs/window.md#the-icon-of-a-project) that shows what its Project is: a ship for a
+harbour, an owl for sounds in the night. An agent draws it from what the repository says, and
+all of them stand in the same water, in the colour that the Project has already. Icon… in the
+menu of an Agent's header has one drawn, takes another one, or brings the letters back; a new
+Project keeps its letters. "Agents draw their own icons" in Settings has each of them do it by
+itself.
+
 ## 0.5
 
 A card in Ready gets [an owner](docs/board.md#the-cards-for-agents): a new session that does

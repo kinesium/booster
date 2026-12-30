@@ -23,3 +23,5 @@ h2 { font-size: 15px; }
 .m.lit { overflow: visible; }
 .m.lit svg { clip-path: inset(0 round 8.5px); overflow: hidden; }
 .m.lit::after { content: ""; position: absolute; right: -1.5px; bottom: -1.5px; width: 8px; height: 8px; border-radius: 50%; background: oklch(0.72 0.14 240); box-shadow: 0 0 0 2px oklch(0.27 0.035 250); }
+.drawn { display: grid; grid-template-columns: repeat(2, minmax(0, 460px)); gap: 20px; }
+body > .says { max-width: 110ch; }

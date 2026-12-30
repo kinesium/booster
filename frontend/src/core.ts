@@ -214,6 +214,29 @@ export interface Worktree {
 export interface Mark {
   letters: string;
   colour: number;
+  icon?: Icon;
+}
+
+export type Tone = "ink" | "light" | "deep";
+
+/** What an agent drew for its Project: shapes in tones of the Project's colour, on a grid of 16 by 16, the ones at the back first. */
+export interface Icon {
+  shows: string;
+  shapes: { tone: Tone; d: string }[];
+}
+
+export type IconLook = "letters" | "icon" | "before";
+
+export interface ProjectIcon {
+  icon?: Icon;
+  before?: Icon;
+  letters: boolean;
+  commits: number;
+  days: number;
+  established: boolean;
+  state: "none" | "drawing" | "failed";
+  seconds?: number;
+  error?: string;
 }
 
 export interface Project {
@@ -222,6 +245,8 @@ export interface Project {
   dir: string;
   /** None from a core older than the marks, or one that cannot store them. */
   mark?: Mark;
+  /** What stands in the place of the mark's letters. */
+  icon?: Icon;
   worktrees: Worktree[] | null;
   error?: string;
 }
@@ -1799,6 +1824,18 @@ export class Core {
   /** The last merged work of a checkout's repository, and where its walk stands. */
   walkState(project: string, dir: string): Promise<WalkState> {
     return this.call("GET", `/api/projects/${encodeURIComponent(project)}/walk?${new URLSearchParams({ dir })}`);
+  }
+
+  projectIcon(project: string): Promise<ProjectIcon> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/icon`);
+  }
+
+  drawIcon(project: string, words: string): Promise<unknown> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/icon`, { words });
+  }
+
+  showIcon(project: string, look: IconLook): Promise<unknown> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/icon/look`, { look });
   }
 
   /** Has an agent write the walk of that work; a CoreError with status 409 when newer work was merged, or another walk is being written. */

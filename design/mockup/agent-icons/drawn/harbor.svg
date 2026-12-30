@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <title>a ship at its berth</title>
-  <path fill="light" d="M 6.5 1.5 L 9.5 1.5 L 9.5 4 L 6.5 4 Z"/>
-  <path fill="ink" d="M 4.5 3 L 11.5 3 L 11.5 7 L 4.5 7 Z"/>
-  <path fill="ink" d="M 2 6.5 L 14 6.5 L 11.5 14 L 4.5 14 Z"/>
-  <path fill="light" d="M 8 6.5 L 14 6.5 L 11.5 14 L 8 14 Z"/>
-  <path fill="deep" d="M 5.5 4 L 10.5 4 L 10.5 5.5 L 5.5 5.5 Z"/>
-</svg>

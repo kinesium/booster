@@ -4,10 +4,11 @@ const wave = "M-3 11 C-1.5 9.6 0.5 9.6 2 11 C3.5 12.4 5.5 12.4 7 11 C8.5 9.6 10.
 const toned = (svg) => svg.replace(/(fill|stroke)="(ink|light|deep)"/g, (_, what, tone) => `${what}="${tones[tone]}"`);
 const vars = ({ colour }) => { const [g, i, h] = colours[colour]; return `--ground:oklch(${g} ${h});--ink:oklch(${i} ${h})`; };
 const mark = (p, style, size, lit) => {
-  const drawn = style?.drawn[p.name];
+  const drawn = p.drawn ?? style?.drawn[p.name];
   const inside = drawn ? `<svg viewBox="0 0 16 16" stroke-linecap="round" stroke-linejoin="round">${toned(drawn)}${style.water ? `<path class="sea" d="${wave}"/>` : ""}</svg>` : p.letters;
   return `<span class="m s${size}${style?.water ? " whole" : ""}${lit ? " lit" : ""}" style="${vars(p)}" title="${p.name}">${inside}</span>`;
 };
-const rows = (style) => [46, 26, 18, 16].map((size) => `<div class="row"><span class="size">${size}</span>${iconProjects.map((p, i) => mark(p, style, size, size === 26 && i % 2 === 0)).join("")}</div>`).join("");
+const rows = (style, projects = iconProjects) => [46, 26, 18, 16].map((size) => `<div class="row"><span class="size">${size}</span>${projects.map((p, i) => mark(p, style, size, size === 26 && i % 2 === 0)).join("")}</div>`).join("");
 const picked = new URLSearchParams(location.search).has("picked"), shown = picked ? [iconStyles.water] : Object.values(iconStyles);
-document.body.innerHTML += `<h1>An icon for each Agent</h1><p>${iconProjects.map((p) => `<b>${p.name}</b>, ${p.is}`).join("; ")}. The names are invented. The sizes are those of Switch Project, an Agent's header, a line of the tree and a list.</p><main>${shown.map((s) => `<div><h2>${s.name}</h2><p class="says">${s.says}</p><div class="pane dark">${rows(s)}</div><div class="pane light">${rows(s)}</div></div>`).join("")}</main>`;
+document.body.innerHTML += `<h1>An icon for each Agent</h1><p>${iconProjects.map((p) => `<b>${p.name}</b>, ${p.is}`).join("; ")}. The names are invented. The sizes are those of Switch Project, an Agent's header, a line of the tree and a list.</p><main>${shown.map((s) => `<div><h2>${s.name}</h2><p class="says">${s.says}</p><div class="pane dark">${rows(s)}</div><div class="pane light">${rows(s)}</div></div>`).join("")}</main>`
+  + `<h2>What six agents drew</h2><p class="says">Style C is the one that is built. Each of these is by an agent of its own, which read the README of an invented Project and the recipe (internal/icon/prompt/style.md) and saw none of the others: ${iconsDrawn.map((p) => `<b>${p.name}</b>, ${p.shows}`).join("; ")}. At the right a new Project, which has its letters.</p><div class="drawn">${["dark", "light"].map((ground) => `<div class="pane ${ground}">${rows(iconStyles.water, [...iconsDrawn, { name: "sprout", letters: "sp", colour: 5 }])}</div>`).join("")}</div>`;

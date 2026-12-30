@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <title>a taped parcel</title>
-  <path fill="light" d="M 4.5 1.8 L 11.5 1.8 L 13.5 5 L 2.5 5 Z"/>
-  <path fill="ink" d="M 2.5 5 L 13.5 5 L 13.5 14.5 L 2.5 14.5 Z"/>
-  <path fill="deep" d="M 7.1 1.8 L 8.9 1.8 L 9.2 5 L 9.2 8.5 L 6.8 8.5 L 6.8 5 Z"/>
-</svg>
