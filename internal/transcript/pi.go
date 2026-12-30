@@ -37,13 +37,18 @@ var (
 	messageType = []byte(`"type":"message"`)
 	sessionType = []byte(`"type":"session"`)
 	resultRole  = []byte(`"role":"toolResult"`)
+	handoffType = []byte(`"customType":"` + castroHandoff + `"`)
 )
+
+// castroHandoff is the message that begins a conversation to which castro moved
+// a session. Copies of the last prompt and the last answer follow it.
+const castroHandoff = "castro-handoff"
 
 func (pi) mayTell(line []byte) bool {
 	if !bytes.Contains(line, anyType) {
 		return true
 	}
-	return (bytes.Contains(line, messageType) || bytes.Contains(line, sessionType)) && !bytes.Contains(line, resultRole)
+	return bytes.Contains(line, handoffType) || (bytes.Contains(line, messageType) || bytes.Contains(line, sessionType)) && !bytes.Contains(line, resultRole)
 }
 
 func (pi) take(c *conversation, line []byte) {
@@ -51,9 +56,16 @@ func (pi) take(c *conversation, line []byte) {
 		Type    string `json:"type"`
 		Time    string `json:"timestamp"`
 		Dir     string `json:"cwd"` // of the first line, the session's
+		Custom  string `json:"customType"`
+		Details struct {
+			From string `json:"from"`
+		} `json:"details"`
 		Message struct {
 			Role    string          `json:"role"`
 			Content json.RawMessage `json:"content"`
+			Usage   *struct {
+				Total int `json:"totalTokens"`
+			} `json:"usage"`
 		} `json:"message"`
 	}
 	if json.Unmarshal(line, &e) != nil {
@@ -62,9 +74,18 @@ func (pi) take(c *conversation, line []byte) {
 	if e.Type == "session" {
 		c.dir = e.Dir
 	}
+	if e.Type == "custom_message" && e.Custom == castroHandoff {
+		c.from, c.copies = e.Details.From, true
+	}
 	if e.Type != "message" {
 		return
 	}
+	isText := bytes.HasPrefix(e.Message.Content, []byte(`"`))
+	isFree := e.Message.Usage != nil && e.Message.Usage.Total == 0
+	if c.copies && (e.Message.Role == "user" && isText || e.Message.Role == "assistant" && isFree) {
+		return
+	}
+	c.copies = false
 	at := moment(e.Time)
 	switch e.Message.Role {
 	case "user":
