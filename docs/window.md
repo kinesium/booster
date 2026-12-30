@@ -10,7 +10,7 @@ somewhere lies on the glass, and what is read lies in the well. The island, the 
 pill at the top, names the place and the session on the screen, with its state; its tip
 has the branch, the folder and how many agents work, and a click on it changes the
 Project. The amber bead beside it counts the agents that wait, and a click on it goes to
-the next one. The two lights at its other side say how this machine stands with your
+the next one, on the Desk too. The two lights at its other side say how this machine stands with your
 others ([The memory sync](machines.md#the-memory-sync)). A number beside booster's name is a
 new version: a click on it says what comes and has **Update now**
 ([An update](command-line.md#an-update)). The island opens when an agent asks, with
@@ -75,8 +75,8 @@ click on its name shows it, and opens New session when it has no session; the + 
 its end does so always, and the button before it makes the Project an Agent
 ([Agents and Modules from the window](agents.md#agents-and-modules-from-the-window)). Beside Agents, only the first five with no session show,
 and a line opens the others. Without kalfa the tree lists every Project so.
-Sessions of no Project and no Agent stand in [Conversations](agents.md#conversations), a row at
-the top of the tree that says how many of them ask for you. A click on a row opens its session and leaves the keys
+Sessions of no Project and no Agent are the tabs of [the Desk](agents.md#the-desk) and have no
+row here. A click on a row opens its session and leaves the keys
 where they are; a click on a thread, also on a sent one, goes to the session on
 it, else to the main one of the Agent that received it. A session is named by
 what the Operator called it, else by its work ([The name of a session](agents.md#the-name-of-a-session)),
@@ -110,7 +110,7 @@ go anywhere, with Esc, and with the key again.
 ## The Projects
 
 The Projects view, the button after the tree's, is the rail of Projects, and
-the place to put them in order. It lists the Board, the Overview and Conversations, as the
+the place to put them in order. It lists the Board and the Overview, as the
 tree does, then the Projects in the Operator's own order, each with the
 strongest state of its agents (waiting, working, working in the background,
 idle) and its open cards. A row moves by drag, or by Alt+Shift+Up and Down when it
@@ -156,9 +156,18 @@ the newest first: the starts, the closed Sections and Tasks, and the moves of
 its request threads, each with its time. What waits for the Operator stands on
 top, with the question, until it is answered; a button in its head narrows the
 list to one kind, and a click opens the session while it lives. Where no Agent owns the
-Project or the folder, the room shows its sessions one at a time, the same keys
-move between them, and Activity lists what the sessions of that Project, or the
-conversations, did.
+Project, the room shows its sessions one at a time, the same keys
+move between them, and Activity lists what the sessions of that Project did.
+
+## The Desk
+
+The switch beside booster's name says which of two ways of work is on the screen. Agents
+has the Board, the Overview and the rooms of each Project. Desk has a row of tabs over one
+terminal, each with an agent that you work with by hand, and nothing at its sides. A
+click, or Ctrl+Shift+K, leads to the other one as you left it. The limits of the account
+and the buttons of the views are at the sides, so they are on the Agents' side only; the
+button of Shells is then at the top right. How a tab begins, moves and ends is in
+[the Desk](agents.md#the-desk) of the page on the agents.
 
 ## Shells
 
