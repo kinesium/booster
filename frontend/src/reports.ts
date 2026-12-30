@@ -40,7 +40,6 @@ export function factsOf(r: Report): Fact[] {
   ];
 }
 
-/** What became of a next card; "" for one that the Operator can start. */
 export function nextText(c: NextCard, sessions: readonly Session[], now: Date): string {
   switch (c.state) {
     case "open":

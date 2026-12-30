@@ -9,7 +9,6 @@ const asWindow = async (path, body) => {
   return r.json();
 };
 const holds = (name, ends) => (ends ? writeFileSync(at(`home/holds-${name}`), "") : rmSync(at(`home/holds-${name}`)));
-/** Nothing new begins behind the start that is under way: the owner's session waits, or the main session that was asked for it works on. */
 const holdsStarts = (yes) => (startsOwners ? holdsNewSessions(yes) : holds("main", yes));
 const isUnderWay = async (id) => (startsOwners ? !!(await cardOf(id)).work?.starting : startsOf(id) === 1);
 const inLine = startsOwners ? "line" : "queued";

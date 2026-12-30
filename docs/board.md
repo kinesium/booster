@@ -16,10 +16,11 @@ Each note is a card on the Board, which has five columns:
 | For you | A question of an agent, or a result to accept |
 | Done | What was closed in the last 14 days, and the archive at the foot |
 
-A card that moves to Ready goes to the main session of its Project's Agent at once
-([how](#the-cards-for-agents)). It says who has it or what it waits for, and in red
-that no agent has it; Give again, in its menu and on the open card, has it given
-once more.
+A card that moves to Ready gets a session of its own at once, which does the work to the
+end ([how](#the-cards-for-agents)). It says that its owner starts or what it waits for, and
+in red why it did not start; Give again, in its menu and on the open card, tries it once
+more. Start on a [report](window.md#reports) is the same move. In In work a card whose owner
+waits for other work names that card, and open it says why.
 
 In work and For you follow from the card's kalfa Task and its session, and nobody
 sets them ([docs/design.md](design.md#in-work-and-for-you)). A card there
@@ -124,23 +125,36 @@ booster card shape -duplicate-of 5e6f7a8b -reason 'Both ask for the gate' 1a2b3c
 booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3c4d
 booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
 booster card shape -kind small 1a2b3c4d           # the kind of its work, which an autonomous card needs
+booster card shape -owner orchestrator 1a2b3c4d   # who does the work, where it has several parts; else a worker
 booster card shape -mode guided 1a2b3c4d          # takes the mark of an autonomous card away
 booster card refused -reason 'harbor is closed' 1a2b3c4d   # why kalfa did not start an autonomous card
 ```
 
-A card that the Operator moves to Ready goes at once to the main session of the
-Agent that owns its Project, which starts when none lives. It gets the card as a
-prompt and starts a worker for it, with no limit on the cards in work. `booster
-card list -column ready`, like the card on the Board, says of each one which
-session has it, in whose line it waits, for which other card it waits, or why no
-session could get it, for example because no Agent of kalfa's registry owns the
-Project ([docs/design.md](design.md#from-ready-to-a-session)). A card that is
-in Ready when this version of booster starts for the first time is given then too.
+For a card that the Operator moves to Ready the core starts its owner at once, with
+no limit on the cards in work: a worker, or an orchestrator where the card says so or
+is a Plan. The owner has a Task that the card is tied to and a branch named after the
+title, or after the card's id where no agent wrote the title. No session is asked
+first. `booster card list -column ready`, like the card on the Board, says of each one
+that its owner starts, after how many others, for which other card it waits, or why
+it did not start, for example because no Agent of kalfa's registry owns the Project
+([docs/design.md](design.md#from-ready-to-a-session)).
 
-The main session gets a merged card as one card with every note, and a topic that
-went to Ready as one Plan with its cards as the steps. It writes the Plan as a part
-of the repository's Plan page under the card's title, and the card counts the steps
-that are done there.
+An owner whose work changes the same files as other work, or needs its result, says so
+with `booster card wait`, leaves its Task open and ends its turn. booster wakes it with a
+prompt when the other card has its result or is closed.
+
+This needs a kalfa whose `kalfa agents list --json` has `starts`. With an older one, and
+for a card that is no Note of kalfa's, the card goes as a prompt to the main session of
+the Agent that owns its Project, which starts when none lives and then starts a worker.
+
+The owner gets a merged card as one card with every note, and a topic that went to Ready
+as one Plan with its cards as the steps. It writes the Plan as a part of the repository's
+Plan page under the card's title, and the card counts the steps that are done there.
+
+`node frontend/scripts/owners-run.mjs <empty folder> <kalfa.mjs>`, after `make build`, runs
+all of it with a real core, the real kalfa and a stand-in for Claude Code: a card started
+from a report, one moved to Ready, one that waits, one with an orchestrator and a core that
+stops in the middle of a start. With an older kalfa it shows the way over the main session.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, makes it
 autonomous, merges it, closes it, accepts its result, answers it or sends it back, puts it back or deletes it.
@@ -202,7 +216,7 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
 | `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
-| `cards-starts.json` | Which session got which card of Ready, and which card waits for another; no word of a card but the reason of a wait or of a refused start |
+| `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, and from which report one was started; no word of a card but the reason of a wait or of a refused start |
 | `card-results.json` | How the Tasks of the cards were closed, so that a card in For you keeps its result after kalfa has archived the Task |
 | `cards.json`, `cards-archive.json`, `cards-joined.json` | The cards of a booster that kept them together (such as 7fd4904), which the core reads and never writes |
 | `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |

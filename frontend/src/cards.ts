@@ -234,7 +234,6 @@ export function answeredOf(c: Card, sessions: readonly Session[], now: Date): Do
   return { state: "none", words: startText(c, sessions, now) || (c.reply?.is === "undo" ? "Its work is to be undone" : "Goes on with your answer"), age: "" };
 }
 
-/** What the owner of a card waits for, on one line; "" while it waits for none. */
 export function waitsText(c: Card): string {
   const w = c.work?.waits;
   if (!w) return "";
@@ -242,17 +241,14 @@ export function waitsText(c: Card): string {
   return w.over ? `${other} has its result` : `Waits for ${other}`;
 }
 
-/** The same in sentences, for the open card. */
 export function waitsSays(c: Card): { text: string; at: string; reason: string; next: string } | null {
   const w = c.work?.waits;
   if (!w) return null;
   return { text: `${waitsText(c)}.`, at: w.since, reason: w.reason, next: w.over ? "Its owner is told with a prompt, and goes on." : "Its owner is told with a prompt when that card has its result or is closed." };
 }
 
-/** Who does the work: what an agent said, else an orchestrator for a Plan and a worker for any other card. */
 export const ownerRole = (c: Card) => (c.owner === "worker" || c.owner === "orchestrator" ? c.owner : c.joined?.plan ? "orchestrator" : "worker");
 
-/** The session of its owner starts, so no other one may be started for it. */
 export const ownerStarts = (c: Card) => !!c.work?.starting && !c.work.session;
 
 export function doingOf(c: Card, session: Session | undefined, home: string, now: Date): Doing {

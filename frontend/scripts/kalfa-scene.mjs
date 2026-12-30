@@ -47,14 +47,12 @@ export function kalfaScene({ acts }) {
       if (Date.now() > end) throw new Error(`not so in ${limit / 1000} s: ${what}\n${lines().slice(-4).map((l) => JSON.stringify(l).slice(0, 600)).join("\n")}`);
     }
   };
-  /** Holds each start of a session by a program, such as kalfa's of an owner, in its middle. */
   const holdsNewSessions = (yes) => {
     rmSync(`${holdsNew}-reached`, { force: true });
     if (yes) writeFileSync(holdsNew, "");
     else rmSync(holdsNew);
   };
   const isHeld = () => existsSync(`${holdsNew}-reached`);
-  /** This kalfa starts the owner of a card itself; an older one is asked to by the main session. */
   const startsOwners = !!JSON.parse(run("kalfa", ["agents", "list", "--json"])).starts;
   return { at, env, run, lines, eventually, holdsNewSessions, isHeld, startsOwners };
 }

@@ -409,7 +409,7 @@ five real cards of booster went that way; and the Operator says the part is done
 4. A marked card needs a goal, a kind, and a Done when that a check can prove. The sort writes what is missing. When it cannot, the card stays in Inbox and says what it needs.
 5. A card that has all three stands in Ready and shows its goal. It starts after 15 minutes at the earliest, and a change of its words starts them again. Until the start one move takes it back. The mark also goes when the card is deferred or moves to another Project.
 6. A card can be held by one of `[the 15 minutes, two autonomous cards in work in its Project, five ends that wait, a card that it depends on, the pause, the limit of the plan]`, and says by which. Start now passes all of them.
-7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker. With step (c) of [part 17](#17-threads-owners-and-reports) it starts the worker itself.
+7. The machine where the Operator set the mark starts the owner of the card itself, as for a move to Ready ([part 17](#17-threads-owners-and-reports), step (c)). With a kalfa that cannot do that yet, it gives the card to the main session of its Project, which starts a worker.
 8. The agent asks nothing. It takes its own recommendation, and writes down each decision with its alternative. It repairs only what the card asks and what has the same cause. Other finds become guided cards.
 9. The work comes to one end of `[done, design, stopped]`.
    - Done: the Done when holds, and the change is merged with main green. For research the answer is the result.
@@ -519,7 +519,7 @@ in a request when its step begins.
 
 - [x] (a) kalfa: a report starts no turn. It waits, booster says so as it does today for a result that no session took, and the next prompt brings it. Seen when a worker ends while the Operator writes. (kalfa PR #164)
 - [x] (b) booster: the report beside the main session, in the column that folds and as the plate, and For you behind the bead. Seen with a question, a report and a session of no Task that asks. (PR #201)
-- [ ] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each.
+- [x] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each. (PR #NUMBER)
 - [ ] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker.
 - [ ] (e) Both: a remark reaches the owner, a worker grows into an orchestrator, only the owner asks, and a stuck Task stands in For you. Seen with one case of each.
 - [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.

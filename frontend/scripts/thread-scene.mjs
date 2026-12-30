@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { kalfaScene } from "./kalfa-scene.mjs";
 import { openPage } from "./scratch.mjs";
 
-/** The Agents harbor and ledger with the page open, and the ways to act as the agent of a session, whose own turns only say what they were told. */
 export async function threadScene({ args = [] } = {}) {
   const { at, env, run, lines, eventually, ...scene } = kalfaScene({ acts: "reports-agent.mjs" });
   const page = await openPage({ at, env, args: ["-conversations", at("home/Talks"), ...args] });

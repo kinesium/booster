@@ -59,7 +59,6 @@ export interface BoardWays {
   find(id: string | null | undefined): Card | undefined;
   change(c: BoardChange): void;
   run(command: CardCommand, card: Card, at?: Point): void;
-  /** Moves a next card of a report to Ready. */
   startNext(report: string, card: string): Promise<Card>;
   /** Opens the menu of a card or of a group, at a point or under it. */
   openMenu(of: Card | CardGroup, at?: Point): void;
