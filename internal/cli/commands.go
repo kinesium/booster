@@ -255,11 +255,12 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if err != nil {
 		return nil, err
 	}
-	prefs, err := settings.Open(filepath.Join(config, "settings.json"))
+	prefs, err := settings.Open(filepath.Join(config, "settings.json"), settings.Checks{talksPlace: checkTalksPlace})
 	if err != nil {
 		return nil, err
 	}
 	defer prefs.Close()
+	talksAt := func() conversations.Place { return talksIn(prefs, conversationsAt) }
 	themes, err := theme.Open(filepath.Join(config, "themes"))
 	if err != nil {
 		return nil, err
@@ -317,7 +318,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: conversationsAt, TemporaryAfter: closesAfter})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -375,7 +376,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Scopes:         scopes,
 		TemporaryAfter: *temporaryAfter,
 		ConversationFolder: func(prompt string) (string, error) {
-			return conversations.Place{Dir: conversationsAt}.Make(prompt, time.Now())
+			return talksAt().Make(prompt, time.Now())
 		},
 		OnChange: func() {
 			feeds.Changed()
@@ -588,6 +589,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		briefs.Changed()
 		scopes.Renew()
 		newer.Changed()
+		feeds.Changed()
 	})
 	go notifications.Run(ctx)
 	go newer.Run(ctx) // after Listen: the core's lock
@@ -648,6 +650,24 @@ func conversationsIn(inst instance.Instance) string {
 		return ""
 	}
 	return filepath.Join(homeDir(), "Conversations")
+}
+
+// talksPlace is the setting that names the place of the conversations.
+const talksPlace = "desk.talks"
+
+func checkTalksPlace(value json.RawMessage) error {
+	var text string
+	if err := json.Unmarshal(value, &text); err != nil {
+		return err
+	}
+	return conversations.At(text, homeDir()).Check()
+}
+
+func talksIn(prefs *settings.Store, otherwise string) conversations.Place {
+	if text, chosen := settings.Chosen[string](prefs, talksPlace); chosen {
+		return conversations.At(text, homeDir())
+	}
+	return conversations.Place{Dir: otherwise}
 }
 
 // updatesEvery is how often an instance looks for a release. Another one than the main

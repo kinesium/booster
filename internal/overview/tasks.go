@@ -237,6 +237,23 @@ func (o *Overview) AgentChanged(agent kalfa.Agent, gone bool) {
 	o.beginAgents()
 }
 
+// OwnerAround is the Agent that owns the repository around a folder, which need be
+// no Project; "" for none.
+func (o *Overview) OwnerAround(ctx context.Context, dir string) (string, error) {
+	key := project.KeyAround(dir)
+	if key == "" {
+		return "", nil
+	}
+	agents, err := o.Agents(ctx, false)
+	if err != nil {
+		return "", err
+	}
+	if i, ok := ownersOf(agents).repos[key]; ok {
+		return agents[i].Name, nil
+	}
+	return "", nil
+}
+
 func Owner(p project.Detail, agents []kalfa.Agent) string {
 	a, _ := ownerOf(p, agents)
 	return a.Name
