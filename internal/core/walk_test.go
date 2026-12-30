@@ -107,6 +107,10 @@ func TestWalkThroughTheLastWork(t *testing.T) {
 		t.Fatalf("before: %+v", view)
 	}
 	commit := view.Work.Commit
+	keptAt := "/api/projects/app/walks?" + url.Values{"dir": {app}}.Encode()
+	if code, body := call("GET", keptAt, ""); code != http.StatusOK || strings.TrimSpace(body) != "[]" {
+		t.Errorf("the walks before the first one: %d %s", code, body)
+	}
 	if code, _ := call("GET", "/api/walks/"+commit, ""); code != http.StatusNotFound {
 		t.Errorf("a walk that is not there: %d", code)
 	}
@@ -133,6 +137,13 @@ func TestWalkThroughTheLastWork(t *testing.T) {
 	var got walk.Walk
 	if code, body := call("GET", "/api/walks/"+commit, ""); code != http.StatusOK || json.Unmarshal([]byte(body), &got) != nil || got.Files["after/door.go"] != "package app\n" {
 		t.Errorf("the walk: %d %s", code, body)
+	}
+	var kept []walk.Kept
+	if code, body := call("GET", keptAt, ""); code != http.StatusOK || json.Unmarshal([]byte(body), &kept) != nil || len(kept) != 1 || kept[0].Commit != commit || kept[0].Work != "a door" {
+		t.Errorf("the walks: %d %s", code, body)
+	}
+	if code, _ := call("GET", "/api/projects/app/walks?dir=/", ""); code != http.StatusNotFound {
+		t.Errorf("the walks of a folder that is no checkout of it: %d", code)
 	}
 	for _, path := range []string{"/parts/0?voice=alba", "/parts/9/sound?voice=alba", "/parts/x?voice=alba"} {
 		if code, _ := call("GET", "/api/walks/"+commit+path, ""); code != http.StatusNotFound {
