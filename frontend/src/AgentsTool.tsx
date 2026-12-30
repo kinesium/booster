@@ -575,7 +575,7 @@ export function AgentsTool(p: AgentsToolProps) {
           onPress(ev);
         }}
       >
-        <PlaceRows place={p.place} forYou={p.forYou} asks={p.asks} onPlace={p.onPlace} past={p.past} />
+        <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} past={p.past} />
         {!view && !p.error && <Skeleton />}
         {p.error && <p className="gfault">The Agents cannot be read: {p.error}</p>}
         {view && view.groups.length + view.projects.length === 0 && (

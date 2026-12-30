@@ -191,73 +191,75 @@ a panel that stays open, such as pi-status's sidebar, counts as a prompt there
 and hides every real one. The question of rpiv-ask-user-question is not in the
 status, so the extension reports it.
 
-## Conversations
+## The Desk
 
-A conversation is an agent's session about one subject, for no Agent and no Project. Its
-place becomes [the Desk](design.md#the-desk), with tabs for the list; this is how it works
-until then. The row Conversations in the tree opens the place, and
-Ctrl+Shift+K (Cmd+Shift+K on macOS) leads from anywhere to its prompt bar: type what you
+The Desk is for work with an agent by hand: a row of tabs, each with one agent that does
+only what is typed there. It is the place of every agent's session of no Project and no
+Agent, whoever started it. The switch at the top left, **Agents** or **Desk**, leads there
+and back to what was on the screen before, and so does Ctrl+Shift+K (Cmd+Shift+K on
+macOS). On the Desk the left side and the views at the right are away. [Shells](window.md#shells)
+opens below, in the folder of the tab.
+
+A new tab (Ctrl+Shift+T, or the + in the row) begins at the prompt bar: type what you
 want to talk about, Tab chooses Claude Code or pi, and Enter starts it. The words stay in
 the bar until the program takes them and then go to their line in the terminal. When the
 program first asks something by itself, or after Esc, the terminal shows at once. A start
-that does not work leaves the words in the bar, with the reason.
+that does not work leaves the words in the bar, with the reason. Words that were not sent
+are still there when you come back.
 
-The column beside the terminal lists the open conversations, today's over the earlier
-ones, each with its state and when it last moved. A right click renames or closes one, and
-Closed at the foot lists the closed ones. Every session of no Project and no Agent has its
-row there, whoever started it. The place took over from Folders, and what stood in
-Folders is reached so:
-
-| What | Where it is now |
+| To | Do this |
 | --- | --- |
-| An open session of an agent | The list of Conversations; under its Agent in the tree when it works for one |
-| A closed one | Closed at the foot of the list, which opens [the past sessions](#past-sessions) of no Agent |
-| A shell | [Shells](window.md#shells) |
-| A new session in a folder that you name | "New session in a folder" in Search Everywhere |
+| Show a tab | A click, or Ctrl+Tab and the numbers, as for the [sessions of an Agent](keys.md) |
+| Name it | A double click, or Ctrl+Shift+R |
+| Move it | Drag it, or take Move left and Move right from its menu, a right click; with the keys on the tab, Alt+Shift+Left and Right |
+| Close it | The cross, a click with the middle button, or Ctrl+Shift+W; an agent that works is asked about first |
 
-A command starts one too:
+A tab stays until you close it, and the row keeps its order when the core or the window
+starts again. A new tab stands at the end. A tab in a folder that is not its own has the
+name of that folder beside its name, and one that waits for you is amber. A closed one is
+among [the past sessions](#past-sessions).
+
+`node frontend/scripts/desk-run.mjs <empty folder>` shows all of this in headless Chrome,
+with a stand-in for Claude Code.
+
+### A talk
+
+What begins in the prompt bar is a talk: a session with the role `conversation`, in a
+folder of its own. A command starts one too:
 
 ```sh
 booster new -kind claude -role conversation -prompt 'Why does the fan run at night?'
-booster sleep <id>
 booster prompt <id> 'And by day?'
 ```
 
 The first command prints the id. booster makes the folder,
 `~/Conversations/2026-12-29-why-does-the-fan-run-at-night`, from the day and the first
-words. A name that is taken gets a number, so no two conversations share a folder, and
+words. A name that is taken gets a number, so no two talks share a folder, and
 the folder stays after the close. The start is refused when the place for these folders
 lies in a git repository, and `-dir` and `-agent` are refused with this role.
 
 At every start the program has `KALFA_AGENT_ROLE=conversation`, `KALFA_PLACE=shared`, no
-`KALFA_AGENT`, and the same `BOOSTER_SESSION_ID` for the whole life of the conversation.
+`KALFA_AGENT`, and the same `BOOSTER_SESSION_ID` for the whole life of the talk.
 
 Claude Code asks whether it can trust the new folder. booster does not answer for the
-Operator: the conversation waits, and its first prompt begins the first turn after the
+Operator: the talk waits, and its first prompt begins the first turn after the
 yes. It is kept until then, also when the core restarts. The yes holds for the folders
 below, so a yes for `~/Conversations` itself, given once in a Claude Code that runs there,
 ends the question for all later ones. After a no the program has
 ended, and Enter or a prompt brings the question back.
 
-`booster sleep` ends the program and leaves the session, with its id, its place and its
-talk. It is refused, with the reason on stderr, before the first turn and while
-something would be lost, as with [a new
-harness](#a-new-harness-for-every-session): a turn, a question, unsent text, a menu, a
-background task, a planned wakeup or a prompt that waits. A conversation sleeps on over
-a restart of the core, an update and a restart of all Agent sessions.
+`booster prompt` exits with 0 as soon as booster has the prompt. For a talk that is closed
+or unknown it exits with 1, says why and keeps nothing.
 
-A prompt wakes it: booster keeps the prompt, starts the program again in the same talk
-and types the prompt once the agent is free. `booster prompt` exits with 0 as soon as
-booster has the prompt. When the program does not start, and for a conversation that is
-closed or unknown, it exits with 1, says why and keeps nothing. To one that sleeps,
-`-if-ready` answers status 3 with `not ready: asleep`, and `-now` fails. Enter in its
-terminal wakes it with no prompt.
+The core can also end the program of a talk that rests and start it again in the same talk
+with the next prompt. No tab of the Desk uses this: a Claude Code that is resumed has lost
+the approvals of the session. It is there for the threads of
+[a later part](plan.md#17-threads-owners-and-reports).
 
-Work that an Agent owns leaves a conversation as a request, `kalfa agents request new --to
+Work that an Agent owns leaves a talk as a request, `kalfa agents request new --to
 <agent>`, and kalfa starts the Agent's request session in booster. The question and the
-answer come back as prompts of kalfa, so each wakes a conversation that sleeps, and the
-conversation ends the request itself. An answer for one that is closed stays in kalfa, which
-tells the core so ([Results that wait](#results-that-wait)). This needs a kalfa from
+answer come back as prompts of kalfa, and the talk ends the request itself. An answer for
+one that is closed stays in kalfa, which tells the core so ([Results that wait](#results-that-wait)). This needs a kalfa from
 2026-12-29 or later. `BOOSTER_TEST_KALFA=<kalfa.mjs> go test -run WithARealKalfa
 ./internal/cli` runs all of it with a real core and that kalfa.
 
@@ -392,7 +394,7 @@ booster result -agent shop -session 1a2b3c4d 'Task fix-cart closed by its worker
 
 `-agent` is the kalfa Agent whose work ended, and `-session` the
 `BOOSTER_SESSION_ID` of the session that started the work. Only a result for a
-[conversation](#conversations), open or closed, has no `-agent`: its `-session` is
+[talk](#a-talk), open or closed, has no `-agent`: its `-session` is
 required, and since no main session stands behind it, it waits for that one alone. The text says what
 ended; `-` reads it from stdin. It is kept as one line of at most 300
 characters: each run of blank space becomes one space, and a longer text is cut.

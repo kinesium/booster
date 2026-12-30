@@ -95,7 +95,7 @@ describe("the page", () => {
     expect(primaries(page({ steps, tools: ready }))).toEqual(["Import from a folder"]);
     expect(primaries(page({ steps: [steps[0], step("projects", "done"), step("repositories"), steps[2]], tools: ready }, { projects: ["buoy"], missing: ["pier", "quay"] }))).toEqual(["Clone or add 2 missing repositories"]);
     expect(primaries(page({ steps: [steps[0], step("projects", "done"), steps[2]], tools: ready }, { projects: ["buoy", "crane"] }))).toEqual(["Start in buoy"]);
-    expect(primaries(page({ steps: [steps[0], step("projects", "skipped"), steps[2]], tools: ready }))).toEqual(["Start a conversation"]);
+    expect(primaries(page({ steps: [steps[0], step("projects", "skipped"), steps[2]], tools: ready }))).toEqual(["Start a talk on the Desk"]);
   });
 
   test("a skipped step folds and can be taken up again, and with none open the setup can be finished", () => {

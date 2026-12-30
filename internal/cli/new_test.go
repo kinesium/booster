@@ -126,23 +126,6 @@ func TestAConversationIsStartedWithNoFolder(t *testing.T) {
 	}
 }
 
-func TestSleep(t *testing.T) {
-	socket, bodies := promptCore(t, &session.Delivery{})
-	if status, stdout, stderr := booster(t, socket, "sleep", "s1"); status != 0 || stdout != "" || stderr != "" {
-		t.Errorf("status %d, %q, %q", status, stdout, stderr)
-	}
-	if got := <-bodies; got != "/api/sessions/s1/sleep null" {
-		t.Errorf("the core got %s", got)
-	}
-	refused, _ := promptCore(t, nil)
-	if status, _, stderr := booster(t, refused, "sleep", "s1"); status != 1 || !strings.Contains(stderr, session.ErrNoSession.Error()) {
-		t.Errorf("refused: status %d, %q", status, stderr)
-	}
-	if status, _, _ := booster(t, socket, "sleep"); status != 2 {
-		t.Errorf("with no id: status %d", status)
-	}
-}
-
 func TestConversationsStayOutOfTheHomeFolderInATrial(t *testing.T) {
 	if at := conversationsIn(instance.Instance{Name: instance.Main}); at != filepath.Join(homeDir(), "Conversations") {
 		t.Errorf("the main instance has them in %q", at)

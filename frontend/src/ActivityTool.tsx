@@ -18,7 +18,7 @@ interface Props {
   tree: AgentsTree | null;
   /** Why the core gave none. */
   error: string;
-  /** The Agent whose sessions it follows; none for a Project that no Agent owns, and for Conversations. */
+  /** The Agent whose sessions it follows; none for a Project that no Agent owns, and for the Desk. */
   agent?: string;
   /** That Project. */
   project?: string;
@@ -41,7 +41,7 @@ export function ActivityTool({ frame, tree, error, agent, project, members, live
   const today = useToday();
   const all = useMemo(() => activityOf(tree, agent, members, live, home, today, project), [tree, agent, members, live, home, today, project]);
   const { waiting, days } = narrowed(all, filter);
-  const of = agent ?? project ?? "Conversations";
+  const of = agent ?? project ?? "the Desk";
   const list = useRef<HTMLDivElement>(null);
   useArrivals(list, tree && all, of);
 

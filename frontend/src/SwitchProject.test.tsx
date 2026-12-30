@@ -13,9 +13,9 @@ const text = (node: ReactNode) => renderToStaticMarkup(node).replace(/<svg.*?<\/
 const open = (offers: Offer[] = [], groups: Group[] = all) => <SwitchProject groups={groups} offers={offers} onSelect={noop} onOffer={noop} onAdd={noop} onDismiss={noop} />;
 const chosen = (node: ReactNode) => /aria-current="true" title="([^"]*)"/.exec(renderToStaticMarkup(node))![1];
 
-test("the Projects come first, then Conversations, what is not here yet, and the way to add one", () => {
-  expect(text(open([buoy]))).toContain("|harbor|ledger|Conversations|Not here yet|Add one…|");
-  expect(text(open([{ ...buoy, away: true }]))).toContain("|Conversations|Add one…|");
+test("the Projects come first, then the Desk, what is not here yet, and the way to add one", () => {
+  expect(text(open([buoy]))).toContain("|harbor|ledger|Desk|Not here yet|Add one…|");
+  expect(text(open([{ ...buoy, away: true }]))).toContain("|Desk|Add one…|");
 });
 
 test("where no Project fits, what is not here yet is chosen, and else the way to add one", () => {

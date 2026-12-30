@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { AgentKind, Core, TreeAgent } from "./core";
 import { startPlaces } from "./crew";
 import { agent, project, session } from "./fixtures";
-import { conversations, groupsOf } from "./model";
+import { desk, groupsOf } from "./model";
 import { NewSession, sessionsHere } from "./NewSession";
 
 const core = { folders: () => Promise.resolve([]), recent: () => Promise.resolve({ sessions: [], files: [], folders: [] }), addProject: () => Promise.resolve() } as unknown as Pick<Core, "folders" | "recent" | "addProject">;
@@ -78,7 +78,7 @@ test("for cards it says that they are the first prompt", () => {
 });
 
 test("in no Project a folder field takes the checkouts' place, and the digits are the field's", () => {
-  const html = draw(conversations, ["x"]);
+  const html = draw(desk, ["x"]);
   expect(html).toContain('placeholder="A folder, as ~/Projects/app"');
   expect(checkouts(html)).toEqual([]);
   expect(html).not.toContain("<kbd>1</kbd>");

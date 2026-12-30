@@ -91,7 +91,7 @@ export interface Sources {
   cards: readonly Card[];
   settings: readonly SettingHit[];
   actions: WindowAction[];
-  /** The current Project's files; null on the Overview and in Conversations. */
+  /** The current Project's files; null on the Overview and on the Desk. */
   files: { project: string; paths: string[] } | null;
   /** The current Project's symbols that its language servers found for the query; null while none were asked. */
   symbols?: { project: string; found: FoundSymbol[] } | null;
@@ -149,7 +149,7 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
       })),
     );
   }
-  const projectOf = (s: { project?: string }) => s.project ?? "Conversations";
+  const projectOf = (s: { project?: string }) => s.project ?? "Desk";
   const withShortId = (s: Session) => [s.shortId, projectOf(s)].filter(Boolean).join(", "); // it stands beside the name, and finds the session
   add("sessions", "Sessions", () =>
     rows(src.sessions, "sessions", (s) => ({ label: tabTitle(s), description: withShortId(s) }), (s) => ({

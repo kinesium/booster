@@ -12,6 +12,7 @@ interface Props {
   frame: WindowFrame;
   actions: WindowActions;
   island: ReactNode;
+  ways: ReactNode;
   /** A new version of booster, whose number stands beside its name. */
   update?: { number: string; onOpen(): void };
   /** The buttons at the right end. */
@@ -25,7 +26,7 @@ interface Props {
  * the desktop has for a title bar. Where the page draws the frame, the window's
  * own buttons stand at the ends that the desktop names.
  */
-export function Strip({ frame, actions, island, update, children }: Props) {
+export function Strip({ frame, actions, island, ways, update, children }: Props) {
   const look = useLook(frame);
   const onGround = (ev: MouseEvent) => look.own && !(ev.target as Element).closest("button");
   return (
@@ -54,6 +55,7 @@ export function Strip({ frame, actions, island, update, children }: Props) {
             </button>
           )}
         </span>
+        {ways}
       </div>
       {island}
       <div className="end on-glass">

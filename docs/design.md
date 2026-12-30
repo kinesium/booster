@@ -265,9 +265,7 @@ that can wait; and the offers among the Projects in the rail, where they would
 look like ones that can be opened.
 
 What the Operator does with an agent by hand has its place on [the Desk](#the-desk), one
-switch away from the Agents. It has tabs with a terminal and no code room. Until it is
-built, Conversations stands there, a row of the tree and of the rail below the Board and
-the Overview.
+switch away from the Agents. It has tabs with a terminal and no code room.
 
 The selected Agent fills the window with one of two rooms, one key apart:
 
@@ -409,8 +407,8 @@ else. What it is made of stands as statements in [plan.md](plan.md#14-the-desk),
 mockup [`design/mockup/desk.html`](../design/mockup/desk.html) has the three forms that were
 drawn, of which the Operator chose the first.
 
-It takes the place of **Conversations**, a design of 2026-12-28 of which two steps are built
-([agents.md](agents.md#conversations) says how these work until the Desk is there). That one
+It took the place of **Conversations**, a design of 2026-12-28 of which two steps were built.
+How the Desk works for the Operator is in [agents.md](agents.md#the-desk). Conversations
 put a list with days and states beside the tree, and planned a plate for each request, a
 switch between Shared and Local and dialogs that a talk fills in. With the window's views
 open the terminal had a quarter of it, and the same names stood in the list and in Activity.
@@ -423,7 +421,9 @@ the Desk the left side and Activity are away, and the terminal has the whole wid
 row of tabs. The switch takes the place of the row under the Board and the Overview. The bar
 between the tabs and the terminal has the folder, and the tab of a chosen folder also has its
 name, since two pieces of work can have like names. Shells opens below, in the folder of the
-tab, by its key or its button at the top right. Rejected: a narrow column with the places at
+tab, by its key or its button at the top right, also when the Operator moved that view to a
+side. The Desk is no place of its own in the saved layout: a booster from before it refuses a
+settings file that names one, and Shells is open or folded there as in the agents' room. Rejected: a narrow column with the places at
 the left, one more thing that stands there for a click a day, and a terminal of 110
 characters in the middle, which reads well in a talk and wraps the output of a test.
 
@@ -431,7 +431,9 @@ characters in the middle, which reads well in a talk and wraps the output of a t
 It has the form of a [thread](#threads-owners-and-reports): the same row, the same keys and
 the same start, so the two ways of work differ in what an agent may do and not in how the
 window is used. A tab stays until it is closed, also over a restart of the core, and a closed
-one is a [past session](#the-past-sessions), which the search finds. It does not sleep as a
+one is a [past session](#the-past-sessions), which the search finds. The order of the row is
+the core's: each session keeps its place in it, so the row is the same after a restart and in
+another window, and the threads can keep theirs in the same way. It does not sleep as a
 thread does. A resumed Claude Code has lost the approvals that were given for the session,
 and work under supervision is made of these. An agent's session that something else started,
 of no Project and no Agent, gets a tab too, so none is without a place. Left out until they
@@ -2736,7 +2738,7 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+Space | switch the room |
 | Ctrl+Shift+B | the Board, and back to the same Project and room |
 | Ctrl+Shift+O | the Overview, and back in the same way |
-| Ctrl+Shift+K | The Desk, and back to the place before; until it is built, Conversations at the prompt bar |
+| Ctrl+Shift+K | the Desk, and back to the place before |
 | Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
 | Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |

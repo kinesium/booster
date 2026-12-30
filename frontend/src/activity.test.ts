@@ -100,7 +100,7 @@ describe("what the sessions did", () => {
     expect(signs(of([moved("request", "work"), moved("take", "infra"), moved("release", "operator")]))).toBe("got sent sent");
   });
 
-  test("a Project that no Agent owns has its own lines, and Conversations the ones of no Project", () => {
+  test("a Project that no Agent owns has its own lines, and the Desk the ones of no Project", () => {
     const t = tree([], [], { activity: [{ kind: "start", at: at(12, 9, 0), session: { id: "a" }, place: "pier", project: "pier" }, { kind: "start", at: at(12, 9, 0), session: { id: "b" }, place: "tmp" }] });
     const lines = (project?: string) => activityOf(t, undefined, [], [], "/home/me", now, project).days.flatMap((d) => d.lines.map((l) => l.key)).length;
     expect([lines("pier"), lines("crane"), lines()]).toEqual([1, 0, 1]);

@@ -149,6 +149,12 @@ func (s *ptySession) rename(name string) {
 	s.info.Name = name
 }
 
+func (s *ptySession) setTab(place int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.info.Tab = place
+}
+
 // setWorkName gives the session the name of its work and reports whether that is
 // another one than before.
 func (s *ptySession) setWorkName(name string) bool {

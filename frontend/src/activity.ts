@@ -49,7 +49,7 @@ export interface Activity {
 }
 
 /**
- * An Agent's activity, or with no name that of a Project that no Agent owns, or of Conversations.
+ * An Agent's activity, or with no name that of a Project that no Agent owns, or of the Desk.
  * members are the sessions whose questions stand on top; with no tree yet they
  * are all there is.
  */
