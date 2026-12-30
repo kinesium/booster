@@ -302,7 +302,7 @@ func (s *state) sortWait(f Found, now time.Time) error {
 	if err != nil || c.Mode == nil {
 		return err
 	}
-	if _, has := s.starts.Waits[f.Card]; has || !c.StartsItself() {
+	if _, has := s.starts.Waits[f.Card]; has {
 		return nil
 	}
 	if _, err := s.open(f.WaitsFor); err != nil {

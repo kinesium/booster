@@ -154,14 +154,15 @@ func (s *state) dropWaits() {
 }
 
 func (s *state) waitable(id, task string) (*Card, error) {
-	if task == "" {
-		return s.startable(id)
-	}
 	c, err := s.open(id)
-	if err == nil && (!c.HasWork() || c.Task.ID != task) {
-		err = ErrNotReady
+	if err != nil {
+		return nil, err
 	}
-	return c, err
+	isBeforeStart := (c.Column == Ready || c.Mode != nil) && !c.HasWork()
+	if task == "" && !isBeforeStart || task != "" && (!c.HasWork() || c.Task.ID != task) {
+		return c, ErrNotReady
+	}
+	return c, nil
 }
 
 func (s *state) startsFrom(c *Card, from *StartedFrom) {

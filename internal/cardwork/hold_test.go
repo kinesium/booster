@@ -504,7 +504,7 @@ func TestTheSortNamesTheCardThatAMarkedOneWaitsFor(t *testing.T) {
 		t.Errorf("refused is only the ring: %v, %v", refused, err)
 	}
 	waits := d.startsOf().Waits
-	if len(waits) != 1 || waits[first].For != second || waits[first].Reason != "It paints that gate." {
+	if len(waits) != 2 || waits[first].For != second || waits[first].Reason != "It paints that gate." || waits[thin].For != first {
 		t.Errorf("the waits: %+v", waits)
 	}
 	d.due()
@@ -516,4 +516,12 @@ func TestTheSortNamesTheCardThatAMarkedOneWaitsFor(t *testing.T) {
 	if call := d.called("then", 2); call.Note != first || !strings.Contains(call.Text, "The card waited for "+second) {
 		t.Errorf("the start: %+v", call)
 	}
+	if c := d.get(thin); c.Column != cards.Inbox || c.Start != nil {
+		t.Errorf("one with no Done when: %s, %+v", c.Column, c.Start)
+	}
+	if _, err := d.Shape(thin, cards.Shape{DoneWhen: new("A test rings it.")}); err != nil {
+		t.Fatal(err)
+	}
+	d.due()
+	d.held("once it has its Done when", thin, HoldCard, "waits for "+first+" (the gate): It paints that gate.")
 }
