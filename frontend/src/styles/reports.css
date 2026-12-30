@@ -29,7 +29,7 @@
 .report-card h3 + :is(.short, .long) { margin-top: 6px; color: var(--color-ink); }
 .report-card .short { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .report-card .rest { color: var(--color-accent); }
-.report-card dl { display: grid; gap: 8px; margin: 10px 0 0; }
+.report-card dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 10px 0 0; }
 .report-card dt { color: var(--color-muted); }
 .report-card dd { margin: 0; }
 .report-card .acts { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
@@ -55,7 +55,9 @@
 .report-over { position: absolute; z-index: 5; top: calc(100% + 9px); right: 0; width: 400px; max-width: calc(100vw - 40px); max-height: min(70dvh, 620px); overflow-y: auto; border-radius: 14px; background: var(--color-over); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px rgb(0 0 0 / 0.55); white-space: normal; }
 .report-over .report-card { padding: 14px 16px; border-radius: 0; background: none; }
 .report-over .report-card + .report-card { margin: 0; border-top: 1px solid var(--color-rule); }
-.report-over dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
+.report-over dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 10px; }
+.report-over dd { grid-column: 2; }
+.report-over .next { margin-top: 0; }
 
 .for-you { width: min(700px, calc(100vw - 24px)); padding: 18px 20px 20px; }
 .open-island .for-you h2 { align-items: baseline; gap: 12px; margin: 0 6px 4px; font-size: 17px; }
