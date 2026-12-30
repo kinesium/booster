@@ -176,6 +176,16 @@ func TestAReleaseNamesItsCommit(t *testing.T) {
 	}
 }
 
+func TestARefusedDraftSaysTheWay(t *testing.T) {
+	t.Parallel()
+	w := world{Tags: map[string]string{"v0.2.9": mergeCommit}, RefuseTarget: true}
+	after, said, err := runJob(t, "publish", w, "NUMBER=0.2.9", "BEFORE=v0.2.0", "GITHUB_SHA="+mergeCommit)
+	if err == nil || len(after.Releases) > 0 {
+		t.Errorf("the job ended with %v, and the releases are %+v", err, after.Releases)
+	}
+	wantText(t, "the job", said, "HTTP 403", "::error::GitHub did not take the draft of v0.2.9 at "+mergeCommit+", after v0.2.0.", "docs/releases.md")
+}
+
 // TestNothingElseStartsARelease: a pull request is a trial, and the jobs that can write
 // run no code of the repository.
 func TestNothingElseStartsARelease(t *testing.T) {

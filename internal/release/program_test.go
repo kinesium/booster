@@ -77,10 +77,13 @@ type world struct {
 	Tags      map[string]string
 	Releases  []outRelease
 	RefuseTag bool
-	DraftAt   string // the target that GitHub writes into a new draft, whatever it is told
-	OutAt     string // the same for a release that becomes public
-	Fail      string // a call that holds this gets no answer
-	Asked     []string
+
+	RefuseTarget bool   // a draft with --target, as for the token of a workflow
+	DraftAt      string // the target that GitHub writes into a new draft, whatever it is told
+	OutAt        string // the same for a release that becomes public
+
+	Fail  string // a call that holds this gets no answer
+	Asked []string
 }
 
 const defaultBranch = "develop"
@@ -185,6 +188,9 @@ func (w *world) answer(call string, args []string) (said, failed string) {
 	case strings.HasPrefix(call, "release create ") && slices.Contains(args, "--verify-tag") && slices.Contains(args, "--draft"):
 		if w.Tags[args[2]] == "" {
 			return "", "the tag is not there"
+		}
+		if w.RefuseTarget && after("--target") != "" {
+			return "", "HTTP 403: Resource not accessible by integration"
 		}
 		w.Releases = append(w.Releases, outRelease{
 			ID: 100 + len(w.Asked), Tag: args[2], Draft: true, Files: args[3:5],

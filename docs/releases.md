@@ -130,5 +130,25 @@ git fetch origin main
 git push origin <merge commit>:refs/tags/v<number>
 ```
 
+GitHub can then refuse the draft too, since it names that commit as its target: other
+projects saw this, also for a tag that was there. The job `publish` says so, nothing is out,
+and a repeat does not help. A maintainer then publishes the files that the run built, with
+their own login, which needs the scope `workflow`. Nobody has tried this way yet:
+
+```sh
+export GH_REPO=kinesium/booster
+gh auth refresh --hostname github.com --scopes workflow
+gh run download <run> -n linux -n macos -n notes -D packed
+gh release create v<number> packed/*/booster-*.tar.gz --draft --verify-tag \
+  --target <merge commit> --title "booster <number>" --notes-file packed/notes/notes.md \
+  --generate-notes --notes-start-tag <the tag before>
+gh release view v<number> --json isDraft,targetCommitish,assets
+gh release edit v<number> --draft=false --latest
+```
+
+The last command follows only when the draft names the full merge commit and has both files,
+since nobody can change a release that is out. When a newer release is out already, it ends
+with `--latest=false`.
+
 A pull request that changes how a release is made builds the file for Linux as a trial, with
 no tag and no release.
