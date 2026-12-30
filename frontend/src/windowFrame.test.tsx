@@ -34,7 +34,7 @@ describe("the strip", () => {
 });
 
 describe("the island", () => {
-  const island = (more: Partial<Parameters<typeof Island>[0]> = {}) => html(<Island name="harbour" what="Fix the tide tables" state="working" tip="feat, ~/code/harbour" onSwitch={noop} rooms={null} waiting={0} onNextWaiting={noop} onCopy={noop} sync={null} lost={false} {...more} />);
+  const island = (more: Partial<Parameters<typeof Island>[0]> = {}) => html(<Island name="harbour" what="Fix the tide tables" state="working" tip="feat, ~/code/harbour" onSwitch={noop} rooms={null} waiting={0} waits="" onForYou={noop} onCopy={noop} sync={null} lost={false} {...more} />);
 
   test("it names the place and the session, and leads to another Project", () => {
     expect(island()).toContain("<strong>harbour</strong>");
@@ -48,8 +48,8 @@ describe("the island", () => {
     expect(titles(island({ rooms: { ...rooms, waiting: 0, changed: 0 } })).slice(-2)).toEqual(["The agents (Ctrl+Shift+Space)", "The code (Ctrl+Shift+Space)"]);
   });
 
-  test("the bead counts the agents that wait, and is not there for none", () => {
-    expect(island({ waiting: 2 })).toMatch(/class="bead"[^>]*title="2 agents wait for you: go to the next one \(Ctrl\+Shift\+J\)">2</);
+  test("the bead counts what asks the Operator, says what waits, and is not there for nothing", () => {
+    expect(island({ waiting: 2, waits: "2 questions, 1 report" })).toMatch(/class="bead"[^>]*title="For you: 2 questions, 1 report\nCtrl\+Shift\+J goes to the next question">2</);
     expect(island()).not.toContain("bead");
   });
 

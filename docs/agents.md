@@ -271,9 +271,10 @@ the approvals of the session. It is there for the threads of
 
 Work that an Agent owns leaves a talk as a request, `kalfa agents request new --to
 <agent>`, and kalfa starts the Agent's request session in booster. The question and the
-answer come back as prompts of kalfa, and the talk ends the request itself. An answer for
-one that is closed stays in kalfa, which tells the core so ([Results that wait](#results-that-wait)). This needs a kalfa from
-2026-12-29 or later. `BOOSTER_TEST_KALFA=<kalfa.mjs> go test -run WithARealKalfa
+answer wait at the talk as [reports](#reports) and start no turn. The Operator's next prompt
+brings them to the agent, which then replies or ends the request itself. An answer for a talk
+that is closed stays in kalfa, and its report stands in For you. This needs a kalfa from
+2026-12-30 or later. `BOOSTER_TEST_KALFA=<kalfa.mjs> go test -run WithARealKalfa
 ./internal/cli` runs all of it with a real core and that kalfa.
 
 ## The name of a session
@@ -394,12 +395,11 @@ stays empty, and the next prompt follows.
 ## Results that wait
 
 The result of an Agent's work (a worker's, an orchestrator's, the end of a
-request) comes as a prompt of its own: kalfa sends it with `booster prompt` to
-the session that started the work, else to the Agent's main session, and it
-waits its turn there as any other prompt does. Only a result that no session
-took, since none lived or the prompt was refused, waits in kalfa and comes with
-the Operator's next prompt. kalfa tells the core of such a one, so that the
-Operator learns that it waits:
+request) starts no turn in a session that the Operator talks to: a main session, a
+talk, or one that they opened. It waits in kalfa, and their next prompt there brings
+it to the agent. Only an orchestrator and a request session, which go on by
+themselves, get it as a prompt. A kalfa from before 2026-12-30 typed it into each of
+them. kalfa tells the core of each result that waits, so that the Operator sees it:
 
 ```sh
 booster result -agent shop -session 1a2b3c4d 'Task fix-cart closed by its worker'
@@ -429,10 +429,10 @@ for each session that results wait for, with their number and the last text, and
 it stands beside that session's own notifications. It stays until the Operator
 looks at the session, and a click opens it; for an Agent with no main session,
 the click starts one. The Agents tree marks the Agent's header, and the row of a
-session that is not the main one, until the same moment. In the session, the bar
-over it says that a result waits until the next prompt begins a turn. `/clear`
-and a turn that the end of a background task begins leave it there, since kalfa
-gives no result with them.
+session that is not the main one, until the same moment. The result's
+[report](#reports) says that the next prompt tells the agent of it, until a prompt
+begins a turn. `/clear` and a turn that the end of a background task begins change
+nothing there, since kalfa gives no result with them.
 
 The core keeps what waits in `results.json` in its state folder, with the
 session in which the Operator saw it. After a core restart the notifications of
@@ -440,6 +440,32 @@ those not seen come again. When a session ends, its results wait for the Agent's
 main session and count as not seen. One that no prompt brought in 30 days is
 dropped, as in kalfa. The feed has them as `results`, `POST /api/results` takes
 one (`agent`, `session`, `text`), and the core's log has none of the text.
+
+## Reports
+
+A result is one line, and its report is what the Operator reads: beside the session
+that started the work and in For you ([Reports](window.md#reports)). The core keeps a
+report from the moment when kalfa tells it of the result until the Operator has seen
+it, also after a prompt gave the result to the agent. The line names the Task or the
+request, and the core takes the rest from kalfa. For a Task that is its close: what is
+there now, how the Done when was answered, with the proof or the reason, and the next
+step. For a request it is the last answer. A report is named by the card or the Task.
+When kalfa no longer has the Task or the thread, the report is the line alone. kalfa's
+close does not say what nobody checked, so a report does not either.
+
+A later result of the same Task or request takes the place of the report before it. A
+Task whose card was accepted on the Board has none, and after 30 days one goes in any
+case. It lies beside the session that gets the result, by the same rule as above, and
+beside none while its Agent has no main session.
+
+The reports are in `results.json` too. The feed has them as `reports`, the oldest first:
+`id`, `at`, `name`, `end` (`done`, `not-done`, or `asks` for a question on a request), and
+where there is one `agent`, `session`, `task`, `shortId`, `project`, `to`, `says`,
+`proof`, `next`, and `waits` until a prompt has brought the result. `DELETE
+/api/reports/{id}` takes one away.
+
+`node frontend/scripts/reports-run.mjs <empty folder> <kalfa.mjs>` runs all of it with a
+real core, the real kalfa and a stand-in for Claude Code.
 
 ## Finished sessions
 
@@ -476,7 +502,7 @@ session. Only a look that begins after the end counts, not one in the first
 second, when a window that showed the session goes on to another one by itself,
 nor one while prompts wait in that session, since the result may be among them.
 Whoever sits in that session all the time keeps the row until they come back to
-it. The Operator may never open a request session or an orchestrator: the row of
+it. "Seen" on the worker's [report](#reports) takes the row away as well. The Operator may never open a request session or an orchestrator: the row of
 a worker whose result went there goes when that session ends, if not before.
 After seven days a row goes in any case.
 

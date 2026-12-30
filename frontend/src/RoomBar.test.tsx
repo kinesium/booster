@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { FinishedSession, Session, WaitingResult } from "./core";
+import type { ReactNode } from "react";
+import type { FinishedSession, Session } from "./core";
 import type { Crew } from "./crew";
-import { agent, finished, result, session } from "./fixtures";
+import { agent, finished, session } from "./fixtures";
 import { RoomBar } from "./RoomBar";
 import { finishedMenu, sessionMenu } from "./sessionMenu";
 
@@ -10,8 +11,8 @@ const main = { ...session("m@infra:idle"), title: "Mail reports" };
 const worker: Session = { ...session("w@infra:working"), title: "DMARC reports", branch: "feat" };
 const crew: Crew = { agent: agent("infra"), main, others: [worker] };
 const noop = () => {};
-const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number }; results?: WaitingResult[] } = {}) =>
-  renderToStaticMarkup(<RoomBar crew={c} session={s} results={more.results ?? []} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
+const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number }; plate?: ReactNode; onColumn?: () => void } = {}) =>
+  renderToStaticMarkup(<RoomBar crew={c} session={s} plate={more.plate} onColumn={more.onColumn} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
 const says = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
 
 test("the main session's bar says where it runs, with no way back", () => {
@@ -50,16 +51,11 @@ test("a prompt that waits says why, with the way to deliver it when the core can
   expect(waiting("quiet")).not.toContain("held-prompt");
 });
 
-test("a result that waits for the session says what brings it, also when the Operator saw it", () => {
-  const one = result("a@infra:m", { seen: true, text: "Task <b>dmarc</b> closed" });
-  const html = draw(crew, main, { results: [one, result("b@infra:w"), result("c@work")] });
-  expect(says(html).slice(-1)).toEqual(["1 result waits: your next prompt brings it"]);
-  expect(html).toContain('title="Task &lt;b&gt;dmarc&lt;/b&gt; closed"');
-  expect(html).not.toContain("yours");
-  expect(says(draw(crew, main, { results: [one, result("b@infra:m")] }))).toContain("2 results wait: your next prompt brings them");
-  // A prompt of the Operator's that waits stands beside it.
-  const both = draw(crew, { ...main, waiting: { count: 1, reason: "draft", first: "x" } }, { results: [one] });
-  expect(says(both).slice(-3)).toEqual(["1 result waits: your next prompt brings it", "1 prompt waits: your text is not sent", "Deliver now"]);
+test("the plate of the reports stands at the end, then the way to the column", () => {
+  const html = draw(crew, main, { changes: { files: 1, added: 1, removed: 0 }, plate: <i>a plate</i>, onColumn: noop });
+  expect(says(html).slice(-3)).toEqual(["1 file", "+1", "a plate"]);
+  expect(html).toMatch(/a plate<\/i><button class="fold"/);
+  expect(draw(crew, main)).not.toContain('class="fold"');
 });
 
 test("a session that has no row in the tree is renamed here", () => {

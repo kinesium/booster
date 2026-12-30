@@ -399,3 +399,45 @@ func TestATaskThatWentOnElsewhere(t *testing.T) {
 		t.Errorf("with another session on its branch: %+v, %v", got, err)
 	}
 }
+
+func TestTheAnswerOfAReportedRequestIsReadOncePerMove(t *testing.T) {
+	w := newWorld()
+	moved := func(id, status string, at time.Time) kalfa.Request {
+		r := kalfa.Request{ID: id, Status: status}
+		r.Last.At = at
+		return r
+	}
+	w.kalfa.requests = []kalfa.Request{moved("label", "done", noon), moved("stamp", "done", noon)}
+	w.kalfa.answers = map[string]string{"label": "It prints."}
+	w.src.Reported = func() []string { return []string{"label"} }
+	read := make(chan struct{}, 8)
+	w.src.OnAgents = func() { read <- struct{}{} }
+	again := func() {
+		t.Helper()
+		w.ThreadsChanged()
+		select {
+		case <-read:
+		case <-time.After(5 * time.Second):
+			t.Fatal("no read of the threads")
+		}
+	}
+	again()
+	if thread, answer, ok := w.joined().Thread("label"); !ok || answer != "It prints." || thread.Status != "done" {
+		t.Errorf("the thread: %+v, %q, %v", thread, answer, ok)
+	}
+	if _, answer, ok := w.joined().Thread("stamp"); !ok || answer != "" {
+		t.Errorf("one that no report names: %q, %v", answer, ok)
+	}
+	if _, _, ok := w.joined().Thread("gone"); ok {
+		t.Error("a thread that kalfa does not list was found")
+	}
+	again()
+	if n := w.kalfa.runsOf("answer"); n != 1 {
+		t.Errorf("%d reads of the answer, want 1", n)
+	}
+	w.kalfa.requests[0] = moved("label", "answered", noon.Add(time.Hour))
+	again()
+	if n := w.kalfa.runsOf("answer"); n != 2 {
+		t.Errorf("%d reads after another move, want 2", n)
+	}
+}

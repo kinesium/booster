@@ -43,6 +43,7 @@ type Kalfa interface {
 	Deferred(ctx context.Context, dir string, layer kalfa.Layer) ([]kalfa.Deferred, []string, error)
 	Agents(ctx context.Context, dir string) ([]kalfa.Agent, []string, error)
 	Requests(ctx context.Context, dir string) ([]kalfa.Request, []string, error)
+	Answer(ctx context.Context, dir, id string) (string, error)
 	Nudge(ctx context.Context, dir string) (string, error)
 }
 
@@ -54,6 +55,9 @@ type Sources struct {
 	// Linked are the ids of the Tasks of a Project that a card waits for, so
 	// that how they were closed is read too; none without it.
 	Linked func(project string) []string
+	// Reported are the ids of the request threads whose answers a report tells;
+	// none without it.
+	Reported func() []string
 	// Closed keeps how those were closed after kalfa names them no more; nil for one
 	// that ends with the Overview.
 	Closed *closings.Store
@@ -153,6 +157,7 @@ type Overview struct {
 	owners   []kalfa.Agent
 	threads  []kalfa.Request    // the live threads as they were read last
 	finished []kalfa.Request    // the others, of the same read
+	answers  map[string]answer  // of Sources.Reported, by the thread's id; never changed
 	asked    map[string]*asking // by the Project's name in lower case
 
 	settling sync.Mutex // held while SettlePast runs
@@ -365,7 +370,7 @@ func (o *Overview) beginAgents() {
 				o.owners = append([]kalfa.Agent{}, r.agents...)
 			}
 			if len(r.threads)+len(r.finished) > 0 || len(r.Errors) == 0 {
-				o.threads, o.finished = r.threads, r.finished
+				o.threads, o.finished, o.answers = r.threads, r.finished, r.answers
 			}
 		}
 		o.mu.Unlock()

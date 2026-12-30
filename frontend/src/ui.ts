@@ -64,6 +64,8 @@ export type Dialog =
   | { kind: "closeFile"; dir: string; path: string }
   | { kind: "everywhere" }
   | { kind: "recent" }
+  /** All that waits for the Operator, behind the amber bead. */
+  | { kind: "forYou" }
   /** Find in files, in the code room's checkout. */
   | { kind: "find" }
   /** The usages of a symbol, from the code room's editor. */

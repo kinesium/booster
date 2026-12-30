@@ -496,6 +496,30 @@ export interface WaitingResult {
   seen: boolean;
 }
 
+/** What came of a piece of work that a session gave away: a Task that was closed, or a request that was answered or ended. */
+export interface Report {
+  id: string;
+  /** None for a request of a conversation. */
+  agent?: string;
+  /** The live session that it lies beside; none while its Agent has no main session, and for a conversation that is closed. */
+  session?: string;
+  at: string;
+  /** None where kalfa does not say how it ended. */
+  end?: "done" | "not-done" | "asks";
+  /** None for a request. */
+  task?: string;
+  name: string;
+  shortId?: string;
+  project?: string;
+  /** The Agent that a request went to. */
+  to?: string;
+  says?: string;
+  proof?: string;
+  next?: string;
+  /** The session's next prompt still brings it to the agent. */
+  waits?: boolean;
+}
+
 export interface Feed {
   projects: Project[];
   sessions: Session[];
@@ -503,6 +527,8 @@ export interface Feed {
   finished?: FinishedSession[];
   /** None from a core older than the results. */
   results?: WaitingResult[];
+  /** What the Operator has not put away, the oldest first. None from a core older than the reports. */
+  reports?: Report[];
   /** The cards of the Board, in its order; the archive is apart. None from a core older than them, as the topics and the sort. */
   cards?: Card[];
   topics?: Topic[];
@@ -1018,7 +1044,7 @@ export type TreeTask = Omit<OverviewTask, "worktree" | "sessions">;
 export interface TreeThread {
   id: string;
   summary: string;
-  from: { agent: string };
+  from: { agent: string; session?: { host: string; id: string } };
   to: string;
   /** open, taken, question or answered. */
   status: string;
@@ -1580,6 +1606,11 @@ export class Core {
   /** Takes the row of a finished session out of the Agents tree. */
   takeAway(id: string): Promise<void> {
     return this.call("DELETE", `/api/finished/${id}`);
+  }
+
+  /** The Operator has seen a report: it goes. */
+  reportSeen(id: string): Promise<void> {
+    return this.call("DELETE", `/api/reports/${id}`);
   }
 
   /** Writes a note: a card of Inbox, with the Operator's title when they gave one. The context is what the window showed, of the Project of. */

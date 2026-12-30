@@ -41,6 +41,7 @@ type registry struct {
 	agents   []kalfa.Agent
 	threads  []kalfa.Request // the live ones
 	finished []kalfa.Request
+	answers  map[string]answer
 	Reading
 }
 
@@ -74,6 +75,7 @@ func (o *Overview) readAgents() registry {
 		}
 	}
 	o.src.Activity.Saw(threads)
+	r.answers = o.answersOf(threads, o.hadAnswers())
 	r.Reading = Reading{ReadAt: o.now(), Problems: slices.Concat(agentProblems, threadProblems), Errors: texts(nudgeErr, errs[0], errs[1])}
 	return r
 }

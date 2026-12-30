@@ -1,6 +1,7 @@
 import { ArrowLeft, History } from "lucide-react";
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { verdictText } from "./cards";
+import { Long } from "./Long";
 import { useToday } from "./clock";
 import { CoreError, type Core, type PastDetail, type TranscriptTurn, type WayBack } from "./core";
 import { wayText } from "./ended";
@@ -164,25 +165,5 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
       <dt>{name}</dt>
       <dd>{children}</dd>
     </>
-  );
-}
-
-/** A text longer than this many characters shows its begin first. */
-const longText = 420;
-
-/** A text of a Task Record, as plain text; a long one opens on a click. */
-function Long({ text, dim = false }: { text: string | undefined; dim?: boolean }) {
-  const [all, setAll] = useState(false);
-  if (!text) return null;
-  const cut = !all && text.length > longText;
-  return (
-    <p className={dim ? "long dim" : "long"}>
-      {cut ? `${text.slice(0, longText).trimEnd()}… ` : text}
-      {cut && (
-        <button type="button" className="rest" onClick={() => setAll(true)}>
-          Show the rest
-        </button>
-      )}
-    </p>
   );
 }

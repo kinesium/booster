@@ -133,6 +133,31 @@ func (c *Client) Requests(ctx context.Context, dir string) (requests []Request, 
 	return doc.Requests, doc.Problems, err
 }
 
+// Answer is the last answer on the request thread id; "" for a thread that ended
+// without one.
+func (c *Client) Answer(ctx context.Context, dir, id string) (string, error) {
+	var doc struct {
+		Request struct {
+			Messages []struct {
+				Verb string `json:"verb"`
+				Text string `json:"text"`
+			} `json:"messages"`
+		} `json:"request"`
+	}
+	if err := c.run(ctx, dir, &doc, "agents", "request", "show", id); err != nil {
+		return "", err
+	}
+	answer := ""
+	for _, m := range doc.Request.Messages {
+		if m.Verb == verbAnswer {
+			answer = m.Text
+		}
+	}
+	return answer, nil
+}
+
+const verbAnswer = "answer"
+
 // Nudge has kalfa nudge again each Agent that has not taken its request for
 // a while, through the session host (booster on the PATH); out is what kalfa
 // says it reached.

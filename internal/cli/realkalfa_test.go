@@ -37,18 +37,19 @@ runs() { kalfa agents request "$@" >> "$HOME/kalfa-said" 2>&1 || note "failed $B
 begins() { note "told $BOOSTER_SESSION_ID $(hears SessionStart session.start)"; }
 acts() {
 	note "heard $BOOSTER_SESSION_ID $1"
-	note "added $BOOSTER_SESSION_ID $(hears UserPromptSubmit prompt.submit "$1")"
-	local thread
+	local thread added
+	added=$(hears UserPromptSubmit prompt.submit "$1")
+	note "added $BOOSTER_SESSION_ID $added"
 	case "$KALFA_AGENT_ROLE $1" in
 	"conversation Ask shop for "*)
 		echo "Please make it." | runs new --to shop --summary "${1#Ask shop for }" ;;
-	"conversation kalfa request result "*)
-		thread=${1#*: Request }
+	"conversation How does it stand?")
+		thread=${added##*Request }
 		thread=${thread%% *}
 		kalfa agents request show "$thread" > "$HOME/read-$thread" < /dev/null
-		case "$1" in
-		*" asks a question: "*) echo "Three." | runs reply "$thread" ;;
-		*" is answered: "*) runs done "$thread" < /dev/null ;;
+		case "$added" in
+		*" asks a question"*) echo "Three." | runs reply "$thread" ;;
+		*" is answered"*) runs done "$thread" < /dev/null ;;
 		esac ;;
 	"request kalfa request "*)
 		thread=${1#kalfa request }
@@ -191,9 +192,9 @@ func (r *realKalfaRun) neighbours(ids ...string) (out []neighbour) {
 }
 
 // TestAConversationAsksAnAgentWithARealKalfa: a conversation gives work to an Agent and
-// gets the question and the answer back, each once and each after it slept, over a new
-// build of the core and over a restart; the answer for a closed one stays in kalfa. The
-// sessions beside it notice nothing of it.
+// gets the question and the answer back over a new build of the core and over a restart.
+// Neither starts a turn: it sleeps on, and the Operator's next prompt brings each once. The
+// answer for a closed one stays in kalfa. The sessions beside it notice nothing of it.
 func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 	for name, while := range map[string]func(*conversationRun){"a takeover": (*conversationRun).isTakenOver, "a restart": (*conversationRun).restarts} {
 		t.Run(name, func(t *testing.T) {
@@ -227,8 +228,21 @@ func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 				t.Errorf("the request session is %+v", works)
 			}
 
+			const next = "How does it stand?"
+			waits := func(how string) {
+				t.Helper()
+				eventually(t, "booster hears that it "+how, func() bool {
+					return len(r.calls("0 result -session "+id+" Request "+asked+" to Agent shop "+how)) == 1
+				})
+				if turns := r.log("heard " + id + " "); !r.session(id).IsAsleep() || len(turns) != len(r.log("pid "+id+" ")) {
+					t.Errorf("a turn started when it %s: %q", how, turns)
+				}
+				r.runs(0, "prompt", id, next)
+			}
+
 			r.fallsAsleep(id)
 			r.runs(0, "prompt", works.ID, "ask "+asked+" How many columns?")
+			waits("asks a question")
 			eventually(t, "the conversation replies", func() bool {
 				m := r.thread(asked).Messages
 				return m[len(m)-1].Verb == "reply" && m[len(m)-1].By == "conversation"
@@ -246,6 +260,7 @@ func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 				t.Fatalf("it did not sleep on: %q", r.log("start "))
 			}
 			r.runs(0, "prompt", works.ID, "answer "+asked+" Merged as abc123.")
+			waits("is answered")
 			r.becomes(asked, "done")
 			if !strings.Contains(r.reads("read-"+asked), "Merged as abc123.") {
 				t.Errorf("the conversation read %q", r.reads("read-"+asked))
@@ -258,18 +273,17 @@ func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 
 			r.fallsAsleep(id)
 			heard := r.log("heard " + id + " ")
-			if len(heard) != 3 || !strings.Contains(heard[1], " asks a question: ") || !strings.Contains(heard[2], " is answered: ") {
-				t.Errorf("the conversation got %q, want its first prompt, the question and the answer", heard)
+			if want := "heard " + id + " " + next; len(heard) != 3 || heard[1] != want || heard[2] != want {
+				t.Errorf("the conversation got %q, want its first prompt and the Operator's two", heard)
 			}
-			for _, line := range r.log("added " + id + " ") {
-				if line != "added "+id+" " {
-					t.Errorf("kalfa's hook had more to say with a prompt: %s", line)
+			added := r.log("added " + id + " ")
+			for i, want := range [][2]bool{{false, false}, {true, false}, {false, true}} {
+				if len(added) != 3 || strings.Contains(added[i], " asks a question") != want[0] || strings.Contains(added[i], " is answered") != want[1] {
+					t.Fatalf("with its prompts came %q, want nothing, the question and the answer, each once", added)
 				}
 			}
-			for _, how := range []string{"asks a question", "is answered"} {
-				if got := r.calls("0 prompt " + id + ` kalfa request result [0-9a-f]{8}: Request ` + asked + ` to Agent shop ` + how); len(got) != 1 {
-					t.Errorf("kalfa sent %q for %q, want one prompt", got, how)
-				}
+			if got := r.calls(`\d prompt ` + id + " kalfa "); len(got) != 0 {
+				t.Errorf("kalfa typed %q", got)
 			}
 			starts := slices.DeleteFunc(r.log("start "), func(l string) bool { return !strings.Contains(l, " id="+id+" ") })
 			same := info.Agent + " agent=none role=conversation place=shared id=" + id + " in " + info.Dir
@@ -292,8 +306,8 @@ func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 			eventually(t, "booster keeps the result", func() bool {
 				return len(r.calls("0 result -session "+closed+" Request "+refused+" to Agent shop is answered: ")) == 1
 			})
-			if got := r.calls("1 prompt " + closed + " kalfa request result "); len(got) != 1 {
-				t.Errorf("the prompts that booster refused: %q", got)
+			if got := r.calls(`\d prompt ` + closed + " kalfa "); len(got) != 0 {
+				t.Errorf("kalfa typed %q", got)
 			}
 			if kept := r.kept(); len(kept) != 1 || !strings.HasPrefix(filepath.Base(kept[0]), "conversation.booster-"+closed+".") {
 				t.Errorf("kalfa keeps %q", kept)

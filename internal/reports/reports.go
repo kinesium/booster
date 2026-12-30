@@ -1,0 +1,173 @@
+// Package reports tells the Operator what came of the work that a session gave
+// away: a worker's or an orchestrator's Task that was closed, and a request that
+// was answered or ended. The line that kalfa left of it (package results) names
+// the work, and the rest is read from kalfa: the Task's close, or the thread. A
+// report of which kalfa says no more than that line has the line alone.
+package reports
+
+import (
+	"cmp"
+	"strings"
+	"time"
+
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/results"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+// End is how the work ended; "" where kalfa does not say it.
+type End string
+
+const (
+	Done    End = "done"
+	NotDone End = "not-done"
+	// Asks is a request of a conversation on which the other Agent asks back.
+	Asks End = "asks"
+)
+
+// Report is what came of one piece of work.
+type Report struct {
+	ID string `json:"id"`
+	// Agent is the one whose work it was; none for a request of a conversation.
+	Agent string `json:"agent,omitempty"`
+	// Session is the live session that it lies beside; none while the Agent has
+	// no main session, and for a conversation that is closed.
+	Session string    `json:"session,omitempty"`
+	At      time.Time `json:"at"`
+	End     End       `json:"end,omitempty"`
+	// Task is the closed Task; none for a request.
+	Task    string `json:"task,omitempty"`
+	Name    string `json:"name"`
+	ShortID string `json:"shortId,omitempty"`
+	// Project is the one of the Task.
+	Project string `json:"project,omitempty"`
+	// To is the Agent that a request went to.
+	To string `json:"to,omitempty"`
+	// Says is what is there now that was not there before.
+	Says string `json:"says,omitempty"`
+	// Proof shows that it is done, or why it is not.
+	Proof string `json:"proof,omitempty"`
+	Next  string `json:"next,omitempty"`
+	// Waits says that the session's next prompt still brings it to the agent.
+	Waits bool `json:"waits,omitempty"`
+}
+
+// Sources is what the reports are made from.
+type Sources struct {
+	Results func([]session.Info) []results.Report
+	Tasks   func([]session.Info, []project.Detail) overview.Tasks
+	Agents  func() []kalfa.Agent
+	// Card gives the title of the card that is tied to a Task, and whether the
+	// Operator accepted the Task's result there.
+	Card func(project, task string) (title string, accepted bool)
+}
+
+// maxName is how many characters a request's summary may have as a name.
+const maxName = 60
+
+// Reports are those that the Operator has not put away, the oldest first. A
+// result that they accepted on the Board has no report any more.
+func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []Report {
+	left := s.Results(sessions)
+	out := make([]Report, 0, len(left)) // in JSON a list is never null
+	if len(left) == 0 {
+		return out
+	}
+	tasks, agents := s.Tasks(sessions, projects), s.Agents()
+	for _, l := range left {
+		r := Report{ID: l.ID, Agent: l.Agent, Session: l.Session, At: l.At, Name: l.Text, Waits: l.Waits}
+		if r.Agent == kalfa.RoleConversation {
+			r.Agent = ""
+		}
+		switch work, id, _ := results.Names(l.Text); work {
+		case results.OfTask:
+			if t, ok := taskOf(id, l.Agent, tasks, projects, agents); ok {
+				title, accepted := s.Card(t.Project, t.ID)
+				if accepted {
+					continue
+				}
+				r.ofTask(t, title)
+			}
+		case results.OfRequest:
+			if thread, answer, ok := tasks.Thread(id); ok {
+				r.ofRequest(thread, answer)
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// taskOf finds a closed Task by its id in the Projects of an Agent.
+func taskOf(id, agent string, tasks overview.Tasks, projects []project.Detail, agents []kalfa.Agent) (overview.WorkedTask, bool) {
+	for _, p := range projects {
+		if overview.Owner(p, agents) != agent {
+			continue
+		}
+		if t, err := tasks.Find(p.Name, id); err == nil && t.Closing != nil && t.Closing.Err == "" {
+			return t, true
+		}
+	}
+	return overview.WorkedTask{}, false
+}
+
+func (r *Report) ofTask(t overview.WorkedTask, title string) {
+	r.Task, r.Name, r.ShortID, r.Project = t.ID, cmp.Or(title, t.Name()), t.ShortID, t.Project
+	r.Says, r.Next = t.Closing.Text(kalfa.PartDone), said(t.Closing.Text(kalfa.PartNext))
+	verdict, proof := kalfa.Answer(t.Closing.Text(kalfa.PartDoneWhen))
+	r.Proof = proof
+	switch verdict {
+	case kalfa.Holds:
+		r.End = Done
+	case kalfa.NotMet:
+		r.End = NotDone
+	}
+	if b := t.Closing.Brief; b != nil {
+		r.Says, r.Proof = cmp.Or(b.Changed, r.Says), cmp.Or(b.Proof, b.Why, r.Proof)
+	}
+	if end := t.HowItEnded(); end != nil && end.Is == kalfa.EndStopped {
+		r.End = NotDone
+	}
+}
+
+func (r *Report) ofRequest(t kalfa.Request, answer string) {
+	r.Name, r.To, r.Proof = nameOf(t.Summary), t.To, strings.TrimSpace(answer)
+	if t.ShortIDs != nil {
+		r.ShortID = t.ShortIDs.Asker
+	}
+	switch t.Status {
+	case "done", "answered":
+		r.End = Done
+	case "dropped":
+		r.End = NotDone
+	case "question":
+		r.End = Asks
+	}
+	if r.Name != t.Summary {
+		r.Says = t.Summary
+	}
+}
+
+// nameOf is a request's summary, or its first words.
+func nameOf(summary string) string {
+	r := []rune(summary)
+	if len(r) <= maxName {
+		return summary
+	}
+	first := string(r[:maxName])
+	if i := strings.LastIndex(first, " "); i > 0 {
+		first = first[:i]
+	}
+	return strings.TrimRight(first, ",;: ") + "…"
+}
+
+// said is a part of a close, or "" where its agent wrote that there is nothing.
+func said(part string) string {
+	switch strings.ToLower(strings.Trim(part, " .\n")) {
+	case "none", "nothing", "-", "–", "—":
+		return ""
+	}
+	return part
+}

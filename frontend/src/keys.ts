@@ -9,7 +9,7 @@ import { system, type System } from "./system";
 import type { ViewId } from "./views";
 
 export type Command =
-  | { do: "switch" | "new" | "close" | "overview" | "desk" | "newTab" | "search" | "nextWaiting" | "map" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "newAgent" | "setup" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" | "makeAgent" | "removeAgent" | "restart" | "sync" | "elsewhere" | "update" }
+  | { do: "switch" | "new" | "close" | "overview" | "desk" | "newTab" | "search" | "nextWaiting" | "forYou" | "column" | "map" | "copy" | "paste" | "rename" | "deliver" | "noAnswer" | "note" | "board" | "room" | "save" | "recent" | "everywhere" | "addProject" | "newAgent" | "setup" | "resetLayout" | "settings" | "settingsFile" | "past" | "recentPast" | "makeAgent" | "removeAgent" | "restart" | "sync" | "elsewhere" | "update" }
   /** Opens what brings repositories in; onDone runs once when it closes, with the Projects that came. */
   | { do: "importProjects" | "offers"; onDone?: BringingDone }
   /** In the Shells view: opens the shell of the checkout on the screen, or sets the view to follow the session again. */

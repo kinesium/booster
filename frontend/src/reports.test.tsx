@@ -1,0 +1,115 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import type { AgentsTree, Session } from "./core";
+import { agent, finished, node, orchestrator, project, report, session, thread } from "./fixtures";
+import { ForYou } from "./ForYou";
+import { asksIn, countsIn, forYouList, rowsIn, type Wait } from "./forYouList";
+import { ReportCard } from "./ReportCard";
+import { ReportPlate } from "./ReportPlate";
+import { factsOf, openedIn, reportLine, reportsOf, workerOf } from "./reports";
+import { ThreadColumn } from "./ThreadColumn";
+import { runsOf, type Run } from "./threadRuns";
+import { treeView } from "./tree";
+
+const noop = () => {};
+const now = new Date("2026-12-13T15:05:00Z");
+const says = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
+const treeOf = (...agents: AgentsTree["agents"]): AgentsTree => ({ agents, folders: [], activity: [], readAt: "", problems: [], errors: [] });
+const since = (s: Session, at: string): Session => ({ ...s, shown: { ...(s.shown ?? { state: s.status!.state }), since: at } });
+
+test("a report in one line: what is there now, or why it is not done", () => {
+  expect(reportLine(report("a"))).toBe("What a changed.");
+  expect(reportLine(report("a", { says: undefined }))).toBe("PR of a");
+  expect(reportLine(report("a", { says: undefined, proof: undefined }))).toBe("It is done.");
+  expect(reportLine(report("a", { end: "not-done", proof: "no answer.\nMore of it." }))).toBe("Not done: no answer.");
+  expect(reportLine(report("a", { end: "not-done", says: undefined, proof: undefined }))).toBe("Not done.");
+  expect(reportLine(report("a", { end: undefined, says: undefined, proof: undefined }))).toBe("It ended.");
+});
+
+test("the facts say proof, why or answer, and the next step only where there is one", () => {
+  expect(factsOf(report("a", { next: "The label" }))).toEqual([{ name: "Proof", text: "PR of a" }, { name: "Next step", text: "The label" }]);
+  expect(factsOf(report("a", { end: "not-done" })).map((f) => f.name)).toEqual(["Why"]);
+  expect(factsOf(report("a", { to: "post" })).map((f) => f.name)).toEqual(["Answer"]);
+  expect(factsOf(report("a", { proof: undefined }))).toEqual([]);
+});
+
+test("the newest report of a session is open, until the Operator opens another one or shuts it", () => {
+  const list = reportsOf([report("a"), report("x@other"), report("b")], "m");
+  expect(list.map((r) => r.id)).toEqual(["b", "a"]);
+  expect(openedIn(list, undefined)).toBe("b");
+  expect(openedIn(list, "a")).toBe("a");
+  expect(openedIn(list, "gone")).toBe("b");
+  expect(openedIn(list, null)).toBeUndefined();
+  expect(openedIn([], undefined)).toBeUndefined();
+});
+
+test("the worker of a report is the finished one of its Task and its Agent", () => {
+  const rows = [finished("a@work", { finished: { task: "label", text: "" } }), finished("b@infra", { finished: { task: "label", text: "" } })];
+  expect(workerOf(report("r", { task: "label" }), rows)?.id).toBe("b");
+  expect(workerOf(report("r", { task: "other" }), rows)).toBeUndefined();
+  expect(workerOf(report("r"), [finished("c@infra", { finished: { task: undefined as never, text: "" } })])).toBeUndefined();
+});
+
+test("an open card has the proof, the next step and Seen, and says that the agent does not know of it yet", () => {
+  const card = (open: boolean, waits: boolean) => says(renderToStaticMarkup(<ReportCard report={report("a", { shortId: "r5t8", next: "The label", waits })} open={open} now={now} onToggle={noop} onSeen={noop} />));
+  expect(card(true, true)).toEqual(["Work a", "r5t8", "1 h", "What a changed.", "Proof", "PR of a", "Next step", "The label", "Seen", "Your next prompt tells the agent of it"]);
+  expect(card(true, false).slice(-1)).toEqual(["Seen"]);
+  expect(card(false, true)).toEqual(["Work a", "r5t8", "1 h", "What a changed."]);
+});
+
+test("the plate names the newest report and counts the others, and opens them all", () => {
+  const plate = (open: boolean, ...ids: string[]) => says(renderToStaticMarkup(<ReportPlate reports={ids.map((id) => report(id))} chosen={undefined} now={now} open={open} onOpen={noop} onChoose={noop} onSeen={noop} />));
+  expect(plate(false)).toEqual([]);
+  expect(plate(false, "b")).toEqual(["Work b", "is done"]);
+  expect(plate(false, "b", "a", "c")).toEqual(["Work b", "is done", "+2"]);
+  expect(plate(true, "b", "a").filter((w) => w.startsWith("Work"))).toEqual(["Work b", "Work b", "Work a"]);
+});
+
+test("the column says what runs and what ended, and that there is nothing", () => {
+  const column = (runs: Run[], ...ids: string[]) => says(renderToStaticMarkup(<ThreadColumn runs={runs} reports={ids.map((id) => report(id))} chosen={undefined} now={now} onChoose={noop} onSeen={noop} onSession={noop} onFold={noop} />));
+  expect(column([])).toEqual(["Runs for this thread", "Nothing runs.", "Reports", "No report waits."]);
+  expect(column([{ key: "w", state: "waiting", name: "Open at 7", shortId: "k2m6", end: "asks", asks: true, session: "w" }], "a").slice(0, 6)).toEqual(["Runs for this thread", "Open at 7", "k2m6", "asks", "Reports", "Work a"]);
+});
+
+test("what runs for a thread: the work that it gave away, and that of a starter that ended", () => {
+  const main: Session = { ...session("m@infra:idle"), kalfaAgent: "infra", kalfaRole: "main" };
+  const of = (text: string, startedBy: string, more: Partial<Session> = {}): Session => ({ ...session(text), title: text.split("@")[0], startedBy, ...more });
+  const live = [main, since(of("w@infra:idle", "m"), "2026-12-13T12:05:00Z"), of("left@infra:working", "gone"), of("o@infra:asks", "m", { shortId: "o1o1" }), of("part@infra:working", "o"), of("own@infra:working", ""), of("done@infra:idle", "m")];
+  const tree = treeOf(
+    agent("infra", { main: "m", workers: [node("w"), node("left"), node("done", { role: "worker", task: { id: "t", status: "closed" } as never })], orchestrators: [orchestrator("o", { started: [node("part")] })], yours: [node("own")] }),
+    agent("post", { threads: [thread("label", { from: { agent: "infra", session: { host: "booster", id: "m" } }, to: "post" }), thread("other", { from: { agent: "infra", session: { host: "booster", id: "o" } }, to: "post" })] }),
+  );
+  const view = treeView(tree, live, [], [project("infra")]);
+  const runs = runsOf(view.groups[0], tree, main, live, now);
+  expect(runs.map((r) => [r.name, r.state, r.end, r.asks])).toEqual([
+    ["w", "idle", "idle 3 h", false],
+    ["left", "working", "works", false],
+    ["o", "waiting", "asks", true],
+    ["summary label", "off", "with post", false],
+  ]);
+  expect(runsOf(undefined, tree, main, live, now)).toEqual([]);
+});
+
+test("For you has every question, also of a session with no Task, then what is stuck, then the reports, each the oldest first", () => {
+  const ended: Session = { ...session("e@infra"), title: "Night build", shown: { state: "waiting", since: "2026-12-13T09:00:00Z" }, status: { state: "waiting", since: "2026-12-13T09:00:00Z" }, stopped: { at: "2026-12-13T09:00:00Z" } };
+  const sessions = [since({ ...session("a@infra:asks"), title: "Mail" }, "2026-12-13T14:00:00Z"), session("b@infra:working"), since({ ...session("c:asks"), title: "A fan" }, "2026-12-05T14:00:00Z"), ended];
+  const tree = treeOf(agent("work", { repositories: [{ key: "o/work", project: "work" }], main: "a" }), agent("infra", { threads: [thread("dns", { waits: "operator", last: { verb: "request", by: "work", at: "2026-12-10T10:00:00Z" } })] }));
+  const list = forYouList(sessions, tree, [report("new", { at: "2026-12-13T15:00:00Z" }), report("old", { at: "2026-12-13T13:00:00Z", session: undefined })], "/home");
+  expect(list.questions.map((w) => [w.name, w.says, w.session])).toEqual([["A fan", "Merge it?", "c"], ["work", "May it ask infra: summary dns", "a"], ["Mail", "Merge it?", "a"]]);
+  expect(list.stuck.map((w) => w.name)).toEqual(["Night build"]);
+  expect(list.reports.map((w) => [w.name, w.session])).toEqual([["Work old", undefined], ["Work new", "m"]]);
+  expect(asksIn(list)).toBe(4);
+  expect(countsIn(list)).toBe("3 questions, 1 stuck, 2 reports");
+  expect(rowsIn(list)).toHaveLength(6);
+});
+
+test("For you takes the stuck Tasks that it is given, and reports alone ask nothing", () => {
+  const stuck: Wait = { key: "task t", name: "Perf", says: "It stopped and does not say what it waits for.", since: "2026-12-13T12:00:00Z", session: "w" };
+  const list = forYouList([], null, [report("a")], "/home", [stuck]);
+  expect(list.stuck).toEqual([stuck]);
+  expect(asksIn(list)).toBe(1);
+  expect(asksIn(forYouList([], null, [report("a")], "/home"))).toBe(0);
+  const html = renderToStaticMarkup(<ForYou list={list} now={now} onSession={noop} onReport={noop} onSeen={noop} onDismiss={noop} />);
+  expect(says(html)).toEqual(["For you ", "1 stuck, 1 report", "Stuck", "Perf", "3 h", "It stopped and does not say what it waits for. ", "Look", "Reports", "Work a", "1 h", "What a changed. ", "Open"]);
+  expect(says(renderToStaticMarkup(<ForYou list={forYouList([], null, [], "/home")} now={now} onSession={noop} onReport={noop} onSeen={noop} onDismiss={noop} />))).toEqual(["For you ", "Nothing waits."]);
+});

@@ -198,3 +198,67 @@ func TestAResultWaitsForItsConversationAlone(t *testing.T) {
 	}
 	expect(t, "after its prompt", lines(s, talk))
 }
+
+// reported gives the reports as "text@session", with "+" for one that the next
+// prompt still brings to the agent.
+func reported(s *Store, live ...session.Info) []string {
+	out := []string{}
+	for _, r := range s.Reports(live) {
+		line := r.Text + "@" + r.Session
+		if r.Waits {
+			line += "+"
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+func TestAReportStaysUntilItIsPutAway(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "results.json")
+	s := open(t, path, nil)
+	live := []session.Info{shopMain, shopOther}
+	add(t, s, "shop", "m", "Task fix-cart closed, Done when holds: the cart adds up")
+	add(t, s, "shop", "a", "Request new-label to Agent post is done")
+	expect(t, "new", reported(s, live...), "Task fix-cart closed, Done when holds: the cart adds up@m+", "Request new-label to Agent post is done@a+")
+	if err := s.Given("m", live); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "the agent has the first", reported(open(t, path, nil), live...), "Task fix-cart closed, Done when holds: the cart adds up@m", "Request new-label to Agent post is done@a+")
+	if err := s.PutAway(s.Reports(live)[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "the second is seen", reported(open(t, path, nil), live...), "Task fix-cart closed, Done when holds: the cart adds up@m")
+	expect(t, "its result still waits for the agent", lines(s, live...), "Request new-label to Agent post is done@a")
+	if err := s.PutAway("gone"); err != nil {
+		t.Errorf("a report that is gone: %v", err)
+	}
+	expect(t, "a: its session ends", reported(s), "Task fix-cart closed, Done when holds: the cart adds up@")
+}
+
+func TestTheLastReportOfAWorkTakesThePlaceOfTheOneBefore(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "results.json"), nil)
+	add(t, s, "shop", "m", "Task fix-cart closed, Done when not met: a")
+	add(t, s, "shop", "m", "it says no name")
+	add(t, s, "shop", "m", "Task fix-cart closed, Done when holds: a")
+	add(t, s, "shop", "m", "it says no name")
+	expect(t, "the reports", reported(s, shopMain), "it says no name@m+", "Task fix-cart closed, Done when holds: a@m+", "it says no name@m+")
+	if n := len(s.Waiting(nil)); n != 4 {
+		t.Errorf("%d results wait, want all 4", n)
+	}
+	expect(t, "the Tasks", s.Reported(OfTask), "fix-cart")
+	expect(t, "the requests", s.Reported(OfRequest))
+}
+
+func TestAFileFromBeforeTheReportsHasThemOfWhatWaits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "results.json")
+	at := time.Now().Add(-time.Hour).Format(time.RFC3339)
+	if err := os.WriteFile(path, []byte(`{"results":[{"id":"1","agent":"shop","text":"Task a closed","at":"`+at+`"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := open(t, path, nil)
+	expect(t, "an older file", reported(s, shopMain), "Task a closed@m+")
+	if err := s.PutAway("1"); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "put away, in the next core", reported(open(t, path, nil), shopMain))
+}

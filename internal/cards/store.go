@@ -198,6 +198,25 @@ func (s *Store) Archive() []Card {
 	return out
 }
 
+// Tied gives the title of the card that is tied to a Task, an open one first,
+// and whether the Operator closed it; "" for none, also in the archive.
+func (s *Store) Tied(project, task string) (title string, closed bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, list := range [][]Card{s.state.board, s.state.archive} {
+		for _, c := range list {
+			if c.Task == nil || c.Task.ID != task || !strings.EqualFold(c.Task.Project, project) {
+				continue
+			}
+			if c.Closed == nil {
+				return c.Title, false
+			}
+			title, closed = c.Title, true
+		}
+	}
+	return title, closed
+}
+
 // Topics gives the topics, the first made first.
 func (s *Store) Topics() []Topic {
 	s.mu.Lock()

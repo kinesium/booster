@@ -4,6 +4,14 @@ An entry for each major and minor number of the [releases](docs/development.md#r
 the newest on top. The change that completes a new feature adds the entry; faults and
 small improvements need none, since they raise only the patch.
 
+## 0.4
+
+Reports and For you. When work that an agent gave away ends, no turn starts any more: the
+[report](docs/window.md#reports) lies beside the main session, in a column that folds or as a
+plate in the bar over the terminal, with the proof and the next step, until you have seen it.
+The amber bead opens [For you](docs/window.md#for-you), the one list of what waits for you, of
+every Agent and of the Desk.
+
 ## 0.3
 
 The Desk, for work with an agent by hand. The switch beside booster's name, or

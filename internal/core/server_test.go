@@ -32,6 +32,7 @@ import (
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
+	"github.com/stevetosak/booster/internal/reports"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/session/ptyhost"
@@ -133,7 +134,8 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	t.Cleanup(themes.Close)
 	// Its Claude Code is a program that fails, and it sorts only when asked to.
 	sorts := sorter.New(sorter.Options{Cards: kept, Projects: projects.Overview, Program: "false", Env: os.Environ(), Dir: p.Sort, OnChange: func() { changed() }})
-	f = feed.New(feed.Sources{Sessions: host.List, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: host.Limits})
+	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied}
+	f = feed.New(feed.Sources{Sessions: host.List, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: host.Limits})
 	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
 	steps, err := setup.Open(setup.Options{File: filepath.Join(dir, "setup.json"), Projects: projects, Offers: missing.List, Worked: func() bool { return len(host.List()) > 0 }, Tools: setup.NewTools(os.Environ(), nil), Kalfa: kalfas.State, Agents: tasks.Agents})
 	if err != nil {

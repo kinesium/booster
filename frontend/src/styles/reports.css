@@ -1,0 +1,73 @@
+/* What came of the work that a session gave away: the card of a report, the column beside a main session, and the plate in
+   the bar over the terminal while that column is folded. For you lists them behind the questions. */
+
+.main-area.with-column { padding-right: 300px; }
+.thread-column { position: absolute; z-index: 1; inset: 0 0 0 auto; width: 300px; padding: 12px; overflow-y: auto; border-left: 1px solid var(--sheet-line, var(--color-rule)); }
+.thread-column h2 { margin: 6px 6px 8px; color: var(--color-muted); font-size: 12px; font-weight: 400; line-height: 18px; }
+.thread-column h2:not(:first-of-type) { margin-top: 20px; }
+.thread-column .none { padding: 0 6px; color: var(--color-faint); font-size: 12.5px; }
+.thread-column .run { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 6px; border-radius: 9px; color: var(--color-muted); font-size: 13px; text-align: left; transition: background-color var(--dur-micro) var(--ease-out); }
+.thread-column .run:not(:disabled):hover { background: var(--color-paper-3); }
+.thread-column .run:disabled { opacity: 1; cursor: default; }
+.thread-column .run b { flex: 0 1 auto; }
+.thread-column .run .end { flex: none; margin-left: auto; font-size: 12px; }
+.thread-column .run .asks { color: var(--color-waiting); font-weight: 600; }
+.fold { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--color-muted); transition: background-color var(--dur-micro) var(--ease-out); }
+.fold:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.fold svg { width: 16px; height: 16px; }
+.thread-column > .fold { float: right; margin: -1px -2px 0 0; }
+
+.report-card { --end: var(--color-ink-2); padding: 11px 13px; border-radius: 14px; background: color-mix(in oklab, var(--end) 10%, transparent); color: var(--color-ink-2); font-size: 13px; line-height: 19px; }
+:is(.report-card, .report-plate).done { --end: var(--color-ok); }
+.report-card + .report-card { margin-top: 8px; }
+.report-card h3 { margin: 0; font-size: 13.5px; font-weight: 400; }
+.report-card .head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 22px; border-radius: 6px; color: inherit; text-align: left; }
+:is(.report-card, .report-plate, .thread-column .run) b { min-width: 0; overflow: hidden; color: var(--color-ink); font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+.report-card time { flex: none; margin-left: auto; color: var(--color-faint); font-size: 12px; }
+.report-card p { margin: 0; overflow-wrap: anywhere; }
+.report-card .long { white-space: pre-line; }
+.report-card h3 + :is(.short, .long) { margin-top: 6px; color: var(--color-ink); }
+.report-card .short { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.report-card .rest { color: var(--color-accent); }
+.report-card dl { display: grid; gap: 8px; margin: 10px 0 0; }
+.report-card dt { color: var(--color-muted); }
+.report-card dd { margin: 0; }
+.report-card .acts { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
+.report-card .act { flex: none; height: 30px; padding: 0 13px; border-radius: 9px; background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink); font-size: 13px; }
+.report-card .act:hover { background: color-mix(in oklab, var(--color-ink) 19%, transparent); }
+.report-card .dim { color: var(--color-muted); font-size: 12px; line-height: 16px; }
+.report-mark { display: inline-grid; flex: none; place-items: center; width: 14px; height: 14px; color: var(--color-ink-2); }
+.report-mark.done { color: var(--color-ok); }
+.report-mark svg { width: 13px; height: 13px; stroke-width: 2.7; }
+
+.session-bar:has(.report-over) { position: relative; z-index: 4; } /* over the terminal, which has a layer of its own */
+.report-place { position: relative; flex: 0 1 auto; min-width: 60px; }
+.report-plate { --end: var(--color-ink-2); display: flex; align-items: center; gap: 7px; max-width: 320px; width: 100%; height: 26px; padding: 0 12px 0 8px; border-radius: 13px; background: color-mix(in oklab, var(--end) 17%, transparent); color: var(--color-ink-2); font-size: 12.5px; }
+.report-plate:hover { background: color-mix(in oklab, var(--end) 26%, transparent); }
+.report-plate[aria-expanded="true"] { box-shadow: 0 0 0 1px var(--end); }
+.report-plate > span { flex: none; }
+.report-plate .others { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.report-over { position: absolute; z-index: 5; top: calc(100% + 9px); right: 0; width: 400px; max-width: calc(100vw - 40px); max-height: min(70dvh, 620px); overflow-y: auto; border-radius: 14px; background: var(--color-over); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px rgb(0 0 0 / 0.55); white-space: normal; }
+.report-over .report-card { padding: 14px 16px; border-radius: 0; background: none; }
+.report-over .report-card + .report-card { margin: 0; border-top: 1px solid var(--color-rule); }
+.report-over dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
+
+.for-you { width: min(700px, calc(100vw - 24px)); padding: 18px 20px 20px; }
+.open-island .for-you h2 { align-items: baseline; gap: 12px; margin: 0 6px 4px; font-size: 17px; }
+.for-you h2 span { color: var(--color-muted); font-size: 12.5px; font-weight: 400; }
+.for-you h3 { margin: 14px 6px 4px; color: var(--color-muted); font-size: 12px; font-weight: 400; }
+.for-you .results { max-height: min(66dvh, 560px); margin: 0 -8px -8px; padding: 0 8px 8px; overflow-y: auto; }
+.for-you .wait { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 70px; align-items: center; gap: 1px 11px; width: 100%; padding: 7px 6px; border-radius: 12px; color: var(--color-ink-2); font-size: 13.5px; line-height: 19px; text-align: left; }
+.for-you .wait[aria-current="true"] { background: color-mix(in oklab, var(--color-ink) 9%, transparent); }
+.for-you .wait:disabled { opacity: 1; cursor: default; }
+.for-you .wait > :is(.pmark, svg) { justify-self: center; }
+.for-you .wait > svg { width: 16px; height: 16px; color: var(--color-muted); }
+.for-you .who { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.for-you .who b { min-width: 0; overflow: hidden; color: var(--color-ink); font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+.for-you .wait time { color: var(--color-faint); font-size: 12px; }
+.for-you .says { display: -webkit-box; grid-area: 2 / 2 / auto / span 2; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; overflow-wrap: anywhere; }
+.for-you .says code { color: var(--color-ink); font-family: var(--font-code); font-size: 12px; }
+.for-you :is(.questions, .stuck) :is(.says, time) { color: var(--color-waiting); }
+.for-you .does { display: grid; grid-area: 1 / 4 / span 2; place-items: center; height: 28px; border-radius: 9px; background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink); font-size: 12.5px; }
+.for-you .wait[aria-current="true"] .does { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 600; }
+.for-you .reports .wait[aria-current="true"] .does { background: color-mix(in oklab, var(--color-ink) 24%, transparent); color: var(--color-ink); }

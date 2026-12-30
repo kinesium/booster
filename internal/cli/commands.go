@@ -52,6 +52,7 @@ import (
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
+	"github.com/stevetosak/booster/internal/reports"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/scope"
 	"github.com/stevetosak/booster/internal/session"
@@ -299,7 +300,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Kalfa:    kalfaCLI,
 		Projects: projects.Overview,
 		Sessions: live,
-		Linked:   kept.Linked,
+		Linked: func(project string) []string {
+			return slices.Concat(kept.Linked(project), waiting.Reported(results.OfTask))
+		},
+		Reported: func() []string { return waiting.Reported(results.OfRequest) },
 		Closed:   closed,
 		Plans:    kept.Plans,
 		OnTasks: func() {
@@ -318,12 +322,13 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
+	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied}
 	runs := programs(files)
 	var closesAfter time.Duration
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,

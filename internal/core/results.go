@@ -31,8 +31,16 @@ func (s *Server) resultRoutes(mux *http.ServeMux) {
 			}
 			req.Agent = kalfa.RoleConversation
 		}
-		s.overview.ChangedBy(req.Agent)
-		s.reply(w, s.results.Add(req.Agent, req.Session, req.Text), nil)
+		err := s.results.Add(req.Agent, req.Session, req.Text)
+		if work, _, _ := results.Names(req.Text); work == results.OfRequest {
+			s.overview.ThreadsChanged()
+		} else {
+			s.overview.ChangedBy(req.Agent)
+		}
+		s.reply(w, err, nil)
+	})
+	mux.HandleFunc("DELETE /api/reports/{id}", func(w http.ResponseWriter, r *http.Request) {
+		s.reply(w, s.results.PutAway(r.PathValue("id")), nil) // also when it went a moment before
 	})
 }
 

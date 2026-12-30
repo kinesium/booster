@@ -10,7 +10,7 @@
    theme. */
 :is([data-action="note"], [data-action="share"]) { --color-accent: var(--paper); --color-accent-ink: oklch(0.24 0.02 80); }
 :is([data-action="session"], [data-action="send"], [data-action="restart"]) { --color-accent: var(--color-working); --color-accent-ink: oklch(0.18 0.04 235); }
-[data-action="question"] { --color-accent: var(--color-waiting); --color-accent-ink: var(--color-waiting-ink); }
+:is([data-action="question"], [data-action="forYou"]) { --color-accent: var(--color-waiting); --color-accent-ink: var(--color-waiting-ink); }
 [data-action="done"] { --color-accent: var(--color-ok); --color-accent-ink: oklch(0.18 0.04 160); }
 [data-action="end"] { --color-accent: var(--color-stop); --color-accent-ink: oklch(0.2 0.05 25); }
 [data-action="project"] { --color-accent: var(--light); --color-accent-ink: oklch(0.18 0.03 250); }

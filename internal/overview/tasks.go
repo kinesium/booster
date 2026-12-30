@@ -431,6 +431,8 @@ type Tasks struct {
 	last    []lastTasks              // by the Projects' places
 	on      map[taskID]*session.Info // the live session of each Task that has one
 	threads []kalfa.Request          // the live ones
+	ended   []kalfa.Request          // the others
+	answers map[string]answer        // by the thread's id
 }
 
 // taskID names a Task by its Project's place in the list and its id.
@@ -464,7 +466,7 @@ type WorkedTask struct {
 func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tasks {
 	t := Tasks{known: known{projects: projects}, on: map[taskID]*session.Info{}}
 	o.mu.Lock()
-	t.threads = o.threads
+	t.threads, t.ended, t.answers = o.threads, o.finished, o.answers
 	for _, p := range projects {
 		var last lastTasks
 		if r := o.projects[p.Dir]; r != nil {

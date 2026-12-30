@@ -4,7 +4,7 @@ import { Branches, type BranchRow } from "./Branches";
 import type { Elsewhere, Session, SyncView, WorkClick, WorkElsewhere } from "./core";
 import { cameWords, clickOn, comesNow, goesOn, leadCame, machineOf, offerOf, refusedWords, showedHow, wasBusy, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
 import { keepFocus, takeKey } from "./input";
-import { islandQuestion } from "./IslandFaces";
+import { islandQuestion } from "./islandQuestion";
 import { Machines } from "./Machines";
 import { useIslandLight } from "./OpenIsland";
 import { KeyBox, moved } from "./popup";

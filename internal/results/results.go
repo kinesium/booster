@@ -1,9 +1,10 @@
-// Package results keeps the results that wait. The result of a kalfa Agent's
-// work that ended (a worker's or an orchestrator's Task, a request) is a prompt
-// of its own, which kalfa types through the host's queue (kalfa's ADR 0005).
-// Only one that no session took, since none lived or the prompt was refused,
-// waits: kalfa keeps it and gives it with the Operator's next prompt. booster
-// keeps one line of it, to tell the Operator that it waits.
+// Package results keeps what kalfa says of an Agent's work that ended (a
+// worker's or an orchestrator's Task, a request), for a session that the
+// Operator talks to. It starts no turn there: kalfa keeps the result and gives
+// it with the Operator's next prompt (kalfa's ADR 0005), and booster keeps one
+// line of it. That line is in two lists. A result waits until a prompt brings
+// it to the agent. A report lies beside the session until the Operator has seen
+// it. Neither ends the other.
 //
 // A result is for the session that started the work. When that one does not
 // live it is for the Agent's main session, the live one or the next one that
@@ -21,6 +22,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -91,19 +93,60 @@ func (r Result) waiting(live []session.Info) Waiting {
 	return w
 }
 
-type file struct {
-	Results []Result `json:"results"`
+// Report is a result as the Operator reads it, also once its agent has it.
+type Report struct {
+	Waiting
+	At time.Time
+	// Waits says that the next prompt of the session still brings it to the
+	// agent.
+	Waits bool
 }
 
-// Store holds the results that wait and writes each change to its file at
-// once, so that the next core has them.
+// Work is what a result is of.
+type Work string
+
+const (
+	OfTask    Work = "Task"
+	OfRequest Work = "Request"
+)
+
+// Names gives the work that a line of kalfa's names, as "Task fix-cart closed";
+// ok is false for any other line. Whether kalfa has such work is not known here.
+func Names(line string) (work Work, id string, ok bool) {
+	words := strings.Fields(line)
+	if len(words) < 2 {
+		return "", "", false
+	}
+	switch work = Work(words[0]); work {
+	case OfTask, OfRequest:
+		return work, words[1], true
+	}
+	return "", "", false
+}
+
+type file struct {
+	Results []Result `json:"results"`
+	// Reports is nil in the file of a booster from before the reports.
+	Reports []Result `json:"reports"`
+}
+
+func (f file) clone() file {
+	return file{Results: slices.Clone(f.Results), Reports: slices.Clone(f.Reports)}
+}
+
+func (f file) equal(g file) bool {
+	return slices.Equal(f.Results, g.Results) && slices.Equal(f.Reports, g.Reports)
+}
+
+// Store holds the results that wait and the reports, and writes each change to
+// its file at once, so that the next core has them.
 type Store struct {
 	path     string
 	onChange func()
 	now      func() time.Time
 
-	mu      sync.Mutex
-	results []Result // the oldest first
+	mu   sync.Mutex
+	kept file // the oldest first
 }
 
 // Open reads the results at path; there is no file before the first one. A
@@ -123,7 +166,10 @@ func Open(path string, onChange func()) (*Store, error) {
 		}
 		log.Printf("results: %v; the file is kept as %s and the list starts empty", err, aside)
 	}
-	s.results = f.Results
+	if f.Reports == nil {
+		f.Reports = slices.Clone(f.Results)
+	}
+	s.kept = f
 	return s, nil
 }
 
@@ -140,7 +186,18 @@ func (s *Store) Add(agent, session, text string) error {
 	if r.Text == "" {
 		return fmt.Errorf("%w: it has no text", ErrInvalid)
 	}
-	return s.change(func(all []Result) []Result { return append(all, r) })
+	return s.change(func(f *file) {
+		f.Results = append(f.Results, r)
+		f.Reports = append(slices.DeleteFunc(f.Reports, func(old Result) bool { return isOfSameWork(old, r) }), r)
+	})
+}
+
+// isOfSameWork says that r tells of the same work as the older one: a Task that
+// was opened again, or a request that asked and is answered now.
+func isOfSameWork(old, r Result) bool {
+	work, id, ok := Names(old.Text)
+	newWork, newID, isNamed := Names(r.Text)
+	return ok && isNamed && work == newWork && id == newID && old.Agent == r.Agent && old.Session == r.Session
 }
 
 // Waiting gives the results that wait, the oldest first, each with the one of
@@ -148,45 +205,80 @@ func (s *Store) Add(agent, session, text string) error {
 func (s *Store) Waiting(live []session.Info) []Waiting {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]Waiting, 0, len(s.results))
-	for _, r := range s.kept(s.results) {
+	out := make([]Waiting, 0, len(s.kept.Results))
+	for _, r := range s.young(s.kept.Results) {
 		out = append(out, r.waiting(live))
 	}
 	return out
 }
 
+// Reports gives the reports that the Operator has not put away, the oldest
+// first, each with the one of the live sessions that it lies beside.
+func (s *Store) Reports(live []session.Info) []Report {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Report, 0, len(s.kept.Reports))
+	for _, r := range s.young(s.kept.Reports) {
+		waits := slices.ContainsFunc(s.kept.Results, func(w Result) bool { return w.ID == r.ID })
+		out = append(out, Report{Waiting: r.waiting(live), At: r.At, Waits: waits})
+	}
+	return out
+}
+
+// Reported are the ids of the work of that kind that the reports name.
+func (s *Store) Reported(of Work) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, r := range s.kept.Reports {
+		if work, id, ok := Names(r.Text); ok && work == of {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// PutAway takes a report away: the Operator has seen it. The result itself goes
+// on waiting for the agent. One that is gone already is no fault.
+func (s *Store) PutAway(id string) error {
+	return s.change(func(f *file) {
+		f.Reports = slices.DeleteFunc(f.Reports, func(r Result) bool { return r.ID == id })
+	})
+}
+
 // Saw marks the results that wait for the session id as seen: the Operator opened
 // it.
 func (s *Store) Saw(id string, live []session.Info) error {
-	return s.change(func(all []Result) []Result {
-		for i := range all {
-			if all[i].waiting(live).Session == id {
-				all[i].SeenIn = id
+	return s.change(func(f *file) {
+		for i, r := range f.Results {
+			if r.waiting(live).Session == id {
+				f.Results[i].SeenIn = id
 			}
 		}
-		return all
 	})
 }
 
 // Given takes away the results that wait for the session id: its agent got a
 // prompt, and kalfa gives them with it.
 func (s *Store) Given(id string, live []session.Info) error {
-	return s.change(func(all []Result) []Result {
-		return slices.DeleteFunc(all, func(r Result) bool { return r.waiting(live).Session == id })
+	return s.change(func(f *file) {
+		f.Results = slices.DeleteFunc(f.Results, func(r Result) bool { return r.waiting(live).Session == id })
 	})
 }
 
-// change applies edit to a copy of the results, writes the outcome and only
-// then keeps it, so that the list and the file agree. Nothing is written when
+// change applies edit to a copy of both lists, writes the outcome and only then
+// keeps it, so that the lists and the file agree. Nothing is written when
 // nothing changed.
-func (s *Store) change(edit func([]Result) []Result) error {
+func (s *Store) change(edit func(*file)) error {
 	s.mu.Lock()
-	next := s.kept(edit(slices.Clone(s.results)))
-	same := slices.Equal(next, s.results)
+	next := s.kept.clone()
+	edit(&next)
+	next.Results, next.Reports = s.young(next.Results), s.young(next.Reports)
+	same := next.equal(s.kept)
 	var err error
 	if !same {
-		if err = jsonfile.Write(s.path, file{Results: next}); err == nil {
-			s.results = next
+		if err = jsonfile.Write(s.path, next); err == nil {
+			s.kept = next
 		}
 	}
 	s.mu.Unlock()
@@ -196,7 +288,7 @@ func (s *Store) change(edit func([]Result) []Result) error {
 	return err
 }
 
-func (s *Store) kept(all []Result) []Result {
+func (s *Store) young(all []Result) []Result {
 	since := s.now().Add(-keep)
 	out := make([]Result, 0, len(all))
 	for _, r := range all {

@@ -58,7 +58,8 @@ func (f *fakeKalfa) Agents(context.Context, string) ([]kalfa.Agent, []string, er
 func (f *fakeKalfa) Requests(context.Context, string) ([]kalfa.Request, []string, error) {
 	return nil, nil, nil
 }
-func (f *fakeKalfa) Nudge(context.Context, string) (string, error) { return "", nil }
+func (f *fakeKalfa) Answer(context.Context, string, string) (string, error) { return "", nil }
+func (f *fakeKalfa) Nudge(context.Context, string) (string, error)          { return "", nil }
 
 // world is a Deck over a stand-in for kalfa and sessions that a test changes.
 type world struct {

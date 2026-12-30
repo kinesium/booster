@@ -58,7 +58,7 @@ const talk = { typed: "", choice: 0, since: Date.now() - 72_000, does: "Working"
 let steps = [];
 let round = 0;
 /** The first prompt stands after the options, each of which has a value. */
-const firstPrompt = args.length % 2 ? args.at(-1) : undefined;
+const firstPrompt = args.length % 2 && !talk.lines.some((line) => line.text === args.at(-1)) ? args.at(-1) : undefined;
 const asked = () => (talk.lines.at(-1)?.kind === "question" ? talk.lines.at(-1) : undefined);
 const works = () => talk.state === "working";
 const showTitle = () => process.stdout.write(`\x1b]0;${works() ? "⠂" : "✳"} ${talk.title || "Claude Code"}\x07`);
@@ -78,7 +78,7 @@ function tellState() {
   if (works()) void goThroughTools(talk.tools ?? [["Bash", "npm test"]]);
   else if (talk.state === "waiting") askWith(asked().text.startsWith("Which") ? { tool_name: "AskUserQuestion", tool_input: { questions: [{ question: asked().text }] } } : { tool_name: "Bash", tool_input: { command: "npm install --save-dev vitest" } });
   else if (talk.state === "background") hook("Stop", { last_assistant_message: "The page prints on white.", background_tasks: [{ id: "preview", type: "shell", description: "the preview server", command: "npm run dev" }] });
-  else hook("Stop", { last_assistant_message: `${talk.title}: done.` });
+  else hook("Stop", { last_assistant_message: talk.lines.at(-1).text?.endsWith("?") ? talk.lines.at(-1).text : `${talk.title}: done.` });
 }
 
 /** Goes from one tool to the next and thinks between them, until its work ends or the Operator has other work for it. */
@@ -181,7 +181,7 @@ function startOne() {
 }
 
 function close(text) {
-  closeTask(folder, process.cwd());
+  closeTask(folder, process.cwd(), text);
   spawnSync(join(folder, "bin/booster"), ["close", "-idle", "-finished", "demo", id, text], { stdio: "ignore" });
   finish(text);
 }

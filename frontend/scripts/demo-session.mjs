@@ -9,8 +9,10 @@ export const checkoutOf = (folder, { agent, branch }) => (branch ? join(codeOf(f
 
 /** Starts it as the session that env names would, gives its stand-in the talk that it shows, and answers with its id. */
 export function startSession(folder, session, env) {
-  const agent = session.role ? ["-agent", session.agent, "-role", session.role] : [];
-  const said = execFileSync(join(folder, "bin/booster"), ["new", "-kind", "claude", "-dir", checkoutOf(folder, session), ...agent], { env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  const isTalk = session.role === "conversation";
+  const place = isTalk ? ["-prompt", talkOf(session)[0].text] : ["-dir", checkoutOf(folder, session)];
+  const agent = session.role ? [...(isTalk ? [] : ["-agent", session.agent]), "-role", session.role] : [];
+  const said = execFileSync(join(folder, "bin/booster"), ["new", "-kind", "claude", ...place, ...agent], { env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
   const id = said.trim().split(/\s/).at(-1);
   mkdirSync(join(folder, "talks"), { recursive: true });
   writeFileSync(join(folder, "talks", id), JSON.stringify({ title: session.title, state: session.state, does: session.does, tools: session.tools, later: session.later, lines: talkOf(session) }));
@@ -37,8 +39,17 @@ export function startWorker(folder, worker, parent, env = process.env) {
   return id;
 }
 
-/** Closes the Task of the worker in that checkout, as `kalfa planner task close` does. */
-export function closeTask(folder, checkout) {
+/** Says that the result of a Task waits for the main session of its Agent, as kalfa does. */
+export const resultWaits = (folder, agent, task, line, env = process.env) => execFileSync(join(folder, "bin/booster"), ["result", "-agent", agent, `Task ${task} closed, ${line}`], { env, stdio: "ignore" });
+
+/** Closes the Task of the worker in that checkout with what came of it, as `kalfa planner task close` does. */
+export function closeTask(folder, checkout, text) {
   const [, agent, id] = /([^/]+)\.worktrees\/([^/]+)$/.exec(checkout) ?? [];
-  if (agent) changeTasks(folder, agent, (tasks) => Object.assign(tasks.find((t) => t.id === id) ?? {}, closedFor(0)));
+  if (!agent) return;
+  const [done, proof] = text.split(/(?=PR #)/);
+  const close = [{ name: "Done", text: done.trim() }, { name: "Done when", text: `holds — ${proof ?? "a test shows it"}` }];
+  writeFileSync(join(folder, "kalfa", `planner-task-show-${id}.json`), JSON.stringify({ schema: 1, task: { close } }));
+  let goal = "";
+  changeTasks(folder, agent, (tasks) => (goal = Object.assign(tasks.find((t) => t.id === id) ?? {}, closedFor(0)).goal));
+  resultWaits(folder, agent, id, `Done when holds: ${goal}`);
 }
