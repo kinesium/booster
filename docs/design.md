@@ -1001,6 +1001,29 @@ the Operator opens or picks it, and an agent that ends does not take them from
 it. A folded panel attaches no shell, and neither does one whose tab was not
 opened yet.
 
+One or two commands often want a shell of their own, and such shells pile up,
+since nobody goes back to close them. So a shell can be **temporary**: it closes
+by itself ten minutes after its last command, or after its first prompt when none
+came. The clock at the end of the tabs opens one in the place that the panel
+shows, and the tab of a temporary shell has that clock in place of the terminal's
+sign. It is always one more tab and never the shell of its checkout, which would
+otherwise close under an Operator who meant to keep it: the panel shows it only
+while it is the picked one, goes back to the session on the screen when it ends,
+and still offers a shell in a checkout that has only temporary ones. A command
+keeps it for as long as it runs, also one in the background or a stopped one,
+which a server left running would be.
+
+zsh says when a command starts and when it ended, since booster gives it a
+startup file that makes it do so before the Operator's own files. Another shell
+says nothing, so it cannot be temporary: `booster new -temp` refuses it, and the
+panel has no clock there. An agent is refused too, since its session is work that
+has an end of its own. The Operator chose these rules, and the clock from three
+pictures (2026-12-30). Rejected: a shell that starts all the same and says that it
+stays, which would pile up again; a startup file for bash, which is more to keep
+right for a shell of version 4.4 or newer only; a button with words, which takes
+the width of two tabs; and the time that is left on the tab, which would change
+every minute at the edge of the eye.
+
 A shell at its prompt ends at once when the Operator closes it. While a command
 runs in it, also one in the background or a stopped one, the window asks first
 and names the command; it asks too when the core cannot tell. A loop of only the
@@ -2054,7 +2077,8 @@ counts those that live; a subagent has no process of its own, and there the
 report stands. The tasks end with their agent when the core stops, so none is
 left on the list after a restart.
 
-A command in the Operator's own shell has no such mark. A shell reports nothing,
+A command in the Operator's own shell has no such mark. zsh does say when one
+starts, for the [temporary shells](#the-shells), but other shells report nothing,
 so the core would have to search the processes of every shell again and again,
 for a command that the Operator started and knows of.
 
@@ -2769,7 +2793,8 @@ their state, the Overview, the cards and notifications. New in the core:
   a session that ended and keeps its place (`POST /api/sessions/<id>/back`);
 - for Shells: one shell per checkout, kept across a restart of the window and
   apart from the Agent sessions (`perCheckout` in `POST /api/sessions` answers
-  the one that runs there, else starts it);
+  the one that runs there, else starts it), and beside it any number of temporary
+  ones (`temporary` there, and `temporaryAfter` in the feed where one can start);
 - for the Board: its cards, the archive and one card (`GET /api/cards`,
   `/api/cards/archive`, `/api/cards/<id>`), the topics (`/api/topics`), a
   request for each change, and one each that sends cards to a session

@@ -169,7 +169,10 @@ Overview and in Settings it shows the one in `~`, which starts by itself. A
 click on another tab pins that shell, until a click on Pinned lets the view
 follow the session again. Every running shell has a tab: a second one in a
 checkout, as `booster new` starts it, stands beside the first with a number,
-and one in a folder outside every Project has the folder's name. Ctrl+Shift+`
+and one in a folder outside every Project has the folder's name. The clock at
+the end of the tabs opens a temporary shell there, for one or two commands: it
+has the clock on its tab and closes by itself ten minutes after its last command.
+It needs zsh, so there is no clock where your shell is another one. Ctrl+Shift+`
 opens the view with the keys and, pressed there, folds it; Enter on the offer
 opens the shell. With the keys in a shell, copy, paste, search, rename and
 close are that shell's, and the code room's own keys go to its program.
