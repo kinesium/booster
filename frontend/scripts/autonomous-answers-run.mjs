@@ -141,7 +141,7 @@ await steps(async () => {
   const order = lines().filter((l) => l.kind === "start").map((l) => l.card).slice(5);
   const inTurn = [change, stop, undo, marked].map((c) => order.indexOf(c.id));
   isTrue("each answer started before the new marked card, in its order, and once, over a stop of the core", order.length === 5 && inTurn.every((at, i) => at > (inTurn[i - 1] ?? -1)));
-  isTrue("the new guided card came after the two answers that nothing held", order.indexOf(ready.id) > order.indexOf(stop.id));
+  isTrue("the two answers that nothing held started before both new cards, the guided one too", order.slice(0, 2).join() === [change, stop].map((c) => c.id).join());
   for (const [k, text] of [["change", "In place of “A boat that left shows its last berth, in grey.”: it shows nothing. but keep the boats of the owner"], ["stop", "Yes, take it."]]) {
     const { task, work } = again[k];
     const { end, brief, before } = work.result;

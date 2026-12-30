@@ -96,6 +96,6 @@ await steps(async () => {
   await wait(waits);
   const all = await cards();
   isTrue("the card that was taken back never started, and nothing started twice", startsOf(taken.id) === 0 && startsOf(card.id) === 1 && startsOf(over.id) === 1 && tasksOf().length === 2);
-  isTrue("the two ends wait with their briefs", all.filter((c) => c.column === "you" && c.work.result.brief).length === 2);
+  isTrue("the two ends wait with their briefs", await eventually("both briefs are read again", async () => (await cards()).filter((c) => c.column === "you" && c.work.result?.brief).length === 2));
 });
 process.exit();
