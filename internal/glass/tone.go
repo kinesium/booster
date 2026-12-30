@@ -96,6 +96,47 @@ func (t *Tone) Of(c color.Color) color.RGBA {
 	return color.RGBA{part(r[0]), part(r[1]), part(r[2]), 255}
 }
 
+// MacOS is what the system's glass on macOS 26 makes of black and of white
+// behind it, for light words or for dark ones. It is the widest range of a
+// window in front and one behind, measured on 26.3.
+func MacOS(bright bool) (black, white uint8) {
+	if bright {
+		return 0xac, 0xfa
+	}
+	return 0x0f, 0x63
+}
+
+// OverMacOS is the tone as one see-through colour that lies on the system's
+// glass: solid where nothing shows through, and nothing at the most.
+func (t *Tone) OverMacOS() color.NRGBA {
+	from, to := MacOS(t.theme.bright)
+	low, high := float64(from)/255, float64(to)/255
+	black, white := t.of(linear(color.Black)), t.of(linear(color.White))
+	grey := func(c oklab.RGB) float64 { return oklab.Encoded(0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]) }
+	shows := min(1, max(0, (grey(white)-grey(black))/(high-low)))
+	hardest, behind := white, high // where a word has the least contrast
+	if t.theme.bright {
+		hardest, behind = black, low
+	}
+	for _, v := range hardest { // no part of the colour can be below 0 or above 1
+		if t.theme.bright {
+			shows = min(shows, (1-oklab.Encoded(v))/(1-behind))
+		} else {
+			shows = min(shows, oklab.Encoded(v)/behind)
+		}
+	}
+	if shows >= 1 {
+		return color.NRGBA{}
+	}
+	part := func(v float64) uint8 {
+		return uint8(math.Round(255 * min(1, max(0, (oklab.Encoded(v)-behind*shows)/(1-shows)))))
+	}
+	return color.NRGBA{part(hardest[0]), part(hardest[1]), part(hardest[2]), uint8(math.Round(255 * (1 - shows)))}
+}
+
+// Bright says that the glass is for dark words.
+func (t *Tone) Bright() bool { return t.theme.bright }
+
 // underCard is how light a dark theme's glass may be below a card, in OKLab. A
 // card of clear glass has light of its own, and over a bright desktop its words
 // would lose their contrast (internal/theme holds them to it). Most of a dark

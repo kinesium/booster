@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/stevetosak/booster/internal/core"
 )
@@ -61,6 +62,14 @@ func (a *again) ask(session string) {
 		return
 	}
 	a.close()
+}
+
+// standAt puts win at its place once it shows, where the system draws its frame;
+// nil leaves the place to the system.
+func standAt(win *application.WebviewWindow, at *point) {
+	if at != nil {
+		win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { win.SetPosition(at.X, at.Y) })
+	}
 }
 
 // standing is how win stands, where the system draws its frame and it knows its
