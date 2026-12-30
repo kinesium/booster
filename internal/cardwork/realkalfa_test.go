@@ -1376,7 +1376,7 @@ func TestAnAnswerWithARealKalfa(t *testing.T) {
 	if c = must(s.Guide(c.ID))(t); c.Mode != nil || c.Task == nil {
 		t.Errorf("made guided in work: %+v", c)
 	}
-	if len(told) != 1 || told[0].Task != "month-three" || told[0].Text == "" {
+	if len(told) != 1 || told[0].Task != "month-three" || told[0].Text == "" || !slices.Equal(told[0].Projects, []string{"ledger"}) {
 		t.Errorf("the session of its Task hears %+v", told)
 	}
 

@@ -793,7 +793,7 @@ func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int,
 	}
 	for _, doc := range docs {
 		ctx, cancel := context.WithTimeout(context.Background(), kalfaWait)
-		before, wasShared := signs(w), d.anyShared(doc)
+		before, wasShared, marked := signs(w), d.anyShared(doc), d.markedIn(doc, w)
 		list, err := d.kalfa.from.ApplyNotes(ctx, operator, doc)
 		cancel()
 		if err != nil {
@@ -801,7 +801,10 @@ func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int,
 			return sent, err
 		}
 		sent++
-		d.told = append(d.told, list.Tell...)
+		for _, tell := range list.Tell {
+			tell.Projects = marked
+			d.told = append(d.told, tell)
+		}
 		for _, n := range list.Notes {
 			d.kalfa.notes[n.ID] = n
 		}
@@ -830,6 +833,26 @@ func (d *disk) send(batch map[string]pending, w where, operator bool) (sent int,
 // anyShared says that one of the Notes that the changes are of lies in the Shared home.
 func (d *disk) anyShared(doc []kalfa.Change) bool {
 	return slices.ContainsFunc(doc, func(c kalfa.Change) bool { return d.kalfa.notes[c.Name()].Shared })
+}
+
+func (d *disk) markedIn(doc []kalfa.Change, w where) (projects []string) {
+	for _, c := range doc {
+		n := d.kalfa.notes[c.Name()]
+		task, block := sub(n.Fields, "task"), sub(n.Fields, "booster")
+		if task == nil || modeOf(n.Fields) == nil {
+			continue
+		}
+		key, _ := task["key"].(string)
+		name, _ := block["taskProject"].(string)
+		if key == "" && name == "" {
+			key = n.Key
+			name, _ = block["project"].(string)
+		}
+		if project := w.projectOf(key, name); !slices.Contains(projects, project) {
+			projects = append(projects, project)
+		}
+	}
+	return projects
 }
 
 // took forgets what waited and is in kalfa now.
