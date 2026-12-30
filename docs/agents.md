@@ -227,9 +227,9 @@ session in place of a tab.
 | Close it | The cross, a click with the middle button, or Ctrl+Shift+W; an agent that works is asked about first |
 
 A tab with an agent stays until you close it, and the row keeps its order when the core or
-the window starts again. A new one stands after the others. A tab in a folder that is not its own has the
-name of that folder beside its name, and one that waits for you is amber. A closed one is
-among [the past sessions](#past-sessions).
+the window starts again. A new one stands after the others. A tab in a folder that is not
+its own has the name of that folder beside its name, and one that waits for you is amber. A
+closed one is among [the past sessions](#past-sessions).
 
 `node frontend/scripts/desk-run.mjs <empty folder>` shows all of this in headless Chrome,
 with a stand-in for Claude Code.
