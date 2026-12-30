@@ -36,8 +36,8 @@ const sheet = (left, top) => `<article class="board-sheet drawn on-glass" style=
 const stopped = `<div class="board-card you shaped asks"><div class="board-top"><span class="state waiting"></span><p class="board-name">Guests pay a deposit</p></div><p class="board-says">Step 3 of 5 stopped at a payment. The service costs 12 euro a month. Do I take it?</p><div class="board-foot">${mark("harbor")}<span class="board-age">20 min</span>${act("Answer", "asks")}</div></div>`;
 
 window.apartForms = {
-  a: { name: "A. One row in Inbox", says: "From agents is a group as the others are. Closed it is one line with what is new, and it opens in place by Project. Your cards keep their places." },
-  b: { name: "B. Two sides of Inbox", says: "The form that was picked. A switch under the name shows your cards or those of agents, one of the two at a time. Each side has the whole height, and the switch says what is new on the other." },
+  a: { name: "A. One row under New", says: "The form that was picked. From agents is a group as the others are, directly under New. Closed it is one line with what is new, and it opens in place by Project. Your cards keep their places." },
+  b: { name: "B. Two sides of Inbox", says: "A switch under the name shows your cards or those of agents, one of the two at a time. Each side has the whole height, and the switch says what is new on the other." },
   c: { name: "C. Two halves", says: "Your cards stand above and the agents' cards always below them. You see both without a click, and each has half of the height." },
 };
 
@@ -45,11 +45,8 @@ window.drawApart = (form, open) => {
   const page = document.createElement("div");
   page.innerHTML = window.boardPage;
   const inbox = page.querySelector(".board-col.inbox"), list = inbox.querySelector(".board-list"), head = inbox.querySelector(".board-head");
-  const close = list.querySelector(".board-group.close");
   if (form === "a") {
-    head.querySelector(".n").textContent = 26 + total;
-    close.insertAdjacentHTML("beforebegin", row(open));
-    if (open) list.querySelectorAll(".board-group.topic, .board-group.new").forEach((g) => g.classList.remove("open"));
+    list.querySelector(".board-group.new").insertAdjacentHTML("afterend", row(open));
   }
   if (form === "b") {
     head.insertAdjacentHTML("beforeend", sides(open));
@@ -69,6 +66,6 @@ window.drawApart = (form, open) => {
   you.firstElementChild.outerHTML = stopped;
   const win = page.querySelector(".window");
   win.style.cssText = "width:1440px;height:900px";
-  if (open === "sheet") win.insertAdjacentHTML("beforeend", sheet(form === "b" ? 548 : 640, form === "b" ? 262 : 330));
+  if (open === "sheet") win.insertAdjacentHTML("beforeend", sheet(548, form === "c" ? 420 : 300));
   return page.innerHTML;
 };
