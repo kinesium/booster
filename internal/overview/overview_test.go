@@ -36,8 +36,9 @@ type fakeKalfa struct {
 	requests []kalfa.Request
 	closings map[string][]kalfa.Part // by folder and Task, "dir id"
 	briefs   map[string]*kalfa.Brief
-	errs     map[string]error // by what is read and the folder, "tasks dir"
-	gate     chan struct{}    // when set, each run waits for it
+	answers  map[string]string // by the thread's id
+	errs     map[string]error  // by what is read and the folder, "tasks dir"
+	gate     chan struct{}     // when set, each run waits for it
 
 	runs, now, most atomic.Int32
 
@@ -83,6 +84,10 @@ func (f *fakeKalfa) Agents(_ context.Context, dir string) ([]kalfa.Agent, []stri
 
 func (f *fakeKalfa) Requests(_ context.Context, dir string) ([]kalfa.Request, []string, error) {
 	return f.requests, f.problems["requests "+dir], f.run("requests", dir)
+}
+
+func (f *fakeKalfa) Answer(_ context.Context, _, id string) (string, error) {
+	return f.answers[id], f.run("answer", id)
 }
 
 func (f *fakeKalfa) Nudge(_ context.Context, dir string) (string, error) {

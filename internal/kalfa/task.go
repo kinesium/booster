@@ -32,6 +32,7 @@ type Part struct {
 const (
 	PartDone     = "Done"
 	PartDoneWhen = "Done when"
+	PartNext     = "Next"
 )
 
 // Verdict is how a close answers the Task's finish line.

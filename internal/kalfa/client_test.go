@@ -249,6 +249,17 @@ func TestRequests(t *testing.T) {
 	}
 }
 
+func TestTheAnswerOfARequestIsItsLastOne(t *testing.T) {
+	c := prints(t, "agents request show r-1 --json", `{"schema":2,"request":{"id":"r-1","messages":[{"verb":"request","text":"Open port 587"},{"verb":"answer","text":"It is open."},{"verb":"reply","text":"Not from here."},{"verb":"answer","text":"Now it is."},{"verb":"done"}]}}`)
+	if got, err := c.Answer(ctx, t.TempDir(), "r-1"); err != nil || got != "Now it is." {
+		t.Errorf("Answer: %q, %v", got, err)
+	}
+	c = prints(t, "agents request show r-2 --json", `{"schema":2,"request":{"id":"r-2","messages":[{"verb":"request","text":"x"},{"verb":"drop","text":"no"}]}}`)
+	if got, err := c.Answer(ctx, t.TempDir(), "r-2"); err != nil || got != "" {
+		t.Errorf("a dropped one: %q, %v", got, err)
+	}
+}
+
 func TestNudgeRunsWithoutJSONAndSaysWhatItReached(t *testing.T) {
 	c := fake(t, `[ "$*" = "agents request nudge" ] || { echo "kalfa agents request: got: $*" >&2; exit 2; }
 echo "r-1: typed into infra's main session s2"`)

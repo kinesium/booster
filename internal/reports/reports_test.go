@@ -1,0 +1,193 @@
+package reports
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/results"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+var at = time.Date(2026, 12, 30, 14, 0, 0, 0, time.UTC)
+
+type oneKalfa struct {
+	tasks    []kalfa.Task
+	closes   map[string]kalfa.Close
+	requests []kalfa.Request
+	answers  map[string]string
+}
+
+func (k oneKalfa) Tasks(context.Context, string) ([]kalfa.Task, error) { return k.tasks, nil }
+func (k oneKalfa) Closing(_ context.Context, _, id string) (kalfa.Close, error) {
+	return k.closes[id], nil
+}
+func (oneKalfa) Plans(context.Context, string) ([]kalfa.Plan, []string, error) { return nil, nil, nil }
+func (oneKalfa) Deferred(context.Context, string, kalfa.Layer) ([]kalfa.Deferred, []string, error) {
+	return nil, nil, nil
+}
+func (oneKalfa) Agents(context.Context, string) ([]kalfa.Agent, []string, error) {
+	return []kalfa.Agent{{Name: "shop", Store: "o/shop", Repositories: []string{"o/shop"}}}, nil, nil
+}
+func (k oneKalfa) Requests(context.Context, string) ([]kalfa.Request, []string, error) {
+	return k.requests, nil, nil
+}
+func (k oneKalfa) Answer(_ context.Context, _, id string) (string, error) { return k.answers[id], nil }
+func (oneKalfa) Nudge(context.Context, string) (string, error)            { return "", nil }
+
+type world struct {
+	kalfa oneKalfa
+	lines [][2]string // the Agent, and the line that kalfa left
+	cards map[string]bool
+}
+
+var projects = []project.Detail{{Project: project.Project{Name: "shop", Dir: "/src/shop"}, Worktrees: []project.Worktree{{Dir: "/src/shop", Branch: "main", Key: "o/shop"}}}}
+
+func (w world) reports(t *testing.T) []Report {
+	t.Helper()
+	left := func([]session.Info) []results.Report {
+		var out []results.Report
+		for _, l := range w.lines {
+			out = append(out, results.Report{Waiting: results.Waiting{ID: l[1], Agent: l[0], Session: "m", Text: l[1]}, At: at, Waits: true})
+		}
+		return out
+	}
+	reported := func(of results.Work) (ids []string) {
+		for _, l := range w.lines {
+			if work, id, ok := results.Names(l[1]); ok && work == of {
+				ids = append(ids, id)
+			}
+		}
+		return ids
+	}
+	read := make(chan struct{}, 4)
+	o := overview.New(overview.Sources{
+		Kalfa: w.kalfa, Projects: func() (project.Overview, error) { return project.Overview{Projects: projects}, nil }, Sessions: func() []session.Info { return nil },
+		Linked: func(string) []string { return reported(results.OfTask) }, Reported: func() []string { return reported(results.OfRequest) },
+		OnTasks: func() { read <- struct{}{} }, OnAgents: func() { read <- struct{}{} },
+	})
+	if _, err := o.View(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		select {
+		case <-read:
+		case <-time.After(5 * time.Second):
+			t.Fatal("kalfa was not read")
+		}
+	}
+	card := func(_, task string) (string, bool) {
+		accepted, ok := w.cards[task]
+		if !ok {
+			return "", false
+		}
+		return "The card of " + task, accepted
+	}
+	return Sources{Results: left, Tasks: o.Tasks, Agents: o.KnownAgents, Card: card}.Reports(nil, projects)
+}
+
+func closed(id string, parts ...string) (kalfa.Task, kalfa.Close) {
+	var c kalfa.Close
+	for i := 0; i+1 < len(parts); i += 2 {
+		c.Parts = append(c.Parts, kalfa.Part{Name: parts[i], Text: parts[i+1]})
+	}
+	return kalfa.Task{ID: id, ShortID: "r5t8", Status: kalfa.StatusClosed, Closed: time.Now().Format(time.DateOnly), ClosedAt: &at}, c
+}
+
+func one(t *testing.T, w world) Report {
+	t.Helper()
+	got := w.reports(t)
+	if len(got) != 1 {
+		t.Fatalf("%d reports, want 1: %+v", len(got), got)
+	}
+	return got[0]
+}
+
+func expect(t *testing.T, got, want Report) {
+	t.Helper()
+	want.Session, want.At, want.Waits = "m", at, true
+	want.ID = got.ID
+	if got != want {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+func TestAReportOfATask(t *testing.T) {
+	line := "Task fix-cart closed, Done when holds: make the cart add up"
+	for _, c := range []struct {
+		name  string
+		parts []string
+		cards map[string]bool
+		want  Report
+	}{
+		{"done", []string{"Done when", "holds — PR #12 is merged", "Done", "The cart adds up.", "Next", "The label in German"}, nil,
+			Report{End: Done, Name: "Cart", Says: "The cart adds up.", Proof: "PR #12 is merged", Next: "The label in German"}},
+		{"not done, with no next step", []string{"Done when", "not met — the shop is closed", "Next", "None."}, nil,
+			Report{End: NotDone, Name: "Cart", Proof: "the shop is closed"}},
+		{"of a card that is open", []string{"Done when", "holds — yes"}, map[string]bool{"fix-cart": false},
+			Report{End: Done, Name: "The card of fix-cart", Proof: "yes"}},
+		{"with no answer to its finish line", []string{"Done", "Something."}, nil, Report{Name: "Cart", Says: "Something."}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			task, how := closed("fix-cart", c.parts...)
+			c.want.Agent, c.want.Project, c.want.ShortID = "shop", "shop", "r5t8"
+			expect(t, one(t, world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", line}}, cards: c.cards}), c.want)
+		})
+	}
+}
+
+func TestAnAutonomousTaskThatStoppedIsNotDone(t *testing.T) {
+	task, how := closed("fix-cart")
+	task.Mode, task.End = kalfa.ModeAutonomous, &kalfa.End{Is: kalfa.EndStopped, For: "payment"}
+	how.Brief = &kalfa.Brief{Changed: "Nothing yet.", Why: "The label costs money."}
+	got := one(t, world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", "Task fix-cart closed, not met, stopped: payment: x"}}})
+	expect(t, got, Report{Agent: "shop", Project: "shop", ShortID: "r5t8", End: NotDone, Name: "Cart", Says: "Nothing yet.", Proof: "The label costs money."})
+}
+
+func TestAResultThatWasAcceptedOnTheBoardHasNoReport(t *testing.T) {
+	task, how := closed("fix-cart", "Done when", "holds — yes")
+	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}, cards: map[string]bool{"fix-cart": true}}
+	if got := w.reports(t); len(got) != 0 {
+		t.Errorf("got %+v, want none", got)
+	}
+}
+
+func TestAReportOfARequest(t *testing.T) {
+	thread := func(status string) kalfa.Request {
+		r := kalfa.Request{ID: "new-label", Summary: "Print the label in German too", To: "post", Status: status}
+		r.Last.At = at
+		return r
+	}
+	for _, c := range []struct {
+		agent, status string
+		want          Report
+	}{
+		{"shop", "done", Report{Agent: "shop", End: Done, Proof: "It prints."}},
+		{"shop", "dropped", Report{Agent: "shop", End: NotDone, Proof: "It prints."}},
+		{kalfa.RoleConversation, "answered", Report{End: Done, Proof: "It prints."}},
+		{kalfa.RoleConversation, "question", Report{End: Asks, Proof: "It prints."}},
+	} {
+		c.want.Name, c.want.To = "Print the label in German too", "post"
+		w := world{kalfa: oneKalfa{requests: []kalfa.Request{thread(c.status)}, answers: map[string]string{"new-label": "It prints.\n"}}, lines: [][2]string{{c.agent, "Request new-label to Agent post is done"}}}
+		expect(t, one(t, w), c.want)
+	}
+}
+
+func TestAReportOfWhichKalfaSaysNoMoreHasItsLine(t *testing.T) {
+	for _, line := range []string{"Task gone closed, Done when holds: a", "Request gone to Agent post is done", "some words"} {
+		expect(t, one(t, world{lines: [][2]string{{"shop", line}}}), Report{Agent: "shop", Name: line})
+	}
+}
+
+func TestTheNameOfARequestIsItsFirstWords(t *testing.T) {
+	long := "A report starts no turn: the result of a worker, an orchestrator or a request waits"
+	if got, want := nameOf(long), "A report starts no turn: the result of a worker, an…"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := nameOf("Short"); got != "Short" {
+		t.Errorf("a short one became %q", got)
+	}
+}

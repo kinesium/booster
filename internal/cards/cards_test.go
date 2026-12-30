@@ -431,3 +431,28 @@ func TestAFaultSaysNoPrivateText(t *testing.T) {
 		}
 	}
 }
+
+func TestTiedSaysWhetherTheResultOfATaskWasAccepted(t *testing.T) {
+	s, _ := newStore(t)
+	must := must(t)
+	c := add(t, s, "The gate opens at 7")
+	must(s.Edit(c.ID, Edit{Title: new("The gate")}))
+	must(s.Link(c.ID, Links{Task: &Task{ID: "feat-gate"}}))
+	expect := func(when, project, task, title string, closed bool) {
+		t.Helper()
+		if got, is := s.Tied(project, task); got != title || is != closed {
+			t.Errorf("%s: %q, %v; want %q, %v", when, got, is, title, closed)
+		}
+	}
+	expect("open", "Harbor", "feat-gate", "The gate", false)
+	expect("another Project", "lib", "feat-gate", "", false)
+	expect("another Task", "harbor", "feat-door", "", false)
+	must(s.Close(c.ID, Closing{}))
+	expect("accepted", "harbor", "feat-gate", "The gate", true)
+	later(s, 2*inDone)
+	add(t, s, "Another")
+	if len(s.Archive()) != 1 {
+		t.Fatalf("the archive has %d cards, want 1", len(s.Archive()))
+	}
+	expect("in the archive", "harbor", "feat-gate", "The gate", true)
+}

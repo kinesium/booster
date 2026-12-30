@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -76,7 +77,18 @@ func TestResults(t *testing.T) {
 	if err := c.Report(t.Context(), main.ID, agentstate.Report{Event: agentstate.Prompted}); err != nil {
 		t.Fatal(err)
 	}
-	windows.until("no result after the prompt", func(e event) bool { return e.Type == "feed" && len(e.Results) == 0 })
+	var report string
+	windows.until("no result after the prompt, and its report still", func(e event) bool {
+		if e.Type != "feed" || len(e.Results) > 0 || len(e.Reports) != 1 || e.Reports[0].Waits || e.Reports[0].Session != main.ID {
+			return false
+		}
+		report = e.Reports[0].ID
+		return true
+	})
+	if err := c.do(http.MethodDelete, "/api/reports/"+report, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	windows.until("no report once it was seen", func(e event) bool { return e.Type == "feed" && len(e.Reports) == 0 })
 	if strings.Contains(out.String(), "private") {
 		t.Errorf("the log has the text: %s", out.String())
 	}

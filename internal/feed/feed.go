@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/reports"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/sorter"
@@ -40,6 +41,7 @@ type View struct {
 	CardProblems []string          `json:"cardProblems"`
 	Sort         sorter.State      `json:"sort"`    // of Inbox
 	Results      []results.Waiting `json:"results"` // the oldest first
+	Reports      []reports.Report  `json:"reports"` // the oldest first
 	// Offers are the repositories of kalfa's Agents that no Project has.
 	Offers []offers.Offer `json:"offers"`
 	// Limits are the account's usage limits; none until an agent reported
@@ -105,6 +107,9 @@ type Sources struct {
 	// Results gives the results that wait, for the sessions that live; none
 	// without it.
 	Results func([]session.Info) []results.Waiting
+	// Reports gives what the Operator has not put away of the work that ended;
+	// none without it.
+	Reports func([]session.Info, []project.Detail) []reports.Report
 	// Offers gives the repositories that no Project has; none without it.
 	Offers         func([]project.Detail) []offers.Offer
 	Limits         func() *agentwork.Limits // none without it
@@ -211,7 +216,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.src.Conversations, TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Finished: f.finished(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.src.Conversations, TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
 		}
 
 		var tick <-chan time.Time
@@ -329,6 +334,13 @@ func (f *Feed) results(sessions []session.Info) []results.Waiting {
 		return []results.Waiting{}
 	}
 	return append([]results.Waiting{}, f.src.Results(sessions)...) // in JSON a list is never null
+}
+
+func (f *Feed) reports(sessions []session.Info, projects []project.Detail) []reports.Report {
+	if f.src.Reports == nil {
+		return []reports.Report{}
+	}
+	return f.src.Reports(sessions, projects)
 }
 
 func (f *Feed) offers(projects []project.Detail) []offers.Offer {
