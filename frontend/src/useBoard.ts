@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
-import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, quoted, readyText, startSession, startsElsewhere } from "./cards";
+import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, newestNote, quoted, readyText, startSession, startsElsewhere } from "./cards";
 import { startsItself } from "./autonomous";
+import { noAnswer, type CardAnswer } from "./cardAnswer";
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import type { CardDraft } from "./cardDraft";
 import { startedAgain, startsIn, stepsBack, undoStarts, wordsBack, type BackStep } from "./cardUndo";
-import type { Card, CardEdit, CardPlace, Column, Core, Share, Size, Topic } from "./core";
+import type { Card, CardEdit, CardPlace, CardReply, Column, Core, Share, Size, Topic } from "./core";
 import { FieldKeys } from "./fieldKeys";
 import { findCard, isPlan, isTopic, mergeWhy, partsOf, staysText, stepsText } from "./joined";
 import { plural } from "./overview";
@@ -71,6 +72,7 @@ export interface BoardWays {
   place(ids: readonly string[], to: Destination): void;
   edit(card: Card, edit: CardEdit): void;
   sendBack(card: Card, words: string): void;
+  reply(card: Card, is: CardReply["is"], text: string): void;
   /** Keeps the name that the Operator typed for a topic; null keeps the old one. */
   rename(name: string | null): void;
   confirm(cards: readonly Card[]): void;
@@ -98,6 +100,7 @@ export interface BoardWays {
   edits: Map<string, CardDraft>;
   /** The same of what was missing in a result. */
   answers: Map<string, string>;
+  replies: Map<string, CardAnswer>;
   root: RefObject<HTMLElement>;
   sheet: RefObject<HTMLElement>;
   fieldKeys: FieldKeys;
@@ -134,6 +137,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   const renewed = useRef(new Map<string, string>());
   const [edits] = useState(() => new Map<string, CardDraft>());
   const [answers] = useState(() => new Map<string, string>());
+  const [replies] = useState(() => new Map<string, CardAnswer>());
 
   /** The commands read what the Board is when they run. */
   const now = useRef({ state, source, archive, at, renames });
@@ -480,6 +484,20 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           return change({ do: "card", card: card.id, mode: "edit" });
         case "sendBack":
           return change({ do: "card", card: card.id, mode: "back" });
+        case "change":
+          replies.set(card.id, { ...(replies.get(card.id) ?? noAnswer), words: replies.get(card.id)?.words ?? "" });
+          return change({ do: "card", card: card.id, mode: "answer" });
+        case "answer":
+          return change({ do: "card", card: card.id, mode: "answer" });
+        case "undoWork":
+          return change({ do: "card", card: card.id, mode: "undo" });
+        case "guided":
+          return void core.guideCard(card.id).then(
+            () => say(`${quoted(card)} is guided now: nothing starts it by itself.`),
+            (e: unknown) => say(`${quoted(card)} stays autonomous: ${why(e)}`),
+          );
+        case "leave":
+          return void changeCards([card], (c) => core.leaveCard(c.id), () => `${quoted(card)} is back in Inbox as a guided card. Its work stays on its branch.`, { reveals: true });
         case "other": {
           // One that became a part of another card is read there.
           const other = findCard([...now.current.source.cards, ...(now.current.archive ?? [])], card.mark?.of ?? card.start?.for);
@@ -530,7 +548,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         }
       }
     },
-    [core, change, dialog, dispatch, move, shift, place, outOfLater, split, confirm, changeCards, cardsOf, putBack, goTo, say, byKeys],
+    [core, change, dialog, dispatch, move, shift, place, outOfLater, split, confirm, changeCards, cardsOf, putBack, replies, goTo, say, byKeys],
   );
 
   const runGroup = useCallback(
@@ -597,7 +615,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     (card: Card, edit: CardEdit) => {
       const draft = edits.get(card.id);
       if (Object.keys(edit).length === 0) return;
-      const was: CardEdit = Object.fromEntries(Object.keys(edit).map((k) => [k, k === "text" ? card.notes[0]?.text : (card[k as "project" | "title" | "goal" | "doneWhen"] ?? "")]));
+      const was: CardEdit = Object.fromEntries(Object.keys(edit).map((k) => [k, k === "text" ? newestNote(card)?.text : (card[k as "project" | "title" | "goal" | "doneWhen"] ?? "")]));
       asked((yes) => core.editCard(card.id, edit, yes)).then(
         (now) => {
           if (edit.project === card.project) return; // it only went where its Project's cards lie
@@ -634,6 +652,23 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     [core, answers, change, goTo, land, say, size, byKeys],
   );
 
+  const reply = useCallback(
+    (card: Card, is: CardReply["is"], text: string) => {
+      core.answerCard(card.id, is, text).then(
+        () => {
+          replies.delete(card.id);
+          answers.delete(card.id);
+          change({ do: "card", card: null });
+          goTo(card.id, byKeys.current);
+          land([card.id]);
+          say(is === "undo" ? `An agent takes the work of ${quoted(card)} back, before every new card.` : `${quoted(card)} goes on with your answer, before every new card.`);
+        },
+        (e: unknown) => say(`${quoted(card)} stays as it was: ${why(e)}`),
+      );
+    },
+    [core, replies, answers, change, goTo, land, say, byKeys],
+  );
+
   const remove = useCallback(
     (card: Card) => {
       dialog(null);
@@ -667,8 +702,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, root, sheet, fieldKeys, takeKeys, focus }),
-    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, focus],
+    () => ({ state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, root, sheet, fieldKeys, takeKeys, focus }),
+    [state, source, archive, readArchive, find, change, run, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, focus],
   );
 }
 

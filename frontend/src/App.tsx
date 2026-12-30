@@ -6,6 +6,7 @@ import { AgentsTool, hasRow } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { AskDrawer } from "./AskDrawer";
 import { modeOf } from "./autonomous";
+import { answeredProjects, awaitsAnswer } from "./cardAnswer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
 import { OffersDialog } from "./OffersDialog";
@@ -259,7 +260,8 @@ function WindowPage() {
     keepDraft(isWritten(d) ? { ...note, title: note.title || d.title, text: [note.text, d.text].filter(Boolean).join("\n\n") } : note);
     dispatch({ type: "dialog", dialog: { kind: "note" } });
   }, [keepDraft]);
-  const cardSource = useMemo(() => boardSource(ui.feed, ui.group), [ui.feed, ui.group]);
+  const [answered, setAnswered] = useState<readonly string[]>([]);
+  const cardSource = useMemo(() => boardSource(ui.feed, ui.group, answered), [ui.feed, ui.group, answered]);
   const measure = useCallback(() => pool.current!.measure(), []);
   const board = useBoard({ core, state: ui.board, source: cardSource, dispatch, size: measure, asks: ui.dialog?.kind === "share", onTakenBack: takenBack });
   const searches = ui.dialog?.kind === "everywhere";
@@ -297,7 +299,11 @@ function WindowPage() {
   const closeElsewhere = useCallback(() => dispatch({ type: "dialog", dialog: null, only: "elsewhere" }), []);
   const away = useElsewhere({ core, open: ui.dialog?.kind === "elsewhere" ? ui.dialog.work : null, sessions, onClose: closeElsewhere });
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast, worksThere(away.state), ui.dialog?.kind === "note");
+  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || shows("agents") || shows("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast, worksThere(away.state), ui.dialog?.kind === "note" || cardSource.cards.some(awaitsAnswer));
+  useEffect(() => {
+    const projects = answeredProjects(agents.tree);
+    setAnswered((was) => (was.join("\n") === projects.join("\n") ? was : projects));
+  }, [agents.tree]);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished, ui.feed?.projects), [agents.tree, sessions, finished, ui.feed?.projects]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);

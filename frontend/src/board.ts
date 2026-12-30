@@ -22,6 +22,7 @@ export interface BoardSource {
   projects: readonly string[];
   /** The Project that the Operator works in or came from, whose chip goes first. */
   current: string;
+  answered: readonly string[];
 }
 
 /** What narrows the Board. */
@@ -233,7 +234,7 @@ export interface BoardState extends Filter {
 }
 
 /** The open card shows itself, takes changes, or asks what is missing in its result. */
-export type CardMode = "read" | "edit" | "back";
+export type CardMode = "read" | "edit" | "back" | "answer" | "undo";
 
 export const firstBoard: BoardState = { ...noFilter, inbox: null, done: "today", shelf: null, flipped: [], hitsFit: true, picked: [], open: null, mode: "read" };
 

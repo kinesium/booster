@@ -207,6 +207,17 @@ button.board-topic { flex: 0 1 auto; font-weight: 400; }
 .decided li:first-child { padding-top: 0; }
 .decided b { color: var(--color-ink); font-weight: 550; }
 .decided span { color: var(--color-muted); font-size: var(--text-xs); }
+.decided li.may { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+.decided li.may > :is(b, span) { grid-column: 1; }
+.decided li > button { grid-row: 1 / span 2; grid-column: 2; align-self: center; height: 24px; padding-inline: 10px; border-radius: 12px; background: color-mix(in oklab, var(--color-ink) 9%, transparent); color: var(--color-ink-2); font-size: var(--text-xs); transition: background-color var(--dur-micro) var(--ease-out); }
+.decided li > button:hover { background: color-mix(in oklab, var(--color-ink) 16%, transparent); color: var(--color-ink); }
+.decided li.no b { color: var(--color-muted); text-decoration: line-through; }
+.decided li.no span { color: var(--color-ink); }
+.decided li.no > button { background: color-mix(in oklab, var(--self) 30%, transparent); color: var(--color-ink); }
+.decided .answer-field { grid-column: 1 / -1; margin: 6px 0 0; }
+.answer-field { display: block; width: 100%; margin: 2px 0 8px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--color-paper-deep); color: var(--color-ink); font: inherit; line-height: 19px; resize: none; field-sizing: content; }
+.answer-field::placeholder { color: var(--color-muted); }
+.answer-field:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -1px; }
 .board-lead p:not(.dim, .board-met, .board-unmet) { color: var(--color-ink); }
 .board-lead p.board-unmet { color: var(--color-stop); font-weight: 400; }
 .board-lead p.board-met { color: var(--color-ok); }

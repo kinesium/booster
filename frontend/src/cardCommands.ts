@@ -5,6 +5,7 @@
  */
 
 import { startsItself } from "./autonomous";
+import { takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
 import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startsElsewhere, startStuck } from "./cards";
 import type { Card } from "./core";
@@ -36,6 +37,11 @@ export type CardCommand =
   /** The answer to a result. */
   | "accept"
   | "sendBack"
+  | "change"
+  | "answer"
+  | "undoWork"
+  | "guided"
+  | "leave"
   /** The session that works on it or has it, and the sessions that can get it. */
   | "session"
   | "send"
@@ -75,7 +81,7 @@ const mayEdit = (c: Card) => beforeWork(c) && !isTopic(c);
 export const maySend = (c: Card) => beforeWork(c);
 
 /** The menu of a card. */
-export function cardMenu(c: Card): Offer<CardCommand>[] {
+export function cardMenu(c: Card, answered: readonly string[] = []): Offer<CardCommand>[] {
   const out: Offer<CardCommand>[] = [{ command: "open", label: "Open", keys: "Enter" }];
   const group = (...offers: (Offer<CardCommand> | false | undefined)[]) => {
     const there = offers.filter((o): o is Offer<CardCommand> => !!o);
@@ -90,9 +96,9 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
     c.column === "ready" && !startsItself(c) && { command: "up", label: "Move up", keys: keyOf("moveUp") },
     c.column === "ready" && !startsItself(c) && { command: "down", label: "Move down", keys: keyOf("moveDown") },
     c.column === "ready" && { command: "inbox", label: backLabel(c), keys: keyOf("moveLeft") },
-    work?.result && { command: "accept", label: "Accept", keys: keyOf("moveRight") },
-    work?.result && { command: "sendBack", label: "Send back" },
+    ...(work?.result ? resultMenu(c, answered) : []),
     mayGiveAgain(c) && againWay(c),
+    !!c.reply && guidedWay,
     hasSession(c) && { command: "session", label: sessionLabel(c), keys: keyOf("cardSession") },
   );
   if (maySend(c)) group({ command: "send", label: "Send to a session…" }, { command: "start", label: "New session with it…" });
@@ -101,13 +107,36 @@ export function cardMenu(c: Card): Offer<CardCommand>[] {
   return out;
 }
 
+const guidedWay = { command: "guided" as const, label: "Make it guided", tip: "Nothing starts it by itself any more: you accept it or send it back" };
+
+const resultMenu = (c: Card, answered: readonly string[]): Offer<CardCommand>[] =>
+  takesAnswer(c, answered)
+    ? answerWays(c).map(({ command, label }) => ({ command, label, ...(command === "accept" ? { keys: keyOf("moveRight") } : {}) }))
+    : [
+        { command: "accept", label: "Accept", keys: keyOf("moveRight") },
+        { command: "sendBack", label: "Send back" },
+      ];
+
+const answerWays = (c: Card): Way[] =>
+  c.work?.result?.end?.is === "stopped"
+    ? [
+        { command: "answer", label: "Answer", tip: "The card goes on with your answer, before every new card", asks: true },
+        guidedWay,
+        { command: "leave", label: "Put it back", tip: "It goes to Inbox as a guided card; its work stays on its branch" },
+      ]
+    : [
+        { command: "accept", label: "Accept", tip: `The card goes to Done (${keyOf("moveRight")})`, primary: true },
+        { command: "change", label: "Change", tip: "Say what should be another way; the card goes on with it, before every new card" },
+        { command: "undoWork", label: "Undo the work", tip: "An agent takes the work back, and the card goes to Inbox" },
+      ];
+
 const againWay = (c: Card) =>
   startsElsewhere(c)
     ? { command: "again" as const, label: "Start it here", tip: "Its Project’s agent on this machine gets the card" }
     : { command: "again" as const, label: "Give again", tip: "Its Project’s agent gets the card once more" };
 
 /** Its work has a session or can get one, or the agent of one has the card. */
-const hasSession = (c: Card) => c.column === "work" || c.column === "you" || !!startSession(c);
+const hasSession = (c: Card) => (c.reply ? !!startSession(c) : c.column === "work" || c.column === "you" || !!startSession(c));
 
 /** What the way to a card's session says: it answers a question there, goes to it, or starts one where none lives. */
 export function sessionLabel(c: Card): string {
@@ -116,8 +145,10 @@ export function sessionLabel(c: Card): string {
   return c.work.question ? "Answer in its session" : "Go to its session";
 }
 
+export type Way = Offer<CardCommand> & { primary?: boolean; asks?: boolean };
+
 /** The ways out of an open card, the first one in the accent. */
-export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[] {
+export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
   const session = { command: "session" as const, label: sessionLabel(c), tip: c.work?.session || startSession(c) ? keyOf("cardSession") : `In the checkout of its Task (${keyOf("cardSession")})` };
   if (c.column === "done") return [{ command: "putBack", label: "Put it back in Inbox", tip: "The card is open again" }];
   if (c.mark && c.column === "inbox") {
@@ -145,8 +176,13 @@ export function cardWays(c: Card): (Offer<CardCommand> & { primary?: boolean })[
       ...(c.start?.state === "waits" || (startsElsewhere(c) && mayGiveAgain(c) && !stuck) ? [againWay(c)] : startSession(c) ? [session] : []),
     ];
   }
+  if (c.reply) {
+    const stuck = startStuck(c) && mayGiveAgain(c);
+    return [...(stuck ? [{ ...againWay(c), primary: true }] : []), ...(startSession(c) ? [{ ...session, primary: !stuck }] : []), guidedWay];
+  }
+  if (takesAnswer(c, answered)) return answerWays(c);
   if (c.work?.result) {
-    const answers: (Offer<CardCommand> & { primary?: boolean })[] = [
+    const answers: Way[] = [
       { command: "accept", label: "Accept", tip: `The card goes to Done (${keyOf("moveRight")})`, primary: true },
       { command: "sendBack", label: "Send back", tip: "Say what is missing" },
     ];

@@ -49,7 +49,7 @@ export function BoardPage({ board, sessions, home, covered, onNew, onProjects, o
   // The Tab key comes to the card or the row that had the keys last, or to the first one.
   const stopsNow = stopsOf(source, state, board.archive, now);
   const stop = board.at && stopsNow.includes(board.at) ? board.at : stopsNow[0];
-  const of: BoardOf = { board, cards, sessions, home, now, project: state.project, picked: state.picked, open: state.open, landed: board.landed, at: stop };
+  const of: BoardOf = { board, cards, sessions, home, now, project: state.project, picked: state.picked, open: state.open, landed: board.landed, at: stop, answered: source.answered };
 
   const groupAt = useCallback((id: string): CardGroup | undefined => [...inboxGroups(source, state, new Date()), ...doneGroups(source, state, new Date())].find((g) => g.id === id), [source, state]);
 

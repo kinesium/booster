@@ -30,7 +30,9 @@ export function firstWords(text: string, most = nameLength): string {
 }
 
 /** The last note that the Operator wrote on it; none on a card that booster made from a Task. */
-export const newestNote = (c: Card): CardNote | undefined => c.notes[0];
+export const newestNote = (c: Card): CardNote | undefined => ownNotes(c)[0];
+
+export const ownNotes = (c: Card): CardNote[] => c.notes.filter((n) => !n.first);
 
 export const nameOf = (c: Card): string => c.title || wordsOf(c) || c.task?.id || "A card";
 
@@ -81,7 +83,7 @@ export const movedOnADay = (c: Card) => (c.closed ? !!c.closed.day : !!c.addedDa
 export const closedText = (c: CardClosed, now: Date) => (c.day ? dayOf(new Date(c.at), now) : dayAndTime(c.at, now));
 
 /** When a note was written and what was on the screen then. */
-export const noteFoot = (n: CardNote, now: Date) => `${dayAndTime(n.written, now)}${n.context ? `, with ${n.context} on the screen` : ""}`;
+export const noteFoot = (n: CardNote, now: Date) => `${n.first ? "Your answer, " : ""}${dayAndTime(n.written, now)}${n.context ? `, with ${n.context} on the screen` : ""}`;
 
 /* Where a hand may put it ----------------------------------------------------------------------------------------- */
 
@@ -100,6 +102,7 @@ export function mayGo(c: Card): Column[] {
 
 /** Why no hand moves it; "" for a card that one does. */
 export function fixedWhy(c: Card): string {
+  if (c.reply) return "You answered it, and its agent starts the next Task by itself.";
   if (c.work?.question) return "The agent waits for an answer: the card goes back to In work with it.";
   if (c.column === "work") return "Its session says where it stands: it moves when the agent asks or ends.";
   return "";
@@ -175,18 +178,18 @@ export function startSays(c: Card, sessions: readonly Session[], now: Date): { t
     case "given":
       return s.ended
         ? { text: `${givenTo(c, sessions)} has ended.`, next: "It had the card, so some work may have begun. Give it again if none runs.", bad: true }
-        : { text: `Given to ${givenTo(c, sessions)}.`, at: s.at, next: "Its agent starts the work, and the card is In work as soon as that has a Task." };
+        : { text: `Given to ${givenTo(c, sessions)}.`, at: s.at, next: c.reply ? "Its agent starts the next Task with your answer." : "Its agent starts the work, and the card is In work as soon as that has a Task." };
     case "queued":
       return { text: `It waits for its turn in ${givenTo(c, sessions)}.`, at: s.at, next: "The agent gets it when it can take a prompt." };
     case "line":
-      return { text: `${startText(c, sessions, now)}.`, next: "An agent gets one card at a time, in the order of Ready." };
+      return { text: `${startText(c, sessions, now)}.`, next: c.reply ? "It goes before every new card." : "An agent gets one card at a time, in the order of Ready." };
     case "waits":
       return { text: `${startText(c, sessions, now)}.`, at: s.since, reason: s.reason, next: "It is given again when that card has its result or is closed." };
     case "failed":
       return { text: "Not given to an agent.", reason: s.reason, next: s.session ? "Give it again once that has changed." : "It is given by itself once that has changed.", bad: true };
     case "elsewhere":
       return s.machine
-        ? { text: `The machine ${s.machine} starts it.`, next: c.mode ? "You marked it there." : "You moved it to Ready there. Start it here only when that machine has not begun it." }
+        ? { text: `The machine ${s.machine} starts it.`, next: c.reply ? "You answered it there." : c.mode ? "You marked it there." : "You moved it to Ready there. Start it here only when that machine has not begun it." }
         : { text: "No machine starts it.", next: "Nothing says on which one you moved it to Ready.", bad: true };
     default:
       return null;
@@ -214,6 +217,10 @@ export const sessionOf = (c: Card, sessions: readonly Session[]) => sessions.fin
 export interface Doing extends Now {
   /** A session's state, or "off" where none lives. */
   state: string;
+}
+
+export function answeredOf(c: Card, sessions: readonly Session[], now: Date): Doing {
+  return { state: startStuck(c) ? "waiting" : "none", words: startText(c, sessions, now) || (c.reply?.is === "undo" ? "Its work is to be undone" : "Goes on with your answer"), age: "" };
 }
 
 export function doingOf(c: Card, session: Session | undefined, home: string, now: Date): Doing {
