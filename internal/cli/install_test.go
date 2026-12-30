@@ -238,6 +238,27 @@ func TestAnInstallTakesOverAndGoesBack(t *testing.T) {
 	}
 }
 
+func TestTheCommandForWhatAMachineFollows(t *testing.T) {
+	i := install(t)
+	for _, c := range []struct {
+		args []string
+		says string
+		ok   bool
+	}{
+		{nil, "release\n", true},
+		{[]string{"dev"}, "each good commit is built here", true},
+		{nil, "dev\n", true},
+		{[]string{"main"}, "a machine follows dev or release", false},
+		{nil, "dev\n", true},
+		{[]string{"release"}, "a build of develop stays", true},
+		{nil, "release\n", true},
+	} {
+		if out, err := i.run(i.at, append([]string{"follow"}, c.args...)...); (err == nil) != c.ok || !strings.Contains(out, c.says) {
+			t.Errorf("booster follow %q says %q, %v; want %q", c.args, out, err, c.says)
+		}
+	}
+}
+
 func TestAVersionThatFallsAtOnceEndsNothing(t *testing.T) {
 	i := install(t)
 	pid := i.pid()

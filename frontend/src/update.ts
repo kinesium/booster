@@ -1,7 +1,7 @@
 /** What the window draws and says of the versions of booster: the number beside its name, what opens in the island, the word after an update, and the rows in Settings. No DOM, no React. */
 
 import { clockOf } from "./activity";
-import type { UpdateView, UpdateWay, VersionNews } from "./core";
+import type { UpdateView, UpdateWay, VersionNews, WaitingVersion } from "./core";
 
 /** A click in this window that lets another version take over, for as long as the island tells of it. */
 export interface UpdateAsked {
@@ -57,7 +57,11 @@ export interface UpdatedWord {
   page?: string;
 }
 
-const booster = (number: string | undefined, none: string) => (number ? `booster ${number}` : none);
+/** How a version is called: by its number, or by the first signs of its commit, as git and GitHub do. */
+const called = ({ number, commit }: { number?: string; commit?: string }) => number ?? commit?.slice(0, 7);
+/** The version that runs. A build that was made by hand has no name: its commit may be on this machine alone. */
+const calledHere = (view: UpdateView) => (view.is === "dev" || view.is === "try" ? called(view) : view.number);
+const booster = (name: string | undefined, none: string) => (name ? `booster ${name}` : none);
 const theOneBefore = "the version before";
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -67,25 +71,29 @@ function sessionsWork(sessions: number, work: "work" | "worked"): string {
   return sessions === 1 ? `Your session ${work === "work" ? "works" : "worked"} on.` : `All ${sessions} sessions ${work} on.`;
 }
 
-/** The release whose number stands beside booster's name: one that this machine did not leave. */
-export const signOfUpdate = ({ new: newer }: UpdateView): string | null => (newer && !newer.left ? newer.number : null);
+/** The version that stands beside booster's name: one that this machine did not leave. */
+export const signOfUpdate = ({ new: newer }: UpdateView): string | null => (newer && !newer.left && called(newer)) || null;
 
-const thisOne = ({ number }: UpdateView) => (number ? `${number}, this one` : "this local build");
+function thisOne(view: UpdateView): string {
+  const name = calledHere(view);
+  return name ? `${name}, this one` : "this local build";
+}
 
 /** What the island says of another version: that it is here, that it takes over, or why it did not. Null for nothing to tell. */
 export function updateWords(view: UpdateView, asked: UpdateAsked | null, sessions: number): UpdateWords | null {
   const refusal = asked && isRefused(asked, view) && (asked.fault ?? view.refused?.why);
   const way = view.goes ?? asked?.way ?? "new";
-  const number = way === "back" ? view.before?.number : view.new?.number;
-  const name = booster(number, way === "back" ? theOneBefore : "the new version");
-  const two = { here: thisOne(view), there: number ?? (way === "back" ? theOneBefore : "") };
+  const other = way === "back" ? view.before : view.new;
+  const short = other && called(other);
+  const name = booster(short, way === "back" ? theOneBefore : "the new version");
+  const two = { here: thisOne(view), there: short ?? (way === "back" ? theOneBefore : "") };
   const works = sessionsWork(sessions, "work");
   if (refusal)
     return { ...two, lit: "here", runs: false, title: `${upperName(name)} did not take over`, why: ["Nothing is changed."], fault: refusal, ...(way === "new" && view.new ? { click: "new", first: "Try again", away: "Later" } : { away: "Close" }) };
   if (view.goes || asked) return { ...two, lit: "there", runs: true, title: way === "back" ? `${upperName(name)} comes back` : `${upperName(name)} comes`, why: ["This window opens again in some seconds.", works].filter(Boolean), away: "Close" };
   if (!view.new) return null;
-  const { byItself, page } = view.new;
-  return { ...two, lit: "there", runs: false, title: `${name} is here`, why: [byItself ? "Comes by itself once you are away for 5 minutes." : "", works].filter(Boolean), page, click: "new", first: "Update now", away: "Later" };
+  const { byItself, page, title } = view.new;
+  return { ...two, lit: "there", runs: false, title: `${name} is here`, why: [title ?? "", byItself ? "Comes by itself once you are away for 5 minutes." : "", works].filter(Boolean), page, click: "new", first: "Update now", away: "Later" };
 }
 
 /** booster's name is small also where a sentence begins with it. */
@@ -93,14 +101,14 @@ const upperName = (name: string) => (name.startsWith("booster ") ? name : upper(
 
 /** What the island says of a version that did not hold, until the Operator closes it. */
 export function fellWords(view: UpdateView, news: VersionNews): UpdateWords {
-  const { number } = news;
+  const name = called(news);
   return {
     here: thisOne(view),
-    there: number ?? "the new version",
+    there: name ?? "the new version",
     lit: "here",
     runs: false,
-    title: `${upperName(booster(number, "the new version"))} did not hold`,
-    why: [`${upperName(booster(view.number, theOneBefore))} runs again.${number ? ` ${number} does not come again by itself.` : ""}`],
+    title: `${upperName(booster(name, "the new version"))} did not hold`,
+    why: [`${upperName(booster(calledHere(view), theOneBefore))} runs again.${name ? ` ${name} does not come again by itself.` : ""}`],
     fault: news.why,
     away: "Close",
   };
@@ -109,12 +117,13 @@ export function fellWords(view: UpdateView, news: VersionNews): UpdateWords {
 /** The word that another version runs now. */
 export function updatedWord(view: UpdateView, news: VersionNews, sessions: number): UpdatedWord {
   const again = news.is === "back";
-  return { title: view.number ? `booster is ${view.number} ${again ? "again" : "now"}` : "The version before is back", came: sessionsWork(sessions, "worked"), page: view.page };
+  const name = calledHere(view);
+  return { title: name ? `booster is ${name} ${again ? "again" : "now"}` : "The version before is back", came: sessionsWork(sessions, "worked"), page: view.page };
 }
 
 /** A row about the versions in Settings, with its button. */
 export interface VersionRow {
-  key: "this" | "new" | "before";
+  key: "this" | "new" | "waits" | "before";
   name: string;
   says: string;
   /** What went wrong. */
@@ -123,10 +132,21 @@ export interface VersionRow {
   button?: { does: "look" | UpdateWay; text: string; first?: true; waits?: true };
 }
 
+/** What a commit of develop waits for. */
+const waitsFor: Record<WaitingVersion["is"], string> = {
+  runs: "Its checks at GitHub have not ended.",
+  red: "Its checks at GitHub failed, so it does not come.",
+  builds: "This machine builds it now.",
+  unbuilt: "It is built again in half an hour, or when you look now.",
+};
+
+const sentences = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ");
+
 export function versionRows(view: UpdateView, now: Date): VersionRow[] {
-  const { new: newer, before, goes, refused } = view;
+  const { new: newer, waits: waiting, before, goes, refused } = view;
   const waits = goes ? ({ waits: true } as const) : {};
-  const name = booster(view.number, "A local build of booster");
+  const here = calledHere(view);
+  const name = booster(here, "A local build of booster");
   if (!view.looks) return [{ key: "this", name, says: "It is a build of a checkout, which does not update itself." }];
   const rows: VersionRow[] = [
     {
@@ -141,40 +161,42 @@ export function versionRows(view: UpdateView, now: Date): VersionRow[] {
   if (newer) {
     rows.push({
       key: "new",
-      name: `booster ${newer.number} is here`,
-      says: newer.left ? "It does not come by itself, since you went back from it or it did not take over." : "The sessions work on during the update.",
+      name: `${booster(called(newer), "a new version")} is here`,
+      says: sentences(newer.title && `${newer.title}.`, newer.left ? "It does not come by itself, since you went back from it or it did not take over." : "The sessions work on during the update."),
       fault: refused?.way === "new" ? `It did not take over: ${refused.why}` : undefined,
       page: newer.page,
       button: { does: "new", text: goes === "new" ? "It comes…" : "Update now", first: true, ...waits },
     });
   }
-  // One that was left is kept too; where it is the newest release, its row stands above already.
-  if (before && !(before.number && before.number === newer?.number)) {
-    const wasLeft = isLater(before.number, view.number);
-    const back = before.number ? `Go back to ${before.number}` : "Go back";
+  if (waiting)
+    rows.push({
+      key: "waits",
+      name: `${booster(called(waiting), "")} is not here yet`,
+      says: sentences(waiting.title && `${waiting.title}.`, waitsFor[waiting.is]),
+      fault: waiting.why,
+      page: waiting.page,
+    });
+  const kept = before && called(before);
+  // One that was left is kept too; where it is the newest one, its row stands above already.
+  if (before && !(kept && newer && kept === called(newer))) {
+    const wasLeft = !!before.left;
+    const back = kept ? `Go back to ${kept}` : "Go back";
     rows.push({
       key: "before",
       name: wasLeft ? "The version that was left" : "The version before",
-      says: `${before.number ? `${before.number} is` : "It is"} kept on this machine.${view.number && !wasLeft ? ` After you go back to it, ${view.number} does not come again by itself.` : ""}`,
+      says: `${kept ? `${kept} is` : "It is"} kept on this machine.${here && !wasLeft ? ` After you go back to it, ${here} does not come again by itself.` : ""}`,
       fault: refused?.way === "back" ? `It did not take over: ${refused.why}` : undefined,
-      button: { does: "back", text: goes === "back" ? "It comes back…" : wasLeft ? `Take ${before.number} again` : back, ...waits },
+      button: { does: "back", text: goes === "back" ? "It comes back…" : wasLeft ? `Take ${kept ?? "it"} again` : back, ...waits },
     });
   }
   return rows;
 }
 
-/** Whether a release has a higher number than another one; a build with no number has neither. */
-function isLater(a: string | undefined, b: string | undefined): boolean {
-  if (!a || !b) return false;
-  const [x, y] = [a, b].map((n) => n.split(".").map(Number));
-  const at = x.findIndex((part, i) => part !== y[i]);
-  return at >= 0 && x[at] > y[at];
-}
-
-function lookedText({ looked, new: newer, looking }: UpdateView, now: Date): string {
-  if (looking) return "It looks for a new release.";
-  if (!looked) return "It looks for a new release each hour.";
-  return `${newer ? "There is a newer one" : "There is no newer one"}, as of ${clockOf(looked, now)}. It looks each hour.`;
+function lookedText({ follows, looked, new: newer, waits, looking }: UpdateView, now: Date): string {
+  const [what, often] = follows === "dev" ? ["a new commit of develop", "each minute while a window is open"] : ["a new release", "each hour"];
+  if (looking) return `It looks for ${what}.`;
+  if (!looked) return `It looks for ${what} ${often}.`;
+  return `${newer || waits ? "There is a newer one" : "There is no newer one"}, as of ${clockOf(looked, now)}. It looks ${follows === "dev" ? "at develop " : ""}${often}.`;
 }
 
 /** Another version runs now than the one that this page came from: its window is about to open again, and tells of it then. */

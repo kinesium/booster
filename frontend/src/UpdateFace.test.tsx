@@ -7,7 +7,7 @@ import { UpdateRows } from "./UpdateRows";
 
 const nothing = () => {};
 const page = "https://github.com/pier/booster/releases/tag/v0.4.2";
-const view: UpdateView = { number: "0.4.1", looks: true, looking: false, new: { number: "0.4.2", page, left: false, byItself: true }, before: { number: "0.4.0" } };
+const view: UpdateView = { number: "0.4.1", looks: true, looking: false, follows: "release", new: { number: "0.4.2", page, left: false, byItself: true }, before: { number: "0.4.0" } };
 const buttons = (html: string) => [...html.matchAll(/<button class="act[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]);
 const face = (words = updateWords(view, null, 19)!, own = false) => renderToStaticMarkup(<UpdateFace words={words} own={own} onClick={nothing} onPage={nothing} onLeave={nothing} />);
 
@@ -51,5 +51,5 @@ test("Settings have a row for each version, and no click while one takes over", 
   expect(rows(view).match(/data-version="\w+"/g)).toEqual(['data-version="this"', 'data-version="new"', 'data-version="before"']);
   expect(rows(view)).not.toContain("disabled");
   expect(rows({ ...view, goes: "new" }).match(/disabled=""/g)).toHaveLength(2);
-  expect(rows({ looks: false, looking: false })).not.toContain("<button");
+  expect(rows({ looks: false, looking: false, follows: "release" })).not.toContain("<button");
 });

@@ -88,6 +88,7 @@ func commands() []command {
 		{"restart", "[-now | -cancel]", "start the program of every agent's session again, in its conversation, so that it runs the harness that is installed now; each once its turn has ended, unless -now; -cancel: leave those that still wait", runRestart},
 		{"takeover", "", "let this build of booster take the place of the core that runs; the programs of all sessions run on", runTakeover},
 		{"install", "<path>", "put this build in the place of the booster at the path and let it take over; the version before stays on the machine (make install runs it)", runInstall},
+		{"follow", "[dev|release]", "which versions come to this machine: the releases, or each good commit of develop, which it builds itself; with no argument, say which", runFollow},
 		{"update", "[-back]", "get the newest release from GitHub and let it take over; -back: go back to the version before; the programs of all sessions run on", runUpdate},
 		{"version", "", "say which version this is: the number of its release, or a local build, and its commit", runVersion},
 		{"stop", "", "stop the core and every session", runStop},

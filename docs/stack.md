@@ -289,6 +289,16 @@ the moment of the takeover, and the programs run on. A session that the silent v
 had started itself starts again in its conversation. The watch cannot help when the whole
 runtime of the program stands still.
 
+A machine that follows `develop` (`internal/devbuild`) asks two sources. `git ls-remote`
+says each minute whether `develop` moved; it needs no login and counts against no limit.
+Whether a commit is good is asked of GitHub's API only when there is one with another
+program than the one that runs. The API gives 60 answers an hour to an address with no
+login, and other programs share them, so booster asks at most 15 times. One question
+returns the newest runs of the CI for all branches, and the answer is found by the tree and
+not by the history: a merge has the tree of its pull request when nothing else came into
+`develop` meanwhile, so it is good at once, while one with a tree of its own waits for its
+own run. The same comparison of trees finds that only pages changed.
+
 An install and the way back are takeovers with files around them
 (`internal/versions`). The version before lies in the state folder, and the mark of a
 trial is written before the new version is in place, so none runs without a way back.

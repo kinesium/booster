@@ -51,6 +51,9 @@ func (c *Client) Answers(ctx context.Context) bool {
 	return c.doContext(ctx, http.MethodGet, "/api/ping", nil, nil) == nil
 }
 
+// Follows has the core see what the machine follows now.
+func (c *Client) Follows() error { return c.do(http.MethodPost, "/api/update/follows", nil, nil) }
+
 // ErrNoTakeover is the answer of a core from before the takeover.
 var ErrNoTakeover = errors.New("the core that runs is of a booster that cannot give its place to another one")
 

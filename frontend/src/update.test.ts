@@ -4,9 +4,19 @@ import { askedAfter, askedNow, fellWords, isAnother, signOfUpdate, updatedWord, 
 
 const page = "https://github.com/pier/booster/releases/tag/v0.4.2";
 const now = new Date("2026-12-28T15:00:00");
-const release: UpdateView = { number: "0.4.1", looks: true, looking: false };
+const release: UpdateView = { number: "0.4.1", looks: true, looking: false, follows: "release" };
 const newer: UpdateView = { ...release, new: { number: "0.4.2", page, left: false, byItself: true }, before: { number: "0.4.0" } };
-const localBuild: UpdateView = { ...newer, number: undefined, commit: "60022a6d0c5b", new: { ...newer.new!, byItself: false }, before: {} };
+const localBuild: UpdateView = { ...newer, number: undefined, commit: "60022a6d0c5b", is: "local", new: { ...newer.new!, byItself: false }, before: {} };
+const compare = "https://github.com/pier/booster/compare/60022a6d0c5b...1f3c9e27ab04";
+const ofDevelop: UpdateView = {
+  commit: "60022a6d0c5b",
+  is: "dev",
+  looks: true,
+  looking: false,
+  follows: "dev",
+  new: { commit: "1f3c9e27ab04", title: "The tree is calm", page: compare, left: false, byItself: true },
+  before: { commit: "77aa0b1c2d3e" },
+};
 const refused = { way: "new", why: "it cannot read the files", at: "2026-12-28T14:00:00Z" } as const;
 
 test("the number stands beside the name only for a release that this machine did not leave", () => {
@@ -77,7 +87,7 @@ test("a version that did not hold is named with the reason", () => {
 describe("Settings", () => {
   const rows = (view: UpdateView) => versionRows(view, now);
 
-  test("a build of a checkout has no button", () => expect(rows({ looks: false, looking: false })).toEqual([{ key: "this", name: "A local build of booster", says: expect.stringContaining("does not update itself") }]));
+  test("a build of a checkout has no button", () => expect(rows({ looks: false, looking: false, follows: "release" })).toEqual([{ key: "this", name: "A local build of booster", says: expect.stringContaining("does not update itself") }]));
 
   test("say what the last look found", () => {
     expect(rows(release)[0].says).toBe("It looks for a new release each hour.");
@@ -98,9 +108,9 @@ describe("Settings", () => {
   });
 
   test("a version that was left is no version before", () => {
-    const back = { ...release, before: { number: "0.4.10" } };
+    const back = { ...release, before: { number: "0.4.10", left: true } };
     expect(rows(back)[1]).toMatchObject({ name: "The version that was left", says: "0.4.10 is kept on this machine.", button: { does: "back", text: "Take 0.4.10 again" } });
-    expect(rows({ ...newer, before: { number: "0.4.2" } }).map((r) => r.key)).toEqual(["this", "new"]);
+    expect(rows({ ...newer, before: { number: "0.4.2", left: true } }).map((r) => r.key)).toEqual(["this", "new"]);
   });
 
   test("a release that was left can still be had, and the last fault stands at what it is of", () => {
@@ -114,4 +124,57 @@ test("a page knows that another version runs than its own", () => {
   expect(isAnother(release, { ...newer, looking: true })).toBe(false);
   expect(isAnother(release, { ...release, number: "0.4.2" })).toBe(true);
   expect(isAnother(localBuild, release)).toBe(true);
+});
+
+describe("a machine that follows develop", () => {
+  const rows = (view: UpdateView) => versionRows(view, now);
+
+  test("has a commit in the place of a number, and says what it does", () => {
+    expect(signOfUpdate(ofDevelop)).toBe("1f3c9e2");
+    expect(updateWords(ofDevelop, null, 19)).toMatchObject({
+      here: "60022a6, this one",
+      there: "1f3c9e2",
+      title: "booster 1f3c9e2 is here",
+      why: ["The tree is calm", "Comes by itself once you are away for 5 minutes.", "All 19 sessions work on."],
+      page: compare,
+    });
+    expect(updateWords(ofDevelop, { way: "back" }, 2)).toMatchObject({ there: "77aa0b1", title: "booster 77aa0b1 comes back" });
+    expect(updatedWord(ofDevelop, { is: "came", at: "" }, 0).title).toBe("booster is 60022a6 now");
+  });
+
+  test("names the commit that did not hold", () =>
+    expect(fellWords(ofDevelop, { is: "fell", commit: "1f3c9e27ab04", why: "it gave no answer for 30s", at: "" })).toMatchObject({
+      there: "1f3c9e2",
+      title: "booster 1f3c9e2 did not hold",
+      why: ["booster 60022a6 runs again. 1f3c9e2 does not come again by itself."],
+      fault: "it gave no answer for 30s",
+    }));
+
+  test("says in Settings what it looks for, and has both ways", () => {
+    expect(rows(ofDevelop).map((r) => [r.name, r.button?.text])).toEqual([
+      ["booster 60022a6", "Look now"],
+      ["booster 1f3c9e2 is here", "Update now"],
+      ["The version before", "Go back to 77aa0b1"],
+    ]);
+    expect(rows(ofDevelop)[1].says).toBe("The tree is calm. The sessions work on during the update.");
+    expect(rows(ofDevelop)[0].says).toBe("It looks for a new commit of develop each minute while a window is open.");
+    expect(rows({ ...ofDevelop, new: undefined, looked: "2026-12-28T14:05:00" })[0].says).toBe("There is no newer one, as of 14:05. It looks at develop each minute while a window is open.");
+  });
+
+  test("says why a commit is not here yet, which the island does not", () => {
+    const waits = (is: "runs" | "red" | "builds" | "unbuilt", why?: string): UpdateView => ({ ...ofDevelop, new: undefined, looked: "2026-12-28T14:05:00", waits: { commit: "1f3c9e27ab04", title: "The tree is calm", is, why } });
+    expect(updateWords(waits("red"), null, 2)).toBeNull();
+    expect(signOfUpdate(waits("builds"))).toBeNull();
+    expect(rows(waits("runs"))[0].says).toContain("There is a newer one");
+    expect(rows(waits("runs"))[1]).toMatchObject({ key: "waits", name: "booster 1f3c9e2 is not here yet", says: "The tree is calm. Its checks at GitHub have not ended." });
+    expect(rows(waits("red"))[1].says).toContain("does not come");
+    expect(rows(waits("unbuilt", "no Go here"))[1]).toMatchObject({ says: expect.stringContaining("half an hour"), fault: "no Go here" });
+  });
+
+  test("a build that was left is no version before", () => {
+    expect(rows({ ...ofDevelop, new: undefined, before: { commit: "1f3c9e27ab04", left: true } })[1]).toMatchObject({ name: "The version that was left", button: { text: "Take 1f3c9e2 again" } });
+    const left = { ...ofDevelop, new: { ...ofDevelop.new!, left: true }, before: { commit: "1f3c9e27ab04", left: true } };
+    expect(rows(left).map((r) => r.key)).toEqual(["this", "new"]);
+    expect(signOfUpdate(left)).toBeNull();
+  });
 });
