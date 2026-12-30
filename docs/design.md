@@ -280,7 +280,7 @@ The selected Agent fills the window with one of two rooms, one key apart:
   in the same checkout. New session (Ctrl+Shift+T) opens in the
   [island](#the-look): the checkouts of the Agent's repositories, the one on the
   screen first, each with the marks of the agents that run in it, then what the
-  session should do, and what runs, Claude Code or pi. For a folder of no Project
+  session should do, and what runs, Claude Code, pi or castro. For a folder of no Project
   a folder field takes the place of the text and the checkouts, completed as it is
   typed and with the folders used before; a folder that holds a repository offers to
   become a Project. It was a menu before, chosen from
@@ -590,6 +590,48 @@ the agent reads it through kalfa when the talk turns to it. The guard that keeps
 from changing a repository comes last, since the main sessions changed no file of one in
 those two weeks. It holds only where an owner can be started: with no booster, the session
 that the Operator opened does the work itself.
+
+## castro and its handoffs
+
+castro is built on pi and moves a session to a new conversation by itself, also while nobody looks.
+Until 2026-12-31 booster knew that only as a cleared conversation: the results that waited counted as
+given, an open question in the text of the handoff marked the session as waiting for the Operator, and
+the transcript began anew. These statements hold since:
+
+A session runs one program, the program keeps a conversation, and castro moves its session to a new
+conversation by itself; booster's session follows it.
+
+1. The program of an agent's session is one of [Claude Code, pi, castro]. Each is a kind, and a
+   session keeps its kind for life.
+2. castro is built on pi, so booster speaks with it as with pi: the same extension, program status, first
+   prompt and set-aside key. Its own are the name of the program, the place of its conversations and its
+   version.
+3. The Operator chooses the kind where a session starts: [New session, the bar of a new tab, the
+   setting "New session starts", `booster new -kind castro`]. What starts by itself (a main session, what
+   kalfa starts) is Claude Code.
+4. A session has one current conversation. The next one comes in one of two ways, [cleared, handed off].
+   - cleared: a new talk begins, as after `/clear`.
+   - handed off: the first entry of the new conversation names the one that it goes on from, and that is
+     the one booster has for the session. Everything else is cleared.
+5. After a handoff the session is the same one: its id, place, name, short id, Task, sentences, files,
+   waiting prompts and waiting results. Only the conversation is new, and that one comes back after a
+   restart.
+6. The turn that writes the handoff is castro's own. No prompt began it, so it brings no result to the
+   agent, and its text asks the Operator nothing.
+7. The transcript of a session is its handed-off conversations one after the other, back to the first
+   that was not handed off.
+8. Without castro on the machine a start says that it is not installed, and "Set up booster" has a line
+   for it, never a needed one. A castro whose handoff has no such entry looks cleared.
+9. A first prompt that the system does not take as an argument waits in the session and is typed when the
+   agent is ready. That holds for every kind.
+
+The entry `castro-handoff` in the conversation is read, and not castro's record of its open sessions,
+since the entry is there in every release and the record names the earlier conversation only from
+[a later one](https://github.com/kinesium/castro/pull/147) on. A handoff reaches the core as the
+report `renewed` with the new id, which a compaction of Claude Code uses too, so the core has no event for
+castro alone. Rejected was castro as pi under another program name: the versions, the transcripts and the
+choice would then be those of pi. The harness of the main sessions and of kalfa's workers stays Claude
+Code, because kalfa names it when it starts one.
 
 ## The Agents tree
 

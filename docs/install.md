@@ -107,7 +107,7 @@ What differs from Linux:
   `XDG_STATE_HOME` in `~/.zshrc` the app and the command would use different
   folders.
 - The `PATH` of the sessions is the login shell's, as for any core that no
-  terminal started, so `claude`, `pi`, `kalfa` and `node` must be on it.
+  terminal started, so `claude`, `pi`, `castro`, `kalfa` and `node` must be on it.
 - Cmd stands where Linux has Ctrl, and a Ctrl key goes to the program; the tables
   of the keys have a column for each system. F4 and F7 need Fn on a keyboard whose top row sets
   the brightness and the sound. Option and the mouse select text in a program
@@ -140,8 +140,8 @@ outside the `PATH`, else at each fifth. A tick is stored nowhere, so a step whos
 said is kept, in `setup.json` in the state folder: the steps that they skipped, and
 that the setup is finished or put away.
 
-The tools are git, Claude Code, kalfa, ripgrep, gh and pi, looked up on the `PATH` that
-the sessions get. git and one of the two agents are needed. booster installs none: for
+The tools are git, Claude Code, kalfa, ripgrep, gh, pi and castro, looked up on the `PATH` that
+the sessions get. git and one of the three agents are needed. booster installs none: for
 a missing one the page has a command for this system to copy, and for one that lies in
 `~/.local/bin` outside the `PATH` the command that adds the folder, for later shells
 and for the one that runs it. The first session of a Project that has an Agent is the

@@ -306,7 +306,7 @@ switch there) and the window's commands by name, and in a Project also the files
 of the checkout on the screen; Tab narrows it to one group at a time. It matches
 with VS Code's quick-open scorer and marks the letters that matched. Its last tab,
 Output, finds what the agents said and were told, in the transcripts that Claude
-Code and pi keep: the sessions of the Agent on the screen, or every agent's on the
+Code, pi and castro keep: the sessions of the Agent on the screen, or every agent's on the
 Overview. Enter opens the transcript at that turn in the terminal's place,
 read-only, and Esc goes back to the terminal. Find in files (Ctrl+Shift+F in the
 code room) runs ripgrep in that checkout with Match case, Words and Regex (Alt+C,
@@ -328,8 +328,8 @@ branch that it becomes: the checkouts of the Agent's repositories hang from the
 Agent, the one on the screen first, each with the marks of the agents that run in
 it, and a lit line goes through the chosen one (Tab picks the next) to a text
 that says what the session should do. The text is its first prompt and may stay
-empty. Enter starts the marked agent, a click either; while the text is empty, 1
-and 2 start Claude Code or pi at once, Up and Down pick the checkout, and Left and
+empty. Enter starts the marked agent, a click any; while the text is empty, 1, 2
+and 3 start Claude Code, pi or castro at once, Up and Down pick the checkout, and Left and
 Right what runs. A session in a folder of no Project is a tab of
 [the Desk](agents.md#the-desk), where the same key opens a new tab.
 

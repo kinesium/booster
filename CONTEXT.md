@@ -39,7 +39,7 @@ The field in the middle of the empty well in which a tab of the Desk, or a Threa
 _Avoid_: composer, chat box, input (the agent's own line in the terminal)
 
 **Agent session**:
-One running agent (Claude Code or pi) in its own PTY, owned by the session host and shown in the window's terminal.
+One running agent (Claude Code, pi or castro) in its own PTY, owned by the session host and shown in the window's terminal.
 _Avoid_: pane, agent (when the running instance is meant)
 
 **kalfa Agent**:
