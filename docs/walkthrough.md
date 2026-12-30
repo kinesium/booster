@@ -70,7 +70,8 @@ then, and nobody's work is in the way.
 What it writes is a line of JSON for each beat, so the window can count them as they
 come. The walk is kept as one file per merge, with the code that it shows in it, in the
 folder `walks` of the state folder. It is written once and plays again at once, also
-when the branch is long gone.
+when the branch is long gone. The Earlier walks of a repository are those of the folder whose
+merge its git knows, so nothing else is written down about them.
 
 ## The voice
 
