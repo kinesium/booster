@@ -36,6 +36,8 @@ export interface PlayerView {
   /** The voice that tells it, "" for none. */
   voice: string;
   voices: readonly string[];
+  /** Why the voice fell silent by itself, "" when it did not. */
+  silent: string;
 }
 
 /** How far the walk is, in ms at the speed 1. */
@@ -90,12 +92,12 @@ export class Player {
   ) {
     const { spot, ...view } = start;
     this.spot = spot;
-    this.view = { ended: false, preparing: false, part: spot.part, path: null, ...view };
+    this.view = { ended: false, preparing: false, part: spot.part, path: null, silent: "", ...view };
     this.needs = Object.fromEntries(walk.scenes.map((s) => [s.id, needsOf(s, walk.parts)]));
     this.bases = walk.parts.map((p) => baseOf(this.sceneOf(p), walk.parts, p));
     this.stage = new Stage(page.stage, this.scene, this.needs);
     this.teller = new Teller(
-      () => this.setVoice(""),
+      () => this.setVoice("", "its sound cannot be played"),
       () => this.pause(),
     );
     this.teller.rate = start.rate;
@@ -288,13 +290,14 @@ export class Player {
     this.settled = false;
     this.length = Infinity;
     let sound: PartSound | null = null;
+    let silent = "";
     if (this.view.voice) {
       const known = this.known.get(this.key(part));
       if (!known) this.wait();
-      sound = known ?? (await this.sound(part).catch(() => null));
+      sound = known ?? (await this.sound(part).catch((e: unknown) => ((silent = e instanceof Error ? e.message : String(e)), null)));
       if (!alive()) return;
       if (!known) this.change({ preparing: false });
-      if (!sound) return this.setVoice("");
+      if (!sound) return this.setVoice("", silent);
     }
     const last = at + 1 === this.part.beats.length;
     this.length = sound ? sound.begins[at + 1] - sound.begins[at] + (last ? breath : 0) : this.times(part)[at];
@@ -454,10 +457,10 @@ export class Player {
     this.change({ rate });
   }
 
-  setVoice(voice: string): void {
+  setVoice(voice: string, silent = ""): void {
     if (voice === this.view.voice) return;
     this.teller.stop();
-    this.change({ voice, preparing: false });
+    this.change({ voice, silent, preparing: false });
     void this.fetchSounds();
     if (this.view.ended) return;
     if (this.view.playing) this.again();

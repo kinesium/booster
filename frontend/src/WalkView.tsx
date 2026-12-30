@@ -159,6 +159,11 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
         <strong>{walk.title}</strong>
         {place && <span>{place}</span>}
       </div>
+      {view?.silent && (
+        <p className="walk-silent" role="status">
+          No voice: {view.silent}
+        </p>
+      )}
       {(fault || view?.preparing) && (
         <p className="walk-wait" role="status">
           {fault ? `The walk cannot play: ${fault}` : "The voice gets ready…"}
