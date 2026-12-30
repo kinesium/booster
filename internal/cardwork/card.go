@@ -132,7 +132,7 @@ func (n now) show(c cards.Card) Card {
 	case errors.Is(err, overview.ErrNoTask) && n.starts.Elsewhere(c): // and its Record too
 		out.Column, out.Work = InWork, &Work{Problem: "its work is on the machine " + c.StartsOn()}
 		return out
-	case errors.Is(err, overview.ErrNoTask):
+	case errors.Is(err, overview.ErrNoTask) && c.Mode == nil:
 		out.Work = &Work{Problem: err.Error()}
 		return out
 	case err != nil: // the link says that the work began

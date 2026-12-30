@@ -220,7 +220,7 @@ export interface Doing extends Now {
 }
 
 export function answeredOf(c: Card, sessions: readonly Session[], now: Date): Doing {
-  return { state: startStuck(c) ? "waiting" : "none", words: startText(c, sessions, now) || (c.reply?.is === "undo" ? "Its work is to be undone" : "Goes on with your answer"), age: "" };
+  return { state: "none", words: startText(c, sessions, now) || (c.reply?.is === "undo" ? "Its work is to be undone" : "Goes on with your answer"), age: "" };
 }
 
 export function doingOf(c: Card, session: Session | undefined, home: string, now: Date): Doing {

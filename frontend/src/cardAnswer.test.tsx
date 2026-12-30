@@ -107,6 +107,13 @@ describe("a done card", () => {
   });
 });
 
+test("the form of an undo goes with the card, once it is sent", () => {
+  const sent = { ...done, column: "work", work: {}, reply: { is: "undo", task: "map-one" }, start: { state: "line" } } satisfies Card;
+  const html = sheet(sent, { mode: "undo" });
+  expect(html).not.toContain("<textarea");
+  expect(waysOf(html)).toEqual(["Make it guided"]);
+});
+
 describe("a stopped card", () => {
   test("begins with the reason and the question, and has the field open", () => {
     const html = sheet(stopped);

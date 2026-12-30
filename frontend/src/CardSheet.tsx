@@ -78,6 +78,7 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
   const { card, board, mode } = p;
   const style = usePlace(board.sheet, p);
   const answering = useAnswering(card, board, mode, p.source.answered);
+  const undoes = mode === "undo" && !!answering;
   useEffect(() => {
     if (mode === "read") board.sheet.current?.focus({ preventScroll: true });
   }, [card.id, mode, board.sheet]);
@@ -119,12 +120,12 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
       {mode === "edit" ? (
         <EditForm card={card} board={board} now={p.now} />
       ) : (
-        <Told {...p} answering={mode === "undo" ? null : answering} onOther={() => run("other")}>
+        <Told {...p} answering={undoes ? null : answering} onOther={() => run("other")}>
           {mode === "back" && <BackForm card={card} board={board} />}
-          {mode === "undo" && <UndoForm card={card} board={board} />}
+          {undoes && <UndoForm card={card} board={board} />}
         </Told>
       )}
-      {(mode === "read" || mode === "answer") && (
+      {(mode === "read" || mode === "answer" || (mode === "undo" && !undoes)) && (
         <div className="board-ways">
           {waysNow(card, p.source.answered, answering).map((w) => {
             const Icon = wayIcons[w.command];

@@ -658,8 +658,10 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         () => {
           replies.delete(card.id);
           answers.delete(card.id);
-          change({ do: "card", card: null });
-          goTo(card.id, byKeys.current);
+          if (now.current.state.open === card.id) {
+            change({ do: "card", card: null });
+            goTo(card.id, byKeys.current);
+          }
           land([card.id]);
           say(is === "undo" ? `An agent takes the work of ${quoted(card)} back, before every new card.` : `${quoted(card)} goes on with your answer, before every new card.`);
         },

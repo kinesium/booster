@@ -1,34 +1,71 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const note = (kind, text) => appendFileSync(`${process.env.HOME}/acts.log`, `${JSON.stringify({ kind, session: process.env.BOOSTER_SESSION_ID, ...text })}\n`);
+const home = process.env.HOME;
+const note = (kind, text) => appendFileSync(`${home}/acts.log`, `${JSON.stringify({ kind, session: process.env.BOOSTER_SESSION_ID, ...text })}\n`);
+const startsBefore = (card) => readFileSync(`${home}/acts.log`, "utf8").split("\n").filter((l) => l.startsWith('{"kind":"start"') && JSON.parse(l).card === card).length;
+const git = (...args) => spawnSync("git", args, { encoding: "utf8" }).stdout.trim();
+
+function waitsFor(name) {
+  while (existsSync(`${home}/holds-${name}`)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+}
 
 function kalfa(id, args, input) {
   const { status, stdout, stderr } = spawnSync("kalfa", args, { input, encoding: "utf8", env: { ...process.env, CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: id } });
   note("kalfa", { args, status, says: `${stdout}${stderr}`.trim() });
-  return { status, says: `${stdout}${stderr}`.trim() };
+  return { status, says: `${stdout}${stderr}`.trim(), out: stdout };
 }
 
 const closes = {
   done: [[], "holds — the test of the search finds every boat by its name.", ["See", "Write “Alba” in the search box."], ["Undo", "Take back the one commit. No stored data changed."]],
-  stopped: [["--end", "stopped", "--reason", "payment"], "not met — the payment service costs 12 euro a month, and I recommend to take it."],
+  stopped: [["--end", "stopped", "--reason", "payment"], "not met — the payment service costs 12 euro a month. Do I take it? I recommend to take it: the free one takes a part of each deposit."],
   design: [["--end", "design", "--page", "docs/search.md"], "not met — the form needs a yes before it is built."],
 };
 
+function reachesMain() {
+  for (let i = 0; i < 20; i++) {
+    git("fetch", "-q", "origin");
+    git("rebase", "-q", "origin/main");
+    if (spawnSync("git", ["push", "-q", "origin", "HEAD:main"]).status === 0) return;
+  }
+}
+
+function works(task, after, ends) {
+  if (after?.reply === "undo") {
+    git("revert", "--no-edit", git("log", "--format=%H", "-n1", "--diff-filter=A", "--", `berths/${after.task}.txt`));
+    return reachesMain();
+  }
+  mkdirSync("berths", { recursive: true });
+  writeFileSync(`berths/${task}.txt`, "Alba, berth 4\n");
+  git("add", `berths/${task}.txt`);
+  git("commit", "-qm", `The work of ${task}`);
+  if (ends === "done") reachesMain();
+}
+
 export function acts(prompt, id) {
-  const card = /kalfa agents worker --note (\S+) --branch/.exec(prompt)?.[1];
+  const card = /^The card (\S+), of the Project/m.exec(prompt)?.[1];
   if (card) {
-    note("start", { card });
-    const { status, says } = kalfa(id, ["agents", "worker", "--note", card, "--branch", `feat/card-${card}`]);
+    const turn = startsBefore(card) + 1;
+    note("start", { card, prompt });
+    waitsFor("main");
+    if (!prompt.includes(`kalfa agents worker --note ${card}`)) return;
+    const { status, says } = kalfa(id, ["agents", "worker", "--note", card, "--branch", `feat/card-${card}${turn > 1 ? `-${turn}` : ""}`]);
     if (status !== 0) spawnSync("booster", ["card", "refused", "-reason", says.split("\n")[0], card]);
     return;
   }
   const task = /^kalfa worker: .*?--task (\S+?)[.\s]/s.exec(prompt)?.[1];
   if (!task) return note("other", { prompt });
   note("work", { task, prompt });
-  const ends = readFileSync(`${process.env.HOME}/ends-as`, "utf8").trim();
+  const [, of, again] = /card-([^-]+)(-\d+)?$/.exec(task) ?? [];
+  waitsFor(of);
+  const { after } = JSON.parse(kalfa(id, ["planner", "task", "show", "--task", task, "--json"]).out).task;
+  const own = `${home}/ends-as-${of}`;
+  const ends = again ? "done" : readFileSync(existsSync(own) ? own : `${home}/ends-as`, "utf8").trim();
+  works(task, after, ends);
   const [flags, answer, ...more] = closes[ends];
-  const parts = [["Done when", answer], ["Done", "The search finds a boat by its name, and shows the berth where it lies tonight."], ["Found", "none"], ["Decisions", "- A boat that left shows its last berth, in grey. Alternative: it shows nothing\n- Only the office finds boats by name. Alternative: guests find them too"], ["Remember", "none"], ["Next", "none"], ...more];
+  const said = /(?:wants|answers|They say): "([^]*?)"\. /.exec(prompt)?.[1] ?? "no words";
+  const changed = after ? `${after.reply === "undo" ? "The search is as it was before" : "The search goes on after the answer"}: ${said}` : "The search finds a boat by its name, and shows the berth where it lies tonight.";
+  const parts = [["Done when", answer], ["Done", changed], ["Found", "none"], ["Decisions", "- A boat that left shows its last berth, in grey. Alternative: it shows nothing\n- Only the office finds boats by name. Alternative: guests find them too"], ["Remember", "none"], ["Next", "none"], ...more];
   kalfa(id, ["planner", "task", "close", "--task", task, ...flags], parts.map(([name, text]) => `**${name}:** ${text}\n`).join("\n"));
 }
 

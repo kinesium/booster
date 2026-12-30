@@ -2,7 +2,7 @@ import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck,
 import { memo, type ReactNode } from "react";
 import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
 import { takesAnswer } from "./cardAnswer";
-import { answeredOf, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sentence, sessionOf, startSession, startStuck, startText, verdictText, type Doing } from "./cards";
+import { answeredOf, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -242,6 +242,7 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
 
 /** Work that goes on is a line, as in the Agents tree: its agent's state, its name, and what the agent does now. */
 function WorkBody({ card, owner, doing }: Props) {
+  if (card.reply) return <AnsweredBody card={card} owner={owner} text={doing?.words ?? ""} />;
   const goes = card.work?.session ? "Go to its session" : "Start a session for it";
   return (
     <div className="board-top">
@@ -255,18 +256,28 @@ function WorkBody({ card, owner, doing }: Props) {
         <p className="board-now" title={card.work?.problem}>
           <span className="board-line">{doing && <DoingText doing={doing} />}</span>
           {doing?.age && <span className="board-age">{doing.age}</span>}
-          {(!card.reply || startSession(card)) && (
-            <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={`${goes} (${keyOf("cardSession")})`}>
-              <SquareTerminal />
-              <span className="visually-hidden">{goes}</span>
-            </button>
-          )}
+          <button className="icon-btn" type="button" tabIndex={-1} data-do="session" title={`${goes} (${keyOf("cardSession")})`}>
+            <SquareTerminal />
+            <span className="visually-hidden">{goes}</span>
+          </button>
         </p>
         <Progress card={card} short />
       </div>
     </div>
   );
 }
+
+const AnsweredBody = ({ card, owner, text }: { card: Card; owner: boolean; text: string }) => (
+  <div className="board-top">
+    <div className="board-text">
+      <div className="board-top">
+        <p className="board-name">{nameOf(card)}</p>
+        {owner && <Owner card={card} />}
+      </div>
+      <SelfLine text={text} stuck={startStuck(card)} />
+    </div>
+  </div>
+);
 
 /** What a session does now, with a command or a path in the code's face. */
 export function DoingText({ doing }: { doing: Doing }) {

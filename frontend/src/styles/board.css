@@ -91,7 +91,9 @@
 .on-self svg { width: 13px; height: 13px; }
 .board-top > .on-self { margin-top: 3px; }
 .board-foot:has(> .on-self) { gap: 5px; }
-.board-foot:has(> .on-self) > .board-age { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.board-foot:has(> .on-self) > .board-age { flex: none; }
+.board-foot:has(> .on-self) > .board-do { padding-inline: 5px; }
+.board-foot:has(> .on-self) > .board-do:last-child { margin-right: -5px; }
 .self-line { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--self); font-size: var(--text-xs); line-height: 18px; }
 .board-foot > .self-line { flex: 1; }
 .self-line svg { flex: none; width: 13px; height: 13px; color: var(--self); }
@@ -199,7 +201,7 @@ button.board-topic { flex: 0 1 auto; font-weight: 400; }
 .board-lead > div { min-width: 0; }
 .board-lead.self > svg.lucide { color: var(--self); }
 .board-lead.stopped { background: color-mix(in oklab, var(--color-waiting) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-waiting) 24%, transparent); }
-.board-sheet > header:has(> .says-self) > .board-task { flex-shrink: 20; }
+.board-sheet > header:has(> .says-self):has(> .board-task) > .board-topic { flex: none; }
 .says-self { display: flex; flex: none; align-items: center; gap: 4px; font-size: var(--text-xs); }
 .decided { margin: 0; padding: 0; list-style: none; }
 .decided li { display: flex; flex-direction: column; gap: 1px; padding: 8px 0; overflow-wrap: anywhere; }

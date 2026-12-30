@@ -329,3 +329,13 @@ func TestABriefCoversTheEarlierTasks(t *testing.T) {
 		d.reread()
 	}
 }
+
+func TestAMarkedCardStaysInWorkUntilItsTaskIsRead(t *testing.T) {
+	d := newAutonomousDesk(t)
+	id := d.ended("the map", "map-one", nil)
+	d.answer(id, kalfa.ReplyGoOn, "Smaller.")
+	d.task(id, "map-two")
+	if c := d.get(id); c.Column != InWork || c.Work.Problem == "" {
+		t.Errorf("with a Task that is not read yet: %s, %+v", c.Column, c.Work)
+	}
+}
