@@ -52,7 +52,7 @@ var (
 	// inBlock are all the fields of the block, and inCard and inTopic those of a
 	// document.
 	inBlock = append([]string{"schema", "taskProject", "contexts", "markRefused", "closed", "unknown"}, ofBoard...)
-	inCard  = slices.Concat(asIs, ofBoard, []string{"schema", "id", "key", "column", "later", "notes", "yours", "task", "approved", "readyOn", "mode", "closed", "machine", "made", "madeDay", restOfBlock})
+	inCard  = slices.Concat(asIs, ofBoard, []string{"schema", "id", "key", "column", "later", "notes", "yours", "task", "approved", "readyOn", "mode", "reply", "closed", "machine", "made", "madeDay", restOfBlock})
 	inTopic = []string{"schema", "id", "key", "project", "local", "made", "name", "about", "yours", restOfBlock}
 )
 
@@ -177,6 +177,7 @@ func docOf(n kalfa.Note, isTopic bool, names alias) (object, error) {
 		delete(mode, "is")
 		putField(mode, "machine", names.of(mode["machine"]))
 		doc["mode"] = mode
+		copyTo(doc, f, "reply")
 	}
 	if closed := sub(f, "closed"); closed != nil {
 		end := maps.Clone(sub(block, "closed"))
@@ -299,6 +300,7 @@ func fieldsOf(doc object, isTopic bool) object {
 	if doc["mode"] != nil {
 		out["mode"] = kalfa.ModeAutonomous
 	}
+	putField(out, "reply", replyOf(doc))
 	putField(block, "unknown", unknown)
 	return withBlock(out, block)
 }
@@ -329,6 +331,7 @@ func settable(n kalfa.Note, isTopic bool, names alias) object {
 	if modeOf(f) != nil {
 		out["mode"] = kalfa.ModeAutonomous
 	}
+	putField(out, "reply", replyOf(f))
 	putField(out, "words", f["words"])
 	putField(out, "yours", f["yours"])
 	return out
@@ -414,6 +417,7 @@ func fitting(set, base, want object, isTopic, operator bool) object {
 		if !isClosedState(want["state"]) {
 			delete(set, "result")
 		}
+		setReply(set)
 		if on, ok := set[readyOn]; ok {
 			delete(set, readyOn)
 			if on != nil && operator && base["state"] == stateReady && want["state"] == stateReady {

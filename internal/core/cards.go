@@ -21,7 +21,7 @@ var errOperator = errors.New("only the Operator does this, in booster's window")
 // The window has the core's token and speaks for the Operator; a program on the
 // Unix socket, such as booster card, is an agent's. An agent reads, shapes and
 // links cards, and says that one waits or was refused its start. What says yes to
-// work, also by the mark of an autonomous card, makes cards one,
+// work, also by the mark of an autonomous card or an answer to one, makes cards one,
 // ends a card or writes the Operator's words is refused on the socket, so that
 // no agent gets to it past the command.
 //
@@ -152,6 +152,17 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		changeCard(s, w, r, s.cards.Close)
 	})
 	operators("POST /api/cards/{id}/sendback", s.handleSendBack)
+	operators("POST /api/cards/{id}/reply", func(w http.ResponseWriter, r *http.Request) {
+		changeCard(s, w, r, s.cards.Reply)
+	})
+	operators("POST /api/cards/{id}/guided", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.Guide(r.PathValue("id"))
+		s.reply(w, err, c)
+	})
+	operators("POST /api/cards/{id}/leave", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.Leave(r.PathValue("id"))
+		s.reply(w, err, c)
+	})
 	operators("POST /api/cards/{id}/back", func(w http.ResponseWriter, r *http.Request) {
 		changeCard(s, w, r, s.cards.PutBack)
 	})

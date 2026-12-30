@@ -107,7 +107,7 @@ function BoardDialog({ board, projects, dialog, onDismiss }: { board: BoardWays;
   switch (dialog.kind) {
     case "cardMenu": {
       const card = board.find(dialog.card);
-      return card ? <Menu label={`The card ${nameOf(card)}`} at={dialog} items={items(cardMenu(card), (c) => board.run(c, card))} onDismiss={onDismiss} /> : null;
+      return card ? <Menu label={`The card ${nameOf(card)}`} at={dialog} items={items(cardMenu(card, source.answered), (c) => board.run(c, card))} onDismiss={onDismiss} /> : null;
     }
     case "groupMenu": {
       const now = new Date();

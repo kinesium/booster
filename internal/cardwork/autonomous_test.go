@@ -22,6 +22,7 @@ type noteHome struct {
 	open   map[string]bool
 	notes  map[string]map[string]any
 	writes int
+	tell   []kalfa.Tell
 }
 
 func newNoteHome(t *testing.T) *noteHome {
@@ -40,7 +41,11 @@ func (h *noteHome) place(project string) kalfa.NotePlace {
 func (h *noteHome) list() kalfa.NoteList {
 	out := kalfa.NoteList{Machine: "desk", Places: []kalfa.NotePlace{h.place(""), h.place("harbor"), h.place("ledger")}}
 	for _, id := range slices.Sorted(maps.Keys(h.notes)) {
-		b, _ := json.Marshal(h.notes[id])
+		shown := maps.Clone(h.notes[id])
+		if reply := replyThatWaits(shown); reply != nil {
+			shown["reply"] = reply
+		}
+		b, _ := json.Marshal(shown)
 		n, _ := kalfa.ReadNote(b)
 		out.Notes = append(out.Notes, n)
 	}
@@ -77,11 +82,77 @@ func (h *noteHome) ApplyNotes(_ context.Context, operator bool, doc []kalfa.Chan
 		next[id] = n
 	}
 	h.notes = next
-	return h.list(), nil
+	out := h.list()
+	out.Tell, h.tell = h.tell, nil
+	return out, nil
+}
+
+func wordsOf(n map[string]any) []map[string]any {
+	b, _ := json.Marshal(n["words"])
+	var out []map[string]any
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+func taskOfNote(n map[string]any) string {
+	task, _ := n["task"].(map[string]any)
+	id, _ := task["id"].(string)
+	return id
+}
+
+func replyThatWaits(n map[string]any) map[string]any {
+	words := wordsOf(n)
+	if n["mode"] == nil || len(words) == 0 {
+		return nil
+	}
+	first, text := kalfa.SplitReply(words[0]["text"].(string))
+	is, task, _ := strings.Cut(strings.Trim(first, "[]\n"), " ")
+	if first == "" || task != taskOfNote(n) {
+		return nil
+	}
+	return map[string]any{"is": is, "task": task, "text": text, "written": words[0]["written"]}
+}
+
+func (h *noteHome) reply(n, set, reply map[string]any, operator bool) error {
+	key, _ := n["key"].(string)
+	task := taskOfNote(n)
+	switch {
+	case !operator:
+		return errors.New("a reply is the Operator's alone")
+	case set["mode"] != nil || set["words"] != nil:
+		return errors.New("a reply gives the mark and the words itself")
+	case reply["written"] != nil || reply["task"] != nil:
+		return errors.New("unrecognized keys in a reply")
+	case task == "":
+		return errors.New("it has no Task to reply to")
+	case !h.open[key]:
+		return fmt.Errorf("%s is closed to autonomous work; the Operator opens it", key)
+	}
+	line := fmt.Sprintf("[%s %s]", reply["is"], task)
+	if text, _ := reply["text"].(string); text != "" {
+		line += "\n" + text
+	}
+	n["words"] = append([]map[string]any{{"text": line, "written": h.clock}}, wordsOf(n)...)
+	n["mode"] = map[string]any{"is": kalfa.ModeAutonomous, "at": h.clock, "machine": "desk", "changed": h.clock}
+	delete(n, "reply")
+	return nil
+}
+
+func (h *noteHome) checkWords(was, set map[string]any) error {
+	for _, w := range wordsOf(set) {
+		text := w["text"].(string)
+		if first, _ := kalfa.SplitReply(text); first != "" && !slices.ContainsFunc(wordsOf(was), func(o map[string]any) bool { return o["text"] == text }) {
+			return errors.New("words that begin with a mark such as [go-on <task>] are a reply, and only the field reply gives one")
+		}
+	}
+	return nil
 }
 
 func (h *noteHome) changed(n, set map[string]any, operator bool) (map[string]any, error) {
 	was := maps.Clone(n)
+	if err := h.checkWords(was, set); err != nil {
+		return nil, err
+	}
 	mode, isNamed := set["mode"]
 	for name, v := range set {
 		switch {
@@ -102,9 +173,20 @@ func (h *noteHome) changed(n, set map[string]any, operator bool) (map[string]any
 	}
 	isBack := (was["state"] == "done" || was["state"] == "dropped") && n["state"] == "inbox"
 	if n["state"] == "ready" || n["state"] == "deferred" || was["key"] != n["key"] || was["task"] != nil && n["task"] == nil || isBack || isNamed && mode == nil {
+		if task := taskOfNote(n); n["mode"] != nil && task != "" {
+			h.tell = append(h.tell, kalfa.Tell{Task: task, Text: "kalfa worker: The Operator made this work guided."})
+		}
 		delete(n, "mode")
 	}
-	if mode == kalfa.ModeAutonomous {
+	reply, isReply := set["reply"].(map[string]any)
+	if _, named := set["reply"]; named && !isReply {
+		return nil, errors.New("a reply is never taken back by null")
+	}
+	if isReply {
+		if err := h.reply(n, set, reply, operator); err != nil {
+			return nil, err
+		}
+	} else if mode == kalfa.ModeAutonomous {
 		key, _ := n["key"].(string)
 		switch {
 		case !operator:

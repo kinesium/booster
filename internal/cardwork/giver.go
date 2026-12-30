@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -151,7 +153,7 @@ func (g *Giver) look(ctx context.Context) {
 			continue
 		}
 		i := slices.IndexFunc(list, func(c cards.Card) bool { return c.ID == id })
-		if i >= 0 && list[i].Mode != nil && list[i].Task != nil && !given.Begun {
+		if i >= 0 && list[i].Mode != nil && list[i].HasWork() && !given.Begun {
 			logged(id, g.deck.Store.Began(id, given))
 			given.Begun = true
 		}
@@ -270,6 +272,8 @@ func (g *Giver) whyGone(id string, given cards.Given, at int, list []cards.Card)
 		return "the Operator closed it"
 	case c.Mode != nil && !given.For(c):
 		return "it changed since, and starts anew by itself"
+	case c.Task != nil && c.Mode == nil:
+		return "the Operator made it guided, so nothing starts it by itself"
 	case c.Column != cards.Ready && c.Mode == nil:
 		return "the Operator moved it back to Inbox"
 	case given.For(c):
@@ -330,18 +334,19 @@ func (g *Giver) give(ctx context.Context) {
 	g.next = time.Time{}
 	troubles, asked := g.deck.book.toTry()
 	line, left := map[string]int{}, map[string]trouble{}
-	before := map[string]int{}     // the cards of each Agent so far
+	before := map[string]int{} // the cards of each Agent so far
+	answers := map[string]bool{}
 	broken := map[string]trouble{} // by the Agent, so that each is tried once in a look
 	sessions := g.src.Sessions()
 	for _, c := range list {
 		yes, ok := c.Yes()
-		if !ok || c.Task != nil || !starts.Here(c) || starts.Waiting[c.ID] {
+		if !ok || c.HasWork() || !starts.Here(c) || starts.Waiting[c.ID] {
 			continue
 		}
 		if _, waits := starts.WaitsOn(c.ID); waits {
 			continue
 		}
-		if at := dueAt(c, g.deck.src.StartAfter); c.Mode != nil && (at.IsZero() || g.deck.clock().Before(at)) {
+		if at := dueAt(c, g.deck.src.StartAfter); isEarly(c, at, g.deck.clock()) {
 			if g.next.IsZero() {
 				g.next = at
 			}
@@ -349,8 +354,14 @@ func (g *Giver) give(ctx context.Context) {
 		}
 		agent, known := g.src.KnownOwner(c.Project)
 		if given, ok := starts.Given[c.ID]; ok {
-			if given.State != cards.Taken && given.State != cards.Refused {
+			switch {
+			case given.State == cards.Taken || given.State == cards.Refused:
+			case c.Reply == nil && answers[agent] && g.stepBack(c.ID, given):
+				line[c.ID] = before[agent]
 				before[agent]++
+			default:
+				before[agent]++
+				answers[agent] = answers[agent] || c.Reply != nil
 			}
 			continue
 		}
@@ -395,10 +406,21 @@ func (g *Giver) give(ctx context.Context) {
 			line[c.ID] = before[agent]
 		}
 		before[agent]++
+		answers[agent] = answers[agent] || c.Reply != nil
 	}
 	if g.deck.book.set(left, line) && g.src.OnChange != nil {
 		g.src.OnChange()
 	}
+}
+
+func (g *Giver) stepBack(id string, given cards.Given) bool {
+	found, err := g.src.Withdraw(given.Session.ID, keyOf(id, given))
+	if err != nil || !found {
+		return false
+	}
+	log.Printf("cards: the card %s steps back in the line of session %s, behind an answer", id, given.Session.ID)
+	logged(id, g.deck.Store.Ungive(id, given))
+	return true
 }
 
 // mayGoOn says that what kept a card from a session is gone.
@@ -466,6 +488,24 @@ func (g *Giver) infoOf(id string) session.Info {
 		}
 	}
 	return session.Info{}
+}
+
+func (g *Giver) Tell(list []kalfa.Tell) {
+	for _, t := range list {
+		s, err := g.deck.SessionOn(t.Task)
+		if err == nil {
+			p := session.Prompt{Text: t.Text, Submit: true, WhenIdle: s.Status == nil || s.Status.State != agentstate.Working}
+			if _, err = g.src.Prompt(s.ID, p); err != nil && !p.WhenIdle {
+				p.WhenIdle = true
+				_, err = g.src.Prompt(s.ID, p)
+			}
+		}
+		if err != nil {
+			log.Printf("cards: the session of the Task %s is not told of its mode: %v", t.Task, err)
+			continue
+		}
+		log.Printf("cards: session %s is told of the mode of its Task", s.ID)
+	}
 }
 
 // fail keeps why a card reached no session.

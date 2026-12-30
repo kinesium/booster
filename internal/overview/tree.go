@@ -29,7 +29,8 @@ type Group struct {
 	Store   string   `json:"store,omitempty"`
 	Systems []string `json:"systems"`
 	// Autonomous is as in kalfa.Agent.
-	Autonomous *bool `json:"autonomous,omitempty"`
+	Autonomous *bool    `json:"autonomous,omitempty"`
+	Replies    []string `json:"replies,omitempty"`
 	// Main is the id of the Agent's main session; none when it has none live.
 	Main string `json:"main,omitempty"`
 	// Workers are the sessions that the main session started, and the workers
@@ -174,7 +175,7 @@ func (p *placer) tree(did map[int][]Event) Tree {
 	}
 	for i, a := range k.agents.agents {
 		g := Group{
-			Name: a.Name, Store: a.Store, Systems: list(a.Systems), Autonomous: a.Autonomous, Main: p.main[i],
+			Name: a.Name, Store: a.Store, Systems: list(a.Systems), Autonomous: a.Autonomous, Replies: a.Replies, Main: p.main[i],
 			Workers: p.nodes(spot{i, workers, ""}), Orchestrators: []Orchestrator{}, Threads: []Thread{}, Yours: p.nodes(spot{i, yours, ""}), Repositories: []Repository{}, Activity: list(did[i]),
 		}
 		for _, n := range p.nodes(spot{i, orchestrators, ""}) {

@@ -1,4 +1,4 @@
-import { isRaw } from "./cards";
+import { isRaw, ownNotes } from "./cards";
 import type { Card, CardEdit } from "./core";
 
 export type FieldName = "title" | "text" | "goal" | "doneWhen";
@@ -13,7 +13,8 @@ export interface CardDraft {
 export function draftOf(card: Card): CardDraft {
   const raw = isRaw(card);
   const title = card.title ?? "";
-  const was: CardWritten = !raw ? { title, goal: card.goal ?? "", doneWhen: card.doneWhen ?? "" } : card.notes.length === 1 ? { title, text: card.notes[0].text } : { title };
+  const own = ownNotes(card);
+  const was: CardWritten = !raw ? { title, goal: card.goal ?? "", doneWhen: card.doneWhen ?? "" } : own.length === 1 ? { title, text: own[0].text } : { title };
   return { raw, was, typed: was };
 }
 

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/stevetosak/booster/internal/kalfa"
 )
 
 // The form of a card and of a topic in a file of their own. A file says nothing
@@ -42,6 +44,7 @@ type (
 		Condition   string       `json:"condition,omitempty"`
 		Kind        string       `json:"kind,omitempty"`
 		Mode        *modeDoc     `json:"mode,omitempty"`
+		Reply       *Reply       `json:"reply,omitempty"`
 		Topic       string       `json:"topic,omitempty"` // its id
 		Later       bool         `json:"later,omitempty"`
 		Mark        *markDoc     `json:"mark,omitempty"`
@@ -176,11 +179,11 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 	out := aside{Unasked: c.Unasked}
 	doc := cardDoc{
 		ID: c.ID, Machine: c.Machine, Column: c.Column, Rank: c.Rank, Approved: c.Approved, ReadyOn: c.ReadyOn,
-		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen, Kind: c.Kind,
+		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen, Kind: c.Kind, Reply: c.Reply,
 		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local, Body: c.Body, Condition: c.Condition, Made: c.Added, MadeDay: c.AddedDay,
 	}
 	for i, n := range c.Notes {
-		doc.Notes[i] = noteDoc{Text: n.Text, Written: n.Written, Context: n.Context}
+		doc.Notes[i] = noteDoc{Text: n.First + n.Text, Written: n.Written, Context: n.Context}
 		if n.Context != "" && !w.kin(c.Project, n.Of) {
 			doc.Notes[i].Context = ""
 			put(&out.Contexts, writtenKey(n.Written), said{n.Context, n.Of})
@@ -304,12 +307,13 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 	own := left[doc.ID]
 	c := Card{
 		ID: doc.ID, Project: project, Machine: doc.Machine, Column: doc.Column, Rank: doc.Rank, Approved: doc.Approved, ReadyOn: doc.ReadyOn,
-		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen, Kind: doc.Kind,
+		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen, Kind: doc.Kind, Reply: doc.Reply,
 		Topic: doc.Topic, Later: doc.Later, Yours: slices.Clone(doc.Yours), PullRequest: doc.PullRequest, Unasked: own.Unasked, Local: doc.Local,
 		Body: doc.Body, Condition: doc.Condition, Added: doc.Made, AddedDay: doc.MadeDay,
 	}
 	for i, n := range doc.Notes {
-		c.Notes[i] = Note{Text: n.Text, Written: n.Written, Context: n.Context}
+		first, text := kalfa.SplitReply(n.Text)
+		c.Notes[i] = Note{First: first, Text: text, Written: n.Written, Context: n.Context}
 		if n.Context != "" {
 			c.Notes[i].Of = project
 		} else if s, ok := own.Contexts[writtenKey(n.Written)]; ok {

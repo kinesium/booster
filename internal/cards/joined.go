@@ -111,7 +111,8 @@ func (s *state) takeOff(ids []string) []Card {
 	out := make([]Card, 0, len(ids))
 	for _, id := range ids {
 		c := s.board[indexOf(s.board, id)]
-		c.Mode = nil
+		c.unmark()
+		c.plainWords()
 		out = append(out, c)
 	}
 	s.board = slices.DeleteFunc(s.board, func(c Card) bool { return slices.Contains(ids, c.ID) })

@@ -127,7 +127,7 @@ func (b *book) read() (map[string]trouble, map[string]int) {
 // startOf gives the Start of a card; nil for one that stands elsewhere than in
 // Ready, or whose work has begun.
 func (n now) startOf(c cards.Card) *Start {
-	if _, ok := c.Yes(); !ok || c.Task != nil {
+	if _, ok := c.Yes(); !ok || c.HasWork() {
 		return nil
 	}
 	if !n.starts.Here(c) {
@@ -150,7 +150,7 @@ func (n now) startOf(c cards.Card) *Start {
 	if s.Session != nil {
 		return s
 	}
-	if at := dueAt(c, n.after); c.Mode != nil && (at.IsZero() || n.clock.Before(at)) {
+	if at := dueAt(c, n.after); isEarly(c, at, n.clock) {
 		s.State, s.Starts = StartTimed, at
 		return s
 	}
@@ -169,8 +169,18 @@ func dueAt(c cards.Card, after time.Duration) time.Time {
 	return c.Mode.Changed.Add(after)
 }
 
+func isEarly(c cards.Card, at, now time.Time) bool {
+	return c.Mode != nil && c.Reply == nil && (at.IsZero() || now.Before(at))
+}
+
 func compareTurns(a, b cards.Card) int {
 	switch {
+	case a.Reply != nil && b.Reply != nil:
+		return a.Reply.Written.Compare(b.Reply.Written)
+	case a.Reply != nil:
+		return -1
+	case b.Reply != nil:
+		return 1
 	case a.Mode != nil && b.Mode != nil:
 		return a.Mode.Changed.Compare(b.Mode.Changed)
 	case a.Mode != nil:

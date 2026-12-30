@@ -89,10 +89,12 @@ func (c *Client) Deferred(ctx context.Context, dir string, layer Layer) (items [
 func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, problems []string, err error) {
 	var doc struct {
 		Agents   []Agent  `json:"agents"`
+		Replies  []string `json:"replies"`
 		Problems []string `json:"problems"`
 	}
 	err = c.run(ctx, dir, &doc, "agents", "list")
 	for i, a := range doc.Agents {
+		doc.Agents[i].Replies = doc.Replies
 		// nil is a document without the key; an Agent that owns none has an
 		// empty list.
 		if a.Repositories == nil {
@@ -242,7 +244,7 @@ func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, st
 	}
 	// kalfa runs git; on a timeout the whole group ends.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.Cancel = func() error { return endGroup(cmd.Process.Pid) }
 	cmd.WaitDelay = time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -262,6 +264,24 @@ func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, st
 		return nil, &exitError{code: cmd.ProcessState.ExitCode(), stdout: stdout.Bytes(), says: reason(err, stderr.String()), what: what}
 	}
 	return stdout.Bytes(), nil
+}
+
+// endGrace is how long the programs of a run that is ended have to clean up.
+const endGrace = 2 * time.Second
+
+// endGroup ends a process group, first with a word: a git that is killed leaves its lock
+// files or a half-made worktree in the Memory home, and such a rest can block each later
+// sync until a person takes it away.
+func endGroup(group int) error {
+	if err := syscall.Kill(-group, syscall.SIGTERM); err != nil {
+		return err
+	}
+	for end := time.Now().Add(endGrace); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if syscall.Kill(-group, 0) != nil {
+			return nil
+		}
+	}
+	return syscall.Kill(-group, syscall.SIGKILL)
 }
 
 // nodeError is the line in which Node names the error that ended a program.

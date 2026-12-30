@@ -18,7 +18,7 @@ const cards = [
   card("r2@q", { column: "ready" }),
   card("w@p", { column: "work" }),
 ];
-const src: BoardSource = { cards, topics: [{ id: "t", name: "Parsing", about: "Reading files" }, { id: "empty", name: "Empty" }], problems: [], sort: { running: false, last: at(10) }, projects: ["p", "q", "r"], current: "q" };
+const src: BoardSource = { cards, topics: [{ id: "t", name: "Parsing", about: "Reading files" }, { id: "empty", name: "Empty" }], problems: [], sort: { running: false, last: at(10) }, projects: ["p", "q", "r"], current: "q", answered: [] };
 const run = (s: BoardState, ...changes: BoardChange[]) => changes.reduce((s, c) => changeBoard(s, c, src, now), s);
 const ids = (list: readonly Card[]) => list.map((c) => c.id).join(" ");
 
