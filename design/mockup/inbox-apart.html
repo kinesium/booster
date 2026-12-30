@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>booster: your cards and the agents' cards apart</title>
+<meta name="description" content="Three forms of an Inbox in which the cards of agents stand apart, side by side at real size. ?v=a, b or c shows one of them in the window, with &amp;open=yes the agents' cards and with &amp;open=sheet one of them opened. ?picked shows the chosen form.">
+<!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
+<link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
+<link rel="stylesheet" href="../../frontend/src/theme/tokens.css">
+<link rel="stylesheet" href="../../frontend/src/styles/base.css">
+<link rel="stylesheet" href="../../frontend/src/styles/glass.css">
+<link rel="stylesheet" href="../../frontend/src/styles/frame.css">
+<link rel="stylesheet" href="../../frontend/src/styles/island.css">
+<link rel="stylesheet" href="../../frontend/src/styles/rail.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tree.css">
+<link rel="stylesheet" href="../../frontend/src/styles/map.css">
+<link rel="stylesheet" href="../../frontend/src/styles/tabs.css">
+<link rel="stylesheet" href="../../frontend/src/styles/room.css">
+<link rel="stylesheet" href="../../frontend/src/styles/board.css">
+<link rel="stylesheet" href="../../frontend/src/styles/popups.css">
+<link rel="stylesheet" href="../../frontend/src/styles/faces.css">
+<link rel="stylesheet" href="../../frontend/src/styles/dialogs.css">
+<link rel="stylesheet" href="../../frontend/src/styles/states.css">
+<link rel="stylesheet" href="../../frontend/src/styles/sync.css">
+<link rel="stylesheet" href="inbox-apart/inbox-apart.css">
+</head>
+<body>
+<script src="autonomous/page.js"></script>
+<script src="inbox-apart/forms.js"></script>
+<script>
+  const asked = new URLSearchParams(location.search), v = asked.has("picked") ? "b" : asked.get("v");
+  document.documentElement.dataset.ground = "dark";
+  document.documentElement.style.cssText = window.boardLook;
+  if (window.apartForms[v]) document.body.innerHTML = window.drawApart(v, asked.has("picked") ? "sheet" : asked.get("open"));
+  else {
+    const shown = (f, open) => `<a class="shown" href="?v=${f}&open=${open}"><iframe src="?v=${f}&open=${open}" title="${window.apartForms[f].name}"></iframe></a>`;
+    const forms = Object.keys(window.apartForms);
+    document.body.className = "sheet";
+    document.body.innerHTML = `<h1>Your cards and the agents' cards apart</h1><p>The same Inbox in each: 26 cards of yours and 17 that agents wrote about faults that they found, 3 of them new. Work with your yes goes on by itself: In work shows its step, and only what needs you stands in For you. A click shows the whole window. The names are invented.</p><main>`
+      + forms.map((f) => `<div><h2>${window.apartForms[f].name}</h2><p>${window.apartForms[f].says}</p></div>`).join("")
+      + "<h3>1. The Board at rest</h3>" + forms.map((f) => shown(f, "")).join("")
+      + "<h3>2. You look at the agents' cards</h3>" + forms.map((f) => shown(f, "yes")).join("") + "</main>";
+  }
+</script>
+</body>
+</html>

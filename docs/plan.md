@@ -326,7 +326,7 @@ pictures before a step with a screen is built.
 - [x] (a) The syncs start by themselves: at the core's start, a wake, the network, the focus and a card, and every two minutes while a window is open ([design.md](design.md#the-memory-sync)). Seen in `GET /api/sync`, with a stopped core in place of a sleep (2026-12-26, PR #137).
 - [x] (b) The state in the island: in step, syncing, offline, or blocked with its reason; one notification for each block, and "Update kalfa" with one click ([design.md](design.md#what-the-operator-is-told)). Seen with an old kalfa in an instance of its own (2026-12-26, PR #141).
 - [x] (c) Continue here: the work that a session on the other machine holds, with what comes and what stays behind, and one click that goes on with it ([the picked form](design.md#continue-here)). Seen in both directions between two scratch homes with a real core and the real kalfa on each (2026-12-26, PR #143).
-- [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine.
+- [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine: the Mac did it (2026-12-30), the Linux laptop is open.
 
 ## 13. Releases, updates and the takeover
 
@@ -498,9 +498,9 @@ The work:
 7. A Task that runs is `[in work, waits, asks, stuck]`.
    - Waits: the owner names what it waits for, such as CI, a part or another Agent.
    - Stuck: the owner stopped and names nothing, or its program ended.
-8. A Task ends with a report: `[done, not done]`, the proof, what nobody checked, what is left, and the next step as a card. A next step that has its yes already is a part of the same Task, and the owner goes on with it.
+8. A Task ends with a report: `[done, not done]`, the proof, what nobody checked, what is left, and what comes next: a continuation, with which the owner goes on, or an idea as a question ([part 19](#19-agents-go-on-and-inbox-is-the-operators), statements 1 to 7).
 9. A report starts no turn. It lies beside the thread that started the Task, and the agent there reads it with the Operator's next prompt.
-10. The Operator does one of `[seen, start the next step, talk about it]`. Start gives the card to a new owner, as a move to Ready does, and the thread stays quiet.
+10. The Operator does one of `[seen, answer an idea, talk about it]`. The answer Now gives the idea to a new owner, as a move to Ready does, and the thread stays quiet.
 11. After the end the thread answers questions from the record of the Task. A change is a new Task.
 12. For you is one list for all Agents, `[question, stuck Task, report]`, the oldest question first. The amber bead opens it and counts the questions and the stuck Tasks.
 
@@ -558,6 +558,46 @@ the marks on 2026-12-30.
 - [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
 - [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
 - [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
+
+## 19. Agents go on, and Inbox is the Operator's
+
+**Done when:** for one week no work with the Operator's yes stood still because its next step
+lay in Inbox; the Operator says that their side of Inbox has only cards that they know; and
+they say the part is done.
+
+`the Operator says yes to work → agents go on with its next steps to the end → what needs the Operator is a question in For you → Inbox has the Operator's cards, and a side of its own for what agents found`
+
+1. What an agent names beside its work is one of `[continuation, find, idea]`.
+   - Continuation: it belongs to a goal that has the Operator's yes. It is the next step of the design, or what is left of the Done when.
+   - Find: a fault that the agent proved, outside that goal.
+   - Idea: new work that no yes covers.
+2. The Operator's yes to work is a yes to all its continuations. Agents start them and do not ask.
+3. A continuation is no new card. The card of the work stays open, shows its steps, and goes from one to the next.
+4. A continuation can wait for a thing that it names, such as a release or a machine. It goes on when that is there.
+5. It stops only for one of `[payment, infrastructure, install, secret, loss of data, goal not clear, tried and cannot be done]`. Then the card stands in For you with the question, and never in Inbox.
+6. Each step is seen: In work shows it, and the report says what ended and what began. The Operator can stop the work at any time. Its card is then in Inbox, on their side.
+7. An idea is a question to the Operator, `[now, later, not]`, in the session where they talk about the work, else in the report. It waits there for an answer. Only Later makes a card.
+8. A find becomes a card, and no work waits for it. The report names it.
+9. A card in Inbox is `[the Operator's, an agent's]`.
+   - The Operator's: they wrote it, asked for it, put it off with Later, or took it.
+   - An agent's: each other one, of any size and kind. A quote of the Operator's words does not change that.
+10. Inbox has two sides. The Operator's cards stand in New, the topics and Deferred. The agents' cards stand by Project, the newest first, and count in no topic.
+11. With one card of the agents' side, with several or with all of a Project the Operator does one of `[start, take, close]`. Start is the move to Ready, and Take puts it on their side.
+12. All that an agent writes on a card has one form: a title of 8 words at most, one sentence on what is wrong for the Operator, and one on how they see that it is done, each of 20 words at most. The proof and the places in the code are folded, for the agent that does the work.
+
+The reasons and what was rejected are in [design.md](design.md#the-two-sides-of-inbox), and
+the form is in `design/mockup/inbox-apart.html?picked`. The Operator gave the base,
+statements 1 to 3, on 2026-12-30. The rest and the form were decided in the night after it,
+while they had asked for work without questions, and wait for their look. Two of their
+standing rules say the opposite of statement 2, that a next step waits as a card and that each
+step needs a yes; they change with the Operator's word, before step (b).
+
+- [ ] (a) booster: the two sides of Inbox, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys.
+- [ ] (b) Both: a close names what comes next by its kind, a continuation starts by itself, and the card of the work stays and shows its steps. Seen with a card of three steps that needs one move by hand.
+- [ ] (c) Both: a continuation that waits, one that stops with a question, and one that the Operator stops. Seen with a card of each.
+- [ ] (d) Both: an idea on a report and in a session, with Now, Later and Not. Seen with one of each.
+- [ ] (e) Both: the short form. kalfa refuses a longer card, the sort writes it too, and the open card folds the rest. Seen with a refused card and with a find of real work.
+- [ ] (f) The cards that are there: an agent shortens them once with the old text in the fold, and those that are continuations join the card of their work. Seen on the Operator's Board, after their yes.
 
 ## Later parts
 
