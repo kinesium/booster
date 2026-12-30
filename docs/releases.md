@@ -98,6 +98,11 @@ and nothing else does. Its first job goes on only when all of this holds:
 Then it makes the tag, builds both files from it, and publishes them together. The build for
 macOS needs a Mac of GitHub.
 
+The release names the merge commit as its target. Every installed booster reads the commit
+there and compares it with the versions that were taken back on its machine, so that none of
+them comes again by itself. Without a target GitHub writes the default branch into that field.
+So the workflow reads the draft back, and publishes it only when it names the full commit.
+
 A run that fails on the way is repeated, which keeps the commit, the number and the file that
 is there already:
 
