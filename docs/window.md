@@ -28,9 +28,14 @@ glass shows GNOME's desktop picture and, on X11, the windows behind booster's,
 blurred until no line of text in them can be read; the picture of them stays in memory. A
 window that fills its screen shows the desktop picture alone. So does one on
 Wayland, which tells no window its place, and there it stands still. The ground is
-plain on another desktop, on a computer whose only graphics card is NVIDIA's, and
-on macOS until its own glass is built. A screen that draws no window with
-see-through parts keeps the system's frame.
+plain on another desktop and on a computer whose only graphics card is NVIDIA's. A
+screen that draws no window with see-through parts keeps the system's frame.
+
+On macOS 26 the page lies on the system's own glass, which shows the desktop and every
+window behind booster's, too soft for a line of text to be read. The window's three
+buttons are on the glass, at the left end of the strip, and the strip drags the window. In
+full screen the buttons go, and the strip begins with booster's mark. An older macOS has
+no such glass: the window keeps its title bar, and its ground is plain.
 
 The window opens on the Board (Ctrl+Shift+B), the Operator's notes as cards from
 Inbox to Done ([The Board](board.md)). On a machine with no Projects it opens on
@@ -312,8 +317,8 @@ first; Agent light, whose glass has the colour of the Agent on the screen; Smoke
 Plum; Ember; and Frost, which has light glass and light pages, while its terminals
 and its code stay dark. The slider Transparency below them
 sets how much of what lies behind the window shows through it, in every theme: at 0
-the window is solid, 50 is the standard, and above that the glass gets clearer and
-sharper.
+the window is solid, 50 is the standard, and above that the glass gets clearer. A
+window with a plain ground has no such slider.
 Make a theme writes a file in `~/.config/booster/themes` that starts from the
 theme in use and names only the colours that differ; each save of it shows at
 once.

@@ -19,7 +19,7 @@
     },
     "window.transparency": {
       "title": "Transparency",
-      "description": "How much of what lies behind the window shows through its glass, the terminals and the code. At 0 the window is solid. Above 50 the glass gets clearer and sharper, and quiet words can be hard to read over something bright.",
+      "description": "How much of what lies behind the window shows through its glass, the terminals and the code. At 0 the window is solid. Above 50 the glass gets clearer, and quiet words can be hard to read over something bright.",
       "type": "integer",
       "minimum": 0,
       "maximum": 100,

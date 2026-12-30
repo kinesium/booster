@@ -2475,9 +2475,22 @@ The glass is what lies behind the window, blurred and in the theme's tone, under
 a soft light from two corners and a fine grain. The Operator wants it on every
 system, and each has its own way there.
 
-On macOS the window lies on the system's own material, so other windows shine
-through as well. A page that can be seen through needs a switch that WebKit does
-not document, which is no loss to an app outside Apple's store (decision 44).
+On macOS the window lies on the system's own glass (`NSGlassEffectView`, from macOS
+26 on), so other windows shine through as well, and the system keeps it in step with a
+move. A page that can be seen through needs a switch that WebKit does not document,
+which is no loss to an app outside Apple's store (decision 44). The glass has two
+styles, and booster takes the regular one: the clear one is nearly sharp in the window
+in front, where the lines of a terminal behind it lay under booster's own words. The
+regular one holds the light by itself, from `#0f0f0f` over black to `#636363` over
+white in a dark theme and from `#acacac` to `#fafafa` in a light one (measured on 26.3),
+which is about the band that booster's own glass has at the most transparent. So one
+see-through colour over it makes the tone of a theme: solid at 0, and nearly gone at
+100. The test of the themes' contrast holds the words on it as on Linux.
+
+The system's three buttons stand in the page's strip, which leaves room for them. The
+older material (`NSVisualEffectView`) puts a grey of its own over what lies behind, so
+little of a colour comes through; an older macOS therefore has a plain ground and the
+title bar of the system.
 
 GNOME blurs nothing behind a window, so on Linux booster makes the glass itself.
 On X11 the desktop keeps each window whole, also where another one covers it, so
@@ -2517,7 +2530,7 @@ glass, with no ground of their own.
 How much shows through is the Operator's to set, on one scale for every theme. At
 50, the standard, the window looks as told above. Down to 0 the band closes and
 the well fills, until the window is solid and booster looks at nothing behind it.
-Up to 100 the glass gets sharper, a dark window behind it stays as dark as it is,
+Up to 100 the glass gets sharper on Linux, a dark window behind it stays as dark as it is,
 the theme's tint fades, and the well has a third less smoke. That end is for a
 dark desktop: over a white window a quiet word has only 3:1 there, which the same
 test holds. The well of Frost gets no clearer than its own. A window with no glass
@@ -2545,7 +2558,9 @@ picture until then. It is a picture of one moment, and what changes behind the
 window while the box is open does not show in it. The box has light of its own, less
 of it where it is read for longer, so the window darkens the picture where the
 desktop is bright, and the words keep their 4:1 there too. In a window with no glass
-it has the plain ground.
+it has the plain ground. So it has on macOS, where the system gives a program a picture of
+the windows behind only with the permission to record the screen, which booster does not
+ask for.
 
 The window on Linux has no frame of the system, and is still a window like any
 other. It is given an empty title bar, so GTK goes on drawing its shadow and
