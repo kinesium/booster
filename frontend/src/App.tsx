@@ -334,7 +334,10 @@ function WindowPage() {
   );
   const agentCame = useCallback((change: AgentChange) => agentChanged(change, false), [agentChanged]);
   const groupProject = ui.feed?.projects.find((p) => p.name === ui.group);
-  const projectOfAgent = (agent: string) => agents.tree?.agents.find((a) => a.name === agent)?.repositories.find((r) => r.project)?.project;
+  const projectOfNamed = (name: string) => {
+    const agent = agents.tree?.agents.find((a) => a.name === name);
+    return agent && projectOfAgent(agent);
+  };
   const groupOwner = agents.tree && groupProject ? ownerOf(agents.tree, groupProject) : undefined;
   const setupFocus = useRef<() => void>(null);
   const isNew = ui.feed?.projects.length === 0;
@@ -2002,7 +2005,7 @@ function WindowPage() {
           <RemoveAgent
             core={core}
             agent={dialog.agent}
-            project={projectOfAgent(dialog.agent)}
+            project={projectOfNamed(dialog.agent)}
             onRemoved={(change) => {
               dismiss();
               agentChanged(change, true);
@@ -2438,11 +2441,11 @@ function WindowPage() {
           <Menu
             label={`The Agent ${dialog.agent}`}
             at={{ x: dialog.x, y: dialog.y }}
-            items={agentMenu(dialog.agent, projectOfAgent(dialog.agent)).map(({ command, ...entry }): MenuItem => ({
+            items={agentMenu(dialog.agent, projectOfNamed(dialog.agent)).map(({ command, ...entry }): MenuItem => ({
               ...entry,
               run: () => {
                 dismiss();
-                const project = projectOfAgent(dialog.agent);
+                const project = projectOfNamed(dialog.agent);
                 if (command === "open") openAgent(dialog.agent);
                 else if (command === "icon") project && dispatch({ type: "dialog", dialog: { kind: "icon", project } });
                 else dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: dialog.agent } });
