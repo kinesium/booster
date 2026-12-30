@@ -33,6 +33,8 @@ type Closed struct {
 	Task  kalfa.Task   `json:"task"`
 	Parts []kalfa.Part `json:"parts"`
 	Brief *kalfa.Brief `json:"brief,omitempty"`
+
+	Before []kalfa.Earlier `json:"before,omitempty"`
 }
 
 // Store keeps them by the Project's name in lower case and the Task's id. The zero

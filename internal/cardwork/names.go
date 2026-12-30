@@ -1,6 +1,11 @@
 package cardwork
 
 import (
+	"cmp"
+	"fmt"
+	"slices"
+
+	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -23,6 +28,27 @@ func (d *Deck) WorkNames(sessions []session.Info, projects []project.Detail) map
 		}
 	}
 	return out
+}
+
+func (d *Deck) SessionOn(task string) (session.Info, error) {
+	n, err := d.now()
+	if err != nil {
+		return session.Info{}, err
+	}
+	var found *session.Info
+	for _, t := range n.tasks.Live() {
+		if t.ID != task {
+			continue
+		}
+		if slices.ContainsFunc(n.stored, func(c cards.Card) bool { return c.Closed == nil && isTask(c.Task, t) }) {
+			return *t.Session, nil
+		}
+		found = cmp.Or(found, t.Session)
+	}
+	if found == nil {
+		return session.Info{}, fmt.Errorf("%w: none works on the Task %s", session.ErrNoSession, task)
+	}
+	return *found, nil
 }
 
 func (n now) workName(s session.Info) string {

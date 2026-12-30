@@ -89,10 +89,12 @@ func (c *Client) Deferred(ctx context.Context, dir string, layer Layer) (items [
 func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, problems []string, err error) {
 	var doc struct {
 		Agents   []Agent  `json:"agents"`
+		Replies  []string `json:"replies"`
 		Problems []string `json:"problems"`
 	}
 	err = c.run(ctx, dir, &doc, "agents", "list")
 	for i, a := range doc.Agents {
+		doc.Agents[i].Replies = doc.Replies
 		// nil is a document without the key; an Agent that owns none has an
 		// empty list.
 		if a.Repositories == nil {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -171,6 +172,8 @@ func (d *Deck) free(id string) error {
 		return fmt.Errorf("%w: accept its result or send it back", ErrBegun)
 	case c.Work.Question != nil:
 		return fmt.Errorf("%w: its agent waits for an answer, and goes on with it", ErrBegun)
+	case c.Reply != nil:
+		return fmt.Errorf("%w: you answered it, and it moves with the next result", ErrBegun)
 	case c.SentBack != nil:
 		return fmt.Errorf("%w: it was sent back, and moves with the next result", ErrBegun)
 	case c.Work.Session == "":
@@ -302,6 +305,40 @@ The card is %[2]s, of the Project %[3]s (booster card show %[4]s). Its work was 
 
 That Task is closed, so start a new one for what is missing and tie the card to it: booster card link -task <the new Task>%[9]s %[4]s. The card is in work, with these words on it, until its Task gives a newer result.`,
 		words, name, c.Project, c.ID, c.Task.ID, c.Task.Project, c.Work.Result.Verdict, c.Work.Result.Proof, elsewhere, record)
+}
+
+type Answer struct {
+	Is   string `json:"is"`
+	Text string `json:"text"`
+}
+
+func (d *Deck) Reply(id string, a Answer) (Card, error) {
+	d.sending.Lock()
+	defer d.sending.Unlock()
+	c, err := d.withResult(id)
+	switch {
+	case err != nil:
+		return Card{}, err
+	case c.Mode == nil || c.Work.Result.End == nil:
+		return Card{}, fmt.Errorf("%w: it is guided, so it is accepted or sent back", cards.ErrInvalid)
+	case c.Work.Result.End.Is == kalfa.EndDesign:
+		return Card{}, fmt.Errorf("%w: a design is accepted or sent back", cards.ErrInvalid)
+	}
+	return d.shown(d.Store.Reply(id, a.Is, a.Text, *c.Task))
+}
+
+func (d *Deck) Guide(id string) (Card, error) {
+	if err := d.own(id); err != nil {
+		return Card{}, err
+	}
+	return d.shown(d.Store.Guide(id))
+}
+
+func (d *Deck) Leave(id string) (Card, error) {
+	if _, err := d.withResult(id); err != nil {
+		return Card{}, err
+	}
+	return d.shown(d.Store.Leave(id))
 }
 
 // Shape changes a card as an agent asks. A card whose work has begun takes no

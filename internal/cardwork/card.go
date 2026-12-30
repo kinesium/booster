@@ -77,9 +77,10 @@ type Work struct {
 // Result is what a closed Task gave.
 type Result struct {
 	cards.Result
-	At    time.Time    `json:"at"` // when the Task was closed
-	End   *kalfa.End   `json:"end,omitempty"`
-	Brief *kalfa.Brief `json:"brief,omitempty"`
+	At     time.Time       `json:"at"` // when the Task was closed
+	End    *kalfa.End      `json:"end,omitempty"`
+	Brief  *kalfa.Brief    `json:"brief,omitempty"`
+	Before []kalfa.Earlier `json:"before,omitempty"`
 }
 
 // madeID begins the id of a card that booster made. No id of a stored card has a
@@ -123,6 +124,10 @@ func (n now) show(c cards.Card) Card {
 		return out
 	}
 	t, err := n.tasks.Find(c.Task.Project, c.Task.ID)
+	if c.Reply != nil {
+		out.Column, out.SentBack, out.Work = InWork, nil, n.answered(t, out.Start)
+		return out
+	}
 	switch {
 	case errors.Is(err, overview.ErrNoTask) && n.starts.Elsewhere(c): // and its Record too
 		out.Column, out.Work = InWork, &Work{Problem: "its work is on the machine " + c.StartsOn()}
@@ -153,6 +158,18 @@ func (n now) show(c cards.Card) Card {
 		out.Work.Result, out.Work.Problem = resultOf(t), cmp.Or(t.Closing.Err, out.Work.Problem)
 	}
 	return out
+}
+
+func (n now) answered(t overview.WorkedTask, start *Start) *Work {
+	w := workOf(t)
+	w.Session, w.Question, w.Problem = "", nil, ""
+	if t.ID == "" {
+		w.Name = ""
+	}
+	if start != nil && start.Session != nil && !start.Ended && start.State != StartFailed {
+		w.Session = start.Session.ID
+	}
+	return w
 }
 
 func (n now) lives(id string) bool {
@@ -187,7 +204,7 @@ func workOf(t overview.WorkedTask) *Work {
 
 func resultOf(t overview.WorkedTask) *Result {
 	verdict, proof := kalfa.Answer(t.Closing.Text(kalfa.PartDoneWhen))
-	return &Result{At: t.ClosedMoment(), End: t.HowItEnded(), Brief: t.Closing.Brief, Result: cards.Result{Verdict: string(verdict), Proof: proof, Done: t.Closing.Text(kalfa.PartDone)}}
+	return &Result{At: t.ClosedMoment(), End: t.HowItEnded(), Brief: t.Closing.Brief, Before: t.Closing.Before, Result: cards.Result{Verdict: string(verdict), Proof: proof, Done: t.Closing.Text(kalfa.PartDone)}}
 }
 
 // made gives a card for each open Task with a live session that no open card of

@@ -100,10 +100,10 @@ func (s Starts) WaitsOn(id string) (Wait, bool) {
 }
 
 // startable finds a card whose work may start: one of Ready, or one that starts by
-// itself, with no Task.
+// itself, with no Task or with an answer to the one that it has.
 func (s *state) startable(id string) (*Card, error) {
 	c, err := s.open(id)
-	if err == nil && (c.Column != Ready && !c.StartsItself() || c.Task != nil) {
+	if err == nil && (c.Column != Ready && !c.StartsItself() || c.HasWork()) {
 		err = ErrNotReady
 	}
 	return c, err

@@ -230,6 +230,11 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	}
 	syncs, away := memsync.New(syncing), elsewhere.New(comes)
 	kept.OnShared(func() { syncs.Say(memsync.Card) })
+	kept.OnTell(func(list []kalfa.Tell) {
+		if gives != nil {
+			go gives.Tell(list)
+		}
+	})
 	recents, err := recent.Open(filepath.Join(state, "recent.json"))
 	if err != nil {
 		return nil, err

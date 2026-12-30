@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -32,6 +33,7 @@ type fakeKalfa struct {
 	tasks  []kalfa.Task
 	close  map[string][]kalfa.Part
 	briefs map[string]*kalfa.Brief
+	before map[string][]kalfa.Earlier
 	err    error
 }
 
@@ -42,7 +44,7 @@ func (f *fakeKalfa) Tasks(_ context.Context, dir string) ([]kalfa.Task, error) {
 	return slices.Clone(f.tasks), f.err
 }
 func (f *fakeKalfa) Closing(_ context.Context, _, id string) (kalfa.Close, error) {
-	return kalfa.Close{Parts: f.close[id], Brief: f.briefs[id]}, nil
+	return kalfa.Close{Parts: f.close[id], Brief: f.briefs[id], Before: f.before[id]}, nil
 }
 func (f *fakeKalfa) Plans(context.Context, string) ([]kalfa.Plan, []string, error) {
 	return nil, nil, nil
@@ -220,7 +222,7 @@ func TestACardStandsWhereItsWorkDoes(t *testing.T) {
 
 	w.closeGate()
 	c = w.get(id)
-	if want := (Result{At: *at(60), Result: cards.Result{Verdict: "holds", Proof: "PR #4", Done: "The gate opens."}}); c.Column != ForYou || c.Work.Result == nil || *c.Work.Result != want {
+	if want := (Result{At: *at(60), Result: cards.Result{Verdict: "holds", Proof: "PR #4", Done: "The gate opens."}}); c.Column != ForYou || c.Work.Result == nil || !reflect.DeepEqual(*c.Work.Result, want) {
 		t.Errorf("at the close: %s, %+v", c.Column, c.Work)
 	}
 	if stored, _ := w.Store.Get(id); stored.Column != cards.Ready {

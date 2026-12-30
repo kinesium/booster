@@ -57,6 +57,7 @@ type Card struct {
 	Condition string `json:"condition,omitempty"`
 	Kind      string `json:"kind,omitempty"`
 	Mode      *Mode  `json:"mode,omitempty"`
+	Reply     *Reply `json:"reply,omitempty"`
 	// Topic is the id of the topic that the card belongs to.
 	Topic string `json:"topic,omitempty"`
 	// Later says that the card is an idea, not for now.
@@ -108,6 +109,7 @@ type Card struct {
 
 // Note is one idea in the Operator's own words.
 type Note struct {
+	First   string    `json:"first,omitempty"`
 	Text    string    `json:"text"`
 	Written time.Time `json:"written"`
 	// Context is what the window showed when the note was written.
@@ -310,7 +312,7 @@ type Closing struct {
 func (c Card) clone() Card {
 	c.Notes, c.Yours = slices.Clone(c.Notes), slices.Clone(c.Yours)
 	c.Mark, c.Approved, c.Task, c.Closed, c.Archived = copied(c.Mark), copied(c.Approved), copied(c.Task), copied(c.Closed), copied(c.Archived)
-	c.Mode = copied(c.Mode)
+	c.Mode, c.Reply = copied(c.Mode), copied(c.Reply)
 	c.SentBack, c.Joined = copied(c.SentBack), c.Joined.clone()
 	return c
 }
@@ -322,14 +324,16 @@ func copied[T any](p *T) *T {
 	return new(*p)
 }
 
-// newest is the last note that the Operator wrote on the card; on one with none,
-// the moment that it was made.
+// newest is the last note that the Operator wrote on the card, and no answer to its
+// Task; on one with none, the moment that it was made.
 func (c Card) newest() Note {
-	if len(c.Notes) == 0 {
-		return Note{Written: c.Added}
+	if own := c.own(); len(own) > 0 {
+		return c.Notes[own[0]]
 	}
-	return c.Notes[0]
+	return Note{Written: c.Added}
 }
+
+func (c Card) Newest() (_ Note, ok bool) { return c.newest(), len(c.own()) > 0 }
 
 // closedAt is when the card was closed, the zero time for an open one.
 func (c Card) closedAt() time.Time {
@@ -361,7 +365,8 @@ type Back struct {
 // putBack makes a closed card an open one of Inbox: what the Operator puts back
 // is theirs to say yes to again.
 func (c *Card) putBack(b Back) {
-	c.Column, c.Closed, c.Archived, c.Approved, c.ReadyOn, c.Mode = Inbox, nil, nil, nil, "", nil
+	c.Column, c.Closed, c.Archived, c.Approved, c.ReadyOn = Inbox, nil, nil, nil, ""
+	c.unmark()
 	if c.Mark != nil && !b.Mark {
 		c.refuseMark()
 	}
@@ -405,28 +410,29 @@ func (c *Card) setWords(by By, title, goal, doneWhen *string) error {
 }
 
 // setText changes the words of a card with one note. Those of a card with
-// several stay as they were written.
+// several stay as they were written, and so does an answer to a Task.
 func (c *Card) setText(text string, now time.Time) error {
+	own := c.own()
 	switch text = strings.TrimSpace(text); {
 	case text == c.text():
 		return nil
 	case text == "":
 		return fmt.Errorf("%w: it has no text", ErrInvalid)
-	case len(c.Notes) == 0: // the first words of the Operator on it
-		c.Notes = []Note{{Text: text, Written: now}}
+	case len(own) == 0: // the first words of the Operator on it
+		c.Notes = append([]Note{{Text: text, Written: now}}, c.Notes...)
 		return nil
-	case len(c.Notes) != 1:
-		return fmt.Errorf("%w: it holds %d notes, whose words stay as they are", ErrInvalid, len(c.Notes))
+	case len(own) != 1:
+		return fmt.Errorf("%w: it holds %d notes, whose words stay as they are", ErrInvalid, len(own))
 	}
-	c.Notes[0].Text = text
+	c.Notes[own[0]].Text = text
 	return nil
 }
 
-// text is the words of every note of the card.
+// text is the words of every note of the card that is no answer to its Task.
 func (c Card) text() string {
-	texts := make([]string, len(c.Notes))
-	for i, n := range c.Notes {
-		texts[i] = n.Text
+	var texts []string
+	for _, i := range c.own() {
+		texts = append(texts, c.Notes[i].Text)
 	}
 	return strings.Join(texts, "\n\n")
 }

@@ -141,8 +141,8 @@ func printCards(w io.Writer, list []cardwork.Card, topics []cards.Topic, now tim
 	fmt.Fprintln(tw, "ID\tCOLUMN\tPROJECT\tTOPIC\tWRITTEN\tCARD")
 	for _, c := range list {
 		written := ""
-		if len(c.Notes) > 0 {
-			written = age(now.Sub(c.Notes[0].Written)) + " ago"
+		if n, ok := c.Newest(); ok {
+			written = age(now.Sub(n.Written)) + " ago"
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", c.ID, c.Column, c.Project, topicName(topics, c.Topic), written, cardLine(c))
 	}
@@ -153,8 +153,8 @@ func printCards(w io.Writer, list []cardwork.Card, topics []cards.Topic, now tim
 // Operator's words, what is said of it, and where its work stands.
 func cardLine(c cardwork.Card) string {
 	name := c.Title
-	if name == "" && len(c.Notes) > 0 {
-		name = "(raw) " + strings.Join(strings.Fields(c.Notes[0].Text), " ")
+	if n, ok := c.Newest(); ok && name == "" {
+		name = "(raw) " + strings.Join(strings.Fields(n.Text), " ")
 	}
 	line := clip(name)
 	if c.Later {
@@ -317,6 +317,9 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 		}
 		row("problem", work.Problem)
 	}
+	if a := c.Reply; a != nil {
+		row("answer", strings.TrimSpace(minute(a.Written)+" "+a.Is+" "+a.Text))
+	}
 	if back := c.SentBack; back != nil {
 		row("sent back", minute(back.At)+" to session "+back.Session.ID+": "+back.Words)
 	}
@@ -346,7 +349,14 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	}
 	_ = tw.Flush()
 	for _, n := range c.Notes {
-		fmt.Fprintf(w, "\nThe Operator's note, written %s", minute(n.Written))
+		if n.First != "" && n.Text == "" {
+			continue
+		}
+		what := "note"
+		if n.First != "" {
+			what = "answer"
+		}
+		fmt.Fprintf(w, "\nThe Operator's %s, written %s", what, minute(n.Written))
 		if n.Context != "" {
 			fmt.Fprintf(w, " while the window showed %s", n.Context)
 		}

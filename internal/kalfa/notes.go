@@ -57,6 +57,7 @@ type NoteList struct {
 	Notes, Topics []Note
 	Places        []NotePlace
 	Problems      []string
+	Tell          []Tell
 }
 
 // Change is one change of a Note or a topic, as kalfa's contract has it.
@@ -229,11 +230,12 @@ func readNotes(stdout []byte, what string) (NoteList, error) {
 		Topics   []json.RawMessage `json:"topics"`
 		Places   []NotePlace       `json:"places"`
 		Problems []string          `json:"problems"`
+		Tell     []Tell            `json:"tell"`
 	}
 	if err := read(stdout, &doc, what); err != nil {
 		return NoteList{}, err
 	}
-	out := NoteList{Machine: doc.Machine, Places: doc.Places, Problems: doc.Problems}
+	out := NoteList{Machine: doc.Machine, Places: doc.Places, Problems: doc.Problems, Tell: doc.Tell}
 	for _, part := range []struct {
 		from []json.RawMessage
 		to   *[]Note
