@@ -545,6 +545,8 @@ checks the proof in a turn of its own: kalfa checks at the close what a program 
 such as the merge, and the report says what nobody checked, in the words of the close. A
 close that says nothing of it leaves the line out of the report, which does not guess.
 
+This is how it is built today; by [a later design](#cards-from-agents) work with a yes goes
+on without a card, and only an idea is asked for here.
 The next step is a card and not a text, so that Start needs nobody who writes a goal first:
 kalfa takes only a card with a goal, a Done when and a kind as the next one. A report can
 name several. It goes by itself, as by "Seen", when one of them was started from it and none
@@ -1955,7 +1957,8 @@ and a core that was stopped for a while in place of a sleep, the reason was ther
 1.3 s, after 6.6 s when the first run found no network, and after 26.3 s when a run from
 before the sleep had to come to its limit first; with the kalfa of 2026-12-26 and a
 remote on the same disk it was 1.5 s, and 1.6 s until the window's island had it on the
-screen. A machine that really slept was not measured yet.
+screen. A Mac whose lid was closed for 26 minutes said that it was offline 4 s after the wake,
+and was in step after 17 s (2026-12-30).
 
 **`core.log` has a line for each run after a wake or the network,** up to the first one
 that does not fail: what started it, how long it took, how it ended, and when the next
@@ -2227,6 +2230,62 @@ cover columns), and a list of the closed cards that hides what is older than som
 number (the groups say how old they are). Rejected for the look: five columns of the
 same cards, in which a question is one among many, and what waits laid out on top
 with the way of the rest below it, which moves the whole Board when an agent asks.
+
+### Cards from agents
+
+This is a design of 2026-12-30 that is not built yet. Its statements and its steps stand in
+[part 19 of the Plan](plan.md#19-agents-go-on-and-inbox-is-the-operators); here are the
+reasons and the form in the window.
+
+**What was wrong.** Inbox was made for the Operator's notes. In the last days of 2026 the
+agents wrote more cards than the Operator, since each next step and each fault that they came
+across became one. On 2026-12-30 it held 107 cards, 63 of them by agents, with titles of 15
+words in the middle and texts of a hundred. The Operator could not read their own Inbox any
+more. And work stood still: a next step lay between the others as a card that the Operator had
+not made, often did not know of, and had to drag to Ready.
+
+**The next step is no card.** Of the seven agents' cards that the Operator had moved to Ready
+by hand, five were the next step of work that had their yes. So that yes now covers the whole
+of the work, and the agents go on until something on the closed list of
+[autonomous cards](#autonomous-cards) needs a person. A stop is then a question in For you,
+which is where the Operator looks, and the card of the work shows its steps as a Plan's card
+does already. Rejected: a question for each next step, which is the same wait in another
+place; and a card for each next step with a notice, which the Operator would still have to
+drag.
+
+**A find is a card, and waits.** By a reading of the agents' 28 open cards that were not
+deferred, 18 were faults outside the work that found them, 7 were continuations and 3 ideas. A
+fault is worth keeping, nothing stands still while it waits, and no yes covers it. So it is
+the one card that an agent writes by itself. Rejected for now: finds that start by themselves
+within the limits of the autonomous cards. It can be added as one statement when a week shows
+that they pile up.
+
+**Whose a card is follows from who decided on it**, and not from its size or kind. A split by
+size would bring the agents' larger cards back between the Operator's. It needs no new field:
+kalfa takes the Operator's words from the Operator alone, and the core already lists a place
+that they gave a card as theirs, which is what Take does. A card with neither is an agent's.
+How a card says that the Operator asked for it in a talk, or put it off there with Later, is
+open: kalfa must hold that answer, since no agent can write the Operator's words.
+Rejected: a tag or a filter, with which the cards still stand between each other until one
+thinks of it.
+
+**In the window** the agents' cards are one more group of Inbox, From agents, directly under
+New. Closed, it is one row with its number and how many are new since it was last open. It
+opens in place as the others do: by Project, each card with its name and its one sentence, and
+Start, Take and Close under the pointer. What is put off stands at its foot. The search, the
+chips and the keys work on it as on each group, and the number beside the name of Inbox counts
+the Operator's cards alone. From Ready on nothing tells the two apart. It is drawn in
+[`design/mockup/inbox-apart.html`](../design/mockup/inbox-apart.html) beside the two forms that
+were not taken. A switch under the name of Inbox, with a side for each, gives the agents' cards
+the whole height, but it is a second place to look at, with a state and keys of its own; it was
+taken first, against a row at the foot, which lies under the edge of the window when the
+Operator's own groups fill it. Directly under New the row is in sight without that. Two halves,
+one above the other, show both at all times and give neither enough room.
+
+**The short form** holds for all that an agent writes on a card, also for what the sort adds
+to the Operator's. Its limits, 8 and 20 words, are numbers of this design with no proof behind
+them. A program has to hold them, since agents write long when only a rule asks them not to, so
+kalfa refuses a longer card and says which part is too long.
 
 ## Views in slots
 

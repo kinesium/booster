@@ -12,8 +12,8 @@ import (
 )
 
 // The walkthrough. The page asks where the walk of the last merged work stands, has it
-// written, and plays it: a walk by the commit of its merge, and the sound of each of
-// its parts.
+// written, and plays it or one that was written before: a walk by the commit of its
+// merge, and the sound of each of its parts.
 
 type walkView struct {
 	// Work is the last merged work with code in it; nil for a repository without.
@@ -69,6 +69,14 @@ func (s *Server) walkRoutes(mux *http.ServeMux) {
 			err = s.walks.Make(string(c), work, s.sayAhead(req.Voice))
 		}
 		s.replyWalk(w, err, nil)
+	})
+	mux.HandleFunc("GET /api/projects/{name}/walks", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.checkout(r)
+		var kept []walk.Kept
+		if err == nil {
+			kept, err = s.walks.Kept(string(c))
+		}
+		s.replyFiles(w, err, kept)
 	})
 	mux.HandleFunc("POST /api/walks/{commit}/stop", func(w http.ResponseWriter, r *http.Request) {
 		s.walks.Stop(r.PathValue("commit"))
