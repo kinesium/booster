@@ -151,6 +151,10 @@ func TestTheWorkOfACardInWords(t *testing.T) {
 		"a Plan with no part yet": {card(with(func(w *cardwork.Work) {
 			w.Session, w.Plan = "s1", &overview.CardPlan{Path: "docs/plan.md", Title: "The app", Done: 37, Total: 43}
 		})), "The gate [37 of 43 steps done of the whole page]", []string{"plan      37 of 43 steps done of the whole page: docs/plan.md"}},
+		"starts": {card(cardwork.Work{Starting: true}), "The gate [its owner starts]", []string{"session  its owner starts"}},
+		"waits": {card(with(func(w *cardwork.Work) {
+			w.Session, w.Waits = "s1", &cardwork.Waiting{For: "c2", ForName: "The lock", Reason: "the same files", Since: at}
+		})), "The gate [waits for c2 (The lock): the same files]", []string{"waits     for c2 (The lock): the same files"}},
 		"no Task": {card(cardwork.Work{Problem: "no such Task: gone"}), "The gate [no such Task: gone]", []string{"problem  no such Task: gone"}},
 	} {
 		if got := cardLine(c.card); got != c.line {
@@ -183,6 +187,10 @@ func TestTheStartOfACardInWords(t *testing.T) {
 		"next":    {cardwork.Start{State: cardwork.StartLine, Before: 1}, "goes to its Agent after the card before it", ""},
 		"in line": {cardwork.Start{State: cardwork.StartLine, Before: 4}, "goes to its Agent after the 4 cards before it", ""},
 		"waits":   {cardwork.Start{State: cardwork.StartWaits, For: "c2", ForName: "The lock", Reason: "the same files", Since: at}, "waits for c2 (The lock): the same files", ""},
+		"starts":  {cardwork.Start{State: cardwork.StartStarting, Owner: true}, "its owner starts", ""},
+		"owner 1": {cardwork.Start{State: cardwork.StartLine, Owner: true}, "its owner starts now", ""},
+		"owner 3": {cardwork.Start{State: cardwork.StartLine, Owner: true, Before: 2}, "its owner starts after the 2 before it", ""},
+		"refused": {cardwork.Start{State: cardwork.StartFailed, Owner: true, Reason: "it is closed"}, "not started: it is closed", ""},
 		"failed":  {cardwork.Start{State: cardwork.StartFailed, Reason: "no Agent owns the Project harbor"}, "not given: no Agent owns the Project harbor", ""},
 	} {
 		card := cardwork.Card{Card: cards.Card{ID: "c1", Project: "harbor", Title: "The gate"}, Column: cards.Ready, Start: &c.start}
@@ -259,6 +267,7 @@ func TestCardShapeAndLink(t *testing.T) {
 		"a duplicate":        {[]string{"shape", "-duplicate-of", "c3", "-reason", "the same", "c1"}, `/api/cards/c1/shape {"mark":{"kind":"duplicate","of":"c3","reason":"the same"}}`},
 		"built":              {[]string{"shape", "-built", "-reason", "r", "-proof", "PR #4", "c1"}, `/api/cards/c1/shape {"mark":{"kind":"built","reason":"r","proof":"PR #4"}}`},
 		"a kind of work":     {[]string{"shape", "-kind", "small", "c1"}, `/api/cards/c1/shape {"kind":"small"}`},
+		"who does the work":  {[]string{"shape", "-owner", "orchestrator", "c1"}, `/api/cards/c1/shape {"owner":"orchestrator"}`},
 		"the mark away":      {[]string{"shape", "-mode", "guided", "c1"}, `/api/cards/c1/shape {"mode":"guided"}`},
 		"a refused start":    {[]string{"refused", "-reason", "it is closed", "c1"}, `/api/cards/c1/refused {"reason":"it is closed"}`},
 		"refused for no why": {[]string{"refused", "c1"}, ""},
@@ -305,7 +314,7 @@ func TestCardHelp(t *testing.T) {
 	if status != 0 {
 		t.Errorf("status %d", status)
 	}
-	for _, want := range []string{"the Operator alone moves a card to ready", "Nobody moves a card to work or you", "Cards are private", "  shape [flags] <id>", "  link ", "  wait -for ID -reason WHY <id>", "booster gives a card that comes to ready"} {
+	for _, want := range []string{"the Operator alone moves a card to ready", "Nobody moves a card to work or you", "Cards are private", "  shape [flags] <id>", "  link ", "  wait -for ID -reason WHY <id>", "booster starts a new session for a card that comes to ready", "booster wakes your session with a prompt"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("no %q in\n%s", want, stdout)
 		}

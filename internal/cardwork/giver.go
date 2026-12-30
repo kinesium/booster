@@ -379,7 +379,7 @@ func (g *Giver) give(ctx context.Context) {
 				delete(g.holds, c.ID)
 			}
 			if reason, isHeld := g.heldBack(c, given.Yes); isHeld {
-				left[c.ID] = trouble{yes: given.Yes, project: c.Project, reason: reason}
+				left[c.ID] = trouble{yes: given.Yes, project: c.Project, reason: reason, owner: true}
 			} else {
 				cutOff = append(cutOff, turn{card: c, yes: given.Yes, given: given})
 			}
@@ -435,7 +435,7 @@ func (g *Giver) give(ctx context.Context) {
 				delete(g.holds, c.ID)
 			}
 			if reason, isHeld := g.heldBack(c, yes); isHeld {
-				left[c.ID] = trouble{yes: yes, project: c.Project, reason: reason}
+				left[c.ID] = trouble{yes: yes, project: c.Project, reason: reason, owner: true}
 			} else {
 				turns = append(turns, turn{card: c, yes: yes})
 			}

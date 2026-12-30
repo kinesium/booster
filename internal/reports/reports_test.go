@@ -49,6 +49,11 @@ var projects = []project.Detail{{Project: project.Project{Name: "shop", Dir: "/s
 
 func (w world) reports(t *testing.T) []Report {
 	t.Helper()
+	return w.sources(t).Reports(nil, projects)
+}
+
+func (w world) sources(t *testing.T) Sources {
+	t.Helper()
 	left := func([]session.Info) []results.Report {
 		var out []results.Report
 		for _, l := range w.lines {
@@ -87,7 +92,7 @@ func (w world) reports(t *testing.T) []Report {
 		}
 		return "The card of " + task, accepted
 	}
-	return Sources{Results: left, Tasks: o.Tasks, Agents: o.KnownAgents, Card: card}.Reports(nil, projects)
+	return Sources{Results: left, Tasks: o.Tasks, Agents: o.KnownAgents, Card: card}
 }
 
 func closed(id string, parts ...string) (kalfa.Task, kalfa.Close) {

@@ -33,12 +33,20 @@ a closed card goes to the archive after two weeks. In booster's window, and
 nowhere else, the Operator alone moves a card to ready, closes it, accepts its
 result or sends it back, puts it back or deletes it.
 
-booster gives a card that comes to ready to the main session of the Agent that
-owns its Project, as a prompt; "start" in -json says how far that is. Where its
-work needs the result of another card, or changes the same files as work that
-runs, the card may wait: booster card wait -for <other card> -reason "<why>"
-<id>. It is given again, also to a session that has it already, when the other
-one has its result or is closed. Nobody has to remember it.
+booster starts a new session for a card that comes to ready, which owns it from
+its first line to its merge: with a Task of its own, on a branch named after the
+title. "start" in -json says how far that is. With a kalfa that cannot do that
+yet, and for a card that is no Note, the card goes as a prompt to the main session
+of the Agent that owns its Project. "owner" says who does the work: a worker, or an
+orchestrator where it has several parts that need each other or changes several
+repositories (booster card shape -owner orchestrator <id>).
+
+Where its work needs the result of another card, or changes the same files as
+work that runs, the card waits: booster card wait -for <other card> -reason
+"<why>" <id>. In ready it starts, or is given again, when the other one has its
+result or is closed. When you are its owner and your Task is open, leave the Task
+open and end your turn: booster wakes your session with a prompt then. Two cards
+never wait for each other. Nobody has to remember it.
 
 A card may be made of others, which the Operator merged, or be a whole topic that
 is one Plan: they are under "joined", each as it was. The Plan of such a card is

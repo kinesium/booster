@@ -117,6 +117,7 @@ type trouble struct {
 	// full.
 	agent, session string
 	full           int
+	owner          bool
 }
 
 func (t trouble) of(c cards.Card) bool {
@@ -181,16 +182,11 @@ func (n now) startOf(c cards.Card) *Start {
 		return s
 	}
 	if t, ok := n.troubles[c.ID]; ok && t.of(c) {
-		s.State, s.Reason, s.Owner = StartFailed, t.reason, n.ownsStart(c)
+		s.State, s.Reason, s.Owner = StartFailed, t.reason, t.owner
 		return s
 	}
 	s.Before, s.Owner = n.line[c.ID], n.owned[c.ID]
 	return s
-}
-
-func (n now) ownsStart(c cards.Card) bool {
-	g, ok := n.starts.Given[c.ID]
-	return n.owned[c.ID] || ok && g.Call != nil
 }
 
 func dueAt(c cards.Card, after time.Duration) time.Time {
@@ -269,21 +265,21 @@ func (d *Deck) Wait(id, other, reason string) (Card, error) {
 	if err := d.own(id); err != nil {
 		return Card{}, err
 	}
-	if _, err := d.Get(other); err != nil {
-		return Card{}, fmt.Errorf("the card that it waits for: %w", err)
-	}
 	d.waiting.Lock()
 	defer d.waiting.Unlock()
 	n, err := d.now()
 	if err != nil {
 		return Card{}, err
 	}
+	other = n.cardOfTask(other)
+	if _, err := d.Get(other); err != nil {
+		return Card{}, fmt.Errorf("the card that it waits for: %w", err)
+	}
 	if c, ok := n.cardWith(id); ok && c.HasWork() {
 		if t, err := n.tasks.Find(c.Task.Project, c.Task.ID); err == nil && t.Status == kalfa.StatusClosed {
 			return Card{}, fmt.Errorf("%w: its Task is closed, so nothing of it waits", cards.ErrInvalid)
 		}
 	}
-	other = n.cardOfTask(other)
 	if n.waitsFor(other, id) {
 		return Card{}, fmt.Errorf("%w: %q waits for this card already, so neither would go on", cards.ErrInvalid, other)
 	}
