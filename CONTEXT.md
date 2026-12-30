@@ -183,7 +183,7 @@ The big picture of the work across every Project, as kalfa holds it: what was do
 _Avoid_: Board (its old name), dashboard
 
 **Walkthrough, Walk**:
-The way an agent shows the Operator code that agents wrote; one telling of it is a walk. It plays by itself, a voice tells it as one story, and only a question or a pause of the Operator's stops it. Designed and not built yet.
+The way an agent shows the Operator code that agents wrote; one telling of it is a walk. It plays by itself, a voice tells it as one story, and only the Operator stops it.
 _Avoid_: tour, tutorial, presentation, review (which judges the code), explanation
 
 **Stage**:
@@ -193,19 +193,3 @@ _Avoid_: Board (the place of the Cards), canvas, diagram
 **Beat**:
 The words of a Walk during which one thing moves on the Stage or lights up in the code.
 _Avoid_: step (of a Plan), slide, line
-
-**Supervised work**:
-Work whose code the Operator writes themselves, with an Agent session that helps, because they do not know its topic yet; a topic that they know goes to the autonomous way, where an agent does the work alone.
-_Avoid_: pair programming, learning mode, tutorial
-
-**Part**:
-One piece of a supervised work, agreed in the session before any code: an intent, a place in the code and who writes it, the Operator or the agent.
-_Avoid_: step (of a Plan), stub, Section (of a kalfa Task)
-
-**Intent**:
-One sentence in plain words on what a piece of code is for, said before the code is written.
-_Avoid_: comment, summary (which describe code that is there)
-
-**Helper**:
-The face that the agent of a supervised work has in the editor: it sits at the Operator's line, shows what goes on, and its answers come out of it as a popup, only after the Operator asked or said that a part is finished.
-_Avoid_: assistant, bot, avatar (in design text), agent (the session behind it)

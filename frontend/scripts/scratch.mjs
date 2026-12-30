@@ -77,7 +77,7 @@ export async function openPage({ at, env, args = [] }) {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${server.address().port}`;
 
-  const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${at("chrome")}`, "--no-first-run", "--window-size=1280,860", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${at("chrome")}`, "--no-first-run", "--mute-audio", "--window-size=1280,860", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const devtools = await new Promise((done, fail) => {
     let text = "";
     chrome.stderr.on("data", (d) => {

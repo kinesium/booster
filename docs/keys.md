@@ -50,4 +50,15 @@ this document names the keys of Linux.
 | Ctrl+Q | Ctrl+J | The documentation |
 | Ctrl+Alt+Left, Ctrl+Alt+Right | Cmd+Option+Left, Cmd+Option+Right | Back to the place before the last jump, forward again |
 
+## In a walk
+
+The same on Linux and on macOS, while a [walk](window.md#a-walk-through-the-last-merged-work)
+plays.
+
+| Key | What it does |
+|---|---|
+| Space | Stop, and go on; after the end, play it again |
+| Left, Right | The sentence before, the next one |
+| Esc | Leave the walk; it keeps its place |
+
 The keys on a card and on a row of the Board stand in [The Board](board.md#the-keys-on-a-card).

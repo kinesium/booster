@@ -159,8 +159,8 @@ processes at that moment; `booster close` and `booster stop` ask nothing.
 ### The priority of the agents
 
 An agent and all that it starts run at a lower priority (`nice` 10): Claude
-Code and pi in their sessions, and the headless runs of Ask about code and the
-sort of Inbox. A command of an agent that fills every core, such as one test run
+Code and pi in their sessions, and the headless runs of Ask about code, the
+sort of Inbox and the walks. A command of an agent that fills every core, such as one test run
 many times at once, so gets the CPU time that the desktop, booster's window and
 core and the Operator's shells leave, and takes no longer than before when they
 leave all of it. Measured on two cores with 40 busy processes of one agent:

@@ -22,6 +22,7 @@ import { CoreError, type Changes, type Core, type FileChanges, type FileText, ty
 import type { ReviewPlace } from "./editor/diff";
 import { idleStop, type ServerState } from "./editor/servers";
 import type { ShellKey } from "./shellKeys";
+import type { CodePane } from "./walk/codePane";
 
 /** Where the cursor is, the language of the file and the state of its language server; null for a language with none. */
 export interface Cursor {
@@ -95,6 +96,8 @@ export interface Texts {
   reviewPlace(): ReviewPlace | null;
   /** A preview editor in host, with the same look. */
   preview(host: HTMLElement): Preview;
+  /** The code of a walk in host: a file, or a few lines of one. */
+  walkCode(host: HTMLElement, kind: "file" | "lines"): CodePane;
   /** A checkout's symbols that match a query, from its language servers, which start for it. */
   symbols(place: Place, query: string, signal: AbortSignal): Promise<FoundSymbol[]>;
   /** How long a language server runs after the last file of its language closes. */
@@ -300,6 +303,11 @@ export class CodeRoom {
   /** A preview editor in host, once the editor runs. */
   preview(host: HTMLElement): Promise<Preview> {
     return this.editor().then((t) => t.preview(host));
+  }
+
+  /** The code of a walk in host, once the editor runs. */
+  walkCode(host: HTMLElement, kind: "file" | "lines"): Promise<CodePane> {
+    return this.editor().then((t) => t.walkCode(host, kind));
   }
 
   /** A checkout's symbols that match a query, once the editor runs. */

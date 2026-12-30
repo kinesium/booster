@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkoutOf, type OpenFile } from "./code";
 import { CodeRoom, idleSave, type Cursor, type Look, type Place, type Preview, type Spot, type Stepped, type Target, type TextEvents, type Texts } from "./codeRoom";
 import { CoreError, type ChangedFile, type Changes, type Entry, type FileText } from "./core";
+import type { CodePane } from "./walk/codePane";
 
 const dir = "/w/app";
 const place = { project: "app", dir };
@@ -132,6 +133,9 @@ class FakeTexts implements Texts {
   }
   preview(): Preview {
     return { show() {}, clear() {}, dispose() {} };
+  }
+  walkCode(): CodePane {
+    return { show: () => null, dispose() {} };
   }
 
   step(): Stepped {

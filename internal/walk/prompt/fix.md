@@ -1,0 +1,1 @@
+Write only what changes, as JSON lines. For a beat in the place of an old one: {"fix": <number of the beat>, "scene": "<id>", "choice": "<its choice, or leave it out>", "step": {<the whole beat>}}. For the boxes of a scene: its line with "boxes" again, whole.
