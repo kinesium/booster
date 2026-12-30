@@ -1753,8 +1753,8 @@ export class Core {
   }
 
   /** Has an agent write the walk of that work; a CoreError with status 409 when newer work was merged, or another walk is being written. */
-  makeWalk(project: string, dir: string, commit: string): Promise<unknown> {
-    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/walk?${new URLSearchParams({ dir })}`, { commit });
+  makeWalk(project: string, dir: string, commit: string, voice: string): Promise<unknown> {
+    return this.call("POST", `/api/projects/${encodeURIComponent(project)}/walk?${new URLSearchParams({ dir })}`, { commit, voice });
   }
 
   stopWalk(commit: string): Promise<unknown> {
@@ -1766,11 +1766,11 @@ export class Core {
   }
 
   /** The sound of a part of a walk; the one after the last part is its last line. The URL is the caller's to revoke. */
-  async walkSound(commit: string, part: number, voice: string): Promise<PartSound> {
+  async walkSound(commit: string, part: number, voice: string, signal?: AbortSignal): Promise<PartSound> {
     const path = `/api/walks/${commit}/parts/${part}`;
     const query = new URLSearchParams({ voice });
-    const { begins } = await this.call<{ begins: number[] }>("GET", `${path}?${query}`);
-    const sound = await this.send("GET", `${path}/sound?${query}`);
+    const { begins } = await this.call<{ begins: number[] }>("GET", `${path}?${query}`, undefined, signal);
+    const sound = await this.send("GET", `${path}/sound?${query}`, undefined, signal);
     return { begins, url: URL.createObjectURL(await sound.blob()) };
   }
 

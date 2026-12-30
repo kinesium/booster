@@ -94,8 +94,15 @@ for each voice in `voices/`, and `hear`, the recogniser, built from
 when all of the model is there, and runs both programs through `sandbox-exec`, which denies
 them the network. It gives the program the model and the tokenizer of that folder, whatever
 paths `english.yaml` names, so the folder can be moved. The sound of each part is made once
-and kept beside the walks. When a voice fails, the walk goes on with its sentences and says
-why under its title.
+and kept beside the walks. When a voice fails, the walk goes on without it and says why
+under its title.
+
+A part is one sound, so that it is told in one breath, and nothing of it plays before all
+of it is made: five seconds for a sentence and up to a minute for a long first part on a
+Mac where many agents work. So the sound is made before it is asked for. The voice that
+was chosen last says a walk as soon as it is written, and the walk is ready once its first
+part is. Another voice that is chosen while it plays takes over when it can say that part,
+and one that is left is no longer made.
 
 ## How to tell that it is used
 

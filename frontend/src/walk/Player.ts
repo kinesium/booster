@@ -10,6 +10,7 @@ import { bestTip, clamp, needsOf, type Block, type Needs, type Places, type Rect
 import { Stage, type Camera } from "./Stage";
 import { after, beatTimes, breath, codeAt, movesTake, nextSentence, sameSpot, sentenceAfter, sentenceBefore, sentenceOf, sentenceText, sum, type Spot } from "./tape";
 import { Teller, type PartSound } from "./Teller";
+import { nameOf } from "./voice";
 import type { Beat, Walk, WalkPart, WalkScene } from "./walk";
 
 export interface PlayerPage {
@@ -36,7 +37,9 @@ export interface PlayerView {
   /** The voice that tells it, "" for none. */
   voice: string;
   voices: readonly string[];
-  /** Why the voice fell silent by itself, "" when it did not. */
+  /** The voice that was chosen and takes over once it can, "" for none. */
+  coming: string;
+  /** Which voice cannot speak and why, "" when none failed. */
   silent: string;
 }
 
@@ -48,7 +51,7 @@ export interface Progress {
   at: number;
 }
 
-export type SoundOf = (part: number, voice: string) => Promise<PartSound>;
+export type SoundOf = (part: number, voice: string, signal: AbortSignal) => Promise<PartSound>;
 
 export const rates: readonly number[] = [0.75, 1, 1.25, 1.5];
 
@@ -65,6 +68,8 @@ export class Player {
   private readonly bases: Picture[];
   private readonly sounds = new Map<string, Promise<PartSound>>();
   private readonly known = new Map<string, PartSound>();
+  /** What stops the sounds of a voice that are still made. */
+  private readonly making = new Map<string, AbortController>();
   private readonly timer: number;
   private readonly sizes: ResizeObserver;
 
@@ -92,12 +97,12 @@ export class Player {
   ) {
     const { spot, ...view } = start;
     this.spot = spot;
-    this.view = { ended: false, preparing: false, part: spot.part, path: null, silent: "", ...view };
+    this.view = { ended: false, preparing: false, part: spot.part, path: null, coming: "", silent: "", ...view };
     this.needs = Object.fromEntries(walk.scenes.map((s) => [s.id, needsOf(s, walk.parts)]));
     this.bases = walk.parts.map((p) => baseOf(this.sceneOf(p), walk.parts, p));
     this.stage = new Stage(page.stage, this.scene, this.needs);
     this.teller = new Teller(
-      () => this.setVoice("", "its sound cannot be played"),
+      () => this.setVoice("", faultOf(this.view.voice, "its sound cannot be played")),
       () => this.pause(),
     );
     this.teller.rate = start.rate;
@@ -143,14 +148,17 @@ export class Player {
 
   // The sounds.
 
-  private key = (part: number) => `${this.view.voice} ${part}`;
+  private key = (part: number, voice = this.view.voice) => `${voice} ${part}`;
 
-  private sound(part: number): Promise<PartSound> {
-    const key = this.key(part);
+  private sound(part: number, voice = this.view.voice): Promise<PartSound> {
+    const key = this.key(part, voice);
     let coming = this.sounds.get(key);
     if (!coming) {
-      const { voice } = this.view;
-      coming = this.soundOf(part, voice).catch(() => sleep(1500).then(() => this.soundOf(part, voice)));
+      const { signal } = this.making.get(voice) ?? this.making.set(voice, new AbortController()).get(voice)!;
+      coming = this.soundOf(part, voice, signal).catch((e: unknown) => {
+        if (signal.aborted) throw e;
+        return sleep(1500).then(() => this.soundOf(part, voice, signal));
+      });
       this.sounds.set(key, coming);
       coming.then(
         (sound) => {
@@ -158,10 +166,17 @@ export class Player {
           this.known.set(key, sound);
           this.tell();
         },
-        () => this.sounds.delete(key),
+        () => this.sounds.get(key) === coming && this.sounds.delete(key),
       );
     }
     return coming;
+  }
+
+  /** A voice that is left makes room for the next one. */
+  private drop(voice: string): void {
+    this.making.get(voice)?.abort();
+    this.making.delete(voice);
+    for (const key of this.sounds.keys()) if (key.startsWith(`${voice} `) && !this.known.has(key)) this.sounds.delete(key);
   }
 
   /** Has all the parts said, the one that plays now first, and the last line at the end. */
@@ -254,6 +269,8 @@ export class Player {
       this.spot = to;
       this.swap(from, will.id !== this.walk.parts[0].scene);
     }
+    const { coming } = this.view;
+    if (coming && this.known.has(this.key(to.part, coming))) this.speakWith(coming);
     this.change({ ended: false, part: to.part });
     this.events.moved(to);
     void this.play();
@@ -294,7 +311,7 @@ export class Player {
     if (this.view.voice) {
       const known = this.known.get(this.key(part));
       if (!known) this.wait();
-      sound = known ?? (await this.sound(part).catch((e: unknown) => ((silent = e instanceof Error ? e.message : String(e)), null)));
+      sound = known ?? (await this.sound(part).catch((e: unknown) => ((silent = faultOf(this.view.voice, e)), null)));
       if (!alive()) return;
       if (!known) this.change({ preparing: false });
       if (!sound) return this.setVoice("", silent);
@@ -457,14 +474,52 @@ export class Player {
     this.change({ rate });
   }
 
-  setVoice(voice: string, silent = ""): void {
+  /** The voice takes over once it can say this part; until then the walk goes on as it was. */
+  choose(voice: string): void {
+    const { coming, voice: now, preparing } = this.view;
+    if (coming) this.drop(coming);
+    this.change({ coming: "", silent: "" });
+    if (voice === now) return;
+    if (!voice || preparing || this.known.has(this.key(this.partToSay, voice))) return this.setVoice(voice);
+    this.change({ coming: voice });
+    void this.getReady(voice);
+  }
+
+  private get partToSay(): number {
+    return this.view.ended ? 0 : this.spot.part;
+  }
+
+  /** Makes this part, and when the walk was faster the next one, until the voice has taken over. */
+  private async getReady(voice: string): Promise<void> {
+    let part = this.partToSay;
+    for (;;) {
+      const silent = await this.sound(part, voice).then(
+        () => "",
+        (e: unknown) => faultOf(voice, e),
+      );
+      if (this.gone || this.view.coming !== voice) return;
+      if (silent) return this.change({ coming: "", silent });
+      const here = this.partToSay;
+      if (this.known.has(this.key(here, voice))) return this.setVoice(voice);
+      const next = here + 1;
+      part = this.view.ended || next === this.walk.parts.length || this.known.has(this.key(next, voice)) ? here : next;
+    }
+  }
+
+  private setVoice(voice: string, silent = ""): void {
     if (voice === this.view.voice) return;
-    this.teller.stop();
-    this.change({ voice, silent, preparing: false });
-    void this.fetchSounds();
+    this.speakWith(voice, silent);
     if (this.view.ended) return;
     if (this.view.playing) this.again();
     else this.freeze();
+  }
+
+  private speakWith(voice: string, silent = ""): void {
+    const { voice: before, coming } = this.view;
+    this.teller.stop();
+    this.drop(before);
+    this.change({ voice, silent, coming: coming === voice ? "" : coming, preparing: false });
+    void this.fetchSounds();
   }
 
   // What one sees.
@@ -587,4 +642,8 @@ function codeTips(lit: Lit & { left: number }, w: number, h: number): { tips: Ti
     ],
     room: { x: lit.left + 8, y: 50, w: w - lit.left - 26, h: h - 66 },
   };
+}
+
+function faultOf(voice: string, e: unknown): string {
+  return `${nameOf(voice)} cannot speak: ${e instanceof Error ? e.message : String(e)}`;
 }

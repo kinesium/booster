@@ -57,7 +57,7 @@ func TestMakeKeepsAWalk(t *testing.T) {
 	if _, err := m.Walk(work.Commit); !errors.Is(err, ErrNone) {
 		t.Errorf("before: %v", err)
 	}
-	if err := m.Make(dir, work); err != nil {
+	if err := m.Make(dir, work, nil); err != nil {
 		t.Fatal(err)
 	}
 	until(t, m, work.Commit, "ready")
@@ -81,26 +81,26 @@ func TestMakeStopsAndFails(t *testing.T) {
 	}
 	m := New(Options{Folder: t.TempDir(), Program: standIn(t, story, "sleep 60"), Env: os.Environ()})
 	t.Cleanup(m.Close)
-	if err := m.Make(dir, work); err != nil {
+	if err := m.Make(dir, work, nil); err != nil {
 		t.Fatal(err)
 	}
 	other := work
 	other.Commit = strings.Repeat("a", 40)
-	if err := m.Make(dir, other); !errors.Is(err, ErrBusy) {
+	if err := m.Make(dir, other, nil); !errors.Is(err, ErrBusy) {
 		t.Errorf("a second one: %v, want %v", err, ErrBusy)
 	}
 	m.Stop(work.Commit)
 	until(t, m, work.Commit, "none")
 
 	m.opts.Program = standIn(t, "I cannot do that.", "")
-	if err := m.Make(dir, work); err != nil {
+	if err := m.Make(dir, work, nil); err != nil {
 		t.Fatal(err)
 	}
 	if s := until(t, m, work.Commit, "failed"); s.Error != "Claude Code wrote no walk" {
 		t.Errorf("it failed with %q", s.Error)
 	}
 	m.Close()
-	if err := m.Make(dir, work); !errors.Is(err, ErrClosed) {
+	if err := m.Make(dir, work, nil); !errors.Is(err, ErrClosed) {
 		t.Errorf("after the close: %v", err)
 	}
 }

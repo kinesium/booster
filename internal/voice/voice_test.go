@@ -161,6 +161,50 @@ func TestSayTellsWhyItCannot(t *testing.T) {
 	}
 }
 
+func TestALeftSoundMakesRoomForTheNext(t *testing.T) {
+	home, runs := standIn(t)
+	program := filepath.Join(home, "pocket-tts")
+	good, err := os.ReadFile(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(program, []byte("#!/bin/sh\necho x >> '"+runs+"'\nexec sleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	v := New(Options{Home: home, Sounds: t.TempDir(), Boxed: []string{"/usr/bin/env"}})
+	t.Cleanup(v.Close)
+	ctx, leave := context.WithCancel(context.Background())
+	left := make(chan error, sides)
+	for i := range sides {
+		go func() {
+			_, err := v.Say(ctx, []string{"alba", "zoe"}[i], []string{"One."})
+			left <- err
+		}()
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if b, _ := os.ReadFile(runs); len(b) == 2*sides {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the voices did not start")
+		}
+	}
+	if err := os.WriteFile(program, good, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	leave()
+	ctx, done := context.WithTimeout(context.Background(), 20*time.Second)
+	defer done()
+	if _, err := v.Say(ctx, "alba", []string{"Two."}); err != nil {
+		t.Errorf("the next one: %v", err)
+	}
+	for range sides {
+		if err := <-left; err == nil {
+			t.Error("a sound that was left was said to its end")
+		}
+	}
+}
+
 func TestCloseEndsWhatIsSaid(t *testing.T) {
 	home, runs := standIn(t)
 	if err := os.WriteFile(filepath.Join(home, "pocket-tts"), []byte("#!/bin/sh\necho x >> '"+runs+"'\nexec sleep 60\n"), 0o755); err != nil {

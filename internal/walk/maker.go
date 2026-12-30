@@ -26,6 +26,7 @@ const (
 	Writing    Doing = "writing"
 	Hearing    Doing = "hearing"
 	Correcting Doing = "correcting"
+	Saying     Doing = "saying"
 )
 
 // State is where the walk of a merge stands.
@@ -145,8 +146,9 @@ func (m *Maker) Making() bool {
 	return m.making != ""
 }
 
-// Make starts to write the walk of a merge of the repository around dir.
-func (m *Maker) Make(dir string, merge Merge) error {
+// Make starts to write the walk of a merge of the repository around dir. The walk is
+// ready once said, nil for none, has returned with it.
+func (m *Maker) Make(dir string, merge Merge, said func(context.Context, Walk)) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	switch {
@@ -166,7 +168,7 @@ func (m *Maker) Make(dir string, merge Merge) error {
 		defer m.runs.Done()
 		defer done()
 		start := time.Now()
-		err := m.make(ctx, dir, merge)
+		err := m.make(ctx, dir, merge, said)
 		if err != nil && ctx.Err() != nil {
 			err = context.Cause(ctx)
 		}
@@ -232,7 +234,7 @@ func fill(t *template.Template, with any) string {
 	return b.String()
 }
 
-func (m *Maker) make(ctx context.Context, dir string, merge Merge) error {
+func (m *Maker) make(ctx context.Context, dir string, merge Merge, said func(context.Context, Walk)) error {
 	if err := os.MkdirAll(m.opts.Folder, 0o700); err != nil {
 		return err
 	}
@@ -266,7 +268,14 @@ func (m *Maker) make(ctx context.Context, dir string, merge Merge) error {
 	if !ok {
 		return ErrNone
 	}
-	return jsonfile.Write(file, w)
+	if err := jsonfile.Write(file, w); err != nil {
+		return err
+	}
+	if said != nil {
+		m.now(Saying, d.beatCount())
+		said(ctx, w)
+	}
+	return nil
 }
 
 // textIn reads the code that a walk may show: the two trees, and nothing beside them.
