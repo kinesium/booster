@@ -15,7 +15,7 @@ STAMP_MAIN := -ldflags '-X github.com/stevetosak/booster/internal/instance.stamp
 # beside it. An older booster looks for this name and this content, so they stay.
 PACKED = bin/release/booster-$(shell go env GOOS)-$(shell go env GOARCH).tar.gz
 
-.PHONY: build demo install release number page check test-page fmt vet test-go clean
+.PHONY: build demo install release number page fetch check test-page fmt vet test-go clean
 
 build: page
 	go build -tags '$(TAGS),production' -trimpath -o $(BIN) .
@@ -35,6 +35,11 @@ page: frontend/node_modules/.package-lock.json
 
 frontend/node_modules/.package-lock.json: frontend/package-lock.json
 	cd frontend && npm ci --no-audit --no-fund
+
+# What check and build need from the network. The checks of a release run it first, so that
+# no network is no failed check.
+fetch: frontend/node_modules/.package-lock.json
+	go mod download
 
 # CI runs these parts side by side on Linux (.github/workflows/ci.yml), so a new
 # part needs a place there too.
