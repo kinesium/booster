@@ -24,6 +24,7 @@ var (
 	ErrClosed   = errors.New("the card is closed")
 	ErrYours    = errors.New("the Operator gave it, so no agent changes it")
 	ErrMode     = errors.New("only the Operator marks a card autonomous, in booster's window")
+	ErrAnswered = errors.New("the Operator answered the card")
 	// ErrWaits refuses an agent's change of a card that has one of the Operator's on
 	// its way to kalfa.
 	ErrWaits = errors.New("a change of the Operator's waits for kalfa: try again in a moment")

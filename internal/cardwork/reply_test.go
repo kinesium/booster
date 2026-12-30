@@ -98,6 +98,72 @@ func TestAnAnswerGoesBeforeEveryNewCard(t *testing.T) {
 	}
 }
 
+func TestANeedOfAYesIsNoReasonToLeaveACard(t *testing.T) {
+	d := newAutonomousDesk(t)
+	marked, answered, undone := d.shaped("the paid tiles"), d.ended("the map", "map-one", stopped), d.ended("the tide", "tide-one", nil)
+	guided := d.ready("harbor", "open the gate")
+	d.answer(answered, kalfa.ReplyGoOn, "Yes, take it.")
+	d.answer(undone, kalfa.ReplyUndo, "")
+	const (
+		yeses = "a payment, a change of infrastructure, an install, a secret"
+		stays = "is no reason to leave the card, also when the repository shows it before the start: start its session all the same."
+		stops = "stops there by itself and brings the question to the card"
+		only  = "Only a refusal of kalfa goes there"
+		takes = "also where they say yes to one of these: " + yeses
+	)
+	for id, takesPayment := range map[string]bool{marked: false, answered: true, undone: true} {
+		got := d.startPrompt(d.get(id).Card)
+		for _, want := range []string{yeses, stays, stops, only, "kalfa agents worker --note " + id, "-reason \"<the words of kalfa>\" " + id} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: the prompt has no %q:\n%s", id, want, got)
+			}
+		}
+		if strings.Contains(got, takes) != takesPayment || strings.Contains(got, "worked without") || strings.Contains(got, "%!") {
+			t.Errorf("%s: what the yes is for:\n%s", id, got)
+		}
+	}
+	if got := d.startPrompt(d.get(guided).Card); strings.Contains(got, stays) || strings.Contains(got, only) {
+		t.Errorf("a guided card has the words of an autonomous one:\n%s", got)
+	}
+}
+
+func TestAnAgentLeavesTheWordsThatWereAnswered(t *testing.T) {
+	d := newAutonomousDesk(t)
+	marked := d.shaped("the paid tiles")
+	id := d.ended("the map", "map-one", stopped)
+	words := map[string]cards.Shape{"title": {Title: new("Other")}, "goal": {Goal: new("Other")}, "Done when": {DoneWhen: new("Other")}, "kind": {Kind: new("research")}, "goal, with the mark": {Goal: new("Other"), Mode: new("guided")}}
+	for what, sh := range words {
+		if _, err := d.Shape(marked, sh); err != nil {
+			t.Errorf("the %s of a card in its fifteen minutes: %v", what, err)
+		}
+	}
+	d.answer(id, kalfa.ReplyGoOn, "Yes.")
+	before := d.get(id)
+	refused := func(when string) {
+		t.Helper()
+		for what, sh := range words {
+			if _, err := d.Shape(id, sh); !errors.Is(err, cards.ErrAnswered) {
+				t.Errorf("%s, the %s: %v", when, what, err)
+			}
+		}
+		if c := d.get(id); c.Title != before.Title || c.Goal != before.Goal || c.DoneWhen != before.DoneWhen || c.Kind != before.Kind || c.Mode == nil || c.Reply == nil {
+			t.Errorf("%s: %+v", when, c.Card)
+		}
+	}
+	refused("answered")
+	d.look()
+	refused("in the line")
+	if got := d.next(id); !strings.Contains(got, "Goal: "+before.Goal) {
+		t.Errorf("its next Task has another goal:\n%s", got)
+	}
+	d.look()
+	refused("given to its agent")
+	d.task(id, "map-two")
+	if _, err := d.Shape(id, cards.Shape{Goal: new("Other")}); err != nil {
+		t.Errorf("once its next Task has started: %v", err)
+	}
+}
+
 func TestANewCardStepsBackBehindAnAnswer(t *testing.T) {
 	d := newAutonomousDesk(t)
 	id := d.ended("the map", "map-one", nil)

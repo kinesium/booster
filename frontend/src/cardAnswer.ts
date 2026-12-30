@@ -1,4 +1,5 @@
 import type { AgentsTree, Card, CardBrief } from "./core";
+import { isStopped } from "./autonomous";
 import { plural } from "./overview";
 
 export interface CardAnswer {
@@ -16,6 +17,8 @@ export function answeredProjects(tree: Pick<AgentsTree, "agents"> | null): strin
 export const awaitsAnswer = (c: Card) => !!c.mode && ["done", "stopped"].includes(c.work?.result?.end?.is ?? "");
 
 export const takesAnswer = (c: Card, projects: readonly string[]) => awaitsAnswer(c) && projects.includes(c.project);
+
+export const awaitsWords = (c: Card, projects: readonly string[]) => takesAnswer(c, projects) && isStopped(c.work?.result);
 
 const wordsOf = (a: CardAnswer) => (a.words ?? "").trim();
 const ended = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);

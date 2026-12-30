@@ -181,9 +181,10 @@ export function useCardDrag(board: BoardWays) {
     }
     if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < threshold) return;
     const card = "card" in p.of && p.of.card;
-    if (card && mayGo(card).length === 0) {
+    const { answered } = ways.current.source;
+    if (card && mayGo(card, answered).length === 0) {
       p.refused = ended.current = true;
-      if (card.made || fixedWhy(card)) ways.current.refuseMove(card);
+      if (card.made || fixedWhy(card, answered)) ways.current.refuseMove(card);
       return;
     }
     p.drag = begin(p, ev);
@@ -224,7 +225,7 @@ function whatMoves(of: Press["of"], { state, source }: BoardWays): { ids: string
   const picked = state.picked.includes(of.card.id);
   const cards = picked ? source.cards.filter((c) => state.picked.includes(c.id)) : [of.card];
   const ids = picked ? [...state.picked] : [of.card.id];
-  return { ids, count: ids.length, may: (["inbox", "ready", "done"] as const).filter((to) => cards.some((c) => mayGo(c).includes(to))), places: cards.every(mayPlace) };
+  return { ids, count: ids.length, may: (["inbox", "ready", "done"] as const).filter((to) => cards.some((c) => mayGo(c, source.answered).includes(to))), places: cards.every(mayPlace) };
 }
 
 /** Scrolls the list under the pointer while the pointer is near one of its ends. */
