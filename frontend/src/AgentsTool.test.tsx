@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, hasRow } from "./AgentsTool";
+import type { TreeLook } from "./arrange";
 import type { AgentsTree, Core, Offer, Project, Session, WaitingResult } from "./core";
 import { agent, over, overviewTask, past, project, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
-import { treeView } from "./tree";
+import { projectGroup, treeView } from "./tree";
 
 const frame: FrameOf = { side: "left", onFold() {}, onMove() {} } as unknown as FrameOf;
 const core = {} as Core;
@@ -29,11 +30,15 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; agent?: string; foot?: boolean };
+type More = { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; look?: Partial<TreeLook> };
+const allOpenBut = (t: AgentsTree | null, shut: string[] = [], projects: Project[] = []): TreeLook => ({
+  turnedByHand: new Set([...(t?.agents.map((a) => a.name) ?? []), ...projects.map((p) => projectGroup(p.name))].filter((group) => !shut.includes(group))),
+  resting: new Set(),
+});
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} look={{ folded: new Set(folded), agent: more.agent, foot: more.foot }} onFolded={nothing} onFoot={nothing} onMoveAgent={nothing} onHideAgent={nothing} rising={new Map()} covered={false} onMap={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} look={{ ...allOpenBut(t, folded, more.projects), ...more.look }} onTurned={nothing} onFoot={nothing} onMoveAgent={nothing} onHideAgent={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
@@ -41,7 +46,7 @@ const tool = (t: AgentsTree | null, folded: string[] = [], current: string | nul
 test("New Agent stands in the header, also with nothing in the tree, where it is the first way on", () => {
   const empty = html({ ...tree, agents: [], folders: [], problems: [] });
   expect(empty).toContain('title="New Agent"');
-  expect(empty).not.toContain("Fold every group");
+  expect(empty).not.toContain("every group");
   expect(empty).toMatch(/class="btn primary"[^>]*>New Agent</);
   expect(html(tree)).toContain('title="New Agent"');
 });
@@ -89,9 +94,11 @@ describe("the Agents tree", () => {
     expect(at("waiting")).not.toContain("gaway");
   });
 
-  test("a group counts its sessions once it is folded, since its rows say it before", () => {
+  test("a shut group counts its rows that ask and work, since an open one shows them", () => {
     const text = says(html(tree, ["infra"]));
-    expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "1 waits", "Mail reports"]);
+    expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "1", "Mail reports"]);
+    expect(html(tree, ["infra"])).toContain('aria-label="1 asks"');
+    expect(html(tree)).not.toContain('class="counts"');
   });
 
   test("a question in a last text and a background task: the mark, the count, and a word where there is no mark", () => {
@@ -105,8 +112,9 @@ describe("the Agents tree", () => {
     expect(at("background")).toMatch(/class="state background"[^]*?DMARC reports[^]*?1 task/);
     const main = (state: string, folded: string[]) => says(html(tree, folded, null, "", { live: [{ ...session(`m@infra:${state}`), title: "Mail reports" }] })).join(" ");
     expect(main("background", [])).toContain("infra Mail reports 1 task");
-    expect(main("background", ["infra"])).toContain("infra 1 working Mail reports 1 task");
-    expect(main("waiting", [])).toContain("infra Mail reports asks");
+    expect(main("background", ["infra"])).toContain("infra Mail reports 1 task");
+    expect(main("waiting", [])).toContain("infra waits for you");
+    expect(main("asks", ["infra"])).toContain("infra Merge it?");
     expect(says(at("idle", "q@infra:asks")).join("|")).toContain("raise the limit|asks");
     expect(says(at("idle", "q@infra:background"))).toContain("1 task");
     expect(says(at("idle"))).not.toContain("asks");
@@ -210,9 +218,9 @@ describe("the Agents tree", () => {
     expect(heads[2]).toBe('<span class="pmark plain" aria-hidden="true">le</span>');
   });
 
-  test("a folded group keeps its header and what it counts", () => {
+  test("a shut group keeps its header and what it counts", () => {
     const text = says(html(tree, ["infra"]));
-    expect(text).toContain("1 waits");
+    expect(text).toContain("1");
     expect(text).not.toContain("DMARC reports");
     expect(text).not.toContain("Draft");
   });
@@ -260,7 +268,7 @@ describe("the Agents tree", () => {
       expect(marks([result("a@infra:m", { seen: true }), result("b@infra:y", { seen: true })])).toEqual([]);
       const h = html(tree, [], null, "", { results: [result("a@infra:m")] });
       expect(h).toMatch(/class="gside"><span class="gresult"[^]*?<\/span><\/span><span class="gtopic">/);
-      expect(html(tree, ["infra"], null, "", { results: [result("a@infra:m")] })).toMatch(/class="gside"><span class="gresult"[^]*?<\/span><span class="gwaits">1 waits/);
+      expect(html(tree, ["infra"], null, "", { results: [result("a@infra:m")] })).toMatch(/class="gside"><span class="gresult"[^]*?<\/span><span class="counts" role="img" aria-label="1 asks"/);
     });
   });
 
@@ -287,14 +295,14 @@ describe("the Agents tree", () => {
 
     test("waits in amber, counts in the folded header, and has the mark of a result", () => {
       const h = show(undefined, { results: [result("a@infra:o")] });
-      expect(says(html(with_(), ["infra"], null, "", { live: sessions }))).toContain("2 wait");
+      expect(html(with_(), ["infra"], null, "", { live: sessions })).toContain('aria-label="2 ask"');
       expect(rowWith(h, "Move the mail")).toMatch(/^<button[^>]*class="gr lead waits"[^]*state waiting[^]*class="gresult"/);
     });
 
     test("has a name that can be a field, as a row has", () => {
       expect(show(undefined, { renaming: "o" }).match(/<input[^>]*>/g)).toEqual([expect.stringContaining('value="Move the mail"')]);
       const view = treeView(with_(), sessions);
-      expect([hasRow(view, { folded: new Set() }, "o"), hasRow(view, { folded: new Set(["infra"]) }, "o"), hasRow(view, { folded: new Set() }, "q")]).toEqual([true, false, false]);
+      expect([hasRow(view, allOpenBut(with_()), "o"), hasRow(view, allOpenBut(with_(), ["infra"]), "o"), hasRow(view, allOpenBut(with_()), "q")]).toEqual([true, false, false]);
     });
 
     test("leaves the session on a thread it sent in its own place, and says that the thread waits for a release", () => {
@@ -358,7 +366,7 @@ describe("the Agents tree", () => {
       expect(says(folded)).not.toContain("Paint the pier");
       expect(section(folded, "pier")).toMatch(/aria-expanded="false"/);
       expect(section(folded, "crane")).not.toMatch(/aria-expanded|gfold/);
-      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], lone), { folded: new Set(keys) }, "p");
+      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], lone), allOpenBut(null, keys, lone), "p");
       expect([rows([]), rows(["project pier"])]).toEqual([true, false]);
     });
 
@@ -370,15 +378,14 @@ describe("the Agents tree", () => {
       expect(h).toContain('class="visually-hidden">no Agent<');
     });
 
-    test("leads to a click for the rest, when many have no session", () => {
-      const many = ["a", "b", "c", "d", "e", "f", "g", "pier", "h"].map((n) => project(n));
-      const names = (h: string) => [...h.matchAll(/aria-label="The Project (\w+),/g)].map((m) => m[1]).join(" ");
-      const h = withPier({ projects: many, onScreen: "h" });
-      expect(names(h)).toBe("a b c d e pier h");
-      expect(says(h)).toContain("2 more Projects");
-      expect(names(withPier({ projects: many.slice(1) }))).toBe("b c d e f pier");
-      expect(names(withPier({ projects: many.slice(2) }))).toBe("c d e f g pier h");
-      expect(names(withPier({ projects: many }, [], { ...tree, agents: [] }))).toBe("a b c d e f g pier h");
+    test("is a mark at the foot when it is at rest, and stands with its name while it is on the screen", () => {
+      const resting = new Set([projectGroup("crane")]);
+      const h = withPier({ look: { resting } });
+      expect(section(h, "crane")).toBe("");
+      expect(says(h)).toContain("1 at rest");
+      expect(h).toContain('aria-label="crane, at rest: a Project with no Agent"');
+      expect(section(withPier({ look: { resting, lastOnScreen: projectGroup("crane") } }), "crane")).not.toBe("");
+      expect(section(withPier({ look: { resting, footOpen: true } }), "crane")).toContain('aria-label="Make crane an Agent"');
     });
   });
 
@@ -404,10 +411,10 @@ describe("the Agents tree", () => {
   test("a session has a row unless its group is folded or a thread's heading stands for it", () => {
     const all = [...live, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
     const t: AgentsTree = { ...tree, agents: [{ ...tree.agents[0], threads: [{ ...tree.agents[0].threads[0], session: "q" }] }] };
-    const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), { folded: new Set(folded) }, s.id)).map((s) => s.id).join("");
+    const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), allOpenBut(t, folded), s.id)).map((s) => s.id).join("");
     expect(rows([])).toBe("mwy");
     expect(rows(["infra"])).toBe("m");
-    expect(hasRow(null, { folded: new Set() }, "m")).toBe(false);
+    expect(hasRow(null, allOpenBut(null), "m")).toBe(false);
   });
 
   test("says why there is no tree", () => expect(says(html(null, [], null, "core gone"))).toContain("The Agents cannot be read: core gone"));
@@ -417,7 +424,7 @@ describe("the foot of the tree", () => {
   const [infra] = tree.agents;
   const hidden = { ...tree, agents: [{ ...infra, hidden: true }, agent("harbor", { main: "h" })] };
   const more = { live: [...live, { ...session("h:idle"), title: "Release 2.4" }] };
-  const seen = (look: More, id: string) => hasRow(treeView(hidden, more.live), { folded: new Set(), ...look }, id);
+  const seen = (look: Partial<TreeLook>, id: string) => hasRow(treeView(hidden, more.live), { ...allOpenBut(hidden), ...look }, id);
 
   test("a hidden Agent is a mark with its state under the count, which says how many ask; its rows are not there", () => {
     const page = html(hidden, [], null, "", more);
@@ -429,23 +436,50 @@ describe("the foot of the tree", () => {
   });
 
   test("opened, it has the group with the way back", () => {
-    const page = html(hidden, [], null, "", { ...more, foot: true });
+    const page = html(hidden, [], null, "", { ...more, look: { footOpen: true } });
     expect(says(page).join("|")).toMatch(/1 hidden\|1 asks\|infra\|Mail reports\|DMARC reports/);
     expect(page).toContain('title="Show infra again (H)"');
     expect(page).not.toContain("foot-mark");
-    expect(seen({ foot: true }, "w")).toBe(true);
+    expect(seen({ footOpen: true }, "w")).toBe(true);
   });
 
   test("on the screen it stands in its own place and says that it is hidden, and with no other one there is no foot", () => {
-    const page = html(hidden, [], "m", "", { ...more, agent: "infra" });
+    const page = html(hidden, [], "m", "", { ...more, look: { agentOnScreen: "infra" } });
     expect(says(page).join("|")).toMatch(/infra\|hidden\|Mail reports\|DMARC reports[^]*harbor\|Release 2.4/);
     expect(page).not.toContain("tree-foot");
-    expect(seen({ agent: "infra" }, "w")).toBe(true);
+    expect(seen({ agentOnScreen: "infra" }, "w")).toBe(true);
   });
 
   test("with none hidden there is no foot, and each Agent can be hidden", () => {
     const page = html(tree);
     expect(page).not.toContain("tree-foot");
     expect(page.match(/title="Hide [a-z]+ at the foot of the tree \(H\)"/g)).toHaveLength(2);
+  });
+
+  test("has those at rest too, with what a click on each does not start by itself", () => {
+    const t = shown([agent("quay"), agent("harbor", { main: "h" }), agent("ledger", { hidden: true })]);
+    const page = html(t, [], null, "", { ...more, look: { resting: new Set(["quay", "harbor"]) } });
+    expect(says(page)).toContain("2 at rest, 1 hidden");
+    expect([...page.matchAll(/class="foot-mark"[^>]*aria-label="([^"]*)"/g)].map((m) => m[1])).toEqual(["quay, at rest: no main session runs", "harbor, at rest: idle", "ledger, hidden: no session runs"]);
+    expect(page).not.toContain('class="ag-group ');
+  });
+});
+
+describe("one Agent is open", () => {
+  const three = shown([agent("harbor", { main: "h", workers: [{ id: "w", role: "worker", started: [] }] }), agent("ledger", { main: "l", yours: [{ id: "y", started: [] }] }), agent("tally", { main: "t" })]);
+  const sessions = [session("h@harbor:idle"), { ...session("w@harbor:working"), title: "The arrivals" }, session("l@ledger:asks"), { ...session("y@ledger:waiting"), title: "The rope" }, session("t@tally:idle")];
+  const at = (look: Partial<TreeLook>) => html(three, [], null, "", { live: sessions, look: { turnedByHand: new Set(), ...look } });
+
+  test("the one on the screen; each other one is its header with what its main session asks", () => {
+    const page = at({ lastOnScreen: "harbor" });
+    expect(says(page).join("|")).toMatch(/harbor\|[^|]+\|The arrivals\|ledger\|1\|Merge it\?\|tally/);
+    expect(says(page)).not.toContain("The rope");
+    expect(page).toMatch(/class="gtopic asks"/);
+  });
+
+  test("an arrow opens one more, and one button opens all or goes back to the one on the screen", () => {
+    expect(says(at({ lastOnScreen: "harbor", turnedByHand: new Set(["ledger"]) }))).toEqual(expect.arrayContaining(["The arrivals", "The rope"]));
+    expect(at({ lastOnScreen: "harbor" })).toContain('title="Open every group"');
+    expect(at({ lastOnScreen: "harbor", turnedByHand: new Set(["ledger"]) })).toContain('title="Shut every group but the one on the screen"');
   });
 });

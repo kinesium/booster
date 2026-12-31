@@ -1,112 +1,21 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
-import { join, resolve } from "node:path";
-import { openPage, root, scratchHome, wait } from "./scratch.mjs";
+import { agents, agentsScene } from "./agents-scene.mjs";
+import { wait } from "./scratch.mjs";
 
 const [folder] = process.argv.slice(2);
 if (!folder) throw new Error("usage, after make build: node frontend/scripts/arrange-run.mjs <empty folder with a short path>");
-const { at, env } = scratchHome(resolve(folder), "arrange");
-const agents = ["harbor", "ledger", "tide-table", "lighthouse", "tally", "atlas", "pier", "buoy", "moor", "signal", "chart-room", "ferry-web"];
-
-const harness = at("bin/harness.mjs");
-copyFileSync(join(root, "frontend/scripts/stand-in-harness.mjs"), harness);
-writeFileSync(at("home/harness-version"), "1.0.0");
-writeFileSync(at("bin/claude"), `#!/bin/bash
-[ "$1" = -p ] && exit 1
-exec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${at("bin/claude")}"); await import("${harness}")' -- "$@"
-`);
-const registry = { schema: 1, agents: agents.map((name) => ({ name, store: `local/${name}`, repositories: [`local/${name}`], systems: [] })), problems: [] };
-writeFileSync(at("bin/kalfa"), `#!/bin/sh
-case "$1" in planner | agents) echo "kalfa: unknown command '$1'" >&2; exit 2 ;; esac
-case "$1" in
-task) echo '{"schema":1,"tasks":[]}' ;;
-plan) echo '{"schema":1,"plans":[],"problems":[]}' ;;
-defer) echo '{"schema":1,"items":[],"problems":[]}' ;;
-agent) echo '${JSON.stringify(registry)}' ;;
-request) echo '{"schema":1,"requests":[],"problems":[]}' ;;
-esac
-`);
-for (const program of ["claude", "kalfa"]) chmodSync(at("bin", program), 0o755);
-for (const name of agents) {
-  const dir = at("home/code", name);
-  mkdirSync(dir);
-  execFileSync("git", ["init", "-q"], { cwd: dir, env });
-  execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "start"], { cwd: dir, env });
-}
-
-const { base, send, evaluate, shot, until, click, isTrue, run, startCore, stopCore } = await openPage({ at, env });
-const booster = (...args) => {
-  const { status, stderr } = spawnSync(join(root, "bin/booster"), args, { cwd: at("home"), env, encoding: "utf8" });
-  if (status !== 0) throw new Error(`booster ${args.join(" ")}: ${stderr}`);
-};
-const get = async (path) => (await fetch(`${base}${path}`)).json();
-const post = async (path, body) => (await fetch(`${base}${path}`, { method: "POST", body: JSON.stringify(body) })).status;
+const { at, env, booster, get, post, drawn, marks, mark, header, isSeen, stands, focused, key, alt, shift, focuses, drags, rightClicks, clicks, mainOf, openingEnds, opens, bead, comesUp, startsMain, send, evaluate, shot, until, click, isTrue, run, startCore, stopCore } = await agentsScene(folder, "arrange");
 const asAnAgent = (path, body) =>
   new Promise((done, fail) => {
     request({ socketPath: at(`run/booster-${env.BOOSTER_INSTANCE}/core.sock`), path, method: "POST" }, (r) => done(r.statusCode)).on("error", fail).end(JSON.stringify(body));
   });
 const kept = async () => (await get("/api/agents")).agents.map((a) => (a.hidden ? `(${a.name})` : a.name)).join(" ");
-const drawn = `[...document.querySelectorAll(".atree .ag-group[data-stands] .gname")].map((n) => n.innerText).join(" ")`;
-const marks = `[...document.querySelectorAll(".foot-mark")].map((m) => m.dataset.agent).join(" ")`;
-const mark = (name) => `document.querySelector('.foot-mark[data-agent="${name}"]')`;
-const header = (name) => `document.querySelector('.to-main[data-agent="${name}"]')`;
-const isSeen = async (what, expression) => isTrue(what, !!(await until(what, expression)));
-const stands = (what, order) => isSeen(what, `${drawn} === ${JSON.stringify(order)}`);
-const focused = `document.activeElement.dataset.agent ?? (document.activeElement.matches("[data-foot]") ? "the foot" : "")`;
-
-const codes = { ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, Enter: 13 };
-async function key(name, modifiers = 0) {
-  const code = name in codes ? name : /\d/.test(name) ? `Digit${name}` : `Key${name.toUpperCase()}`;
-  const about = { key: name, code, modifiers, windowsVirtualKeyCode: codes[name] ?? name.toUpperCase().charCodeAt(0) };
-  await send("Input.dispatchKeyEvent", { type: "keyDown", ...about, ...(name === "Enter" && { text: "\r" }) });
-  await send("Input.dispatchKeyEvent", { type: "keyUp", ...about });
-  await wait(60);
-}
-const alt = 1, shift = 8;
-const toTree = () => (process.platform === "darwin" ? key("1", 4 | alt) : key("1", 2 | shift));
-async function focuses(name) {
-  if (!(await evaluate(`!!document.activeElement.closest(".atree")`))) await toTree();
-  await until("the tree has the keys", `!!document.activeElement.closest(".atree")`);
-  await key("Home");
-  for (let i = 0; i < 60 && (await evaluate(focused)) !== name; i++) await key("ArrowDown");
-  isTrue(`the arrows reach ${name}`, (await evaluate(focused)) === name);
-}
-const middleOf = (expression) => evaluate(`(() => { const e = ${expression}; e.scrollIntoView({ block: "nearest" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-const mouse = (type, p, more = {}) => send("Input.dispatchMouseEvent", { type, ...p, button: "left", clickCount: 1, ...more });
-async function drags(name, to, picture) {
-  const from = await middleOf(header(name));
-  const over = await evaluate(`(() => { const r = ${header(to)}.closest("section").getBoundingClientRect(); return { x: r.x + 60, y: r.y + 4 }; })()`);
-  await mouse("mouseMoved", from, { button: "none" });
-  await mouse("mousePressed", from);
-  for (let i = 1; i <= 8; i++) await mouse("mouseMoved", { x: from.x, y: from.y + ((over.y - from.y) * i) / 8 }, { buttons: 1 });
-  await until("the drop line stands there", `!!document.querySelector(".atree .drop-before, .atree .drop-after")`);
-  if (picture) await shot(picture);
-  await mouse("mouseReleased", { x: from.x, y: over.y });
-}
-async function rightClicks(expression) {
-  const p = await middleOf(expression);
-  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, p, { button: "right" });
-}
-async function clicks(expression) {
-  const p = await middleOf(expression);
-  await mouse("mouseMoved", p, { button: "none" });
-  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, p);
-}
-const mainOf = async (name) => (await get("/api/sessions")).find((s) => s.kalfaAgent === name && s.kalfaRole === "main");
-const openingEnds = () => until("the opening, which takes the first press, is over", `!document.getElementById("opening")`);
-async function opens(name) {
-  await clicks(header(name));
-  await until(`${name} is on the screen`, `!!${header(name)}?.closest(".gh.here")`);
-}
-const bead = `document.querySelector(".window-strip .bead")?.innerText.trim()`;
 
 await run(async () => {
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  for (const name of agents) booster("project", "add", at("home/code", name));
-  await post("/api/setup/end", { how: "away" });
+  await comesUp();
+  await Promise.all(agents.map(startsMain));
   await stands("twelve Agents stand in the order of the registry", agents.join(" "));
-  await openingEnds();
   for (const name of ["tally", "atlas", "ledger", "harbor"]) await opens(name);
   await shot("1-before");
 

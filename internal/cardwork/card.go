@@ -122,6 +122,9 @@ type now struct {
 
 // show gives a stored card with its work.
 func (n now) show(c cards.Card) Card {
+	if n.isFind(c) {
+		c.Task = nil
+	}
 	out := Card{Card: c, Column: c.Column, Start: n.startOf(c), Needs: c.Needs()}
 	if c.Task == nil && c.StartsItself() {
 		out.Column = cards.Ready

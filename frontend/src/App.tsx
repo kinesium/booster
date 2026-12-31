@@ -129,9 +129,10 @@ import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState,
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
-import { ownerOf, projectOfAgent, rowOfSession, treeView } from "./tree";
+import { ownerOf, projectGroup, projectOfAgent, rowOfSession, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
+import { useTreeLook } from "./useTreeLook";
 import { useBoard, type NewNote } from "./useBoard";
 import { useConfigRoom } from "./useConfigRoom";
 import { GlassOfWindow } from "./useGlass";
@@ -163,8 +164,6 @@ const agentsSeenKey = "booster.agentsCardsSeen";
 /** Where the page keeps the draft of a new note, and the Project of the last one. */
 const draftKey = "booster.noteDraft";
 const noteProjectKey = "booster.noteProject";
-/** Where the page keeps the folded groups of the Agents tree. */
-const foldedKey = "booster.agentsFolded";
 const lastThreadsKey = "booster.lastThreads";
 /** The tree shows the recent past sessions: "1" or nothing. The core's settings file does not have it, since an older build would refuse the whole file. */
 const recentPastKey = "booster.recentPast";
@@ -180,7 +179,6 @@ const noReports: Report[] = [];
 const columnNeeds = 820;
 const noOffers: Offer[] = [];
 
-/** The folded groups of the Agents tree. */
 function storedThreads(): Record<string, string> {
   try {
     const threads: unknown = JSON.parse(stored(lastThreadsKey));
@@ -188,16 +186,6 @@ function storedThreads(): Record<string, string> {
   } catch {
     return {};
   }
-}
-
-function storedFolded(): ReadonlySet<string> {
-  try {
-    const groups: unknown = JSON.parse(stored(foldedKey));
-    if (Array.isArray(groups)) return new Set(groups.map(String));
-  } catch {
-    // nothing kept yet
-  }
-  return new Set();
 }
 
 /** The cards have the keys, on the Board, in the Cards view or in the open card, and no field in them has. */
@@ -413,12 +401,13 @@ function WindowPage() {
     if (talk.strayBar && mainId) dispatch({ type: "session", id: mainId });
   }, [talk.strayBar, mainId]);
   useEffect(() => store(lastThreadsKey, JSON.stringify(ui.lastThreads)), [ui.lastThreads]);
-  const [folded, setFolded] = useState(storedFolded);
-  const [footOpen, setFootOpen] = useState(false);
+  /** The Agents whose main session starts now, by name. */
+  const [opening, setOpening] = useState<ReadonlySet<string>>(() => new Set());
+  const groupOfRoom = crew.agent?.name ?? (ownProject === undefined ? undefined : projectGroup(ownProject));
+  const treeLook = useTreeLook(agents.tree, tree, { groupOfRoom, agentOnScreen: room ? crew.agent?.name : undefined }, opening);
   /** The Agents view is to take the keys, once it is there. */
   const [treeKeys, setTreeKeys] = useState(false);
   const treeKeysTaken = useCallback(() => setTreeKeys(false), []);
-  useEffect(() => store(foldedKey, JSON.stringify([...folded])), [folded]);
   /** The checkout whose files the window shows: the code room's, or the one of a Files or Changes view in the agents' room. */
   const treeAt = inCode || shows("files") || shows("changes") ? projectAt : null;
   const checkout = treeAt ? checkoutOf(codeState.code, treeAt.dir) : emptyCheckout;
@@ -852,9 +841,7 @@ function WindowPage() {
 
   /** The session whose name is a field now: in its tab, else in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
   const renaming = ui.dialog?.kind === "rename" ? ui.dialog.session : null;
-  const agentOnScreen = room ? crew.agent?.name : undefined;
-  const treeLook = useMemo(() => ({ folded, agent: agentOnScreen, foot: footOpen }), [folded, agentOnScreen, footOpen]);
-  const inTree = useCallback((id: string) => isOpen(layoutHere, slotPlace, "agents", false) && hasRow(tree, treeLook, id), [layoutHere, slotPlace, tree, treeLook]);
+  const inTree = useCallback((id: string) => isOpen(layoutHere, slotPlace, "agents", false) && hasRow(tree, treeLook.look, id), [layoutHere, slotPlace, tree, treeLook.look]);
   const renamedInShells = shellsOpen && ui.shells.some((s) => s.id === renaming);
   const inTabs = useCallback((id: string | null) => showsTabs && talk.tabs.some((s) => s.id === id), [showsTabs, talk.tabs]);
   const renamedInTabs = inTabs(renaming);
@@ -885,10 +872,10 @@ function WindowPage() {
 
   const moveAgent = (name: string, before: string) => attempt(agents.arrange((t) => movedAgent(t, name, before), () => core.moveAgent(name, before)));
   const hideAgent = (name: string, hidden: boolean) => attempt(agents.arrange((t) => hiddenAgent(t, name, hidden), () => core.hideAgent(name, hidden)));
-  const agentPlace = (name: string | undefined) => (tree && name !== undefined ? placeOfAgent(tree.groups, agentOnScreen, name) : undefined);
+  const agentPlace = (name: string | undefined) => (tree && name !== undefined ? placeOfAgent(tree.groups, treeLook.look, name) : undefined);
   const arrangeAgent = (name: string, c: ArrangeCommand) => {
     if (c === "hideAgent" || c === "showAgent") return hideAgent(name, c === "hideAgent");
-    const names = tree ? arranged(tree.groups, agentOnScreen).stand.map((g) => g.agent.name) : [];
+    const names = tree ? arranged(tree.groups, treeLook.look).stand.map((g) => g.agent.name) : [];
     const before = beforeStep(names, name, c === "agentUp" ? -1 : 1);
     if (before !== null) moveAgent(name, before);
   };
@@ -1001,8 +988,6 @@ function WindowPage() {
     attempt(started.then((s) => dispatch({ type: "session", id: s.id })));
   };
 
-  /** The Agents whose main session starts now, by name. */
-  const [opening, setOpening] = useState<ReadonlySet<string>>(() => new Set());
   /** Shows an Agent's main session, which the core starts when none lives; the banner says why none can. */
   const openAgent = useCallback(
     (name: string) => {
@@ -1551,9 +1536,7 @@ function WindowPage() {
               covered={ui.map}
               onMap={() => dispatch({ type: "map", open: true })}
               onScreen={room && !past ? ui.group : null}
-              look={treeLook}
-              onFolded={setFolded}
-              onFoot={setFootOpen}
+              {...treeLook}
               onMoveAgent={moveAgent}
               onHideAgent={hideAgent}
               wantsKeys={treeKeys}

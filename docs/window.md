@@ -77,10 +77,20 @@ Project.
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
 Its header stands for the Agent's main session, or for all its [threads](#the-agents-room)
 when it has several: it names the one that was on the screen last, a click opens that one, and
-it is amber when any of them asks. The Agent's mark in it folds the
-group, whose header then counts the sessions that wait, work or are idle. An
-Agent where nothing runs is one grey line, and a click
-on it starts its main session ([Main sessions](agents.md#main-sessions)). Lines run from the mark to
+when any of them asks, the header has the question in amber in place of the name. The Agent
+that was on the screen last is open. Each other one is its header alone, which counts its rows:
+the number beside the amber dot asks you something, the one beside the blue dot works. The
+Agent's mark is the arrow that opens one more, and that one shuts again when another Agent
+comes on the screen. The button over the tree opens every group, and pressed again shuts all
+but the one on the screen.
+
+An Agent is at rest when it has no row, its main session asks nothing, and nothing went on in it for
+an hour. It is then a mark at the foot of the tree, with its name on hover, and a click on
+the mark opens the Agent, or starts its main session where none runs
+([Main sessions](agents.md#main-sessions)). It stands in its place again as soon as something goes on
+in it. The Agent that was on the screen last never goes to the foot by itself.
+
+Lines run from the mark to
 the sessions they started and branch off to each orchestrator, or worker that started a part
 of its Task, with its workers and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
@@ -92,8 +102,8 @@ pointer and the keys, opens the main checkout in the code room. Then comes each 
 "Projects with no Agent", with its sessions; it is there as soon as you add it. A
 click on its name shows it, and opens New session when it has no session; the + at
 its end does so always, and the button before it makes the Project an Agent
-([Agents and Modules from the window](agents.md#agents-and-modules-from-the-window)). Beside Agents, only the first five with no session show,
-and a line opens the others. Without kalfa the tree lists every Project so.
+([Agents and Modules from the window](agents.md#agents-and-modules-from-the-window)). Such a Project opens, shuts and
+rests as an Agent does. With no Agents at all the tree lists every Project.
 Sessions of no Project and no Agent are the tabs of [the Desk](agents.md#the-desk) and have no
 row here. A click on a row opens its session and leaves the keys
 where they are; a click on a thread, also on a sent one, goes to the session on
@@ -109,7 +119,7 @@ waits" says that a prompt is held back by text the Operator has not sent there, 
 by an open menu. A small card beside a row says, on hover and on focus, what the work of
 the session is for and where it stands ([What a session is about](agents.md#what-a-session-is-about)).
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
-Right fold and open a group, Right again goes to the buttons at its end, Enter opens,
+Right shut and open a group, Right again goes to the buttons at its end, Enter opens,
 P shows or hides the recent
 [past sessions](agents.md#past-sessions), Esc goes back) and, pressed there, folds it.
 
@@ -117,11 +127,12 @@ The order of the Agents is yours. Drag a header to its new place, or press Alt+S
 Down on it; its menu has both steps too. Nothing else moves an Agent, and a
 new one comes after all others. An Agent that you do not work on now can be hidden: with the
 button at its header's end, with H on the header, or in its menu. It is then a mark at the
-foot of the tree, in the same order, under a line that says how many are hidden. Hiding ends
+foot of the tree too, among those at rest and in the same order, under a line that says how many are
+at rest and how many are hidden. Hiding ends
 no session and stops no work. The mark has the strongest state of the Agent's sessions, and
 when one of them asks, the mark is in full colour with an amber dot, the line counts it, and
 the bead and [For you](#for-you) have it as before. A click on the mark opens the Agent, and
-a click on the line, or Right on it, opens the hidden Agents as headers with their rows. The
+a click on the line, or Right on it, shows what is at the foot as headers. The
 eye at such a header, H on it or on the mark, and "Show … again" in the menu bring the Agent
 back to its place. A hidden Agent whose session is on the screen, however you came there,
 stands in its place with the word "hidden" and goes to the foot again when you leave it. The

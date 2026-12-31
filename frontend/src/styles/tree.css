@@ -25,13 +25,15 @@
 .atree :is(.row, .gh, .gr, .gsub.thread, .gsent):hover { background: var(--pointed); }
 /* The ground under the pointer goes out of the row while the plate comes in: neither a gap between the two, nor both. */
 .atree :is(.row, .gh, .gr, .gsub.thread):has(> .plate), .set-nav .row:has(> .plate) { background: none; transition: background-color 140ms ease-in-out; }
-.atree :is(.to-main, .gr, .gsub, .gsent, .rp, .gmore):focus-visible { outline-offset: -2px; }
+.atree :is(.to-main, .gr, .gsub, .gsent, .rp):focus-visible { outline-offset: -2px; }
 .atree :is(.row, .to-main, .gr) .name, .atree :is(.gname, .t) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The places of every Project. */
 .atree .row { gap: 11px; min-height: 30px; padding-inline: 10px; }
 
 .atree .ag-group { margin-top: 9px; }
+.atree .ag-group.shut { margin-top: 3px; }
+.atree .ag-group.shut > .gh:not(.single) .gname { font-weight: 560; color: var(--color-ink-2); }
 .atree .ag-group:has(> .single):not(.open) { margin-top: 0; }
 .atree .ag-group:not(:has(> .single)) + .ag-group:has(> .single) { margin-top: 12px; }
 
@@ -41,6 +43,7 @@
 .atree .gtopic { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--text-xs); line-height: 17px; color: var(--color-muted); }
 .atree .gh.here .gtopic { color: var(--color-ink-2); }
 .atree .gtopic.off { color: var(--color-faint); }
+.atree .gh .gtopic.asks { color: var(--color-waiting-text); }
 .atree .tile { position: absolute; display: grid; left: 8px; top: calc((var(--h-head) - var(--tile)) / 2); width: var(--tile); height: var(--tile); }
 :is(.atree, .map, .overview) .tile > .pmark { width: 100%; height: 100%; border-radius: 8.5px; font-size: 0.71875rem; font-weight: 700; letter-spacing: -0.01em; background-image: linear-gradient(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0)); } /* more light takes the letters below 4.5:1 */
 :is(.atree, .map, .overview) .tile > .pmark.plain { background-color: var(--color-paper-4); color: var(--color-ink-2); }
@@ -50,11 +53,14 @@
 :is(.atree, .map) .tile > .state.waiting { box-shadow: none; }
 .atree .gh:not(.single) .tile:not(.lit) { opacity: 0.75; } /* its sessions run without a main one */
 
-/* At its end: the results that wait, and of a folded group how many of its sessions wait or work. */
+/* At its end: the results that wait, and of a shut group how many of its rows ask and work. */
 .atree .gside { display: flex; align-items: center; gap: 8px; }
 .atree .gsum, .atree .gwaits { font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .atree .gsum { color: var(--color-muted); }
 .atree .gwaits { height: 18px; padding-inline: 7px; border-radius: var(--radius-pill); background: var(--color-waiting); color: var(--color-waiting-ink); font-weight: 600; line-height: 18px; }
+.atree .counts { display: inline-flex; align-items: center; gap: 9px; color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.atree .counts > span { display: inline-flex; align-items: center; gap: 5px; }
+.atree .counts .state { position: static; animation: none; }
 /* A result that waits asks nothing, so it has the colour of work that is done and no amber. */
 .atree .gresult { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--color-ok); font-size: var(--text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .atree .gresult svg { width: 15px; height: 15px; }
@@ -71,9 +77,6 @@
 :is(.atree, .map) .tile > svg { width: 16px; height: 16px; margin: 1px; color: var(--color-muted); }
 .atree .gpart { margin: 16px 10px 2px; color: var(--color-muted); font-size: var(--text-xs); font-weight: 400; line-height: 20px; }
 .atree .gpart + .ag-group { margin-top: 0; }
-.atree .gmore { display: block; height: 24px; margin-top: 2px; padding: 0 10px 0 var(--head-text); border-radius: var(--round); color: var(--color-muted); font-size: var(--text-xs); }
-.atree .gmore:hover { background: var(--color-paper-3); color: var(--color-ink); }
-.atree .gmore + .ag-group { margin-top: 12px; }
 
 /* The mark becomes the arrow that folds the group while the pointer or the keys are at the header. */
 .atree .gfold { position: absolute; left: 8px; top: calc((var(--h-head) - var(--tile)) / 2); display: grid; place-items: center; width: var(--tile); height: var(--tile); border-radius: 8.5px; color: white; opacity: 0; }
@@ -113,7 +116,7 @@
 .atree .drop-before::before { top: -5px; }
 .atree .drop-after::after { bottom: -5px; }
 
-/* The foot: the Agents that the Operator hid, as marks on a line, which the count over them opens as groups. */
+/* The foot: the Agents that the Operator hid and what is at rest, as marks on a line, which the count over them opens as groups. */
 .atree .tree-foot { margin-top: 12px; }
 .atree .foot-head { display: flex; align-items: center; gap: 6px; width: 100%; height: 26px; padding: 0 10px 0 13px; border-radius: var(--round); color: var(--color-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .atree .foot-head:hover { background: var(--pointed); color: var(--color-ink); }

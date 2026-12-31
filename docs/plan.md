@@ -576,7 +576,7 @@ was decided in the night after it, while they had asked for work without questio
 for their look.
 
 - [x] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds, in a run with the real kalfa (#226).
-- [ ] (b) booster: the Agent on the screen is open, the others are headers with counts, and those at rest join the hidden ones of (f) at the foot. Seen with twelve Agents, by mouse and keys, 900 px high.
+- [x] (b) booster: the Agent on the screen is open, the others are headers with counts, and those at rest join the hidden ones of (f) at the foot. Seen with twelve Agents, by mouse and keys, 900 px high (`frontend/scripts/one-open-run.mjs`). (PR #245)
 - [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
 - [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
 - [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
