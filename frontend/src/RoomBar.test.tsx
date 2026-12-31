@@ -11,8 +11,8 @@ const main = { ...session("m@infra:idle"), title: "Mail reports" };
 const worker: Session = { ...session("w@infra:working"), title: "DMARC reports", branch: "feat" };
 const crew: Crew = { agent: agent("infra"), main, threads: [main], others: [worker] };
 const noop = () => {};
-const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number }; plate?: ReactNode; onColumn?: () => void } = {}) =>
-  renderToStaticMarkup(<RoomBar crew={c} session={s} plate={more.plate} onColumn={more.onColumn} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
+const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number }; plate?: ReactNode; onThread?: () => void; onColumn?: () => void } = {}) =>
+  renderToStaticMarkup(<RoomBar crew={c} session={s} plate={more.plate} onThread={more.onThread} onColumn={more.onColumn} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
 const says = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
 
 test("the main session's bar says where it runs, with no way back", () => {
@@ -23,6 +23,10 @@ test("the main session's bar says where it runs, with no way back", () => {
 test("another session's bar says where it runs, and leads back to the main one", () => {
   expect(says(draw(crew))).toEqual(["main", "Alt+1", "feat", "~/infra"]);
   expect(draw(crew)).toContain("Back to infra&#x27;s main session (Alt+1)");
+});
+
+test("the only thread has the button that begins one more", () => {
+  expect(says(draw(crew, main, { onThread: noop }))).toEqual(["main", "~/infra", "New thread"]);
 });
 
 test("with no main session there is no way back, and a folder has no branch", () => {

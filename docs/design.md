@@ -498,7 +498,7 @@ can set it, so no agent opens a tab in a folder of its choice.
 
 ## Threads, owners and reports
 
-An Agent has one main session today, and until this design everything came into it: what the
+An Agent had one main session, and until this design everything came into it: what the
 Operator wanted to talk about, and the result of each worker, orchestrator and request, as a
 prompt of its own. In two weeks of booster's own main sessions 21 results came in, 11 of them within ten
 minutes of the Operator's last turn. Each started a turn, 18 of these ended with the
@@ -506,7 +506,8 @@ question whether a next step may begin, and none began one. So the chat was a qu
 questions with a yes or a no, between which the talk had to find its way. The design of
 2026-12-30 takes the two apart. Its statements and its steps stand in
 [plan.md](plan.md#17-threads-owners-and-reports). Built are the report that starts no turn, the
-column with its plate, and For you; the threads and the owners come next. The mockup
+column with its plate, For you, and the threads with their tabs; the sleep of a thread and the
+rest of what an owner does come next. The mockup
 [`design/mockup/threads.html`](../design/mockup/threads.html) has the three forms that were
 drawn, and with `?picked` the one that the Operator chose.
 
@@ -574,13 +575,20 @@ column shows what runs for this thread and its reports, each with its proof and 
 for its next step. One button folds the column. Folded, a report comes as a plate into the
 bar over the terminal, and a click opens it there. The column is open at first, the window
 remembers the choice, and it never opens by itself: the terminal would get narrower and its
-text wrap anew while the Operator writes. Until there are threads it stands beside the main
-session, and every other session has the plate alone, as a worker or a tab of the Desk gives
+text wrap anew while the Operator writes. It stands beside a thread, and every other session
+has the plate alone, as a worker or a tab of the Desk gives
 away little. It needs room: when less than 820 pixels are left for the terminal and the
 column, as with a view at each side of a small window, the plate comes in its place, so that
 the terminal keeps some 60 letters in a line. That is no choice of the Operator, and the
 window does not remember it. The Operator joined two of the forms that were
 drawn, the tabs with the plate alone and the tabs with a column that always stands there.
+An Agent with one thread shows no row of tabs, since one tab says nothing that the island does
+not say, and a small button in the bar over the terminal begins the second one. The key of a
+new session begins a thread in the room of an Agent, because a subject of its own is what the
+Operator opens most there; New session stays behind the + at the top right. The header in the
+tree stands for all threads: it names the one that was on the screen last, and is amber when
+any of them asks. A report that belongs to no live thread lies beside each of them. Rejected:
+to lay it beside the first thread alone, where nobody who talks in another one sees it.
 Rejected: threads and reports as rows of the [Agents tree](#the-agents-tree), where one Agent
 with four threads takes the height of three, and an open report lies over the line in which
 the Operator writes.
@@ -3244,10 +3252,10 @@ Cmd where Linux has Ctrl (decision 41 in [plan.md](plan.md)); the
 | Ctrl+Shift+O | the Overview, and back in the same way |
 | Ctrl+Shift+K | the Desk, and back to the place before |
 | Ctrl+Shift+P | Switch Project, which also starts the main session of its Agent when none runs |
-| Ctrl+Shift+T, Ctrl+Shift+W | a new session, close the session, the file or the transcript |
+| Ctrl+Shift+T, Ctrl+Shift+W | a new thread of the Agent, a new tab on the Desk, else a new session; close the session, the file or the transcript |
 | Ctrl+Shift+R | rename the session, in the tree |
-| Alt+1 | the Agent's main session |
-| Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | the Agent's other sessions in the tree's order, the next, the one before; in the code room the files |
+| Alt+1 | the Agent's thread that was on the screen last |
+| Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | the Agent's other sessions in the tree's order, the next, the one before, its threads first; in the code room the files |
 | Ctrl+Shift+J | the next waiting agent, also one that asks in its last text |
 | Ctrl+Shift+D | deliver the waiting prompt now, the text in the input kept |
 | Ctrl+Shift+N | write a note (Ctrl+Enter saves, Esc keeps the draft) |

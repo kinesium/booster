@@ -13,6 +13,8 @@ export interface ActionPlace {
   /** A Project is on the screen, in either room. */
   project: boolean;
   desk?: boolean;
+  /** The room of an Agent that can have threads is on the screen. */
+  threads?: boolean;
   /** The code room is on the screen. */
   code: boolean;
   /** A session is on the screen. */
@@ -90,7 +92,9 @@ const entries: Entry[] = [
   { name: "Continue here with the work of another machine", keys: "", command: { do: "elsewhere" }, when: (p) => !!p.elsewhere },
   { name: "The Desk", keys: keyOf("desk"), command: { do: "desk" } },
   { name: "New tab on the Desk", keys: "", command: { do: "newTab" } },
-  { name: "New session", keys: keyOf("new"), command: { do: "new" }, when: (p) => p.group },
+  { name: "New thread", keys: keyOf("new"), command: { do: "newThread" }, when: (p) => p.threads === true },
+  { name: "New session", keys: keyOf("new"), command: { do: "newSession" }, when: (p) => p.group && !p.threads },
+  { name: "New session", keys: "", command: { do: "newSession" }, when: (p) => p.threads === true },
   { name: "Switch the room", keys: keyOf("room"), command: { do: "room" }, when: (p) => p.project },
   { name: "The map of every Agent", keys: keyOf("map"), command: { do: "map" } },
   { name: "Agents view", keys: keyOf("agents"), command: { do: "view", view: "agents" }, when: hasSides },

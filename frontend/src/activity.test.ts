@@ -106,6 +106,13 @@ describe("what the sessions did", () => {
     expect([lines("pier"), lines("crane"), lines()]).toEqual([1, 0, 1]);
   });
 
+  test("a question of a thread has its role with one thread, and its name with several", () => {
+    const thread = (id: string, state: string): Session => ({ ...live[0], id, title: `About ${id}`, kalfaAgent: "infra", kalfaRole: "main", status: { state, since: at(12, 14, 0) } as Session["status"] });
+    const [a, b] = [thread("a", "waiting"), thread("b", "idle")];
+    const titles = (...members: Session[]) => activityOf(tree([agent("infra")]), "infra", members, members, "/home/me", now).waiting.map((l) => l.title);
+    expect([titles(a), titles(a, b)]).toEqual([["main"], ["About a"]]);
+  });
+
   test("the sessions that no Agent owns have their own, and an Agent that is gone has none", () => {
     const t = tree([agent("infra")], [], { activity: [{ kind: "start", at: at(12, 9, 0), session: { id: "f", name: "Draft" }, place: "tmp" }] });
     const days = (name?: string) => lines(activityOf(t, name, [], live, "/home/me", now));

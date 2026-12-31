@@ -18,6 +18,12 @@ Inbox is yours again. What agents wrote by themselves stands in one row under Ne
 [From agents](docs/board.md#cards-from-agents), by Project, and does not count as yours. Start,
 Take or Close one card, several, or all of a Project.
 
+An Agent has several [threads](docs/window.md#the-agents-room), each for a subject of its own.
+Ctrl+Shift+T in the room of an Agent opens the prompt bar for a new one, and the threads stand
+as tabs over the terminal. What a thread gives away comes back beside that thread, and the
+report of a card or of a closed thread lies beside each of them. `booster transcript` gives
+the end of a talk to the agent of another one.
+
 The Agents tree is yours to arrange. [Drag an Agent](docs/window.md#the-agents-tree) to its
 place, or hide one that you do not work on now: it is a mark at the foot of the tree, still
 works, and still tells you when it asks.

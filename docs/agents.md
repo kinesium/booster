@@ -36,7 +36,7 @@ its first words, by `POST /api/agents/<name>/threads` with `kind`, `prompt` and 
 which only the window may ask. It runs Claude Code, pi or castro in the same main
 checkout of the store. Each thread is kept as above on its own: over the end of its
 program, a restart and a takeover of the core it stays the same session, with its name,
-its place in the row of tabs (`PUT /api/tabs`) and the words that its agent has not taken
+its place in [the row of tabs](window.md#the-agents-room) (`PUT /api/tabs`) and the words that its agent has not taken
 yet. A thread that the Operator closes is a [past session](#past-sessions), and Bring it
 back works while others live.
 
@@ -46,6 +46,18 @@ result whose starter is gone. The agent of one thread knows nothing of the other
 the Operator asks it to go on from another one, `booster transcript <id>` gives it the end
 of that talk as plain text: the last 20 turns that say something, at most 20,000
 characters, without the tools that ran.
+
+A thread that is down stands among the past sessions meanwhile. That matters for a core from
+before 0.6, which knows one main session: when it takes over while two threads of an Agent
+are down, it starts a new session for one of them and drops the other from its list. Both are
+then in Past, and Bring it back starts each in its talk. Such a core wants the Agent's live
+main session closed first.
+
+`node frontend/scripts/threads-run.mjs <empty folder> <kalfa.mjs>`, after `make build`, runs
+it with a real core, the real kalfa and a stand-in for Claude Code: two threads that each
+start a worker, the report of a card and of a closed thread, one that comes back, and a
+restart of the core. `older` behind a kalfa from before it knew several threads leaves out
+what its session start says of them.
 
 ## A new Agent
 

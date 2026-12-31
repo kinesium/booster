@@ -1,4 +1,4 @@
-/** The Desk: which sessions are its tabs, in which order, and how one begins. No DOM, no React. */
+/** The tabs of the Desk and of an Agent: which sessions they are, in which order, and how one begins. No DOM, no React. */
 
 import type { Session } from "./core";
 import { isEnded } from "./ended";
@@ -9,6 +9,8 @@ import type { TreeView } from "./tree";
 const afterThePlaced = Number.MAX_SAFE_INTEGER;
 
 export const inTabOrder = (sessions: readonly Session[]): Session[] => [...sessions].sort((a, b) => (a.tab ?? afterThePlaced) - (b.tab ?? afterThePlaced));
+
+export const isThreadOf = (s: Session, agent: string | undefined): boolean => !!agent && s.kalfaAgent === agent && s.kalfaRole === "main";
 
 export function deskTabs(sessions: readonly Session[], view: TreeView | null): Session[] {
   const loose = new Set(view?.loose.map((r) => r.session.id));

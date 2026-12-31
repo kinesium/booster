@@ -56,6 +56,6 @@ export function droppedTab(t: NewTabs, key: string): NewTabs {
 }
 
 /** What the row calls it: the first line of its words. */
-export function newTabName(n: NewTab): string {
-  return n.text.trim().split("\n")[0] || "New tab";
+export function newTabName(n: NewTab, empty = "New tab"): string {
+  return n.text.trim().split("\n")[0] || empty;
 }

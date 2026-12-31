@@ -2,6 +2,7 @@
 
 import { startText } from "./cards";
 import type { NextCard, Report, Session } from "./core";
+import { isThreadOf } from "./desk";
 
 /** "Evening reminder is done", as the name and what follows it. */
 export function endWords(r: Pick<Report, "end">): string {
@@ -56,8 +57,12 @@ export function nextText(c: NextCard, sessions: readonly Session[], now: Date): 
 /** The session that did the work of a report, while it lives: it has no row, so the report is the way to it. */
 export const workerOf = (r: Report, sessions: readonly Session[]): Session | undefined => sessions.find((s) => s.id === r.by);
 
-/** The reports beside a session, the newest first. */
-export const reportsOf = (all: readonly Report[], session: string): Report[] => all.filter((r) => r.session === session).reverse();
+/** The reports beside a session, the newest first: one of the Agent lies beside each of its threads. */
+export const reportsOf = (all: readonly Report[], s: Session): Report[] => all.filter((r) => (r.ofAgent ? isThreadOf(s, r.agent) : r.session === s.id)).reverse();
+
+/** The reports with those of an Agent at its thread that was on the screen last, where a click on one leads. */
+export const atLastThread = (all: readonly Report[], last: Readonly<Record<string, string>>, sessions: readonly Session[]): Report[] =>
+  all.map((r) => (r.ofAgent && sessions.some((s) => s.id === last[r.agent!]) ? { ...r, session: last[r.agent!] } : r));
 
 /** Which report is open: the one that the Operator opened, or the newest while they chose none. */
 export function openedIn(list: readonly Report[], chosen: string | null | undefined): string | undefined {

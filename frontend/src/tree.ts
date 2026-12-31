@@ -1,6 +1,6 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
-import { inTabOrder } from "./desk";
+import { inTabOrder, isThreadOf } from "./desk";
 import { plural } from "./overview";
 import type { AgentsTree, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
 import { baseName, isOver, questionIn, sessionState, shortDir, shownOf, stateCounts } from "./model";
@@ -114,7 +114,8 @@ export function readDue(live: readonly Session[], { readAt, movedAt }: { readAt:
 export function treeView(tree: AgentsTree, live: readonly Session[], projects: readonly Project[] = [], lastShown: Readonly<Record<string, string>> = {}): TreeView {
   const byId = new Map(live.map((s) => [s.id, s]));
   const hasRow = (id: string | undefined): id is string => !!id && byId.has(id) && !isOver(byId.get(id)!);
-  const threadsOf = (a: TreeAgent) => (a.mains ?? [a.main]).filter(hasRow);
+  // One that just began is in the feed before the core's answer has it.
+  const threadsOf = (a: TreeAgent) => [...new Set([...(a.mains ?? [a.main]), ...live.filter((s) => isThreadOf(s, a.name)).map((s) => s.id)])].filter(hasRow);
   const headerOf = (a: TreeAgent) => threadsOf(a).find((id) => id === lastShown[a.name]) ?? threadsOf(a)[0];
   const headers = new Map(tree.agents.flatMap((a) => threadsOf(a).map((id): [string, string] => [id, headerOf(a)])));
   const over: Rowless[] = [];

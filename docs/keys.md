@@ -10,9 +10,9 @@ this document names the keys of Linux.
 |---|---|---|
 | Ctrl+Shift+P | Cmd+Shift+P | Open a Project by name, with its Agent's main session when none runs |
 | Ctrl+Shift+Space | Cmd+Shift+Space | The other room of the Project |
-| Ctrl+Shift+T | Cmd+Shift+T | Start a session; on the Desk, a new tab |
+| Ctrl+Shift+T | Cmd+Shift+T | In the room of an Agent, a [new thread](window.md#the-agents-room); on the Desk, a new tab; else, start a session |
 | Ctrl+Shift+W | Cmd+W | End the session (an agent that works, whose program asks, or in which a prompt waits or a background task runs, is asked about, and so is a shell in which a command runs); in the code room it closes the file, and over a transcript only that |
-| Ctrl+Shift+R | Cmd+Shift+R | Name the session, in the tree or in its tab on the Desk, or the shell, in its tab |
+| Ctrl+Shift+R | Cmd+Shift+R | Name the session, in the tree or in its tab, or the shell, in its tab |
 | Ctrl+Shift+J | Cmd+Shift+J | The next session that waits for the Operator, also one that asks in its last text |
 | Ctrl+Shift+D | Cmd+Shift+D | Deliver the prompt that waits in the session now |
 | Ctrl+Shift+B | Cmd+Shift+B | The Board, and back to the Project |
@@ -33,10 +33,10 @@ this document names the keys of Linux.
 | Ctrl+Shift+C, Ctrl+Shift+V | Cmd+C, Cmd+V | Copy, paste |
 | F7, Shift+F7 | F7, Shift+F7 | The next change of a review, the one before |
 | F4 | F4 | Edit the file of a review at the same line |
-| Alt+1 | Cmd+1 | The Agent's main session, as Esc outside the terminal |
-| Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | Cmd+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order; in the code room these and the key of the main session pick the files, and on the Desk the tabs |
+| Alt+1 | Cmd+1 | The Agent's thread that was on the screen last, as Esc outside the terminal |
+| Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | Cmd+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order, and with Ctrl+Tab its threads before them; in the code room these and the key of the thread pick the files, and on the Desk the tabs |
 | Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move the focused Project in the rail, or the focused Agent in the tree |
-| Alt+Shift+Left, Alt+Shift+Right | Option+Shift+Left, Option+Shift+Right | Move the focused tab of the Desk |
+| Alt+Shift+Left, Alt+Shift+Right | Option+Shift+Left, Option+Shift+Right | Move the focused tab, of a thread or of the Desk |
 | Alt+A | Cmd+Option+A | Add the repository as a Project, in the folder field of a new tab on the Desk |
 | Alt+T | Cmd+Option+T | Tick the chosen repository, in Import Projects and in the missing repositories |
 

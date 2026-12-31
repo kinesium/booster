@@ -9,7 +9,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(B
 const core = {} as FolderCore;
 
 describe("the prompt bar", () => {
-  const draw = (more: { text?: string; sent?: boolean; fault?: string; folder?: DeskFolder | null }) =>
+  const draw = (more: { text?: string; sent?: boolean; fault?: string; folder?: DeskFolder | null; agent?: { name: string; dir: string } }) =>
     renderToStaticMarkup(<PromptBar handle={null} core={core} home="/home/op" text="" kind="claude" sent={false} fault="" talks="~/Conversations" folder={null} onText={nothing} onKind={nothing} onFolder={nothing} onBegin={nothing} onOpen={nothing} {...more} />);
 
   test("asks what to talk about, and says what runs and where", () => {
@@ -24,6 +24,11 @@ describe("the prompt bar", () => {
   test("leads to the Agent that owns the folder", () => {
     const said = text(draw({ folder: { dir: "/home/op/harbour", agent: "harbour" } }));
     expect(said[said.length - 1]).toBe("The Agent harbour owns this repository and works there by itself. Enter opens its main session, and your words stay here.");
+  });
+  test("begins a thread of an Agent in its store, with no other folder to choose", () => {
+    const html = draw({ agent: { name: "harbour", dir: "/home/op/harbour" } });
+    expect(html).toContain('placeholder="What is this thread of harbour about?"');
+    expect(text(html)).toEqual(["Claude Code", "pi", "castro", "Enter", "It works in ~/harbour. Tab changes what runs."]);
   });
   test("keeps the words that were sent, which nobody can change now", () => {
     const html = draw({ text: "Why is the sea salt?", sent: true });

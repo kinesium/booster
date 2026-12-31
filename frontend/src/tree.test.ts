@@ -121,6 +121,11 @@ describe("the header of an Agent with several threads", () => {
     expect([of(), of({ b: "waiting" })].map((g) => g.count?.text)).toEqual(["1 idle", "1 waits"]);
   });
 
+  test("has a thread that just began before the core's answer has it", () => {
+    const fresh: Session = { ...session("c@quay:starting"), kalfaAgent: "quay", kalfaRole: "main" };
+    expect(treeView(quay, [...live(), fresh], [], { quay: "c" }).groups[0].main?.session.id).toBe("c");
+  });
+
   test("goes on with the thread that lives when the first one ends", () => {
     const [g] = treeView(quay, live().filter((s) => s.id !== "a")).groups;
     expect([g.main?.session.id, g.threads.length]).toEqual(["b", 1]);

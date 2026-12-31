@@ -2,6 +2,7 @@
 
 import { months } from "./overview";
 import type { ActivityActor, ActivityEvent, AgentRole, AgentsTree, Session, ThreadEvent } from "./core";
+import { isThreadOf } from "./desk";
 import { kindNames, questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { isHeld, toolText } from "./tree";
 
@@ -56,7 +57,9 @@ export interface Activity {
 export function activityOf(tree: AgentsTree | null, agent: string | undefined, members: readonly Session[], live: readonly Session[], home: string, now: Date, project?: string): Activity {
   const byId = new Map(live.map((s) => [s.id, s]));
   const own = tree?.agents.find((a) => a.name === agent);
-  const questions = members.filter((s) => sessionState(s) === "waiting").map((s) => questionOf(agent, s, home, now));
+  const threads = members.filter((s) => isThreadOf(s, agent));
+  const nameless = (s: Session) => threads.length < 2 || !threads.includes(s);
+  const questions = members.filter((s) => sessionState(s) === "waiting").map((s) => questionOf(nameless(s) ? agent : undefined, s, home, now));
   // The tree has a thread under its receiver only; what waits for its release concerns both.
   const held = (tree?.agents ?? [])
     .flatMap((a) => a.threads)

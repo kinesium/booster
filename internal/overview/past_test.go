@@ -307,6 +307,24 @@ func TestTheEndOfASessionIsKept(t *testing.T) {
 	}
 }
 
+func TestThreadsThatAreDownHaveAWayBack(t *testing.T) {
+	thread := func(id, talk string) session.Info {
+		s := in(of(id, kalfa.RoleMain, ""), "/src/booster")
+		s.Kind, s.Agent = session.KindClaude, talk
+		return s
+	}
+	w := pastWorld(t, nil, past.Of(thread("kept", "c1"), noon.Add(-time.Hour)), past.Of(thread("went on", "c2"), noon.Add(-time.Hour)))
+	w.Down([]session.Info{thread("never ended", "c0"), thread("kept", "c1"), thread("went on", "c3")}, noon)
+	for id, want := range map[string]struct {
+		talk string
+		at   time.Time
+	}{"never ended": {"c0", noon}, "kept": {"c1", noon.Add(-time.Hour)}, "went on": {"c3", noon}} {
+		if one, ok := w.src.Past.Find(id); !ok || one.Agent != want.talk || !one.Ended.Equal(want.at) {
+			t.Errorf("%s: %+v, %v; want the talk %s, ended %v", id, one, ok, want.talk, want.at)
+		}
+	}
+}
+
 func TestAnEndBeforeTheTasksAreReadKeepsItsTask(t *testing.T) {
 	open := closed("feat", "feat", "2026-11-30")
 	open.Status, open.Closed = kalfa.StatusOpen, ""

@@ -55,7 +55,7 @@ A part of kalfa that does one thing in the Agent sessions, such as memory or syn
 _Avoid_: plugin, feature, setting (booster's own)
 
 **Agents tree**:
-The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own. A finished session has no row in it, unless its agent works or asks again.
+The view that groups the sessions by the kalfa Agent they work for, with the Agent's [threads](docs/agents.md#several-threads) behind the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own. A finished session has no row in it, unless its agent works or asks again.
 _Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agent at once)
 
 **Hidden Agent**:
@@ -79,7 +79,7 @@ The ground of the window, through which what lies behind it shows, blurred and i
 _Avoid_: blur, transparency, backdrop (the picture alone)
 
 **Thread**:
-An Agent session in which the Operator talks with a kalfa Agent about one subject. The threads of an Agent stand side by side as tabs and together are what its main session was; until they are built, the main session is the only one. A thread gives work to an Owner and changes no repository.
+An Agent session in which the Operator talks with a kalfa Agent about one subject. The threads of an Agent stand side by side as tabs and together are what its main session was; kalfa and the code call each one a main session, by its role. The one that has lived longest is the first thread. A thread gives work to an Owner and changes no repository.
 _Avoid_: chat, tab (only its form), Conversation (belongs to no Agent), Request thread (say it in full, or request)
 
 **Owner**:

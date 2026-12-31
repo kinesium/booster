@@ -520,6 +520,15 @@ The threads:
 17. A thread and a tab of the Desk ([part 14](#14-the-desk)) have one form: a tab with a name and a state, one session, and the prompt bar as the start.
 18. booster and kalfa hold all of this. A harness must only start, resume and take a prompt.
 
+Added while step (d) was built, on 2026-12-31:
+
+- a. The first thread begins when the Operator opens the Agent, and each further one with the key of a new tab, in the prompt bar.
+- b. Threads stand in the order in which they began, until the Operator moves one. The one that has lived longest is the first thread.
+- c. A report is `[a thread's, the Agent's]`. A thread's: the thread that started the Task lives. The Agent's: no thread started it, as with a card moved to Ready, or that thread is closed.
+- d. A report of the Agent lies beside each of its threads and once in For you. One "Seen" takes it from all, and the Operator's next prompt in any thread tells the agent there of it, once.
+- e. A prompt that booster sends to an Agent and to no certain session goes to its first thread.
+- f. An Agent with one thread has no row of tabs and works as before.
+
 The form in the window, what changes from today and the reasons are in
 [design.md](design.md#threads-owners-and-reports). The Operator said yes to the statements
 and to the picture on 2026-12-30. Each step names who builds it; kalfa's part is asked for
@@ -528,7 +537,7 @@ in a request when its step begins.
 - [x] (a) kalfa: a report starts no turn. It waits, booster says so as it does today for a result that no session took, and the next prompt brings it. Seen when a worker ends while the Operator writes. (kalfa PR #164)
 - [x] (b) booster: the report beside the main session, in the column that folds and as the plate, and For you behind the bead. Seen with a question, a report and a session of no Task that asks. (PR #201)
 - [x] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each. (PR #208)
-- [ ] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker.
+- [x] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker. (kalfa PR #191, PR #232 and the one after it; `frontend/scripts/threads-run.mjs`)
 - [ ] (e) Both: a remark reaches the owner, a worker grows into an orchestrator, only the owner asks, and a stuck Task stands in For you. Seen with one case of each.
 - [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
 - [ ] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written.

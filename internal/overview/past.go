@@ -169,6 +169,17 @@ func (o *Overview) Ended(s session.Info, at time.Time) {
 	}()
 }
 
+// Down keeps the threads that did not start with this core among the past sessions too,
+// so that their talk has a way back also in an older core, which keeps one that is down
+// for each Agent and drops the others.
+func (o *Overview) Down(threads []session.Info, at time.Time) {
+	for _, s := range threads {
+		if had, ok := o.src.Past.Find(s.ID); !ok || had.Agent != s.Agent {
+			o.Ended(s, at)
+		}
+	}
+}
+
 // placeOf says where a session works, as far as booster knows it with no run of
 // kalfa; unread says that the Tasks of its Project were never read.
 func (o *Overview) placeOf(s session.Info) (at past.Place, unread bool) {

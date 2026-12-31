@@ -4,7 +4,7 @@ import { changeBoard, firstBoard, followBoard, type BoardChange, type BoardSourc
 import { beforeWork } from "./cards";
 import type { CloseQuestion } from "./closing";
 import type { Card, Feed, Session, Share, SortState } from "./core";
-import { arranged, deskTabs } from "./desk";
+import { arranged, deskTabs, inTabOrder, isThreadOf } from "./desk";
 import { afterClose, checkoutAround, desk, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import type { PastAt } from "./past";
 import { moveItem } from "./railOrder";
@@ -131,8 +131,12 @@ export interface UI {
   dialog: Dialog | null;
   /** A session to show as soon as the feed has it. */
   wanted: string;
-  /** The main session of the Agent whose room it is, which takes the place of a session that ends; "" for none. */
+  /** The thread of the Agent whose room it is that was on the screen last, which takes the place of a session that ends; "" for none. */
   main: string;
+  /** The group in whose agents' room the prompt bar of a new thread stands. */
+  bar: string | null;
+  /** The thread of each Agent that was on the screen last. */
+  lastThreads: Readonly<Record<string, string>>;
   agentsSide: AgentsSide | null;
 }
 
@@ -150,9 +154,11 @@ export type Action =
   | { type: "group"; key: string }
   | { type: "desk"; open: boolean }
   | { type: "newTab" }
+  /** Shows the prompt bar of a new thread in the room of an Agent, by the Project of its store. */
+  | { type: "newThread"; group: string }
   | { type: "arrange"; tabs: readonly string[] }
   | { type: "session"; id: string }
-  /** Says which session is the main one of the Agent whose room it is; "" for none. */
+  /** Says which thread of the Agent whose room it is takes the place of a session that ends; "" for none. */
   | { type: "main"; id: string }
   | { type: "nextWaiting" }
   /** Opens the Board or the Overview; or closes it when open is not given and it is open. */
@@ -187,8 +193,8 @@ export type Action =
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
-export function initial(group: string, wanted: string, tab = "", agentsSeen = ""): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: tab ? { [desk]: tab } : {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: { ...firstBoard, agentsSeen }, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "", agentsSide: null };
+export function initial(group: string, wanted: string, tab = "", agentsSeen = "", lastThreads: UI["lastThreads"] = {}): UI {
+  return { feed: null, shells: [], shell: null, group, chosen: tab ? { [desk]: tab } : {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: { ...firstBoard, agentsSeen }, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "", bar: null, lastThreads, agentsSide: null };
 }
 
 export function groups(ui: UI): Group[] {
@@ -217,8 +223,9 @@ export function agentsSession(ui: UI): Session | null {
   return group && (!ui.at || ui.at.back !== undefined) ? chosenOf(ui, group) : null;
 }
 
-/** A group's chosen session. */
+/** A group's chosen session; none while the prompt bar of a new thread stands there. */
 export function chosenOf(ui: UI, group: Group): Session | null {
+  if (ui.bar === group.key) return null;
   return group.sessions.find((s) => s.id === ui.chosen[group.key]) ?? null;
 }
 
@@ -292,9 +299,16 @@ export function escapeOf(ui: UI): Action | null {
 }
 
 /** The actions that go to a place, which the past sessions and the map then cover no more; a session does it once it shows. */
-const toPlace: readonly Action["type"][] = ["group", "desk", "newTab", "view", "card", "settings", "setup", "room", "code"];
+const toPlace: readonly Action["type"][] = ["group", "desk", "newTab", "newThread", "view", "card", "settings", "setup", "room", "code"];
 
 export function reduce(ui: UI, a: Action): UI {
+  const next = moved(ui, a);
+  const s = shownSession(next);
+  if (!s?.kalfaAgent || !isThreadOf(s, s.kalfaAgent) || next.lastThreads[s.kalfaAgent] === s.id) return next;
+  return { ...next, lastThreads: { ...next.lastThreads, [s.kalfaAgent]: s.id } };
+}
+
+function moved(ui: UI, a: Action): UI {
   const went = change(ui, a);
   const changed = withoutCard(ui, a, went !== ui && toPlace.includes(a.type) ? { ...went, past: null, map: false } : went);
   const next = withLastPicked(changed.transcript && shownSession(changed)?.id !== changed.transcript.session ? { ...changed, transcript: null } : changed);
@@ -364,6 +378,8 @@ function change(ui: UI, a: Action): UI {
       const open = openDesk(ui);
       return { ...open, chosen: { ...open.chosen, [desk]: undefined } };
     }
+    case "newThread":
+      return { ...ui, group: a.group, bar: a.group, at: null, view: "sessions", room: "agents", search: false, transcript: null, dialog: null };
     case "arrange":
       return ui.feed ? { ...ui, feed: { ...ui.feed, sessions: arranged(ui.feed.sessions, a.tabs) } } : ui;
     case "group":
@@ -453,9 +469,9 @@ function show(ui: UI, id: string): UI {
 }
 
 /** A session's group, with the session chosen in it. */
-function chosenIn(ui: UI, s: Session): Pick<UI, "group" | "chosen"> {
+function chosenIn(ui: UI, s: Session): Pick<UI, "group" | "chosen" | "bar"> {
   const group = s.project ?? desk;
-  return { group, chosen: { ...ui.chosen, [group]: s.id } };
+  return { group, chosen: { ...ui.chosen, [group]: s.id }, bar: ui.bar === group ? null : ui.bar };
 }
 
 /** Takes what is open now, the shells apart from the agents' sessions. */
@@ -480,10 +496,13 @@ function takeFeed(ui: UI, all: Feed): UI {
   const own = ui.at && now.find((g) => g.key === ui.at!.group)?.project;
   const at = own && hasCheckout(own, ui.at!.dir) ? ui.at : null;
   let next: UI = { ...ui, feed, shells, chosen, group, at, dialog: keepDialog(ui.dialog, feed, shells, ui.feed) };
-  // The room is the main session's, which comes back when the session on the screen ends.
-  const was = shownSession(ui)?.id;
+  // The room is the threads': the one beside a thread that ends takes its place, and the last one on the screen that of any other session.
+  const shown = shownSession(ui);
+  const was = shown?.id;
   const still = feed.sessions.find((s) => s.id === was);
-  const main = was !== undefined && !still && feed.sessions.find((s) => s.id === ui.main);
+  const threads = (sessions: Session[] | undefined) => idsOf(inTabOrder((sessions ?? []).filter((s) => isThreadOf(s, shown?.kalfaAgent))));
+  const heir = shown && isThreadOf(shown, shown.kalfaAgent) ? afterClose(threads(ui.feed?.sessions), threads(feed.sessions), was) : ui.main;
+  const main = was !== undefined && !still && feed.sessions.find((s) => s.id === heir);
   if (main) next = { ...next, ...chosenIn(next, main) };
   // One in a new checkout gets its Project only with the next read of the Projects.
   if (still?.project && ui.group === desk) next = { ...next, ...chosenIn(next, still) };

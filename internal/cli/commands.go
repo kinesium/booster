@@ -628,6 +628,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			log.Printf("started %s's thread %s in %s: it was open when the last core stopped", s.KalfaAgent, s.ID, s.Dir)
 		}
 	}
+	tasks.Down(host.DueThreads(), time.Now())
 	log.Printf("core %d (instance %s) restored %d sessions", os.Getpid(), e.inst.Name, len(started))
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()

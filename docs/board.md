@@ -191,7 +191,7 @@ with `booster card wait`, leaves its Task open and ends its turn. booster wakes 
 prompt when the other card has its result or is closed.
 
 This needs a kalfa whose `kalfa agents list --json` has `starts`. With an older one, and
-for a card that is no Note of kalfa's, the card goes as a prompt to the main session of
+for a card that is no Note of kalfa's, the card goes as a prompt to the [first thread](agents.md#several-threads) of
 the Agent that owns its Project, which starts when none lives and then starts a worker.
 
 The owner gets a merged card as one card with every note, and a topic that went to Ready
