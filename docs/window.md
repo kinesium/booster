@@ -138,7 +138,8 @@ holds it, and its mark says three things:
   blue ring waits for work that it gave away, or for a task in the background.
 
 The mark says the type and the Agent in words on hover. A session has the same mark on
-[the map](#the-map) and in Recent, where a main session has the mark of its Agent.
+[the map](#the-map), in Recent and in [For you](#for-you), where a main session has the mark of its
+Agent.
 
 Below the name stands in at most five words what goes on: what the agent does, what it asks you,
 in amber, or what it waits for, such as another card (by its short id), a part, another Agent or the
@@ -202,7 +203,8 @@ has the numbers and the resets.
 ## For you
 
 For you is the one list of what waits for you, of every Agent and of the Desk. The amber bead
-opens it in the island. First come the questions, the oldest on top: each agent that asks,
+opens it in the island. A row has the [mark](#the-agents-tree) of its session, and its Project
+beside the name. First come the questions, the oldest on top: each agent that asks,
 also one with no Task, and each request that waits for your release. A part of a larger work
 asks the session that holds the whole, so you read its question there, once. Under Stuck stand
 the agents whose program ended and the work that [stands still](agents.md#parts-and-stuck-work)

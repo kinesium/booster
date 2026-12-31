@@ -857,10 +857,10 @@ Code, because kalfa names it when it starts one.
 ## The Agents tree
 
 A calmer form of the tree has the Operator's yes (2026-12-30) and is built in
-steps: [The calm tree](#the-calm-tree). Four are there: the row of a session goes with
+steps: [The calm tree](#the-calm-tree). All of them are there: the row of a session goes with
 its work, one Agent is open while the others are headers or marks at the foot, the
-Agents stand in the Operator's own order, and the mark of a row says its type and for whom the
-work is. What follows here is the tree as it is until the next ones.
+Agents stand in the Operator's own order, the mark of a row says its type and for whom the
+work is, also outside the tree, and a second line says what goes on.
 
 The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
@@ -1194,13 +1194,19 @@ An orchestrator or a request session whose turn has ended while its workers or i
 on is not idle, so its dot is the ring of work in the background. For what it waits comes with
 the second line.
 
-A session has **the same mark on the map and in Recent**, so what the eye learned in the tree
-holds there too, and one rule works all of them out. A main session has no sign there either: it
+A session has **the same mark on the map, in Recent and in For you**, so what the eye learned in
+the tree holds there too, and one rule works all of them out. A main session has no sign there either: it
 has the mark of its Agent, as its header does. The map shows each request, so one on which nobody
 works has its arrow with no dot. The word "yours" is gone from the boxes, since the speech bubble
 says it. The chosen row of Recent had a lit dot in the place of its state. That would hide what the
 row is, so the mark stays and gets a lit ring. A session that the tree does not have shows its
 state alone.
+
+For you had the mark of the Project in that place. The mark of the session says for whom the work
+is and not where it is done, so the Project stands beside the name, as it does in Recent. A request
+that waits for the release, or on which nobody works, has its arrow. A report has the mark of the
+session that did the work, since that one can still be asked, and once it has ended the mark of
+the Project.
 
 **A request is one row**, at the Agent that does the work, and the line under the
 orchestrator that sent it is gone. The row is that of the request session, with its name, its

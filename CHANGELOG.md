@@ -60,9 +60,15 @@ only that one asks you. [For you](docs/window.md#for-you) also has the work that
 while nothing says what it waits for, where an agent that had given up looked like one that
 waits.
 
-The Agents tree is yours to arrange. [Drag an Agent](docs/window.md#the-agents-tree) to its
-place, or hide one that you do not work on now: it is a mark at the foot of the tree, still
-works, and still tells you when it asks.
+A calmer [Agents tree](docs/window.md#the-agents-tree), which shows the work that goes on or needs
+you, and not each session that lives. The Agent on the screen is open, each other one is its header
+with how many of its rows ask and work, and one with nothing to do is a mark at the foot. A row goes
+when its Task is closed. Its mark says by the sign whether it is a worker, an orchestrator, a
+request or a session of your own, by the colour for which Agent the work is, and by the dot its
+state; the map, Recent and [For you](docs/window.md#for-you) have the same marks. Below the name
+stands in at most five words what the agent does, what it asks or what it waits for. The order is
+yours: drag an Agent to its place, or hide one that you do not work on now, which still works and
+still tells you when it asks.
 
 [castro](docs/agents.md#castro) is an agent of booster's own beside Claude Code and pi: in New
 session, in the bar of a new tab, in Settings and in the setup. When castro hands its session

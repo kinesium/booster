@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Session, TreeAgent } from "./core";
 import { agent, node, orchestrator, over, overviewTask, past, project, session, thread, tree } from "./fixtures";
 import { sessionState } from "./model";
-import { ageOf, agentMoves, footOf, hangsFrom, headerState, lastMove, marksOfSessions, movedOf, nowOf, readDue, repositoryName, rowOfSession, rowsOf, rowState, threadText, toolText, treeView, type TreeBranch, type TreeGroup, type TreeRow } from "./tree";
+import { ageOf, agentMoves, footOf, hangsFrom, headerState, lastMove, marksOfSessions, movedOf, nowOf, readDue, repositoryName, requestMark, rowOfSession, rowsOf, rowState, threadText, toolText, treeView, type TreeBranch, type TreeGroup, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const ids = (rows: TreeRow[]) => rows.map((r) => `${r.session.id}${r.end ? ` ${r.end}` : ""}`);
@@ -360,8 +360,13 @@ describe("the marks of the sessions", () => {
     const says = [...marks].map(([id, m]) => [id, m.kind, m.kind === "main" ? m.agent : (m.for.asker ?? m.for.project), m.state].join(" "));
     expect(says.sort()).toEqual([
       "alone yours orchard idle", "desk yours  working", "done worker harbor idle", "m main harbor idle", "m2 main harbor working", "o orchestrator harbor waits", "ow worker harbor waiting",
-      "q request ledger waits", "qw worker ledger working", "w worker harbor paused", "y yours harbor waiting",
+      "q request ledger waits", "qw worker ledger working", "request t request ledger waits", "w worker harbor paused", "y yours harbor waiting",
     ]);
+  });
+  test("a request has one before a session works on it, and in amber while it waits for the release", () => {
+    const asks = (id: string, more = {}) => thread(id, { from: { agent: "ledger" }, ...more });
+    const of = marksOfSessions(treeView(tree([agent("harbor", { threads: [asks("new"), asks("held", { waits: "operator" })] }), agent("ledger")]), []), sessionState);
+    expect(["new", "held"].map((id) => of.get(requestMark(id))?.state)).toEqual(["none", "waiting"]);
   });
   test("none before kalfa's answer is there", () => expect(marksOfSessions(null, sessionState).size).toBe(0));
 });

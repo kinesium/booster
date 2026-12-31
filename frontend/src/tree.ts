@@ -75,6 +75,13 @@ export function rowState(r: TreeRow, heads: TreeBranch | undefined, stateOf: Sta
   return state === "idle" && !r.moved && heads && gaveWork(heads) ? "waits" : state;
 }
 
+/** The state in the mark of a request; "none" while no session works on it. */
+export function requestState(b: TreeBranch, stateOf: StateOf): string {
+  if (isHeldIn(b)) return "waiting";
+  if (b.lead) return rowState(b.lead, b, stateOf);
+  return b.session ? stateOf(b.session) : "none";
+}
+
 export const sessionsIn = (rows: readonly TreeRow[]): Session[] => rows.map((r) => r.session);
 
 export interface TreeGroup {
@@ -255,7 +262,10 @@ export function headerState({ main, threads }: TreeGroup, stateOf: StateOf = ses
 /** What the mark of a session shows. A main session has no sign of its own, but the mark of its Agent. */
 export type MarkOfSession = { state: string } & ({ kind: RowKind; for: WorkFor } | { kind: "main"; agent: string; project?: string });
 
-/** The marks of the sessions that the tree knows, by their ids: every place that shows a session takes its mark from here. */
+/** The key of a request among the marks; that of a session is its id. */
+export const requestMark = (id: string): string => `request ${id}`;
+
+/** The marks of the sessions and the requests that the tree knows: every place that shows one takes its mark from here. */
 export function marksOfSessions(view: TreeView | null, stateOf: StateOf): ReadonlyMap<string, MarkOfSession> {
   const marks = new Map<string, MarkOfSession>();
   if (!view) return marks;
@@ -267,6 +277,7 @@ export function marksOfSessions(view: TreeView | null, stateOf: StateOf): Readon
     line.forEach((r) => add(r));
     for (const b of branches) {
       if (b.lead) add(b.lead, b);
+      if (b.thread) marks.set(requestMark(b.thread.id), { kind: "request", for: b.for!, state: requestState(b, stateOf) });
       b.rows.forEach((r) => add(r));
     }
     for (const { session } of threads) marks.set(session.id, { kind: "main", agent: agent.name, project: projectOfAgent(agent), state: stateOf(session) });

@@ -7,13 +7,18 @@ import { ageText } from "./overview";
 import { KeyBox, moved, useSelectedInView } from "./popup";
 import { ProjectMark, ProjectMarks } from "./ProjectMark";
 import { ReportCard } from "./ReportCard";
+import { SessionMark } from "./SessionMark";
 import { ShortId } from "./ShortId";
+import type { MarkOfSession } from "./tree";
 import { TypedAnswer, type SendAnswer } from "./TypedAnswer";
+import { Where } from "./Where";
 
 interface Props {
   list: ForYouList;
   now: Date;
   sessions: readonly Session[];
+  /** The marks of the sessions and the requests, as the Agents tree has them. */
+  marks: ReadonlyMap<string, MarkOfSession>;
   onSession(id: string): void;
   /** The words that are typed and not sent, which stay when the list closes. */
   drafts: AnswerDrafts;
@@ -34,14 +39,14 @@ const parts = [
 ] as const;
 
 /** For you: all that waits for the Operator, of every Agent and of the Desk, in one list, the oldest question first. */
-export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onReport, onSeen, onStart, onLeave, onDismiss }: Props) {
+export function ForYou({ list, now, sessions, marks, onSession, drafts, onAnswer, onReport, onSeen, onStart, onLeave, onDismiss }: Props) {
   /** By its key, so that a row that goes above it does not move the choice. */
   const [chosen, setChosen] = useState(() => rowsIn(list)[0]?.key ?? "");
   const [, drawAgain] = useReducer((n: number) => n + 1, 0);
   /** A report with no session to lie beside opens here. */
   const [read, setRead] = useState("");
   const box = useRef<HTMLDivElement>(null);
-  const marks = useContext(ProjectMarks);
+  const projects = useContext(ProjectMarks);
   const rows = rowsIn(list);
   const at = rows.findIndex((r) => r.key === chosen);
   const isGone = at < 0;
@@ -93,10 +98,11 @@ export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onRep
                   ) : (
                     <div key={w.key} className={w.asks ? "asked" : w.leaves && "leaves"} onMouseMove={() => point(w)}>
                       <button type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onClick={() => open(w)}>
-                        {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}
+                        <SessionMark of={marks.get(w.mark ?? "")} none={projects.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />} />
                         <span className="who">
                           <b>{w.name}</b>
                           <ShortId of={w} />
+                          {w.project && w.project !== w.name && <Where project={w.project}>{w.project}</Where>}
                         </span>
                         <time dateTime={w.since}>{w.since && ageText(w.since, now)}</time>
                         <span className="says">
