@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { dragThreshold, dropAt } from "./railOrder";
 
 interface Press {
@@ -15,8 +15,8 @@ export interface RowDrag {
   handlers(from: number): { onPointerDown(ev: PointerEvent<HTMLElement>): void; onPointerMove(ev: PointerEvent<HTMLElement>): void; onPointerUp(ev: PointerEvent<HTMLElement>): void; onPointerCancel(): void };
   /** The classes of a row: it is in the hand, or the drop line stands at it; none where the row would not move. */
   classAt(index: number): string;
-  /** A drag just ended: the click that follows it opens nothing. */
-  hasDragged(): boolean;
+  /** The click that ends a drag, which opens nothing; one by a key has no detail. */
+  endsDrag(click: MouseEvent): boolean;
 }
 
 /** A list whose rows move by drag. rows gives them as they stand; near the edge of what scrolls, the list goes on under the pointer. */
@@ -66,6 +66,7 @@ export function useRowDrag(rows: () => readonly HTMLElement[], onDrop: (from: nu
     on: drag !== null,
     handlers: (from) => ({
       onPointerDown(ev) {
+        dragged.current = false;
         if (ev.button === 0) press.current = { from, y: ev.clientY, moved: false };
       },
       onPointerMove(ev) {
@@ -83,7 +84,6 @@ export function useRowDrag(rows: () => readonly HTMLElement[], onDrop: (from: nu
         end();
         if (!p?.moved) return;
         dragged.current = true;
-        setTimeout(() => (dragged.current = false)); // its click comes before that
         const drop = dropAt(middles(), ev.clientY, p.from);
         if (drop.to !== p.from) onDrop(p.from, drop);
       },
@@ -94,6 +94,6 @@ export function useRowDrag(rows: () => readonly HTMLElement[], onDrop: (from: nu
       const line = drag.before === drag.from || drag.before === drag.from + 1 ? "" : drag.before === index ? "drop-before" : drag.before === drag.of && index === drag.of - 1 ? "drop-after" : "";
       return [drag.from === index ? "dragging" : "", line].filter(Boolean).join(" ");
     },
-    hasDragged: () => dragged.current,
+    endsDrag: (click) => dragged.current && click.detail > 0,
   };
 }

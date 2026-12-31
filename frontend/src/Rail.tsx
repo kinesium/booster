@@ -100,7 +100,7 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
                   data-name={g.key}
                   aria-current={current === g.key}
                   title={g.project?.error ?? g.project?.dir}
-                  onClick={() => !drag.hasDragged() && onSelect(g.key)}
+                  onClick={(ev) => !drag.endsDrag(ev) && onSelect(g.key)}
                   onKeyDown={(ev) => keys(ev, i)}
                 >
                   <span className="grip" title={`Drag to move, or ${keyOf("moveUp")} and Down`}>

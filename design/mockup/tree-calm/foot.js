@@ -1,4 +1,4 @@
-/* The Agents that the Operator hid, at the foot of the tree: three forms in the tree of today, and the picked one in the calm tree. */
+/* The Agents that the Operator hid, at the foot of the tree: three forms in the tree as it was. The second was picked, and calmFootLater has it in the calm tree. */
 (() => {
   const I = window.talkIcons, { mark, agents, asks, oldGroup, groups, isAtRest, liveOf, picked } = window.calmParts;
   const hidden = ["tally", "atlas", "pier", "buoy", "moor", "signal", "ferry-web"];

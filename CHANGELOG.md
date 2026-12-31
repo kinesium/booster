@@ -18,6 +18,10 @@ Inbox is yours again. What agents wrote by themselves stands in one row under Ne
 [From agents](docs/board.md#cards-from-agents), by Project, and does not count as yours. Start,
 Take or Close one card, several, or all of a Project.
 
+The Agents tree is yours to arrange. [Drag an Agent](docs/window.md#the-agents-tree) to its
+place, or hide one that you do not work on now: it is a mark at the foot of the tree, still
+works, and still tells you when it asks.
+
 [castro](docs/agents.md#castro) is an agent of booster's own beside Claude Code and pi: in New
 session, in the bar of a new tab, in Settings and in the setup. When castro hands its session
 off to a new conversation, the session keeps its name, its Task and what waits for it, comes

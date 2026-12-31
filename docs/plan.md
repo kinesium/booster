@@ -553,16 +553,22 @@ opening it; and they say the part is done.
 9. A request has a row only at the Agent that does the work. One that waits for the Operator's release has a row too, in amber.
 10. An Agent is at rest when it has no row and its main session asks nothing and did nothing for an hour: a mark on one line at the foot. The Agent on the screen is never at rest.
 11. Rows stand in the order in which their work began. No change of state moves a row or an Agent.
+12. The order of the Agents is the Operator's, and a new Agent comes after all others.
+13. The Operator hides an Agent and brings it back. A hidden one is a mark on the line at the foot, with its state, and stands in its place while it is on the screen. Hiding changes nothing of what its sessions do or ask.
 
 The reasons and what was rejected are in [design.md](design.md#the-calm-tree), and the form is
 in `design/mockup/tree-calm.html?picked`. The Operator picked the form, the end of a row and
-the marks on 2026-12-30.
+the marks on 2026-12-30. Statements 12 and 13 come from a card of theirs of that evening. How
+they are met, with [the form of the foot](design.md#the-order-of-the-agents-and-the-hidden-ones),
+was decided in the night after it, while they had asked for work without questions, and waits
+for their look.
 
 - [x] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds, in a run with the real kalfa (#226).
-- [ ] (b) booster: the Agent on the screen is open, the others are headers with their counts, and those at rest are marks at the foot. Seen with twelve Agents, by mouse and by keys, in a window of 900 px.
+- [ ] (b) booster: the Agent on the screen is open, the others are headers with counts, and those at rest join the hidden ones of (f) at the foot. Seen with twelve Agents, by mouse and keys, 900 px high.
 - [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
 - [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
 - [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
+- [x] (f) booster: the Operator's order of the Agents, and the hidden ones as marks at the foot. Seen with twelve Agents, by mouse and by keys, over a restart of the core and of the window. (PR #232)
 
 ## 19. Agents go on, and Inbox is the Operator's
 

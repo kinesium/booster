@@ -953,8 +953,63 @@ For you once part 17 finds what is stuck.
 the Agent as before. An Agent is at rest when it has no row and its main session asks nothing
 and has done nothing for an hour, so none jumps to the foot at the end of a turn, and the one on the
 screen never does. The Projects that no Agent owns follow the same rule. Rows stand in the
-order in which their work began, and Agents in that of the registry, so a change of state
-moves neither.
+order in which their work began, and Agents in [the Operator's
+own](#the-order-of-the-agents-and-the-hidden-ones), so a change of state moves neither.
+
+### The order of the Agents, and the hidden ones
+
+With twelve Agents the Operator wanted those of the day on top and the others out of the
+way. The registry's order is that of the days on which the Agents were made, and says nothing
+of either.
+
+`the Operator orders the Agents and hides some → the tree shows the others in that order → the foot has the hidden ones as marks → what asks there is seen as before`
+
+**The order changes by the Operator's hand alone**: a drag of a header, or Alt+Shift with Up
+and Down, the same two ways as in the rail of the Projects. An order by the last use or by the
+state was rejected, since a row that jumps is not found by its place. A new Agent comes after
+all others and is shown. It then moves none of them, and it is on the screen at once, since
+the window opens what it has just made. The registry's place for it was no better, as after
+the first move that order is not the one on the screen.
+
+**A hidden Agent is at the foot**, on the line where the calm tree puts the Agents at rest.
+Three forms of the foot were drawn in the tree of that day, and
+[`tree-calm.html?foot`](../design/mockup/tree-calm.html?foot) has them. One line with the
+number alone is the shortest, but does not say which Agent asks. A list of names takes a line
+for each, so the tree is hardly shorter than before. The marks with their states were taken:
+they say who asks, one click opens an Agent, and those at rest can join the line. The
+line over them opens the hidden Agents as headers, since a mark has no place for the way
+back, and a name is read faster than two letters.
+
+**Hiding is about the place and not about the work.** The sessions go on, and a question is as
+loud as before in the bead, in For you and in the island. An Agent that comes back by itself
+when it asks was rejected: it would be the change of state that moves an Agent, and with the
+questions of a normal evening most of the hidden ones would be back.
+
+**A hidden Agent on the screen stands in its place**, whichever way led there: For you, Switch
+Project, the map or its mark. The tree must show where the Operator is. The choice to hide it
+stays, and it goes to the foot when another one comes on the screen, so a look at one question
+does not fill the tree again. Rejected: an end of the hiding with the first visit, and a
+session on the screen that the tree does not show.
+
+The map keeps all Agents, since it is the place that shows everything at once. Projects with
+no Agent have an order of their own and a line that folds those with no session, so they
+cannot be hidden.
+
+The core keeps both in `agents-tree.json` in its state folder, by the Agents' names, so they
+outlive a restart and a new window. They are not in the settings, whose file is for what a
+person writes, and not in kalfa's registry, which all machines share, while the Agents of the
+day differ from one to the next. Only the window can change them: an agent that hides another
+one, or itself, would take away what the Operator looks at. A name has to be one of the
+registry's. A name in the file that is no Agent's is left out, and a file that cannot be read
+is not replaced: the Agents then stand in the registry's order, none is hidden, and the foot
+of the tree says why. An Agent that the registry leaves out for a while keeps its place, and
+one that was removed in the window comes again as a new one.
+
+The step of the calm tree that shuts all Agents but one stands on this: the foot, its marks
+and the rule for the Agent on the screen are there, and an Agent at rest only needs to join
+the hidden ones ([`?foot=later`](../design/mockup/tree-calm.html?foot=later)).
+`node frontend/scripts/arrange-run.mjs <empty folder>` shows all of it in headless Chrome
+after `make build`, with twelve invented Agents and a restart of the core.
 
 ### The name of a session
 
@@ -3275,7 +3330,9 @@ their state, the Overview, the cards and notifications. New in the core:
   the Overview, and for each session the one that started it, joined into one
   answer that puts each session in one place (`GET /api/agents`); and the main
   session of an Agent the Operator opens, the one that lives or else a new one
-  (`POST /api/agents/<name>/main`); and the results that wait and the sessions
+  (`POST /api/agents/<name>/main`); and the Operator's order of the Agents with the
+  hidden ones, which only the window may change (`POST /api/agents/<name>/move` and
+  `/hidden`); and the results that wait and the sessions
   whose work is over, which kalfa gives with `booster result` and
   `booster close -idle -until-seen`;
 - for the Activity feed: one list of events per Agent, joined from the

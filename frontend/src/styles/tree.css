@@ -95,13 +95,15 @@
 .atree .grepo:not(.offered, .shows) { opacity: 0; }
 .atree .gh:is(:hover, :focus-within) .grepo { opacity: 1; }
 .atree .gh:is(:hover, :focus-within) .grepo:disabled { opacity: 0.5; }
-.atree .gh.leads:has(.offered) .gtopic { margin-right: 20px; }
-.atree .gh.leads:is(:hover, :focus-within, .hidden) .gtopic { margin-right: 42px; }
+.atree .gh.leads:has(.offered, .shows) .gtopic { margin-right: 20px; }
+.atree .gh.leads:is(:hover, :focus-within) .gtopic, .atree .gh.leads:has(.offered):has(.shows) .gtopic { margin-right: 42px; }
 .atree .gacts { position: absolute; right: 6px; bottom: 0; display: flex; }
 .atree .single .gacts { bottom: calc((var(--h-one) - 22px) / 2); }
 .atree .gacts .grepo { position: static; }
+.atree .gacts .shows { order: 1; }
 .atree .gh:has(.three) .gside { margin-right: 66px; }
-.atree .gh.single:not(:has(.three)):is(:hover, :focus-within, .hidden) .gside { margin-right: 44px; }
+.atree .gh.single:has(.shows) .gside { margin-right: 22px; }
+.atree .gh.single:not(:has(.three)):is(:hover, :focus-within) .gside { margin-right: 44px; }
 
 /* An Agent on its way to another place, by its header, and the line where it lands, in the space between two groups. */
 .atree .ag-group.dragging { opacity: 0.5; }

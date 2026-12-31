@@ -77,6 +77,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/proctest` | What processes run, for tests |
 | `internal/bustest` | A D-Bus bus for tests, with a stand-in for logind |
 | `internal/gittest` | Git repositories for tests, with git cut off from the user's configuration |
+| `internal/arrangement` | The Operator's order of the Agents in the tree, and which are hidden |
 | `internal/instance` | The instance and its runtime, state and config folders |
 | `internal/jsonfile` | Small JSON files, written whole |
 | `internal/oneline` | One printable line of a text from outside |
@@ -89,7 +90,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/session/ptyhost` | The PTY session host: each program on its own PTY, its output fed to an emulator (`charmbracelet/x/vt`) so a window that attaches later gets the screen; the saved session list, the resume after a core restart, the restart of every agent's session on a new harness and the main sessions that are to start again; the prompts that wait for an agent's next turn |
 | `internal/window` | The Wails window, one per instance, and its frame: on Linux where it stands and what the desktop shows, on macOS the glass and the water below the page; its page talks to the core directly |
 | `internal/webviewgpu` | Draws the webview on the integrated GPU of a hybrid laptop |
-| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `start.ts` opens the window with `opening/`, the jellyfish, before it loads the page; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `autonomous.ts`, `overview.ts`, `tree.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff; `walk/` plays a walk: `picture.ts`, `places.ts` and `tape.ts` are its logic, `Stage.ts` draws, `Teller.ts` speaks and `Player.ts` leads them |
+| `frontend` | The page: React, xterm.js and Monaco in the chosen theme over `src/theme/tokens.css`; `start.ts` opens the window with `opening/`, the jellyfish, before it loads the page; `model.ts`, `ui.ts`, `keys.ts`, `railOrder.ts`, `cards.ts`, `board.ts`, `joined.ts`, `share.ts`, `cardCommands.ts`, `autonomous.ts`, `overview.ts`, `tree.ts`, `arrange.ts`, `restart.ts`, `shells.ts`, `code.ts` and `changes.ts` hold its logic, with no DOM; `codeRoom.ts` opens, saves and reloads the files, and `editor/` holds Monaco and the review's diff; `walk/` plays a walk: `picture.ts`, `places.ts` and `tape.ts` are its logic, `Stage.ts` draws, `Teller.ts` speaks and `Player.ts` leads them |
 | `packaging` | What the Makefile does on each system (`Linux.mk`, `Darwin.mk`), the check of a packed release, the desktop entry and the icon, which `booster install` puts beside the program on Linux, and the macOS app with its check |
 | `design/logo` | The drawing of the logo, and what makes the rest from it: `make.mjs` the icon, the mark in the window and the layers of the opening (`frontend/src/logo`), then `packaging/macos/icon.sh` the icon for the Mac |
 | `spikes` | The platform and session spikes, kept as the record of Parts 1 and 2 |

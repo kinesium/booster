@@ -416,7 +416,7 @@ export function AgentsTool(p: AgentsToolProps) {
     button: { agent?: string; session?: string; card?: string; here?: boolean; onMenu?(ev: MouseEvent): void; none?: { says: string; word: string }; says?: string; field?: ReactNode; onClick(): void },
     end?: ReactNode,
   ) => (
-    <div className={words("gh", !main && "single", open !== null && "folds", !!end && "leads", button.none && "quiet", button.here && "here", hidden && "hidden")} data-session={button.session} onContextMenu={button.onMenu} {...moves} onClickCapture={(ev) => drag.hasDragged() && ev.stopPropagation()}>
+    <div className={words("gh", !main && "single", open !== null && "folds", !!end && "leads", button.none && "quiet", button.here && "here", hidden && "hidden")} data-session={button.session} onContextMenu={button.onMenu} {...moves} onClickCapture={(ev) => drag.endsDrag(ev) && ev.stopPropagation()}>
       <button
         type="button"
         className="to-main"
