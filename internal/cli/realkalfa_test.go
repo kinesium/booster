@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,10 +13,15 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/coder/websocket"
+
+	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/proctest"
 	"github.com/stevetosak/booster/internal/realpath"
+	"github.com/stevetosak/booster/internal/reports"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"
 )
@@ -162,6 +169,76 @@ func (r *realKalfaRun) kept() []string {
 	return names
 }
 
+// reportBy waits for the report on the work of a live session, as the window gets it.
+func (r *realKalfaRun) reportBy(id string) reports.Report {
+	r.t.Helper()
+	info, err := core.ReadInfo(r.paths)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	ctx, stop := context.WithTimeout(r.t.Context(), 15*time.Second)
+	defer stop()
+	window, _, err := websocket.Dial(ctx, "ws://"+info.Addr+"/api/events?token="+info.Token, nil)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer func() { _ = window.CloseNow() }()
+	window.SetReadLimit(1 << 20)
+	for {
+		_, b, err := window.Read(ctx)
+		if err != nil {
+			r.t.Fatalf("no report on the work of %s: %v", id, err)
+		}
+		var view struct{ Reports []reports.Report }
+		if err := json.Unmarshal(b, &view); err != nil {
+			r.t.Fatalf("%s: %v", b, err)
+		}
+		if i := slices.IndexFunc(view.Reports, func(p reports.Report) bool { return p.By == id && p.End == reports.Done }); i >= 0 {
+			return view.Reports[i]
+		}
+	}
+}
+
+// sees puts a report away, as the button Seen of the window does.
+func (r *realKalfaRun) sees(report reports.Report) {
+	r.t.Helper()
+	info, err := core.ReadInfo(r.paths)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(r.t.Context(), http.MethodDelete, "http://"+info.Addr+"/api/reports/"+report.ID+"?token="+info.Token, nil)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		r.t.Fatalf("Seen is answered with %s", res.Status)
+	}
+}
+
+// livesUntilSeen: the request session still answers once its thread has ended, and it
+// ends when the Operator has seen the report.
+func (r *realKalfaRun) livesUntilSeen(id, thread string) {
+	r.t.Helper()
+	eventually(r.t, "the work of the request session is over", func() bool {
+		over := r.session(id).Over
+		return over != nil && over.Thread == thread
+	})
+	const later = "Which columns are new?"
+	r.runs(0, "prompt", id, later)
+	eventually(r.t, "the request session still answers", func() bool { return len(r.log("heard "+id+" "+later)) == 1 })
+	r.sees(r.reportBy(id))
+	eventually(r.t, "the request session ends once its report is seen", func() bool {
+		list, err := r.client.List()
+		_, lives := find(list, id)
+		return err == nil && !lives
+	})
+}
+
 type neighbour struct{ ID, Dir, Talk, Agent, Role, Program string }
 
 func (r *realKalfaRun) neighbours(ids ...string) (out []neighbour) {
@@ -194,7 +271,8 @@ func (r *realKalfaRun) neighbours(ids ...string) (out []neighbour) {
 // TestAConversationAsksAnAgentWithARealKalfa: a conversation gives work to an Agent and
 // gets the question and the answer back over a new build of the core and over a restart.
 // Neither starts a turn: it sleeps on, and the Operator's next prompt brings each once. The
-// answer for a closed one stays in kalfa. The sessions beside it notice nothing of it.
+// Agent's request session lives until the Operator has seen the report. The answer for a
+// closed conversation stays in kalfa. The sessions beside it notice nothing of it.
 func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 	for name, while := range map[string]func(*conversationRun){"a takeover": (*conversationRun).isTakenOver, "a restart": (*conversationRun).restarts} {
 		t.Run(name, func(t *testing.T) {
@@ -265,11 +343,7 @@ func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 			if !strings.Contains(r.reads("read-"+asked), "Merged as abc123.") {
 				t.Errorf("the conversation read %q", r.reads("read-"+asked))
 			}
-			eventually(t, "the request session ends", func() bool {
-				list, err := r.client.List()
-				_, lives := find(list, works.ID)
-				return err == nil && !lives
-			})
+			r.livesUntilSeen(works.ID, asked)
 
 			r.fallsAsleep(id)
 			heard := r.log("heard " + id + " ")
