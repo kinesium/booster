@@ -3029,6 +3029,12 @@ restart, or twice, and gives the same. Rejected: to settle once when a new answe
 would miss one that came while no core ran, and would take away a question that is newer than an
 answer whose sync was late.
 
+Put it back has no words that kalfa could keep, and it takes the Task off the card, as an agent can
+do too. So the card keeps in booster's own block which Task was settled so, and when. A card that was
+accepted and then put back from Done keeps the time of its Accept there, since its close is gone. Only
+the last such Task is kept: a second one before the next sync is rare, and costs a question that waits
+for "Seen". Rejected: a word of kalfa beside those of the answers, since only booster reads this one.
+
 The same look takes the report on that work away for good, by the time at which its result came.
 Rejected: to leave the report out for as long as the card says that it was answered, as a closed
 card does until the next look, since the report would come back when the card is deleted. An answer

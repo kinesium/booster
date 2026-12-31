@@ -702,13 +702,13 @@ the same Task has a report of its own.
 An answer that comes while the last turn of the old session still runs also covers the question
 with which that turn ends. A question that it asks after a later prompt counts again.
 
-Accept, Change, Answer and Undo the work do the same for the report and the old session when they
-were given on another of your machines, as soon as a sync brings the card. A sync can come late, so
-the time of the answer decides: the report goes when its result had come by then, and a question
-when its turn had begun by then. A later result of the same Task keeps its report. Put it back
-leaves nothing on the card that says so, so the report stays until "Seen", and the question until
-"Needs no answer" or "Seen". The report also stays when a card is deleted for good before a sync has
-brought its answer.
+Accept, Change, Answer, Undo the work and Put it back do the same for the report and the old
+session when they were given on another of your machines, as soon as a sync brings the card. A sync
+can come late, so the time of the answer decides: the report goes when its result had come by then,
+and a question when its turn had begun by then. A later result of the same Task keeps its report.
+An agent that takes the Task off a card answers nothing. After that, and when a card is deleted for
+good before a sync has brought its answer, the report stays until "Seen", and the question until
+"Needs no answer" or "Seen".
 
 A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
 Enter in its terminal starts it again in its conversation, with its Agent, its role and its

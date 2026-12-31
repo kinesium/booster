@@ -48,17 +48,18 @@ func (s *Store) Reply(id, is, text string, of Task) (Card, error) {
 func (s *Store) Answered(project, task string) (last time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, list := range [][]Card{s.state.board, s.state.archive} {
-		for _, c := range list {
-			if at := c.answered(project, task); at.After(last) {
-				last = at
-			}
+	s.state.every(func(c, _ *Card) {
+		if at := c.answered(project, task); at.After(last) {
+			last = at
 		}
-	}
+	})
 	return last
 }
 
 func (c Card) answered(project, task string) (last time.Time) {
+	if s := c.Settled; s != nil && s.Task.ID == task && strings.EqualFold(s.Task.Project, project) {
+		last = s.At
+	}
 	of := c.Project
 	if c.Task != nil {
 		of = c.Task.Project
@@ -66,7 +67,7 @@ func (c Card) answered(project, task string) (last time.Time) {
 	if !strings.EqualFold(of, project) {
 		return last
 	}
-	if c.Closed != nil && c.Closed.How == Accepted && c.Task != nil && c.Task.ID == task {
+	if c.isAccepted() && c.Task.ID == task && c.Closed.At.After(last) {
 		last = c.Closed.At
 	}
 	for _, n := range c.Notes {
@@ -94,9 +95,13 @@ func (s *Store) Leave(id string) (Card, error) {
 		if err != nil {
 			return err
 		}
+		now := s.clock()
+		if c.Task != nil {
+			c.Settled = &Settled{Task: *c.Task, At: now}
+		}
 		c.unmark()
 		c.Task, c.SentBack = nil, nil
-		return c.putIn(Inbox, s.clock(), st.machine)
+		return c.putIn(Inbox, now, st.machine)
 	})
 }
 
