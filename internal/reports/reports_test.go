@@ -320,9 +320,12 @@ func TestTheReportsOnATask(t *testing.T) {
 		{cards.Task{Project: "yard", ID: "feat-map"}, nil},
 		{cards.Task{Project: "shop", ID: "feat-gone"}, nil},
 	} {
-		got := w.sources(t).On(c.task, nil, projects)
-		if len(got) != len(c.want) || len(got) == 1 && got[0].ID != c.want[0] {
-			t.Errorf("%+v: %+v, want %q", c.task, got, c.want)
+		for name, closed := range map[string]map[string]time.Time{"open": nil, "closed": {"feat-map": at.Add(time.Minute)}} {
+			w.cards = closed
+			got := w.sources(t).On(c.task, nil, projects)
+			if len(got) != len(c.want) || len(got) == 1 && got[0].ID != c.want[0] {
+				t.Errorf("%+v, its card %s: %+v, want %q", c.task, name, got, c.want)
+			}
 		}
 	}
 }

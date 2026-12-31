@@ -695,6 +695,10 @@ on the card names the Task before it. Both stay until "Seen", also when an undon
 Inbox again, since the report says how the Undo went. The next cards of a report that goes stay
 on the Board.
 
+The report of an accepted card stays away when the card is deleted for good or put back from
+Done, also by Undo: a card that is put back shows its result in For you again. A later result of
+the same Task has a report of its own.
+
 An answer that comes while the last turn of the old session still runs also covers the question
 with which that turn ends. A question that it asks after a later prompt counts again.
 
@@ -702,7 +706,8 @@ Accept, Change, Answer and Undo the work also settle the old session when they w
 another of your machines, as soon as a sync brings the card. A sync can come late, so the time of
 the answer decides: a question goes when its turn had begun by then. Put it back leaves nothing on
 the card that says so, and the question stays until "Needs no answer" or "Seen". The report on
-the Task stays until "Seen" after each of these answers from another machine but Accept.
+the Task stays until "Seen" after each of these answers from another machine but Accept, which
+hides it for as long as the card is closed.
 
 A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
 Enter in its terminal starts it again in its conversation, with its Agent, its role and its
