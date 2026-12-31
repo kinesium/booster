@@ -26,6 +26,8 @@ interface Props {
   fault: string;
   /** The folder that holds those of the conversations, as "~/Conversations"; "" while it is not known. */
   talks: string;
+  /** The Agent whose thread it begins, which works in the checkout of its store; none on the Desk. */
+  agent?: { name: string; dir: string };
   /** The folder that the Operator chose; null for one of its own. */
   folder: DeskFolder | null;
   onText(text: string): void;
@@ -42,7 +44,7 @@ interface Props {
  * kalfa Agent that owns the folder. The words stay here until the program has
  * taken them, and then go into the terminal (barWay.ts).
  */
-export function PromptBar({ handle, core, home, text, kind, sent, fault, talks, folder, onText, onKind, onFolder, onBegin, onOpen }: Props) {
+export function PromptBar({ handle, core, home, text, kind, sent, fault, talks, agent, folder, onText, onKind, onFolder, onBegin, onOpen }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [choosing, setChoosing] = useState(false);
@@ -72,6 +74,7 @@ export function PromptBar({ handle, core, home, text, kind, sent, fault, talks, 
       takeKey(ev);
       onBegin();
     } else if (ev.key === "Tab" && ev.shiftKey) {
+      if (agent) return;
       takeKey(ev);
       setChoosing(true);
     } else if (ev.key === "Tab") {
@@ -81,9 +84,9 @@ export function PromptBar({ handle, core, home, text, kind, sent, fault, talks, 
   };
 
   const name = folder && baseName(shortDir(folder.dir, home));
-  const asks = name && !folder.agent ? `What should it do in ${name}?` : "What do you want to talk about?";
+  const asks = agent ? `What is this thread of ${agent.name} about?` : name && !folder.agent ? `What should it do in ${name}?` : "What do you want to talk about?";
   const place = folder ? `It works in ${shortDir(folder.dir, home)}.` : talks && `It gets a folder in ${talks}.`;
-  const says = folder?.agent ? `The Agent ${folder.agent} owns this repository and works there by itself. Enter opens its main session, and your words stay here.` : place && `${place} Tab changes what runs, Shift+Tab the folder.`;
+  const says = agent ? `It works in ${shortDir(agent.dir, home)}. Tab changes what runs.` : folder?.agent ? `The Agent ${folder.agent} owns this repository and works there by itself. Enter opens its main session, and your words stay here.` : place && `${place} Tab changes what runs, Shift+Tab the folder.`;
 
   return (
     <div className="talk-bar" ref={root} tabIndex={-1} onKeyDown={onKeyDown}>
@@ -102,11 +105,13 @@ export function PromptBar({ handle, core, home, text, kind, sent, fault, talks, 
                 {kindNames[k]}
               </button>
             ))}
-            <button className="choice folder" type="button" tabIndex={-1} aria-expanded={choosing} title={folder?.dir} disabled={sent} onClick={() => setChoosing(!choosing)}>
-              <Folder />
-              <span>{name ?? "A folder of its own"}</span>
-              <ChevronDown />
-            </button>
+            {!agent && (
+              <button className="choice folder" type="button" tabIndex={-1} aria-expanded={choosing} title={folder?.dir} disabled={sent} onClick={() => setChoosing(!choosing)}>
+                <Folder />
+                <span>{name ?? "A folder of its own"}</span>
+                <ChevronDown />
+              </button>
+            )}
             <span className="fill" />
             <kbd role={sent ? "status" : undefined}>{sent ? "starts…" : "Enter"}</kbd>
           </div>

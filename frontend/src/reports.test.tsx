@@ -6,7 +6,7 @@ import { ForYou } from "./ForYou";
 import { asksIn, countsIn, forYouList, rowsIn, type Wait } from "./forYouList";
 import { ReportCard } from "./ReportCard";
 import { ReportPlate } from "./ReportPlate";
-import { factsOf, openedIn, reportLine, reportsOf, workerOf } from "./reports";
+import { atLastThread, factsOf, openedIn, reportLine, reportsOf, workerOf } from "./reports";
 import { ThreadColumn } from "./ThreadColumn";
 import { runsOf, type Run } from "./threadRuns";
 import { treeView } from "./tree";
@@ -34,13 +34,23 @@ test("the facts say proof, why or answer, and the next step only where there is 
 });
 
 test("the newest report of a session is open, until the Operator opens another one or shuts it", () => {
-  const list = reportsOf([report("a"), report("x@other"), report("b")], "m");
+  const list = reportsOf([report("a"), report("x@other"), report("b")], session("m@infra"));
   expect(list.map((r) => r.id)).toEqual(["b", "a"]);
   expect(openedIn(list, undefined)).toBe("b");
   expect(openedIn(list, "a")).toBe("a");
   expect(openedIn(list, "gone")).toBe("b");
   expect(openedIn(list, null)).toBeUndefined();
   expect(openedIn([], undefined)).toBeUndefined();
+});
+
+test("a report of the Agent lies beside each of its threads, and a click on it in For you opens the last one on the screen", () => {
+  const thread = (id: string, agent = "infra"): Session => ({ ...session(`${id}@infra:idle`), kalfaAgent: agent, kalfaRole: "main" });
+  const worker: Session = { ...thread("w"), kalfaRole: "worker" };
+  const all = [report("own", { session: "n" }), report("card", { session: "m", agent: "infra", ofAgent: true })];
+  const beside = (s: Session) => reportsOf(all, s).map((r) => r.id);
+  expect([thread("m"), thread("n"), worker, thread("x", "post")].map(beside)).toEqual([["card"], ["card", "own"], [], []]);
+  const opens = (last: Record<string, string>) => atLastThread(all, last, [thread("m"), thread("n")]).map((r) => r.session);
+  expect([opens({ infra: "n" }), opens({ infra: "gone" }), opens({})]).toEqual([["n", "n"], ["n", "m"], ["n", "m"]]);
 });
 
 test("an open report has the way to the session that did the work, while that lives", () => {

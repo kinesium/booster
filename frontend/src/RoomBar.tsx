@@ -1,4 +1,4 @@
-import { ArrowLeft, Folder, GitBranch, GitCompare, Hourglass, MessageCircleQuestionMark, PanelRightOpen } from "lucide-react";
+import { ArrowLeft, Folder, GitBranch, GitCompare, Hourglass, MessageCircleQuestionMark, PanelRightOpen, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Session } from "./core";
 import type { Crew } from "./crew";
@@ -14,6 +14,8 @@ interface Props {
   session: Session;
   /** The reports of the session, where no column shows them. */
   plate: ReactNode;
+  /** Begins one more thread beside the only one; none where the row of tabs has the button, and for another session. */
+  onThread?(): void;
   /** Opens the column beside the session; none where it is open, and where it has no place. */
   onColumn?(): void;
   home: string;
@@ -40,7 +42,7 @@ interface Props {
  * changes of the checkout on the screen, which open their review, and the plate
  * of its reports.
  */
-export function RoomBar({ crew, session, plate, onColumn, home, renaming, onRenamed, onMain, onDeliver, onNoAnswer, changes, onReview }: Props) {
+export function RoomBar({ crew, session, plate, onThread, onColumn, home, renaming, onRenamed, onMain, onDeliver, onNoAnswer, changes, onReview }: Props) {
   const { agent, main } = crew;
   const held = heldOf(session);
   const asks = questionIn(session);
@@ -91,6 +93,12 @@ export function RoomBar({ crew, session, plate, onColumn, home, renaming, onRena
           {changes.files === 1 ? "1 file" : `${changes.files} files`}
           {changes.added > 0 && <span className="add">+{changes.added}</span>}
           {changes.removed > 0 && <span className="del">-{changes.removed}</span>}
+        </button>
+      )}
+      {onThread && (
+        <button className="btn sm thread" type="button" title={`New thread: another subject beside this one (${keyOf("new")})`} onClick={onThread}>
+          <Plus />
+          New thread
         </button>
       )}
       {plate}

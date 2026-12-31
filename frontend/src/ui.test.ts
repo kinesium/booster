@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { Card } from "./core";
+import type { Card, Session } from "./core";
 import { listKey, scopesOf, sectionsOf } from "./everywhere";
 import { card, closedAt, project, session, shell } from "./fixtures";
 import { agentsGroup, agentsSession, codePlace, currentSession, escapeOf, followedPlace, initial, kept, projectPlace, reduce, roomOf, shownSession, viewPlace, type Action, type Dialog, type UI } from "./ui";
@@ -62,6 +62,35 @@ test("the Agent's main session comes back when the session on the screen ends", 
   // Behind the Overview or the code room nothing jumps to another Project.
   expect(run(ui, { type: "room" }, feed("x@p", "m@q")).group).toBe("p");
   expect(run(ui, { type: "view", view: "overview" }, feed("x@p", "m@q")).group).toBe("p");
+});
+
+describe("the threads of an Agent", () => {
+  const of = (id: string, tab: number, more: Partial<Session> = {}): Session => ({ ...session(`${id}@harbour:idle`), kalfaAgent: "harbour", kalfaRole: "main", tab, ...more });
+  const [a, b, c] = [of("a", 1), of("b", 3), of("c", 2)];
+  const worker = of("w", 0, { kalfaRole: "worker", tab: undefined });
+  const projects = [project("harbour"), project("tides")];
+  const open = (...sessions: Session[]) => reduce(initial("harbour", ""), { type: "feed", feed: { projects, sessions } });
+  const showing = (id: string, ...sessions: Session[]) => reduce(open(...sessions), { type: "session", id });
+
+  test("the last one on the screen stays known while another session shows", () => {
+    const ui = reduce(showing("b", a, b, worker), { type: "session", id: "w" });
+    expect([shownSession(ui)?.id, ui.lastThreads]).toEqual(["w", { harbour: "b" }]);
+  });
+
+  test("one that is closed gives way to the tab beside it, and never to a worker", () => {
+    const close = (id: string, ...left: Session[]) => shownSession(reduce(showing(id, worker, a, b, c), { type: "feed", feed: { projects, sessions: left } }))?.id;
+    expect([close("a", worker, b, c), close("c", worker, a, b), close("b", worker, a, c)]).toEqual(["c", "b", "c"]);
+  });
+
+  test("the prompt bar of a new one takes the room, and stays there until a session shows", () => {
+    const bar = reduce(showing("a", a, worker), { type: "newThread", group: "harbour" });
+    expect([bar.group, shownSession(bar)]).toEqual(["harbour", null]);
+    const fed = reduce(bar, { type: "feed", feed: { projects, sessions: [a, worker, b] } });
+    expect(shownSession(fed)).toBeNull();
+    const back = reduce(reduce(fed, { type: "group", key: "tides" }), { type: "group", key: "harbour" });
+    expect(shownSession(back)).toBeNull();
+    expect(shownSession(reduce(back, { type: "session", id: "b" }))?.id).toBe("b");
+  });
 });
 
 test("the session on the screen stays there when its Project becomes known", () => {
