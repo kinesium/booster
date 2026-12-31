@@ -47,7 +47,7 @@ type WorkElsewhere struct {
 // OtherCode is unfinished code of another machine that none of the Works shows, such as
 // files that the Operator edited by hand with no Task.
 type OtherCode struct {
-	Project string `json:"project,omitempty"`
+	Project string `json:"project"`          // the key of its repository
 	Branch  string `json:"branch,omitempty"` // none for a checkout that is on no branch
 	// Folder is the main checkout here; none where booster has none.
 	Folder string        `json:"folder,omitempty"`

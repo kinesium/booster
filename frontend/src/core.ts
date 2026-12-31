@@ -1536,8 +1536,8 @@ export interface WorkElsewhere {
 
 /** Unfinished code of another machine that no work in the list shows, such as files that the Operator edited by hand with no Task. No click brings it: kalfa's command does. */
 export interface OtherCode extends Pick<WorkElsewhere, "folder" | "refused"> {
-  /** The key of its repository; none where the code cannot be read here. */
-  project?: string;
+  /** The key of its repository. */
+  project: string;
   /** None for a checkout that is on no branch. */
   branch?: string;
   from: Pick<WorkElsewhere["from"], "machine" | "synced" | "said">;

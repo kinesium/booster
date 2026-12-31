@@ -48,14 +48,14 @@ export interface CodeRow {
 export function codeRows(list: readonly OtherCode[] = []): CodeRow[] {
   const seen = new Map<string, number>();
   return list.map((code) => {
-    const name = `code ${code.from.machine} ${code.project ?? ""} ${code.branch ?? ""}`;
+    const name = `code ${code.from.machine} ${code.project} ${code.branch ?? ""}`;
     const n = (seen.get(name) ?? 0) + 1;
     seen.set(name, n);
     return { key: n === 1 ? name : `${name} ${n}`, code };
   });
 }
 
-export const codeName = ({ project, branch }: Pick<OtherCode, "project" | "branch">): string => branch ?? (project ? "On no branch" : "Code that cannot be read");
+export const codeName = ({ branch }: Pick<OtherCode, "branch">): string => branch ?? "On no branch";
 
 /** The first row of the list, by its key; none where nothing is on another machine. */
 export const firstRow = ({ works, code }: Pick<Elsewhere, "works" | "code">): string | undefined => [...workRows(works), ...codeRows(code)][0]?.key;
@@ -286,7 +286,7 @@ export function codeOffer({ project, branch, from, code, command, refused }: Oth
     stays ? { kind: "stays", text: stays } : null,
     brings ? { kind: "command", text: "This brings it here, in a terminal:", lines: [{ text: "This brings it here, in a terminal:", isCommand: false }, { text: brings, isCommand: true }] } : null,
   ];
-  return { name: codeName({ project, branch }), next: project ? `Unfinished code of ${repositoryName({ key: project })}` : "", facts: facts.filter((f) => f !== null), command: brings };
+  return { name: codeName({ branch }), next: `Unfinished code of ${repositoryName({ key: project })}`, facts: facts.filter((f) => f !== null), command: brings };
 }
 
 /** "4 changed files are on macbook and not here, as of 6 d ago"; or why the code does not come, where no reason above says it. */
@@ -294,8 +294,7 @@ function whereCodeIs(code: CodeElsewhere, machine: string, isRefused: boolean, n
   const text = codeText([code]);
   const made = ago(code.made ?? "", now);
   if (code.state === "comes") return text ? `${text} ${isOne(text) ? "is" : "are"} on ${machine} and not here${made && `, as of ${made}`}` : `The checkout here is behind ${machine}, and origin has all of it`;
-  const why = isRefused || !code.why ? "" : `: ${code.why}`;
-  return code.state === "held" ? `It did not go out from ${machine}${why}` : `What ${machine} has cannot be read here${why}`;
+  return `It did not go out from ${machine}${isRefused || !code.why ? "" : `: ${code.why}`}`;
 }
 
 /** What the agent of an orchestrator does with its parts, of which some come. */

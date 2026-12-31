@@ -137,7 +137,7 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
     title: "Unfinished code",
     says: (
       <>
-        <ProjectMark project={code.project && projectOf(code.project)} />
+        <ProjectMark project={projectOf(code.project)} />
         {!machine && <span className="of">{code.from.machine}</span>}
         <GitBranch className="of-branch" />
         <span className="name">{codeName(code)}</span>

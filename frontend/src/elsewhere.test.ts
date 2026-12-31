@@ -46,12 +46,10 @@ describe("code that no work shows", () => {
     expect(says(offer({ code: codeThere({ commits: 0, edits: false, untracked: 0 }) }).facts)[0]).toBe("code: The checkout here is behind macbook, and origin has all of it");
   });
 
-  test("what did not go out or cannot be read has its reason once, and no command", () => {
+  test("what did not go out or would be refused has its reason once, and no command", () => {
     const held = offer({ branch: undefined, code: codeThere({ state: "held", why: "it is on no branch" }), command: undefined });
     expect([held.name, held.command]).toEqual(["On no branch", undefined]);
     expect(says(held.facts)).toEqual(["code: It did not go out from macbook: it is on no branch", "heard: macbook was heard of 4 min ago."]);
-    const unread = offer({ project: undefined, branch: undefined, from: { machine: "macbook" }, code: codeThere({ state: "unknown", why: "it needs a newer kalfa" }), command: undefined });
-    expect([unread.name, unread.next, ...says(unread.facts)]).toEqual(["Code that cannot be read", "", "code: What macbook has cannot be read here: it needs a newer kalfa"]);
     const refused = offer({ refused: { reason: "no-checkout", message: "harbor is not cloned on this machine" } });
     expect(refused.command).toBeUndefined();
     expect(says(refused.facts).slice(0, 2)).toEqual(["no: Harbor is not cloned on this machine", "code: 4 changed files are on macbook and not here, as of 2 h ago"]);

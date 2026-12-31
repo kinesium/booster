@@ -2642,8 +2642,8 @@ goes on with it.
     Beside the dot stand its repository, how much of it is there and not here and how old it
     is, what stays there, and the command of kalfa's that brings it. No session goes on
     with it, so nothing says "Continue here": the button copies the command, and once it ran
-    the code leaves the list. Where the code did not go out from there or cannot be read
-    here, the reason stands in the place of the command. It lights the sign as work does
+    the code leaves the list. Where the code did not go out from there, or kalfa would refuse
+    the command now, the reason stands in its place. It lights the sign as work does
     while a command can bring it, and a reason that keeps all work away does not keep this
     code away.
 
