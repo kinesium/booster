@@ -32,11 +32,11 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type Card, type DeskFolder, type HeldCode, type KalfaBuildsView, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type Card, type DeskFolder, type HeldCode, type KalfaBuildsView, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick, type WorkElsewhere } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
-import { canGoOn, clickKey, countWords, workKey, worksThere } from "./elsewhere";
+import { canGoOn, clickKey, countWords, firstRow, workKey, worksThere } from "./elsewhere";
 import { EndedStrip } from "./EndedStrip";
 import { SleepStrip, type SleepHandle } from "./SleepStrip";
 import { Events } from "./events";
@@ -475,8 +475,15 @@ function WindowPage() {
   /** The scrollback search of the shown shell is open. */
   const [shellSearch, setShellSearch] = useState(false);
 
-  /** Opens the work of the other machines, at one of them. */
-  const openElsewhere = useCallback((work = away.state.works[0]) => work && dispatch({ type: "dialog", dialog: { kind: "elsewhere", work: workKey(work) } }), [away.state.works]);
+  const firstThere = firstRow(away.state);
+  /** Opens the list of the other machines, at one of its works or at its first row. */
+  const openElsewhere = useCallback(
+    (at?: Pick<WorkElsewhere, "project" | "id">) => {
+      const work = at ? workKey(at) : firstThere;
+      if (work) dispatch({ type: "dialog", dialog: { kind: "elsewhere", work } });
+    },
+    [firstThere],
+  );
 
   useEffect(() => {
     const e = new Events(core, {
@@ -1152,7 +1159,7 @@ function WindowPage() {
   useSyncShown({ core, block: sync?.block, isOpen: looksAtSync });
   const kalfa = useKalfaUpdate(core);
   /** Without the core nothing syncs, so there is nothing to tell of. */
-  const syncSign = !lost && sync ? signOf(sync, canGoOn(away.state.works)) : null;
+  const syncSign = !lost && sync ? signOf(sync, canGoOn(away.state)) : null;
   /** Without the core nothing can be updated. */
   const newVersion = !lost && update.view && signOfUpdate(update.view);
   const nothingNew = ui.dialog?.kind === "update" && !update.view?.new && !update.view?.goes;
@@ -1859,7 +1866,7 @@ function WindowPage() {
               sessions: everySession,
               cards: everyCard,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, desk: onDesk, threads: !!threadsHere && !ui.map, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, column: atThread && columnFits, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, desk: onDesk, threads: !!threadsHere && !ui.map, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, column: atThread && columnFits, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: !!firstThere, update: !!update.view?.new }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -1992,7 +1999,7 @@ function WindowPage() {
       case "share":
         return { ...own("share", <ShareDialog share={dialog.share} onAnswer={board.answerShare} />), modal: { onDismiss: () => board.answerShare(false) } };
       case "elsewhere": {
-        if (!sync || away.state.works.length === 0) return null;
+        if (!sync || !firstThere) return null;
         /** What came of an update of kalfa stood in the list too, so the island does not say it once more. */
         const updateSeen = () => kalfa.update?.is !== "runs" && kalfa.leave();
         const leave = () => {
@@ -2242,7 +2249,7 @@ function WindowPage() {
                 waiting={asksIn(waits)}
                 waits={countsIn(waits)}
                 onForYou={() => run({ do: "forYou" })}
-                sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now, countWords(away.state.works)), onOpen: () => run({ do: away.state.works.length > 0 ? "elsewhere" : "sync" }) }}
+                sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now, countWords(away.state)), onOpen: () => run({ do: firstThere ? "elsewhere" : "sync" }) }}
                 pause={ui.feed?.pause && { still: pausedText(sessions), onOpen: () => run({ do: "pause" }), onGoOn: () => attempt(core.pauseAll(false)) }}
                 lost={lost}
                 pill={pill}

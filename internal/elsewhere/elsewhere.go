@@ -38,10 +38,12 @@ type View struct {
 	Stand   memsync.Stand         `json:"stand"`
 	Machine string                `json:"machine,omitempty"` // what the others call this one
 	Works   []kalfa.WorkElsewhere `json:"works"`             // the last written first
+	// Code is what is there beside the Works, the newest first. No click brings it: kalfa's command does.
+	Code []kalfa.OtherCode `json:"code"`
 	// Clicks has the last click on each work, the first one first.
 	Clicks   []Click  `json:"clicks"`
 	Problems []string `json:"problems"` // what kalfa could not read
-	// Fault is why the last read gave no list; Works are then those of the one before it.
+	// Fault is why the last read gave no list; Works and Code are then those of the one before it.
 	Fault string `json:"fault,omitempty"`
 }
 
@@ -110,7 +112,7 @@ func New(opts Options) *Elsewhere {
 	if opts.Kalfa == nil {
 		stand = memsync.Off
 	}
-	return &Elsewhere{opts: opts, one: make(chan struct{}, 1), view: View{Stand: stand, Works: []kalfa.WorkElsewhere{}, Clicks: []Click{}, Problems: []string{}}, subs: map[chan View]struct{}{}}
+	return &Elsewhere{opts: opts, one: make(chan struct{}, 1), view: View{Stand: stand, Works: []kalfa.WorkElsewhere{}, Code: []kalfa.OtherCode{}, Clicks: []Click{}, Problems: []string{}}, subs: map[chan View]struct{}{}}
 }
 
 // Follow reads the list after each sync until ctx ends, since a sync is what brings it. A
@@ -140,7 +142,7 @@ func (e *Elsewhere) stands(stand memsync.Stand) {
 		return
 	}
 	e.change(func(v *View) {
-		*v = View{Stand: stand, Works: []kalfa.WorkElsewhere{}, Clicks: v.Clicks, Problems: []string{}}
+		*v = View{Stand: stand, Works: []kalfa.WorkElsewhere{}, Code: []kalfa.OtherCode{}, Clicks: v.Clicks, Problems: []string{}}
 	})
 }
 
@@ -218,7 +220,7 @@ func (e *Elsewhere) read() {
 
 // take puts an answer of kalfa's into the View. In JSON a list is never null.
 func take(v *View, list kalfa.Elsewhere, err error) {
-	none := View{Works: []kalfa.WorkElsewhere{}, Clicks: v.Clicks, Problems: []string{}}
+	none := View{Works: []kalfa.WorkElsewhere{}, Code: []kalfa.OtherCode{}, Clicks: v.Clicks, Problems: []string{}}
 	switch {
 	case errors.Is(err, kalfa.ErrOld):
 		none.Stand = memsync.Old
@@ -233,7 +235,7 @@ func take(v *View, list kalfa.Elsewhere, err error) {
 	case !list.Syncs:
 		none.Stand = memsync.Off
 	default:
-		*v = View{Stand: memsync.On, Machine: list.Machine, Works: append(none.Works, list.Works...), Clicks: follow(v.Clicks, v.Works, list.Works), Problems: append(none.Problems, list.Problems...)}
+		*v = View{Stand: memsync.On, Machine: list.Machine, Works: append(none.Works, list.Works...), Code: append(none.Code, list.Code...), Clicks: follow(v.Clicks, v.Works, list.Works), Problems: append(none.Problems, list.Problems...)}
 		return
 	}
 	*v = none

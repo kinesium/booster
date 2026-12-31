@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { CodeElsewhere, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, canGoOn, clickKey, comesNow, countWords, leadCame, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workRows, type Fact } from "./elsewhere";
-import { codeThere, work } from "./fixtures";
+import { cameWords, canGoOn, clickKey, codeOffer, codeRows, comesNow, countWords, firstRow, leadCame, machineOf, newEnd, offerOf, reasonOf, refusedWords, shutWords, whyNone, workKey, workRows, type Fact } from "./elsewhere";
+import { codeThere, otherCode, work } from "./fixtures";
 
 const now = new Date("2026-12-26T20:04:00Z");
 const at = "2026-12-26T20:03:00Z";
@@ -14,6 +14,49 @@ const says = (facts: Fact[]) => facts.map((f) => `${f.kind}: ${f.name ? `${f.nam
 const toJoin = (message: string) => ({ reason: "both-went-on", message });
 const beforeIt = toJoin("both machines went on with feat/tides: here it has 1 commit, which macbook does not have. This keeps what macbook has beside it, and says how to join the two:\nkalfa agents continue feat-tides");
 const withGits = toJoin("both machines went on with feat/tides. This joins the two:\n  git merge refs/x");
+
+describe("code that no work shows", () => {
+  const offer = (more: Parameters<typeof otherCode>[1] = {}, branch = "main") => codeOffer(otherCode(branch, more), { now, home: "/home/me" });
+
+  test("stands below the work, and alone where there is none", () => {
+    expect(firstRow({ works: [work("a")], code: [otherCode("main")] })).toBe(workKey(work("a")));
+    expect(firstRow({ works: [], code: [otherCode("main")] })).toBe(codeRows([otherCode("main")])[0].key);
+    expect(firstRow({ works: [] })).toBeUndefined();
+    const none = otherCode("", { branch: undefined });
+    expect(new Set(codeRows([none, none, otherCode("main"), otherCode("main", { from: { machine: "desk" } })]).map((r) => r.key)).size).toBe(4);
+  });
+
+  test("counts for the sign, which shows it while a command can bring it", () => {
+    expect(countWords({ works: [work("a")], code: [otherCode("main")] })).toBe("1 piece of work is on macbook\nOther unfinished code is in 1 checkout on macbook");
+    expect(countWords({ works: [], code: [otherCode("main"), otherCode("x", { from: { machine: "desk" } })] })).toBe("Unfinished code is in 2 checkouts on your other machines");
+    expect(canGoOn({ works: [], code: [otherCode("main")] })).toBe(true);
+    expect(canGoOn({ works: [], code: [otherCode("main", { command: undefined }), otherCode("x", { refused: { reason: "no-checkout", message: "why" } })] })).toBe(false);
+  });
+
+  test("says what is there, how old it is, what stays, and the command that brings it", () => {
+    const { name, next, facts, command } = offer();
+    expect([name, next, command]).toEqual(["main", "Unfinished code of harbor", "kalfa sync pickup main"]);
+    expect(says(facts)).toEqual([
+      "code: 4 changed files are on macbook and not here, as of 2 h ago",
+      "heard: macbook was heard of 4 min ago.",
+      "stays: 2 files that git does not track stay on macbook",
+      "command: This brings it here, in a terminal:",
+    ]);
+    expect(says(offer({ code: codeThere({ commits: 1, edits: false, untracked: 0 }) }).facts)[0]).toBe("code: 1 commit is on macbook and not here");
+    expect(says(offer({ code: codeThere({ commits: 0, edits: false, untracked: 0 }) }).facts)[0]).toBe("code: The checkout here is behind macbook, and origin has all of it");
+  });
+
+  test("what did not go out or cannot be read has its reason once, and no command", () => {
+    const held = offer({ branch: undefined, code: codeThere({ state: "held", why: "it is on no branch" }), command: undefined });
+    expect([held.name, held.command]).toEqual(["On no branch", undefined]);
+    expect(says(held.facts)).toEqual(["code: It did not go out from macbook: it is on no branch", "heard: macbook was heard of 4 min ago."]);
+    const unread = offer({ project: undefined, branch: undefined, from: { machine: "macbook" }, code: codeThere({ state: "unknown", why: "it needs a newer kalfa" }), command: undefined });
+    expect([unread.name, unread.next, ...says(unread.facts)]).toEqual(["Code that cannot be read", "", "code: What macbook has cannot be read here: it needs a newer kalfa"]);
+    const refused = offer({ refused: { reason: "no-checkout", message: "harbor is not cloned on this machine" } });
+    expect(refused.command).toBeUndefined();
+    expect(says(refused.facts).slice(0, 2)).toEqual(["no: Harbor is not cloned on this machine", "code: 4 changed files are on macbook and not here, as of 2 h ago"]);
+  });
+});
 
 describe("the list", () => {
   test("an orchestrator has its parts right below it, and the others stay in kalfa's order", () => {
@@ -30,18 +73,18 @@ describe("the list", () => {
   });
 
   test("it is counted for the sign, an orchestrator with its parts as one", () => {
-    expect(countWords([])).toBe("");
-    expect(countWords([work("winter", { role: "orchestrator" }), work("feat-snow", { partOf: "winter" })])).toBe("1 piece of work is on macbook");
-    expect(countWords([work("a"), work("b", { from: { machine: "desk" } })])).toBe("2 pieces of work are on your other machines");
+    expect(countWords({ works: [] })).toBe("");
+    expect(countWords({ works: [work("winter", { role: "orchestrator" }), work("feat-snow", { partOf: "winter" })] })).toBe("1 piece of work is on macbook");
+    expect(countWords({ works: [work("a"), work("b", { from: { machine: "desk" } })] })).toBe("2 pieces of work are on your other machines");
   });
 
   test("the sign shows it while the Operator can go on with any of it", () => {
     const no = (reason: string) => ({ refused: { reason, message: `why ${reason}` } });
-    expect(canGoOn([])).toBe(false);
-    expect(canGoOn([work("a")])).toBe(true);
-    expect(canGoOn([work("a", no("checkout-in-use")), work("b", no("old-kalfa"))])).toBe(false);
-    expect(canGoOn([work("a", no("checkout-in-use")), work("b")])).toBe(true);
-    for (const theirs of [no("asks"), { refused: beforeIt }, { refused: withGits }]) expect(canGoOn([work("a", theirs)])).toBe(true);
+    expect(canGoOn({ works: [] })).toBe(false);
+    expect(canGoOn({ works: [work("a")] })).toBe(true);
+    expect(canGoOn({ works: [work("a", no("checkout-in-use")), work("b", no("old-kalfa"))] })).toBe(false);
+    expect(canGoOn({ works: [work("a", no("checkout-in-use")), work("b")] })).toBe(true);
+    for (const theirs of [no("asks"), { refused: beforeIt }, { refused: withGits }]) expect(canGoOn({ works: [work("a", theirs)] })).toBe(true);
   });
 
   test("a reason that lies with this machine stands once, where every work has it", () => {

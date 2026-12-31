@@ -1534,6 +1534,18 @@ export interface WorkElsewhere {
   refused?: WorkRefusal;
 }
 
+/** Unfinished code of another machine that no work in the list shows, such as files that the Operator edited by hand with no Task. No click brings it: kalfa's command does. */
+export interface OtherCode extends Pick<WorkElsewhere, "folder" | "refused"> {
+  /** The key of its repository; none where the code cannot be read here. */
+  project?: string;
+  /** None for a checkout that is on no branch. */
+  branch?: string;
+  from: Pick<WorkElsewhere["from"], "machine" | "synced" | "said">;
+  code: CodeElsewhere;
+  /** What brings it, from any folder; none where it cannot come. */
+  command?: string;
+}
+
 /** A session that has the work, or had it before. An older kalfa does not say the state of one on another machine. */
 export interface SessionOfWork {
   host: string;
@@ -1554,6 +1566,8 @@ export interface CodeElsewhere {
   /** The files that stay there: git does not track them, or kalfa left their content out. */
   untracked: number;
   leftOut: number;
+  /** When the other machine looked at the code that comes. */
+  made?: string;
   why?: string;
 }
 
@@ -1589,6 +1603,8 @@ export interface Elsewhere {
   machine?: string;
   /** The last written first. */
   works: WorkElsewhere[];
+  /** The newest first; none from an older core. */
+  code?: OtherCode[];
   clicks: WorkClick[];
   problems: string[];
   /** Why the last read gave no list; the works are then those of the one before it. */
