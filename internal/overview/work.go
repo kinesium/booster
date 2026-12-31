@@ -21,6 +21,7 @@ type SessionWork struct {
 	SameID       bool      // another Project has a Task with the same id
 	Project      string    // of the Task; none for a thread
 	OthersMove   bool      // the other side of its thread, or the Operator, has the next move
+	Answered     time.Time // of an open thread that waits for the done of its Starter, a conversation that ended here before
 }
 
 // Works are the pieces of work of the sessions that have one, by the sessions' ids.
@@ -55,7 +56,11 @@ func (t Tasks) WorkOf(s session.Info) (_ SessionWork, ok bool) {
 	isOn := func(r kalfa.Request) bool { return receives(r, s.ID) || asks(r, s.ID) }
 	if i := slices.IndexFunc(t.threads, isOn); i >= 0 {
 		r := t.threads[i]
-		return SessionWork{Thread: r.ID, Open: true, Began: t.asked, Starter: askerOf(r), OthersMove: r.Waits == kalfa.WaitsOperator || r.WaitsForAsker() == receives(r, s.ID)}, true
+		w := SessionWork{Thread: r.ID, Open: true, Began: t.asked, Starter: askerOf(r), OthersMove: r.Waits == kalfa.WaitsOperator || r.WaitsForAsker() == receives(r, s.ID)}
+		if r.Status == "answered" && t.isOfEndedConversation(r) {
+			w.Answered = r.Last.At
+		}
+		return w, true
 	}
 	var last *kalfa.Request
 	for _, r := range t.ended {
@@ -91,6 +96,11 @@ func hasTask(tasks []kalfa.Task, id string) bool {
 // that worked on the same branch.
 func isTaskOf(t kalfa.Task, s session.Info) bool {
 	return is(t.Session, s.ID) || movedFrom(t, s) || t.Session == nil && s.KalfaRole == kalfa.RoleWorker
+}
+
+func (t Tasks) isOfEndedConversation(r kalfa.Request) bool {
+	asker, isKnown := t.past.Find(askerOf(r))
+	return isKnown && asker.KalfaRole == kalfa.RoleConversation
 }
 
 func askerOf(r kalfa.Request) string {

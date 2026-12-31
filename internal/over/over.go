@@ -13,6 +13,10 @@
 // leaves says so, else its list of the Tasks and the requests. Where a later read of that
 // list has the work open again, nothing ends.
 //
+// An answered request goes on until its asker says done. Where a conversation asked and was
+// closed, nobody says it, and kalfa cannot tell a closed conversation from one that sleeps.
+// So the answer is the end then, until the conversation is brought back.
+//
 // A thread, which has no such end, sleeps after the same rest.
 package over
 
@@ -53,9 +57,12 @@ type Sources struct {
 	Reports  func([]session.Info, []project.Detail) []reports.Report
 	End      func(id string, why session.Over) (session.WaitReason, error)
 	Rest     func(id string) error
-	Read     func(dir string) // asks for a read of kalfa's Tasks there, and does not wait for it
-	OnChange func()
-	After    time.Duration
+	// ReadTasks asks for a read of kalfa's Tasks in a folder, and ReadRequests for one of
+	// its requests. Neither waits for it.
+	ReadTasks    func(dir string)
+	ReadRequests func()
+	OnChange     func()
+	After        time.Duration
 }
 
 type mark struct {
@@ -214,8 +221,11 @@ func (e *Ends) look(projects []project.Detail) time.Duration {
 	steps, wait := e.steps(projects)
 	for _, s := range steps {
 		switch s.does {
-		case reads:
-			e.src.Read(s.dir)
+		case readsTasks:
+			e.src.ReadTasks(s.dir)
+			continue
+		case readsRequests:
+			e.src.ReadRequests()
 			continue
 		case sleeps:
 			if err := e.src.Rest(s.id); err != nil {
@@ -249,9 +259,10 @@ type step struct {
 type deed string
 
 const (
-	ends   deed = "ends"
-	sleeps deed = "sleeps"
-	reads  deed = "reads"
+	ends          deed = "ends"
+	sleeps        deed = "sleeps"
+	readsTasks    deed = "reads the Tasks"
+	readsRequests deed = "reads the requests"
 )
 
 func (e *Ends) steps(projects []project.Detail) (steps []step, wait time.Duration) {
@@ -262,6 +273,9 @@ func (e *Ends) steps(projects []project.Detail) (steps []step, wait time.Duratio
 	had := e.copied()
 	for _, s := range sessions {
 		v.live[s.ID] = s
+	}
+	v.endAnswered()
+	for _, s := range sessions {
 		before, isMarked := had[s.ID]
 		if m, isOver := v.markOf(s, before, isMarked, now); isOver {
 			v.marks[s.ID] = m
@@ -311,7 +325,11 @@ func (e *Ends) stepsOf(v view, now time.Time) (steps []step, wait time.Duration)
 			wait = min(wait, askAgain)
 			if turn := stateSince(s); !e.readOf[id].Equal(turn) {
 				e.readOf[id] = turn
-				steps = append(steps, step{id: id, does: reads, dir: s.Dir})
+				read := step{id: id, does: readsTasks, dir: s.Dir}
+				if v.work[id].Thread != "" {
+					read = step{id: id, does: readsRequests}
+				}
+				steps = append(steps, read)
 			}
 		case isDue:
 			steps = append(steps, step{id: id, does: ends, why: m.Over})
@@ -424,6 +442,15 @@ type view struct {
 	marks map[string]mark
 }
 
+func (v view) endAnswered() {
+	for id, w := range v.work {
+		if _, lives := v.live[w.Starter]; !lives && !w.Answered.IsZero() {
+			w.Open, w.Ended = false, w.Answered
+			v.work[id] = w
+		}
+	}
+}
+
 // markOf says whether the work of a session is over, and since when.
 func (v view) markOf(s session.Info, had mark, isMarked bool, now time.Time) (mark, bool) {
 	if !s.HasOwnWork() {
@@ -511,5 +538,5 @@ func (v view) wholeOf(m mark, s session.Info) string {
 func (v view) isStale(m mark, s session.Info, now time.Time) bool {
 	w, ok := v.work[s.ID]
 	at := stateSince(s)
-	return ok && w.Task != "" && s.Stopped == nil && at.After(m.At) && at.After(w.Began) && now.Sub(at) < readTakes
+	return ok && (w.Task != "" || !w.Answered.IsZero()) && s.Stopped == nil && at.After(m.At) && at.After(w.Began) && now.Sub(at) < readTakes
 }
