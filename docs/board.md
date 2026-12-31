@@ -10,7 +10,7 @@ Each note is a card on the Board, which has five columns:
 
 | Column | What stands there |
 |---|---|
-| Inbox | What was written down, in groups that open in place, one at a time: New, a row per topic, To close, Deferred, and the cards that belong to none |
+| Inbox | What was written down, in groups that open in place, one at a time: New, [From agents](#cards-from-agents), a row per topic, To close, Deferred, and the cards that belong to none |
 | Ready | What the Operator said yes to and an agent starts now, in the order in which the agents get it |
 | In work | What an agent works on now, one line each, with what its session does |
 | For you | A question of an agent, or a result to accept |
@@ -97,6 +97,7 @@ Claude Code. The folder needs a short path, since a socket lies in it.
 | Enter | Enter | Keep the card open; open or close the row |
 | Alt+Shift+Right, Alt+Shift+Left | Option+Shift+Right, Option+Shift+Left | Move to Ready, on the row of a topic all of it as one Plan, or accept a result; back to Inbox |
 | Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move a card of Ready up, down |
+| M | M | Take a card that an agent wrote: it is yours |
 | T, L | T, L | Move to a topic, by its name or a new one; to Deferred and back |
 | F2 | F2 | Edit the card, rename the topic |
 | Space, Ctrl and a click | Space, Cmd and a click | Pick several cards, to move or send them together, or to make them one |
@@ -108,6 +109,25 @@ when the card changes or a list over it closes. The form keeps its fields when a
 shapes the card meanwhile, and Save changes only what you wrote in it. `node frontend/scripts/note-edit-run.mjs
 <empty folder>` shows this in headless Chrome after a `make build`.
 
+## Cards from agents
+
+A card that an agent wrote by itself, such as a fault that it found, stands in the row From
+agents under New and not among your own. The number of Inbox does not count it, and its topic
+does not show it. The open row has the cards by Project, the newest first, each with its name
+and one sentence, and at its foot what agents put off. A dot marks the cards that came since
+you last closed the row.
+
+Nothing starts such a card but you. Under the pointer, on the open card and in its menu stand
+three ways: Start moves it to Ready, Take makes it yours, so that it stands in its topic, on
+its own or in Deferred, and Close ends it as not to be done. Pick all, at the name of a
+Project, picks its cards, and the bar at the foot then does one of the three with all of them.
+Undo brings each back.
+
+A card is yours once you wrote a word on it, gave it its title, its topic or a later time, or
+took it. A mark that waits for your yes stands in To close, whoever wrote the card ([the
+reasons](design.md#cards-from-agents)). `node frontend/scripts/from-agents-run.mjs <empty
+folder>` shows all of this in headless Chrome after a `make build`.
+
 ## Cards together, closed and sent
 
 Picked cards of one Project become one with Merge into one card, or with Make one
@@ -115,7 +135,7 @@ Plan where the work has steps; every note stays, and Split, in the menu and on t
 open card, makes them single cards again until the work begins. A whole topic goes
 to Ready as one Plan, by its row's menu, by a drag of the row or by the key above:
 one card that shows the steps and, once an agent works on them, how many are done.
-What stands in the topic deferred or with a mark stays in Inbox, and back in Inbox
+What stands in the topic deferred or with a mark, or was written by an agent, stays in Inbox, and back in Inbox
 the Plan is the topic again ([docs/design.md](design.md#cards-that-become-one)).
 
 Done by hand closes a card without an agent, and Keep it refuses what an agent

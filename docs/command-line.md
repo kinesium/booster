@@ -32,12 +32,13 @@ bin/booster project add [folder]    # the repository around a folder, by its mai
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
 bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, say who does the work, and that one waits (booster card help; see The cards for agents)
+bin/booster icon set <file.svg>     # the icon of the Project around the folder; help has the style, check says what is wrong with a drawing, show prints the one that is kept (see The icon of an Agent)
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
 The sections that these comments name are [The files of the cards](board.md#the-files-of-the-cards),
 [The memory sync](machines.md#the-memory-sync), [The Desk](agents.md#the-desk), [Results that wait](agents.md#results-that-wait),
-[Finished sessions](agents.md#finished-sessions), [A new harness for every session](agents.md#a-new-harness-for-every-session)
+[Finished sessions](agents.md#finished-sessions), [The icon of an Agent](agents.md#the-icon-of-an-agent), [A new harness for every session](agents.md#a-new-harness-for-every-session)
 and [The cards for agents](board.md#the-cards-for-agents).
 
 ## The core
@@ -278,7 +279,10 @@ it reads the list, so the first start of this version marks them all, and never
 changes one: a Project that is removed and added again gets its old mark back.
 A booster from before the marks does not know the file and leaves it as it is.
 When the file cannot be read, the window shows no marks and `core.log` says why;
-without the file, every Project gets a new mark.
+without the file, every Project gets a new mark. The [icons](window.md#the-icon-of-a-project)
+that stand in the place of the letters are in `project-icons.json` beside it, by those
+letters, so an icon stays with its Project as the mark does. One that does not pass the
+check there is not shown.
 
 ## What comes from kalfa
 

@@ -39,6 +39,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/closings` | How the Tasks of the cards were closed, with the end and the brief of an autonomous one, kept for the time after kalfa has archived them |
 | `internal/sorter` | The sort of Inbox: when it runs, what the run is asked (`system.md`) and answers (`answer.schema.json`), and the proof of what is already built |
 | `internal/walk` | The walk through the last merged work: which work that is, the folder with its code for the run, what the run is asked (`prompt/`), the check of what it writes, and the walks that are kept |
+| `internal/icon` | The icon that an agent draws for its Project: the style (`prompt/`), the check that turns the SVG into tones and numbers, its picture, and the run |
 | `internal/voice` | The voice of a walk: the program of the voice's folder with no network, the pauses by their meaning, and when each beat begins; `hear/` has the source of the recogniser for macOS |
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code, the sort and the names of the sessions use it |
 | `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts |

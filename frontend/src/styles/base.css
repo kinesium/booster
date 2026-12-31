@@ -62,6 +62,13 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 
 /* A Project's mark: its letters on its own colour (marks.ts), square where a state's mark is round. */
 .pmark { display: inline-grid; flex: none; place-items: center; width: 20px; height: 16px; border-radius: 4px; font-size: 0.6875rem; font-weight: 650; line-height: 1; }
+/* What an agent drew stands there in place of the letters, in three tones of the same colour and in the same water as every other one. */
+.pmark:has(> .drawn) { overflow: hidden; }
+.pmark > .drawn { overflow: visible; }
+.drawn > .ink { fill: currentColor; }
+.drawn > .light { fill: color-mix(in oklab, currentColor 58%, var(--ground)); }
+.drawn > .deep { fill: color-mix(in oklab, var(--ground) 62%, black); }
+.drawn > .water { fill: color-mix(in oklab, var(--ground) 86%, black); opacity: 0.76; }
 /* In a line of text it stands before the name. */
 :is(h3, .where, .about) > .pmark { margin-right: var(--space-2xs); }
 

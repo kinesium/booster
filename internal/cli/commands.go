@@ -38,6 +38,7 @@ import (
 	"github.com/stevetosak/booster/internal/gitcli"
 	"github.com/stevetosak/booster/internal/github"
 	"github.com/stevetosak/booster/internal/headless"
+	"github.com/stevetosak/booster/internal/icon"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/kalfasetup"
@@ -484,6 +485,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 	}})
 	walks := walk.New(walk.Options{Folder: filepath.Join(state, walksDir), Env: environ, Record: recordOf(kalfaCLI)})
+	icons := icon.NewMaker(icon.Options{Folder: filepath.Join(state, iconsDir), Env: environ})
 	newer, err = updaterOf(e.inst, state, self, environ, updates.Options{
 		Every:   *updatesEvery,
 		OnTrial: trial.running != nil,
@@ -529,6 +531,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Servers:     lsp.NewPool(lsp.Languages(), environ),
 		Asker:       asker,
 		Walks:       walks,
+		Icons:       icons,
 		Voice:       voice.New(voice.Options{Home: voiceHome(), Sounds: filepath.Join(state, walksDir, "sounds")}),
 		Transcripts: transcripts,
 		Briefs:      briefs,
@@ -556,6 +559,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 				return "the answer to a question about code"
 			case walks.Making():
 				return "the walk that an agent writes"
+			case icons.Drawing():
+				return "the icon that an agent draws"
 			}
 			return ""
 		},
@@ -635,7 +640,14 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		defer close(briefed)
 		briefs.Run(ctx) // after Restore: a session with no brief gets one
 	}()
+	drawn := iconHand{
+		wake: make(chan struct{}, 1), on: func() bool { return settings.Get[bool](prefs, "agents.icons") },
+		limits: func() *agentwork.Limits { return host.Limits() }, projects: projects.Overview, agents: tasks.KnownAgents,
+		icons: icons, kept: projects.IconOf, draw: srv.DrawIcon,
+	}
+	go drawn.run(ctx)
 	go follow(ctx, prefs, func() {
+		drawn.changed()
 		sorts.Changed()
 		names.Changed()
 		briefs.Changed()

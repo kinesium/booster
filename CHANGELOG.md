@@ -6,6 +6,18 @@ small improvements need none, since they raise only the patch.
 
 ## 0.6
 
+An icon for each Agent. In the place of its two letters an Agent can have [an
+icon](docs/window.md#the-icon-of-a-project) that shows what its Project is: a ship for a
+harbour, an owl for sounds in the night. An agent draws it from what the repository says, and
+all of them stand in the same water, in the colour that the Project has already. Icon… in the
+menu of an Agent's header has one drawn, takes another one, or brings the letters back; a new
+Project keeps its letters. "Agents draw their own icons" in Settings has each of them do it by
+itself.
+
+Inbox is yours again. What agents wrote by themselves stands in one row under New,
+[From agents](docs/board.md#cards-from-agents), by Project, and does not count as yours. Start,
+Take or Close one card, several, or all of a Project.
+
 [castro](docs/agents.md#castro) is an agent of booster's own beside Claude Code and pi: in New
 session, in the bar of a new tab, in Settings and in the setup. When castro hands its session
 off to a new conversation, the session keeps its name, its Task and what waits for it, comes

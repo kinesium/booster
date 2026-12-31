@@ -15,8 +15,12 @@ A code base the Operator works on, opened by name from booster, not by folder; i
 _Avoid_: folder, workspace, repo (when the unit of work is meant)
 
 **Project mark**:
-Two letters on a colour that stand for a Project wherever a list names one, so that the Operator tells Projects apart without reading; no other Project has the letters, and a Project keeps its mark for good.
-_Avoid_: badge, avatar, icon, tag
+Two letters on a colour that stand for a Project wherever a list names one, so that the Operator tells Projects apart without reading; no other Project has the letters, and a Project keeps its mark for good. An Icon can take the place of the letters.
+_Avoid_: badge, avatar, tag
+
+**Icon**:
+What an agent drew to show what an established Project is: one thing that stands in the water, in tones of the Project's colour. It takes the place of the letters in the Project mark until the Operator takes them back.
+_Avoid_: logo (that of booster), picture, sign (of a type of session)
 
 **Offer**:
 A repository that a kalfa Agent owns and that no Project on this machine has, which booster proposes to add or to clone. The Operator takes it or puts it away; booster never takes one by itself.
@@ -51,7 +55,7 @@ A part of kalfa that does one thing in the Agent sessions, such as memory or syn
 _Avoid_: plugin, feature, setting (booster's own)
 
 **Agents tree**:
-The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own. A finished session keeps its place in it for a while.
+The view that groups the sessions by the kalfa Agent they work for, with the Agent's main session as the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own. A finished session has no row in it, unless its agent works or asks again.
 _Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agent at once)
 
 **Map**:

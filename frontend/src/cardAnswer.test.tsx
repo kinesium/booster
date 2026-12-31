@@ -26,7 +26,7 @@ const stopped = ended({ is: "stopped", for: "payment" }, { why: "The service cos
 const open = ["harbor"];
 
 const sourceOf = (c: Card, answered: readonly string[]) => ({ cards: [c], topics: [], answered }) as unknown as BoardSource;
-const tile = (c: Card, answered: readonly string[] = open) => renderToStaticMarkup(<CardTile {...tileProps(c, { cards: [c], sessions: [], home: "", now, project: "", picked: [], open: null, landed: new Set(), at: null, answered }, 1)} />);
+const tile = (c: Card, answered: readonly string[] = open) => renderToStaticMarkup(<CardTile {...tileProps(c, { cards: [c], sessions: [], home: "", now, project: "", picked: [], open: null, landed: new Set(), at: null, answered, agentsSeen: "" }, 1)} />);
 const sheet = (c: Card, { mode = "read", answer, answered = open }: { mode?: CardMode; answer?: CardAnswer; answered?: readonly string[] } = {}) => {
   const board = { replies: new Map(answer && [[c.id, answer]]), answers: new Map(), sheet: { current: null }, fieldKeys: new FieldKeys() } as unknown as BoardWays;
   return renderToStaticMarkup(<CardSheet card={c} board={board} mode={mode} source={sourceOf(c, answered)} cards={[c]} sessions={[]} home="" now={now} beside={() => null} onNext={() => {}} />);

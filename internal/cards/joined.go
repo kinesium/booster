@@ -167,7 +167,7 @@ func (s *state) topicToReady(id, before string, now time.Time) (string, error) {
 	}
 	var ids []string
 	for _, c := range s.listed() {
-		if c.waits() && c.Topic == id && !c.Later && c.Mark == nil && c.Mode == nil {
+		if c.waits() && c.Topic == id && !c.Later && c.Mark == nil && c.Mode == nil && !c.byAgent() {
 			ids = append(ids, c.ID)
 		}
 	}

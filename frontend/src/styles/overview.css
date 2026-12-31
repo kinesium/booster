@@ -38,6 +38,7 @@
 .overview-fold > svg { position: absolute; inset: 3px 0 0; margin: auto; width: 15px; height: 15px; color: white; stroke-width: 2.25; opacity: 0; }
 .overview-name:is(:hover, :focus-within) .overview-fold > svg { opacity: 1; }
 .overview-name:is(:hover, :focus-within) .overview-fold .pmark { color: transparent !important; }
+.overview-name:is(:hover, :focus-within) .overview-fold .drawn { opacity: 0; }
 .overview-fold:has(.pmark.plain) > svg { color: var(--color-ink); }
 
 /* What every line shares: a text that gives way, and a short word at its end. */
