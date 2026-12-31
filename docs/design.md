@@ -602,6 +602,72 @@ from changing a repository comes last, since the main sessions changed no file o
 those two weeks. It holds only where an owner can be started: with no booster, the session
 that the Operator opened does the work itself.
 
+## The global session
+
+The [threads](#threads-owners-and-reports) made each piece of work ask in the session of its
+owner. With several pieces of work at once the Operator then went from one session to the
+next to type a yes in each, and main sessions told them to. In practice they had stopped doing
+so: they typed into one main session, which passed the words on, also to sessions of other
+Projects. The global session, designed on 2026-12-31, makes a place of that habit. Its
+statements and steps are in [plan.md](plan.md#21-the-global-session).
+
+**One place** needs a session that belongs to nobody. The main session of one Agent, as the
+habit had it, brings the memory and the rules of its own repository into the work of all
+others. An Agent of its own for this would need a repository and would own nothing in it. The
+base is the talk with the role `conversation`, which has no Agent and already sends requests
+and gets their reports. One session for all subjects was rejected twice, for the threads and
+for the [Desk](#the-desk), because its context mixes them. Here it holds no subject: it gives
+words to owners, and all that lasts is in the records, so it can begin anew at any time. A long
+talk about one Project stays in a thread for the same reason.
+
+Rejected: fields for an answer in For you with no global session. They end the walk for a yes,
+and are the first step for that reason, but a remark and new work would still need the Operator
+to find the right session.
+
+**Who said it** decides what an owner may do. Claude Code's own check in auto mode judges a
+step by what the user wrote in that session, by its documents, and wants the step and its target
+named. A yes that another agent passed on was refused in three cases of three. So an answer that
+allows something goes from the window through the core to the owner, and no agent has a part in
+it. The core adds nothing to the words. A frame with the agent's question round them was
+rejected: the text of an agent would then stand where the check reads the user.
+
+The other half is that a text from an agent says so. Until now the core typed the prompt of
+`booster prompt` just as it types the Operator's, and Claude Code (2.1.354) records both as typed
+by a human, so nothing but the words themselves can tell them apart. The way in for agents also
+took the keys of a terminal, which no command of booster uses. The terminal is no proof of the
+Operator's words for one more reason: Claude Code proposes a next prompt there, a yes among
+them, that one key accepts. The field under a question proposes nothing.
+
+**A payment** has a question of its own because a yes in general is how one slips through. The
+question holds the exact step, and the guard lets that step run once. It takes the yes from the
+core, which has it from the field, and never from a line of the talk. The guard is a hook of
+kalfa before a tool runs. It refuses, and does not ask: a dialog in the owner's session can be
+closed with one Enter and shows a command, not an amount. It gives no permission either, so
+Claude Code's check still judges the step after it. That check has a rule against purchases
+too, which a model applies and which the words of the user can lift, so it is a second look and
+no guarantee.
+
+What the guard does not catch, in plain words:
+
+- A way to pay that is not on its list: a script, a web request, a new tool, or a click in a
+  page of the browser, where the hook sees a click and no price.
+- A cost that comes later: a price by use, a size that grows by itself, a merge whose deploy
+  buys.
+- A program outside an agent's session: CI, a timer, an automation, and a harness with no hook
+  before a tool.
+- An amount that the agent read wrongly. The guard compares the step and not the bill.
+- An agent that means to get round it. It runs as the same user as booster, so it can read the
+  key of the window and change the hook. The guard stops a mistake and no attack.
+
+What holds in all five cases is outside of both programs: no agent has a key that can buy, or
+the provider has a limit.
+
+**What it changes.** Of decision 37 the way in goes from the Agent's main session to the global
+one; the tree, the room and the threads stay. Of [part 17](plan.md#17-threads-owners-and-reports)
+statement 5 keeps that the owner alone holds the talk of its Task and asks, and loses that the
+Operator has to be in its session for it. By statement 6 the answer to a remark came in the
+owner's session; it now comes back to where the remark was made, also beside a thread.
+
 ## castro and its handoffs
 
 castro is built on pi and moves a session to a new conversation by itself, also while nobody looks.

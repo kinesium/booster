@@ -622,6 +622,53 @@ step needs a yes; they change with the Operator's word, before step (b).
 - [ ] (e) Both: the short form. kalfa refuses a longer card, the sort writes it too, and the open card folds the rest. Seen with a refused card and with a find of real work.
 - [ ] (f) The cards that are there: an agent shortens them once with the old text in the fold, and those that are continuations join the card of their work. Seen on the Operator's Board, after their yes.
 
+## 21. The global session
+
+**Done when:** for one week the Operator gave their words and their answers for all Agents in
+one session, and no session sent them to another one to type; no step that pays ran without an
+answer that they typed to its own question; and they say the part is done.
+
+`the Operator writes in one session → the owner of the work gets the words → its answer, question or report comes back beside that session → the Operator answers there`
+
+1. The global session is the way in to all Agents. There is one. It belongs to no Agent, knows every Agent, Task and live session, and changes no repository.
+2. It keeps nothing of its own. What lasts is in `[Task, card, request, memory]`, so it can begin anew at any time.
+3. The Operator's words are `[question, remark, new work, answer]`.
+   - Question: it answers from the records.
+   - Remark: the owner of that Task gets it.
+   - New work: the Agent that owns the repository gets it as a request. For a repository of no Agent it offers a tab of the Desk.
+   - Answer: statements 7 to 9.
+4. It says in one line who got the words. When two owners fit, it asks which one.
+5. What comes back is `[answer, question, report]`. It stands beside the talk and starts no turn; the agent there reads it with the Operator's next prompt.
+   - Answer: what an owner says at the end of the turn that a remark began.
+   - Question and report: those of For you ([part 17](#17-threads-owners-and-reports), statements 8 to 12), of all Agents.
+   - From another machine: what the last sync brought (how an answer gets there?).
+6. A question is `[choice, yes, payment]`, and the owner names which.
+   - Choice: each answer lets the work go on.
+   - Yes: it allows one step that is hard to take back, such as a release, an install or a change of a live system.
+   - Payment: statement 10.
+7. An answer is `[typed, carried]`.
+   - Typed: the Operator types it under the question. booster gives it to the owner as it is and adds nothing. No agent takes part.
+   - Carried: the agent of the global session passes on what the Operator said in the talk. It counts for a choice alone.
+8. A typed answer belongs to one question. When the owner asks something else by then, booster does not give it and says so.
+9. What an agent sends to a session says which session sent it. No agent has a way to give a typed answer; the window alone has one.
+10. A payment question names `[what, from whom, the amount, whether it repeats]` and the exact step. The answer typed to it lets this step run once. No other yes includes it: not one yes to several things, not a card in Ready, not the mark autonomous.
+11. A guard in each agent's session holds this. It refuses every step that it knows as a payment and that has no such answer, and it refuses too when it fails itself.
+12. The guard knows a payment by a list of commands and tools that can buy. It does not catch `[a way that is not on the list, a cost that comes later, a program outside an agent's session, an amount that the agent named wrongly, an agent that means to get round it]`. Against these helps only that no agent has a key that can buy.
+13. No session tells the Operator to type in another one. What a program asks by itself, such as a permission, opens over the talk and goes with its answer.
+14. A thread stays for a long talk about one project. The global session offers one and gives it the first words.
+15. A switch of booster's, such as the pause of all work, stands in the same place, and no agent presses it.
+
+The reasons, what the guard does not catch and what was rejected are in
+[design.md](design.md#the-global-session). The form in the window comes from pictures, before
+step (c). kalfa's part is asked for in a request when its step begins.
+
+- [ ] (a) booster: an answer typed under a question in For you reaches its owner unchanged, from the window alone. An agent's prompt says who sent it. Seen with a yes that the check takes, and an agent's, refused.
+- [ ] (b) Both: the payment question and the guard with its list. Seen with an invented shop: refused, asked, run once after the typed yes, refused the second time, and refused after a yes to something else.
+- [ ] (c) Both: the global session with what waits of all Agents beside it. It changes no file. Seen with a question that it answers and with new work for two Agents.
+- [ ] (d) Both: a remark reaches the owner, and the answer comes back beside the talk, also beside a thread. It takes this over from step (e) of part 17. Seen with two owners at once.
+- [ ] (e) booster: what a program asks by itself opens over the talk. Seen with a permission and with the question whether a folder is trusted.
+- [ ] (f) Both: the rules and skills say it: no session sends the Operator to another one, and a long talk is offered a thread. Seen in a day of work.
+
 ## Later parts
 
 Each is shaped when it comes, with its own Done when line: Actions with the
