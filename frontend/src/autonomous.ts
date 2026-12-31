@@ -43,6 +43,14 @@ const isOnItsWay = (c: Card) => ["given", "queued", "starting"].includes(c.start
 
 export const mayChooseMode = (c: Card) => !!c.project && !isOnItsWay(c) && !c.personal && !c.made && !c.task && !c.reply && !c.later && !c.mark && !isTopic(c) && (c.column === "inbox" || c.column === "ready");
 
+export const countsInWork = (c: Card) => !c.reply && !!c.work?.counted;
+
+export function guidedSays(c: Card): { done: string; failed: string } {
+  if (!countsInWork(c)) return { done: "is guided now: nothing starts it by itself.", failed: "stays autonomous" };
+  if (!isAutonomous(c)) return { done: "takes no place among the two in work any more.", failed: "keeps its place among the two in work" };
+  return { done: "is guided now. Its agent goes on and can ask you, and the card takes no place among the two in work.", failed: "stays autonomous" };
+}
+
 export const isAsked = (c: Card) => isAutonomous(c) && c.column === "inbox" && !!c.asks;
 
 export function startsIn(starts: string | undefined, now: Date): string {

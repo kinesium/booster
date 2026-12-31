@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
 import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, mayTake, newestNote, quoted, readyText, startSession, startsElsewhere } from "./cards";
-import { mayChooseMode, startsItself } from "./autonomous";
+import { guidedSays, mayChooseMode, startsItself } from "./autonomous";
 import { noAnswer, takesAnswer, type CardAnswer } from "./cardAnswer";
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import type { CardDraft } from "./cardDraft";
@@ -532,8 +532,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           return change({ do: "card", card: card.id, mode: "undo" });
         case "guided":
           return void core.guideCard(card.id).then(
-            () => (mayChooseMode(card) ? sayUnlessOpen : sayOf)(card, `${quoted(card)} is guided now: nothing starts it by itself.`),
-            (e: unknown) => sayOf(card, `${quoted(card)} stays autonomous: ${why(e)}`),
+            () => (mayChooseMode(card) ? sayUnlessOpen : sayOf)(card, `${quoted(card)} ${guidedSays(card).done}`),
+            (e: unknown) => sayOf(card, `${quoted(card)} ${guidedSays(card).failed}: ${why(e)}`),
           );
         case "autonomous":
           return void core.makeAutonomous(card.id).then(

@@ -404,6 +404,7 @@ export interface CardWork {
   problem?: string;
   waits?: { for: string; forName?: string; reason: string; since: string; over?: boolean };
   starting?: boolean;
+  counted?: boolean;
 }
 
 /** What became of the yes to a card of Ready, while it has no Task. */

@@ -1201,8 +1201,11 @@ func TestAResultThatKalfaMakesGuidedStillCounts(t *testing.T) {
 
 func TestTheOperatorTakesACardInWorkOutOfTheCounts(t *testing.T) {
 	inTheWindow := func(d *ownerDesk, id string) {
-		if c, err := d.Guide(id); err != nil || c.Mode != nil || c.Column != InWork {
-			d.t.Fatalf("made guided in the window: %+v, %v", c, err)
+		if c := d.get(id); !c.Work.Counted {
+			d.t.Errorf("in work, and it does not count: %+v", c.Work)
+		}
+		if c, err := d.Guide(id); err != nil || c.Mode != nil || c.Column != InWork || c.Work.Counted {
+			d.t.Fatalf("made guided in the window: %+v, %+v, %v", c, c.Work, err)
 		}
 	}
 	for how, guide := range map[string]func(d *ownerDesk, id string){

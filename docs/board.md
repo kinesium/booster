@@ -83,9 +83,14 @@ more than two while two work; until a place is free again, that wait is not take
 autonomous card also keeps its Task until you have answered its result, so `booster card link`
 can neither free its place while its owner works nor take the result out of For you. A card
 that is made guided once its work has begun, with `booster card shape` or with kalfa, keeps all
-of this: its place, its Task, and its result among the five. Only what you do with the result
+of this: its place, its Task, and its result among the five. Only what you do with the card
 takes it out of them. When kalfa's own command takes the Task off a card in work, or closes the
 card, the place stays taken until that Task has a result.
+
+An autonomous card in work has Make it guided when it is open, and in its menu. Its agent goes
+on with the same Task and can ask you from then on, and the place is free for the next card. The
+mark does not come back while the work runs. A card that is guided already and still takes a
+place has Free its place there instead.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the
@@ -105,7 +110,7 @@ there. What is there and what is still to come is in
 frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the way from the
 mark to the brief in headless Chrome after a `make build`, `autonomous-later-run.mjs`
 beside it the way of a card that was there, `autonomous-answers-run.mjs` the three answers, `finds-run.mjs` where the finds of a worker stand, and
-`holds-run.mjs` what holds a card, in three parts side by side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
+`holds-run.mjs` what holds a card and how its place comes free, in four parts side by side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
 Claude Code. The folder needs a short path, since a socket lies in it.
 
 ## The keys on a card

@@ -74,6 +74,7 @@ type Work struct {
 	Problem  string   `json:"problem,omitempty"`
 	Waits    *Waiting `json:"waits,omitempty"`
 	Starting bool     `json:"starting,omitempty"`
+	Counted  bool     `json:"counted,omitempty"`
 
 	lacksOwner bool
 }
@@ -125,6 +126,18 @@ type now struct {
 
 // show gives a stored card with its work.
 func (n now) show(c cards.Card) Card {
+	out := n.withWork(c)
+	switch w := out.Work; {
+	case w == nil:
+	case w.Result != nil:
+		w.Result.Counted = n.keepsPlace(out.Card)
+	default:
+		w.Counted = n.keepsPlace(out.Card)
+	}
+	return out
+}
+
+func (n now) withWork(c cards.Card) Card {
 	if n.isFind(c) {
 		c.Task = nil
 	}
@@ -175,7 +188,6 @@ func (n now) show(c cards.Card) Card {
 		out.Column, out.SentBack = ForYou, nil
 		out.Work.Question = nil
 		out.Work.Result, out.Work.Problem = resultOf(t), cmp.Or(t.Closing.Err, out.Work.Problem)
-		out.Work.Result.Counted = n.keepsPlace(c)
 	}
 	return out
 }
