@@ -2,7 +2,7 @@
  * Stands in for `kalfa agents continue` in the demonstration (demo.mjs): the work of the Operator's other machine, and
  * the click that goes on with it here. A click takes some seconds. One work starts a session, one goes on in the
  * session that had it before, one comes only at the second click, one cannot come, and one has commits on both machines:
- * a click gives the command that joins them. The words "run" to the session that had it before make it ask first. While the sync (demo-sync.mjs) is blocked for what the others sent, nothing comes.
+ * a click gives the command that joins them. Below them stands code with no Task, with the command that brings it. The words "run" to the session that had it before make it ask first. While the sync (demo-sync.mjs) is blocked for what the others sent, nothing comes.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,6 +30,13 @@ const works = [
   { agent: "lighthouse", branch: "fix/lamp-at-noon", title: "The lamp at noon", next: "It stays dark in summer", said: 4, code: comes(1, 1), refused: { reason: "checkout-in-use", message: "another session works in the checkout that takes this code. When it is done, the work can go on here" } },
   { agent: "fieldnotes", branch: "feat/walks-by-month", title: "The walks by month", next: "The birds of each walk", said: 4, code: comes(2, 0), refused: { reason: "both-went-on", message: "both machines went on with feat/walks-by-month: here it has 1 commit, which macbook does not have. This keeps what macbook has beside it, changes nothing else, and says how to join the two:\nkalfa agents continue feat-walks-by-month" }, afterClick: { reason: "both-went-on", message: `both machines went on with feat/walks-by-month: here it has 1 commit, which macbook does not have, and macbook has 2 commits that are not here.\nWhat macbook has is kept in this repository under refs/kalfa/there/feat/walks-by-month/macbook, for 30 days or until it is joined. This joins the two:\ngit -C ${codeOf(folder, "fieldnotes")} merge --no-ff --no-edit refs/kalfa/there/feat/walks-by-month/macbook` } },
 ].map((work) => ({ role: "worker", id: nameOf(work), ...work }));
+
+/** What was edited by hand on macbook, with no Task: files on main, some commits, and a checkout whose code did not go out. */
+const loose = [
+  { agent: "harbor", branch: "main", minutes: 140, code: comes(0, 3, 1) },
+  { agent: "atlas", branch: "try/coast-in-blue", minutes: 9 * 1440, code: comes(2, 0) },
+  { agent: "slipway", branch: "main", code: { state: "held", why: "the secret scan stopped it: notes.md:3 (github)" } },
+].map(({ agent, branch, minutes, code }) => ({ project: `github.com/acme/${agent}`, branch, folder: codeOf(folder, agent), from: { machine, synced: ago(4), said: ago(4) }, code: { ...code, ...(minutes && { made: ago(minutes) }) }, ...(minutes && { command: `kalfa sync pickup ${branch} --project github.com/acme/${agent}` }) }));
 
 const file = join(folder, "elsewhere.json");
 /** Which works are here by now, and which were refused once. */
@@ -109,4 +116,4 @@ async function goesOn(id) {
 
 const [id] = process.argv.slice(4).filter((arg, i, args) => !arg.startsWith("--") && args[i - 1] !== "--project");
 if (id) process.exitCode = await goesOn(id);
-else say({ syncs: true, machine: "desk", tasks: works.filter((w) => !state.here.includes(w.id)).map(itemOf), problems: [] });
+else say({ syncs: true, machine: "desk", tasks: works.filter((w) => !state.here.includes(w.id)).map(itemOf), code: loose, problems: [] });

@@ -4,10 +4,10 @@ import { join, resolve } from "node:path";
 import { openPage, root, scratchHome, wait } from "./scratch.mjs";
 
 const [scratch, kalfa] = process.argv.slice(2, 4).map((p) => resolve(p));
-/** With "timer" nobody comes to a window, so only the timer of each core brings what the other machine sent. "both" is a run of its own: both machines go on with the branch, and the Operator joins the two. */
+/** With "timer" nobody comes to a window, so only the timer of each core brings what the other machine sent. "both" is a run of its own: both machines go on with the branch, and the Operator joins the two. "code" is one too: files that were edited by hand on main, with no Task. */
 const part = process.argv[4];
 const isTimerAlone = part === "timer";
-if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/continue-here-run.mjs <empty folder with a short path> <kalfa.mjs> [timer | both]");
+if (!scratch || !kalfa) throw new Error("usage, after make build: node frontend/scripts/continue-here-run.mjs <empty folder with a short path> <kalfa.mjs> [timer | both | code]");
 const hub = join(scratch, "hub");
 const memory = join(hub, "pier/memory.git");
 const cut = join(scratch, "offline");
@@ -131,13 +131,40 @@ async function onScreen(m, name) {
 const button = (m) => m.page.evaluate(`(() => { const b = document.querySelector("${list} .begins .act.first"); return b.innerText + (b.disabled ? ", off" : ""); })()`);
 const commits = (m, message, ...files) => (m.git(m.tree(branch), "add", ...files), m.git(m.tree(branch), "commit", "-qm", message));
 
-/** A worker on macbook with a branch that origin has. */
-async function begins() {
+async function haveHarbor() {
   for (const m of [macbook, desk]) {
     m.run("booster", ["project", "add", "-name", "harbor", m.harbor]);
+    await m.page.evaluate("void (window.isOld = true)");
     await m.page.send("Page.reload"); // past the setup of a first start
-    await m.page.until("the Agent harbor", m.page.says("harbor", ".atree"));
+    await m.page.until("the new page", `!window.isOld && !!document.querySelector(".ways")`);
+    await m.page.click("Agents", { within: ".ways" }); // the window opens on the Desk
+    await m.page.until("the Agent harbor", `${m.page.says("harbor", ".atree")} || ${m.page.says("1 at rest", ".atree")}`); // a quiet Agent folds away
   }
+}
+
+/** The Operator edits files on macbook by hand, and no Task has them. */
+async function editedByHand() {
+  const { page } = desk;
+  await haveHarbor();
+  writeFileSync(join(macbook.harbor, "tides.md"), "low, by hand\nhigh\n");
+  writeFileSync(join(macbook.harbor, "mine.txt"), "a word to myself\n");
+  await macbook.sync();
+  await desk.sync();
+  const { command } = await eventually("the code is in desk's list", async () => (await desk.api("elsewhere?refresh=1")).code[0]);
+  isTrue("no work is there", (await desk.works()).length === 0);
+  await open(desk);
+  for (const text of ["macbook", "main", "Unfinished code of harbor", "1 changed file is on macbook and not here", "1 file that git does not track stays on macbook", command]) isTrue(`the list says: ${text}`, await page.until(text, page.says(text, list)));
+  isTrue(`the button is "${await button(desk)}"`, (await button(desk)) === "Copy the command");
+  await page.shot("c1-by-hand");
+  desk.run("sh", ["-c", await page.evaluate(`document.querySelector("${list} .facts code").innerText`)]);
+  isTrue("the command brought it from a folder outside of the project", readFileSync(join(desk.harbor, "tides.md"), "utf8").includes("by hand") && !existsSync(join(desk.harbor, "mine.txt")));
+  await eventually("it is in the list no more", async () => (await desk.api("elsewhere?refresh=1")).code.length === 0);
+  await page.until("the list closed itself", `!document.querySelector("${list}")`);
+}
+
+/** A worker on macbook with a branch that origin has. */
+async function begins() {
+  await haveHarbor();
   const main = macbook.starts("main");
   await idle(macbook, main.id);
   await idle(desk, desk.starts("main").id);
@@ -338,4 +365,4 @@ async function trial() {
   isTrue("and the button is off", await desk.page.evaluate(`document.querySelector("${list} .begins .act.first").disabled`));
   await desk.page.shot("9-old-kalfa");
 }
-await desk.page.run(() => macbook.page.run(part === "both" ? bothWentOn : trial));
+await desk.page.run(() => macbook.page.run({ both: bothWentOn, code: editedByHand }[part] ?? trial));

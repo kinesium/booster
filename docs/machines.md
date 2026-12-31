@@ -86,6 +86,11 @@ opens from the sign at the left of the island, and from Search Everywhere as "Co
 here with the work of another machine". While this machine can take nothing in, one line
 above it says why, with the way out, such as "Update kalfa".
 
+Files that you edited by hand there, with no Task, stand below that work, each branch in a
+row of its own: how much is there and not here, how old it is, and the command that brings
+it into a checkout here, with a button that copies it. It needs a kalfa whose `kalfa agents
+continue --json` tells of such code.
+
 A session whose work the other machine has now keeps its row in the Agents tree with
 that machine's name, and a strip under its terminal says that what you type there is no
 part of the work any more. It needs a kalfa that has `kalfa agents continue`.
@@ -97,7 +102,9 @@ the real kalfa on each, and stand-ins for Claude Code and for the way to GitHub.
 folder needs a short path, as for the setup's run. It takes a minute and a half, since it
 waits out the 20 seconds after a run; with `timer` at the end nobody comes to a window,
 and it takes some minutes. With `both` it is another run of half a minute: both machines
-commit on the branch, and the command that the window gives joins the two.
+commit on the branch, and the command that the window gives joins the two. With `code` it
+is one of ten seconds: a file is edited by hand on the one machine, and the command from the
+other one's window brings it there.
 
 ## Repositories that are not here
 
