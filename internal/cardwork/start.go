@@ -381,8 +381,9 @@ func (d *Deck) Unwait(id string) (Card, error) {
 }
 
 // GiveAgain has a card of Ready given once more, as the Operator asks: one whose
-// session does nothing with it, one that waits, one that no session could get, and
-// one that another machine would start.
+// session does nothing with it, one that waits, one that no session could get, one
+// whose owner did not start, also when it has its Task already, and one that another
+// machine would start.
 func (d *Deck) GiveAgain(id string) (Card, error) {
 	if err := d.own(id); err != nil {
 		return Card{}, err
@@ -391,9 +392,11 @@ func (d *Deck) GiveAgain(id string) (Card, error) {
 	switch {
 	case err != nil:
 		return Card{}, err
-	case c.Start == nil:
+	case c.Work != nil && c.Work.Starting:
+		return Card{}, fmt.Errorf("%w: %s", cards.ErrOnItsWay, Start{State: StartStarting}.Text())
+	case c.Start == nil && (c.Work == nil || !c.Work.lacksOwner):
 		return Card{}, cards.ErrNotReady
-	case c.Start.State == StartLine || c.Start.State == StartStarting:
+	case c.Start != nil && (c.Start.State == StartLine || c.Start.State == StartStarting):
 		return Card{}, fmt.Errorf("%w: %s", cards.ErrOnItsWay, c.Start.Text())
 	}
 	stored, ended, err := d.Store.GiveAgain(id)
