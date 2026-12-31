@@ -25,6 +25,9 @@ export async function threadScene({ args = [] } = {}) {
     if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
     return r.json();
   };
+  const headerOf = (agent) => `[aria-label="The Agent ${agent}"]`;
+  const hasAgent = (agent) => `!!document.querySelector('${headerOf(agent)}, .foot-mark[data-agent="${agent}"]')`;
+  const opensAgent = (agent) => page.click(agent.slice(0, 2), { within: `:is(${headerOf(agent)}, .foot-marks)` });
   const reportsIn = (within) => `[...document.querySelectorAll('${within} .report-card')].map((c) => c.getAttribute("aria-label")).join(" | ")`;
-  return { ...page, ...scene, steps: page.run, at, run, lines, eventually, harbor: at("home/code/harbor"), get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn };
+  return { ...page, ...scene, steps: page.run, at, run, lines, eventually, harbor: at("home/code/harbor"), get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, hasAgent, opensAgent, reportsIn };
 }

@@ -3,7 +3,7 @@ import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
 const rest = 12;
-const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-rest-after", `${rest}s`, "-kalfa-places", "-sort-after", "1h"] });
+const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, hasAgent, reportsIn } = await threadScene({ args: ["-rest-after", `${rest}s`, "-kalfa-places", "-sort-after", "1h"] });
 
 const slow = 40_000;
 const booster = readFileSync(at("bin/booster"), "utf8");
@@ -230,7 +230,7 @@ await steps(async () => {
   await eventually("the main session had its prompt", async () => promptsOf(main.id).length === 1, slow);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"), slow);
+  await until("the page has the Agents", hasAgent("harbor"), slow);
   await onHarbor();
   const faults = [];
   for (const part of [closedTasks, wholeWithParts, asleep, noReport, requests, ...(startsOwners ? [cards] : [])]) {

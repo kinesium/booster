@@ -1,7 +1,7 @@
 import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
-const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, startCore, stopCore, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
+const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, startCore, stopCore, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, hasAgent, opensAgent, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
 /** The kalfa is from before it knew several threads. */
 const isOlder = process.argv[4] === "older";
 const type = (text) => send("Input.insertText", { text });
@@ -19,7 +19,6 @@ const header = `document.querySelector('[aria-label="The Agent harbor"] .ghead, 
 const forYou = `[...document.querySelectorAll('.for-you section[aria-label="Reports"] .who b')].map((b) => b.innerText).join(" | ")`;
 const threadsOf = async (agent) => (await sessions()).filter((s) => s.kalfaAgent === agent && s.kalfaRole === "main").sort((a, b) => (a.tab ?? 99) - (b.tab ?? 99));
 const asThread = (s) => ({ id: s.id, dir: harbor, kalfaAgent: "harbor", kalfaRole: "main" });
-const opens = (agent) => click(agent.slice(0, 2), { within: `[aria-label="The Agent ${agent}"]` });
 const tab = (name) => click(name, { within: ".tab-row" });
 const named = (id, name) => run("booster", ["rename", id, name]);
 const verdict = "holds — the test is green.";
@@ -79,8 +78,8 @@ await steps(async () => {
   for (const name of ["harbor", "ledger"]) run("booster", ["project", "add", "-name", name, at("home/code", name)]);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"));
-  await opens("harbor");
+  await until("the page has the Agents", hasAgent("harbor"));
+  await opensAgent("harbor");
   const first = asThread(await eventually("a click on the Agent starts its first thread at once", async () => (await threadsOf("harbor"))[0]));
   await until("with one thread there is no row of tabs, and the bar over the terminal has the button", `!document.querySelector(".tab-row, .talk-bar") && document.querySelector(".session-bar .thread")?.innerText.trim() === "New thread"`, 15_000);
   await saysInTerminal("Good morning");
@@ -173,7 +172,7 @@ await steps(async () => {
   await startCore();
   await send("Page.reload");
   await eventually("the threads and their order live over a restart of the core", async () => (await threadsOf("harbor")).map((s) => s.id).join() === before && before.split(",").length === 3, 30_000);
-  await opens("harbor");
+  await opensAgent("harbor");
   await until("the header opens the thread that was on the screen last", `(${row}) === "The reminder | The key* | The lamps"`, 20_000);
   await until("its report is there again", `(${column}) === "Find the key is done"`, 15_000);
 
@@ -188,7 +187,7 @@ await steps(async () => {
 
   const ledger = startsSession("-dir", at("home/code/ledger"), "-agent", "ledger", "-role", "main", "-prompt", "Good morning");
   await eventually("another Agent has one thread", async () => promptsOf(ledger).length === 1);
-  await opens("ledger");
+  await opensAgent("ledger");
   await until("which stands as before", `!document.querySelector(".tab-row") && document.querySelectorAll(".session-bar .thread").length === 1`, 15_000);
 });
 process.exit();

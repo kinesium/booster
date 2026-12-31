@@ -1,6 +1,6 @@
 import { threadScene } from "./thread-scene.mjs";
 
-const { run, eventually, send, evaluate, shot, until, click, says, isTrue, steps, harbor, sessions, startsSession, promptsOf, runAs, gives, closes } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h", "-stuck-after", "4s"] });
+const { run, eventually, send, evaluate, shot, until, click, isTrue, steps, harbor, sessions, startsSession, promptsOf, runAs, gives, closes, hasAgent } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h", "-stuck-after", "4s"] });
 
 const slow = 40_000;
 const rows = (part) => `[...document.querySelectorAll('.for-you .${part} .wait')].map((w) => w.querySelector("b").innerText + ": " + w.querySelector(".says").innerText.trim()).join(" | ")`;
@@ -18,7 +18,7 @@ await steps(async () => {
   for (const name of ["harbor", "ledger"]) run("booster", ["project", "add", "-name", name, `${harbor}/../${name}`]);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"));
+  await until("the page has the Agents", hasAgent("harbor"));
   const main = { id: startsSession("-dir", harbor, "-agent", "harbor", "-role", "main", "-prompt", "Good morning"), dir: harbor, kalfaAgent: "harbor", kalfaRole: "main" };
   await eventually("the thread has its first words", async () => promptsOf(main.id).length === 1);
 
