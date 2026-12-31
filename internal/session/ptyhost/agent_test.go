@@ -101,7 +101,7 @@ func TestAHandoffKeepsTheSession(t *testing.T) {
 		report(t, h, was.ID, agentstate.Report{Event: agentstate.Started, Agent: was.Agent})
 		report(t, h, was.ID, agentstate.Report{Event: agentstate.Prompted, Prompt: "Draw the pier"})
 		report(t, h, was.ID, agentstate.Report{Event: agentstate.Finished, Text: "Drawn. Shall I merge it?"})
-		h.SetWorkName(was.ID, "The pier")
+		h.SetWorkName(was.ID, "The pier", "")
 		report(t, h, was.ID, agentstate.Report{Event: agentstate.Prompted, Woken: true})
 		report(t, h, was.ID, agentstate.Report{Event: agentstate.Finished})
 		report(t, h, was.ID, agentstate.Report{Event: e, Agent: next})
