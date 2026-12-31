@@ -40,7 +40,7 @@ const headOf = (list: Element, n: MapNode) => {
 function rowOf(list: Element, scene: MapScene, n: MapNode): Row | null {
   const row =
     n.kind === "head" ? headOf(list, n) : n.kind === "thread" ? list.querySelector(`[data-card="t:${CSS.escape(n.line.thread.id)}"]`) : list.querySelector(`.gr[data-session="${CSS.escape(n.row.session.id)}"]`);
-  const mark = row?.querySelector(".tile, .state, .gdone, .sign");
+  const mark = row?.querySelector(".tile, .kind, .state, .gdone");
   if (!row || !mark) {
     // A row in a folded group is behind the mark of its Agent.
     const above = scene.over.get(n.id);
@@ -50,7 +50,7 @@ function rowOf(list: Element, scene: MapScene, n: MapNode): Row | null {
   const [view, box] = [list.getBoundingClientRect(), mark.getBoundingClientRect()];
   const y = box.y + box.height / 2;
   const seen = y > view.y - 6 && y < view.bottom + 6;
-  const parts = seen ? [...row.querySelectorAll<HTMLElement>(":is(.tile, .gname, .gtopic), :scope > :is(.state, .sign, .gdone, .name, .name-first, .t)")] : [];
+  const parts = seen ? [...row.querySelectorAll<HTMLElement>(":is(.tile, .gname, .gtopic), :scope > :is(.kind, .state, .gdone, .name, .name-first, .t)")] : [];
   return { x: box.x + box.width / 2, y: Math.max(view.y - 40, Math.min(view.bottom + 40, y)), seen, parts };
 }
 

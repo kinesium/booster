@@ -55,9 +55,9 @@ test("New Agent stands in the header, also with nothing in the tree, where it is
 const says = (h: string) => h.replace(/<span class="(?:visually-hidden|pmark plain)"[^>]*>[^<]*<\/span>/g, "").replace(/<[^>]+>/g, "|").replace(/&#x27;/g, "'").split("|").map((t) => t.trim()).filter(Boolean);
 
 describe("the Agents tree", () => {
-  test("a group: its header with its main session, the workers, the threads, Yours, the repositories", () => {
+  test("a group: its header with its main session, the workers, the Operator's own sessions, the repositories", () => {
     const text = says(html(tree));
-    expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "Mail reports", "DMARC reports", "asks", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
+    expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "Mail reports", "DMARC reports", "asks", "Old grafana", "doma", "infra", "charts"]);
     expect(text.slice(text.indexOf("finki"))).toEqual(["finki", "no store", "a thread file is bad", "Read again"]);
   });
 
@@ -89,7 +89,7 @@ describe("the Agents tree", () => {
       agents: [{ ...infra, yours: [], orchestrators: [{ id: "o", role: "orchestrator" as const, started: [], sent: [] }], threads: [{ ...infra.threads[0], session: "q" }] }],
     };
     const text = says(html(t, [], null, "", more)).join(" ");
-    for (const named of ["DMARC reports m3e3", "The move k7p4", "raise the limit b5c6"]) expect(text).toContain(named);
+    for (const named of ["DMARC reports m3e3", "The move k7p4", "Limits b5c6"]) expect(text).toContain(named);
     expect(text.match(/\b[a-z]\d[a-z]\d\b/g)).toHaveLength(3);
     const older = { live: more.live.map((s) => ({ ...s, shortId: undefined })) };
     expect(html(t, [], null, "", older)).not.toContain("short-id");
@@ -101,7 +101,7 @@ describe("the Agents tree", () => {
       const worker = { ...tree.agents[0].workers[0], task: overviewTask("feat-dmarc", { moved }) };
       return html({ ...tree, agents: [{ ...tree.agents[0], workers: [worker] }] }, [], null, "", { live: live.map((s) => (s.id === "w" ? { ...session(`w@infra:${state}`), title: "DMARC reports", kalfaRole: "worker" as const } : s)) });
     };
-    expect(at("idle")).toMatch(/class="gr[^"]* moved"[^>]*>(?:<[^>]+>)*<svg[^>]*gaway[^]*?DMARC reports[^]*?on macbook/);
+    expect(at("idle")).toMatch(/class="gr[^"]* moved"[^]*?class="state idle"[^]*?DMARC reports[^]*?<svg[^>]*gaway[^]*?on macbook/);
     expect(at("waiting")).toMatch(/class="gr[^"]* waits moved"/);
     expect(at("waiting")).not.toContain("gaway");
   });
@@ -117,7 +117,7 @@ describe("the Agents tree", () => {
     const at = (w: string, q = "q@infra:idle") => {
       const sessions = live.map((s) => (s.id === "w" ? { ...s, status: undefined, ...session(`w@infra:${w}`), title: "DMARC reports" } : s));
       const thread = { ...tree.agents[0].threads[0], session: "q" };
-      return html({ ...tree, agents: [{ ...tree.agents[0], threads: [thread] }] }, [], null, "", { live: [...sessions, session(q)] });
+      return html({ ...tree, agents: [{ ...tree.agents[0], threads: [thread] }] }, [], null, "", { live: [...sessions, { ...session(q), title: "Limits" }] });
     };
     expect(at("asks")).toMatch(/class="gr waits[^]*?class="state waiting"[^]*?DMARC reports/);
     expect(says(at("asks")).join("|")).toContain("DMARC reports|asks");
@@ -127,7 +127,7 @@ describe("the Agents tree", () => {
     expect(main("background", ["infra"])).toContain("infra Mail reports 1 task");
     expect(main("waiting", [])).toContain("infra waits for you");
     expect(main("asks", ["infra"])).toContain("infra Merge it?");
-    expect(says(at("idle", "q@infra:asks")).join("|")).toContain("raise the limit|asks");
+    expect(says(at("idle", "q@infra:asks")).join("|")).toContain("Limits|asks");
     expect(says(at("idle", "q@infra:background"))).toContain("1 task");
     expect(says(at("idle"))).not.toContain("asks");
   });
@@ -190,7 +190,7 @@ describe("the Agents tree", () => {
     test("says more on a second line once a session stands under it", () => {
       const y = session("y@quay:idle");
       const h = group(agent("quay", { yours: [{ id: "y", started: [] }] }), { live: [{ ...y, title: "Ports" }] });
-      expect(says(h)).toEqual(["quay", "no main session runs", "Yours", "Ports"]);
+      expect(says(h)).toEqual(["quay", "no main session runs", "Ports"]);
       expect(h).toMatch(/class="tile"/); // no state in the corner of the mark
       expect(html(tree)).toMatch(/class="tile lit"/);
     });
@@ -299,10 +299,23 @@ describe("the Agents tree", () => {
     const show = (t = with_(), more: Parameters<typeof html>[4] = {}, current: string | null = null) => html(t, [], current, "", { live: sessions, ...more });
     const rowWith = (h: string, name: string) => h.split("data-nav").map((part, i, all) => (all[i - 1]?.slice(all[i - 1].lastIndexOf("<")) ?? "") + part).find((part) => part.includes(`>${name}</`))!;
 
-    test("stands over its workers and the threads it sent, before the thread its Agent received", () => {
+    test("stands over its workers, and the request that it sent is a row at the Agent that does the work", () => {
       const text = says(show());
-      expect(text.slice(text.indexOf("DMARC reports"), text.indexOf("Yours"))).toEqual(["DMARC reports", "asks", "Move the mail", "asks", "The mailbox", "finki", "open a port", "work", "raise the limit"]);
-      expect(text.slice(text.lastIndexOf("finki"))).toEqual(expect.arrayContaining(["infra", "open a port"])); // the thread stays under its receiver
+      expect(text.slice(text.indexOf("DMARC reports"), text.indexOf("Old grafana"))).toEqual(["DMARC reports", "asks", "Move the mail", "asks", "The mailbox"]);
+      expect(text.filter((t) => t === "Ports")).toHaveLength(1);
+      expect(text.indexOf("Ports")).toBeGreaterThan(text.indexOf("finki"));
+    });
+
+    test("at rest has the ring of what waits while its work goes on elsewhere", () => {
+      const at = (state: string, sent = ["r9"], started: string[] = [], task?: ReturnType<typeof overviewTask>) => {
+        const t = with_();
+        const [infra, ...others] = t.agents;
+        const agents = [{ ...infra, orchestrators: [{ ...infra.orchestrators![0], task, sent, started: started.map((id) => ({ id, started: [] })) }] }, ...others];
+        const live = sessions.map((s) => (s.id === "o" ? { ...s, ...session(`o@infra:${state}`), title: "Move the mail" } : s));
+        return /class="state (\w+)"/.exec(rowWith(show({ ...t, agents }, { live }), "Move the mail"))![1];
+      };
+      expect([at("idle"), at("idle", []), at("idle", [], ["ow"]), at("working"), at("waiting")]).toEqual(["waits", "idle", "waits", "working", "waiting"]);
+      expect(at("idle", ["r9"], [], overviewTask("feat-mail", { moved: { to: "macbook", session: { host: "booster", id: "o" } } }))).toBe("idle");
     });
 
     test("waits in amber, counts in the folded header, and has the mark of a result", () => {
@@ -314,28 +327,47 @@ describe("the Agents tree", () => {
     test("has a name that can be a field, as a row has", () => {
       expect(show(undefined, { renaming: "o" }).match(/<input[^>]*>/g)).toEqual([expect.stringContaining('value="Move the mail"')]);
       const view = treeView(with_(), sessions);
-      expect([hasRow(view, allOpenBut(with_()), "o"), hasRow(view, allOpenBut(with_(), ["infra"]), "o"), hasRow(view, allOpenBut(with_()), "q")]).toEqual([true, false, false]);
+      expect([hasRow(view, allOpenBut(with_()), "o"), hasRow(view, allOpenBut(with_(), ["infra"]), "o"), hasRow(view, allOpenBut(with_()), "q")]).toEqual([true, false, true]);
     });
 
-    test("leaves the session on a thread it sent in its own place, and says that the thread waits for a release", () => {
-      const h = show(undefined, { results: [result("a@finki:q")] }, "q");
-      expect(h.match(/aria-current="true"/g)).toHaveLength(1);
-      expect(h).toMatch(/class="gsub thread alone here"[^]*?class="gresult"/);
-      expect(rowWith(h, "finki")).not.toContain("gresult");
-      expect(says(show(with_({ ...asked, waits: "operator" }))).filter((t) => t === "waits")).toHaveLength(2);
-    });
-
-    test("gives each line a card of its own, also the two of one thread", () => {
+    test("gives each row a card of its own", () => {
       const keys = [...show().matchAll(/data-card="([^"]*)"/g)].map((m) => m[1]);
-      expect(keys).toEqual(expect.arrayContaining(["s:o", "s:ow", "t:sent r9", "t:r9"]));
+      expect(keys).toEqual(expect.arrayContaining(["s:o", "s:ow", "t:r9"]));
       expect(new Set(keys).size).toBe(keys.length);
     });
+
+    describe("sent a request, whose row", () => {
+      test("has the plate, the mark of a result and a name that can be a field, as every row", () => {
+        const h = show(undefined, { results: [result("a@finki:q")] }, "q");
+        expect(h.match(/aria-current="true"/g)).toHaveLength(1);
+        expect(rowWith(h, "Ports")).toMatch(/class="gr lead last here"[^]*class="gresult"/);
+        expect(show(undefined, { renaming: "q" }).match(/<input[^>]*>/g)).toEqual([expect.stringContaining('value="Ports"')]);
+      });
+
+      test("is in amber while it waits for the Operator's release, also before a session works on it", () => {
+        for (const [name, thread] of [["Ports", asked], ["open a port", { ...asked, session: undefined }]] as const) {
+          const h = show(with_({ ...thread, waits: "operator" }));
+          expect(says(h).filter((t) => t === "waits")).toHaveLength(1);
+          expect(rowWith(h, name)).toMatch(/class="gr lead last waits"[^]*class="kind request"[^]*class="state waiting"/);
+        }
+      });
+    });
+  });
+
+  test("the mark of a row says the type, the Agent that the work is for, and the state", () => {
+    const sessions = [...live, ...["o@infra:working", "q@infra:idle", "t@infra:working"].map((s) => ({ ...session(s), title: `The ${s[0]}` }))];
+    const [infra, finki] = tree.agents;
+    const t = { ...tree, agents: [{ ...infra, orchestrators: [{ id: "o", role: "orchestrator" as const, started: [], sent: [] }], threads: [{ ...infra.threads[0], from: { agent: "harbor" }, session: "q", workers: [{ id: "t", role: "worker" as const, started: [] }] }] }, finki, agent("harbor")] };
+    const marks = new Map([["infra", { letters: "in", colour: 0 }], ["harbor", { letters: "ha", colour: 1 }]]);
+    const h = renderToStaticMarkup(<ProjectMarks.Provider value={marks}>{tool(t, [], null, "", { live: sessions })}</ProjectMarks.Provider>);
+    const seen = [...h.matchAll(/class="kind (\w+)"><i style="background-color:oklch\([\d. ]+ (\d+)\)[^>]*aria-label="([^"]*)"[^]*?class="state (\w+)"/g)].map((m) => m.slice(1).join(" | "));
+    expect(seen).toEqual(["worker | 255 | Worker | waiting", "orchestrator | 255 | Orchestrator | working", "request | 48 | Request for harbor | waits", "worker | 48 | Worker for harbor | working", "yours | 255 | Your own session | idle"]);
   });
 
   test("only the session on the screen has the plate", () => {
     const h = html(tree, [], "w");
     expect(h.match(/class="gr[^"]* here"/g)).toHaveLength(1);
-    expect(h).toMatch(/aria-current="true"[^>]*><span class="state waiting"/);
+    expect(h).toMatch(/aria-current="true"[^>]*><span class="kind worker">[^]*?class="state waiting"/);
   });
 
   test("a repository outside booster cannot open", () => {
@@ -420,11 +452,11 @@ describe("the Agents tree", () => {
     expect(html(tree, [], null, "", { renaming: "m" })).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<input/);
   });
 
-  test("a session has a row unless its group is folded or a thread's heading stands for it", () => {
+  test("a session has a row unless its group is folded", () => {
     const all = [...live, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
     const t: AgentsTree = { ...tree, agents: [{ ...tree.agents[0], threads: [{ ...tree.agents[0].threads[0], session: "q" }] }] };
     const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), allOpenBut(t, folded), s.id)).map((s) => s.id).join("");
-    expect(rows([])).toBe("mwy");
+    expect(rows([])).toBe("mwyq");
     expect(rows(["infra"])).toBe("m");
     expect(hasRow(null, allOpenBut(null), "m")).toBe(false);
   });

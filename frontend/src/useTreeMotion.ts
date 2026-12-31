@@ -74,21 +74,21 @@ class Stage {
   playOf({ kind, id, over, state }: Move): Play | null {
     if (kind === "end" && this.gone.has(id)) return this.gone.get(id)!;
     const row = this.placeOf(id);
-    const mark = row?.querySelector(marks);
-    if (!row || !mark || this.coming.has(id)) return null;
+    const [mark, dot] = [row?.querySelector(marks), row?.querySelector(".state")];
+    if (!row || !mark || !dot || this.coming.has(id)) return null;
     if (kind === "end") return this.lightFrom(row, over);
     const above = over ? this.placeOf(over) : null;
     const corners = kind === "turn" ? null : above && this.wayTo(row, above);
     const ring = this.ringRound(row, state === "waiting" ? colours.waits : colours.works);
     if (kind === "turn") {
       return () => {
-        springIn(mark);
+        springIn(dot);
         if (state === "waiting") ring();
       };
     }
     return () => {
       if (!row.matches(header)) growIn(row);
-      const comes = springIn(mark);
+      const comes = springIn(row.matches(header) ? dot : mark);
       if (!corners) return ring();
       this.coming.add(id);
       comes.pause();
@@ -123,9 +123,10 @@ class Stage {
   }
 
   private ringRound(row: HTMLElement, colour: string): () => void {
-    const tile = row.querySelector(".tile");
-    const box = this.boxOf(tile ?? row.querySelector(marks) ?? row);
-    return () => ringOut(this.lights, { ...box, radius: tile ? 8.5 : box.width / 2 }, colour);
+    const mark = row.querySelector(marks) ?? row;
+    const box = this.boxOf(mark);
+    const radius = mark.matches(".tile") ? 8.5 : mark.matches(".orchestrator, .request") ? 6 : box.width / 2;
+    return () => ringOut(this.lights, { ...box, radius }, colour);
   }
 
   private async run(corners: readonly Point[], colour: string): Promise<void> {
@@ -134,7 +135,7 @@ class Stage {
 
   /** The corners of the way from a row up to one over it; null where no line joins the two. */
   private wayTo(row: HTMLElement, above: HTMLElement): Point[] | null {
-    const stops = stopsTo(row, above)?.map((el): Stop => ({ mark: this.boxOf(el.querySelector(`.tile, ${marks}`) ?? el), line: this.lineOf(el) }));
+    const stops = stopsTo(row, above)?.map((el): Stop => ({ mark: this.boxOf(el.querySelector(marks) ?? el), line: this.lineOf(el) }));
     return stops?.slice(0, -1).every((s) => Number.isFinite(s.line)) ? wayUp(stops) : null;
   }
 
@@ -145,8 +146,8 @@ class Stage {
 }
 
 const header = ".gh";
-/** What stands for a session in its row: the mark of its state, or the sign of the thread that it works on. */
-const marks = ".state, .sign";
+/** What stands for a session in its row, or for an Agent in its header, with the state in its corner. */
+const marks = ".tile, .kind";
 
 /** What a row's line begins at: the heading of its branch, else the header of its group; a header has nothing over it. */
 function headOf(row: HTMLElement): HTMLElement | null {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session, TreeAgent } from "./core";
 import { agent, node, orchestrator, over, overviewTask, past, project, session, thread, tree } from "./fixtures";
-import { ageOf, agentMoves, footOf, headerState, lastMove, movedOf, nowOf, readDue, repositoryName, rowOfSession, rowsOf, threadText, toolText, treeView, type TreeRow } from "./tree";
+import { ageOf, agentMoves, footOf, gaveWork, hangsFrom, headerState, lastMove, movedOf, nowOf, readDue, repositoryName, rowOfSession, rowsOf, threadText, toolText, treeView, type TreeGroup, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const ids = (rows: TreeRow[]) => rows.map((r) => `${r.session.id}${r.end ? ` ${r.end}` : ""}`);
@@ -49,21 +49,25 @@ describe("treeView", () => {
     const infra = agent("infra", { main: "i", threads: [thread("r1", { session: "q" }), thread("r2")] });
     const of = (sessions = live, a = work) => treeView(tree([a, infra]), sessions).groups;
 
-    test("is a heading between the main session's workers and the threads, over its workers", () => {
+    test("stands between the main session's workers and the requests, over its workers", () => {
       expect(of([...live, session("w2@work:idle")])[0].branches.map((b) => [b.key, b.lead?.session.id, ids(b.rows)])).toEqual([
         ["o", "o", ["w", "c"]],
         ["o2", "o2", []],
-        ["in", undefined, []],
+        ["in", "r", []],
         ["yours", undefined, ["w2"]],
       ]);
     });
 
-    test("has a line per thread it sent, which goes where the thread's own heading goes, and the thread stays there", () => {
+    test("has no row for a request that it sent: the request is a row at the Agent that does the work, once a session works on it", () => {
       const [asks, asked] = of();
-      const line = (l: { key: string; thread?: { id: string }; target?: Session }) => [l.key, l.thread?.id, l.target?.id];
-      expect(asks.branches[0].sent.map(line)).toEqual([["sent r2", "r2", "i"], ["sent r1", "r1", "q"]]); // with no session on it, infra's main one
-      expect(asked.branches.map(line)).toEqual([["r1", "r1", "q"], ["r2", "r2", "i"]]);
-      expect([...asks.branches.slice(1), ...asked.branches].flatMap((b) => b.sent)).toEqual([]);
+      expect(standing(asks)).toEqual(["o > w c", "o2 >", "r >"]);
+      expect(standing(asked)).toEqual(["q >"]);
+    });
+
+    test("waits while its workers or the requests that it sent go on", () => {
+      const [asks] = of(live.filter((s) => s.id !== "w" && s.id !== "c"));
+      expect(asks.branches.map((b) => [b.key, gaveWork(b)])).toEqual([["o", true], ["o2", false], ["in", false]]);
+      expect(gaveWork(treeView(tree([agent("work", { orchestrators: [orchestrator("o", { started: [node("w")] })] })]), live).groups[0].branches[0])).toBe(true);
     });
 
     test("that ended leaves its workers in the main session's line", () => {
@@ -71,6 +75,65 @@ describe("treeView", () => {
       expect(ids(g.line)).toEqual(["w", "c"]);
       expect(g.branches.map((b) => b.key)).toEqual(["o2", "in"]);
     });
+  });
+});
+
+describe("the type of a row and the Agent that its work is for", () => {
+  const live = ["m", "w", "c", "o", "ow", "q", "t", "y", "yw", "p"].map((id) => session(`${id}@infra:idle`));
+  const marks = (a: Partial<TreeAgent>, sessions = live) =>
+    treeView(tree([agent("infra", { main: "m", ...a }), agent("work", { store: "h/o/desk", repositories: [{ key: "h/o/desk", project: "desk", dir: "/p/desk" }] })], [node("p")]), sessions, [project("pier")]).groups[0].branches
+      .flatMap(rowsOf)
+      .map((r) => [r.session.id, r.kind, r.for.project, r.for.asker].filter(Boolean).join(" "));
+
+  test("a request and its workers are in the colour of the Agent that asked, and all else in that of the Agent itself", () => {
+    const a = {
+      orchestrators: [orchestrator("o", { started: [node("ow", { role: "worker" })] })],
+      threads: [thread("r", { session: "q", workers: [node("t", { role: "worker" })] })],
+      yours: [node("y", { started: [node("yw")] })],
+    };
+    expect(marks(a)).toEqual(["o orchestrator infra", "ow worker infra", "q request desk work", "t worker desk work", "y yours infra", "yw worker infra"]);
+  });
+
+  test("a worker that leads its Task is an orchestrator, and one that no role names was given its work", () => {
+    expect(marks({ orchestrators: [orchestrator("o", { role: "worker" })] })).toEqual(["o orchestrator infra"]);
+    expect(treeView(tree([agent("infra", { workers: [node("w", { started: [node("c")] })] })]), live).groups[0].line.map((r) => r.kind)).toEqual(["worker", "worker"]);
+  });
+
+  test("an Agent that is not in the registry has its name and no colour", () => {
+    expect(marks({ threads: [thread("r", { session: "q", from: { agent: "gone" } })] })).toEqual(["q request gone"]);
+  });
+
+  test("a session that has its place already is no second row of the request that it took, and has the colour of the Agent that asked", () => {
+    expect(marks({ threads: [thread("r", { session: "m" })] })).toEqual([]);
+    expect(marks({ orchestrators: [orchestrator("o")], threads: [thread("r", { session: "o" })] })).toEqual(["o orchestrator desk work"]);
+  });
+
+  test("a session of a Project that no Agent owns is the Operator's own, in the colour of the Project", () => {
+    const [row] = treeView(tree([], [node("p")]), [session("p@pier:idle")], [project("pier")]).projects[0].rows;
+    expect([row.kind, row.for]).toEqual(["yours", { project: "pier" }]);
+  });
+});
+
+/** What hangs from an Agent's line: a row by its session, and a branch by its head with what is below it. */
+const standing = (g: TreeGroup) => hangsFrom(g).map((h) => ("rows" in h ? `${h.lead?.session.id ?? h.key} > ${ids(h.rows).join(" ")}`.trim() : h.session.id));
+
+describe("what hangs from the line of an Agent", () => {
+  const live = ["m", "w", "q", "t", "y"].map((id) => session(`${id}@infra:idle`));
+  const of = (a: Partial<TreeAgent>, sessions = live) => standing(treeView(tree([agent("infra", { main: "m", ...a })]), sessions).groups[0]);
+  const worker = node("t", { role: "worker" });
+
+  test("a request with a session on it, with its workers below it, and the Operator's own sessions last", () => {
+    expect(of({ workers: [node("w")], threads: [thread("r", { session: "q", workers: [worker] })], yours: [node("y")] })).toEqual(["w", "q > t", "y"]);
+  });
+
+  test("no request on which no session works, unless it waits for the Operator's release", () => {
+    expect(of({ threads: [thread("r")] })).toEqual([]);
+    expect(of({ threads: [thread("r", { waits: "operator" })] })).toEqual(["r >"]);
+  });
+
+  test("the workers of a request with no row", () => {
+    expect(of({ threads: [thread("r", { workers: [worker] })] })).toEqual(["t"]);
+    expect(of({ threads: [thread("r", { session: "q", workers: [worker] })] }, [...live.filter((s) => s.id !== "q"), over("q@infra:idle")])).toEqual(["t"]);
   });
 });
 
@@ -121,12 +184,12 @@ test("a session whose Task another machine has now: its row says where, and one 
 });
 
 describe("the recent past sessions", () => {
-  const live = ["m@infra:idle", "o@infra:working", "w@infra:working", "y@infra:idle"].map(session);
+  const live = ["m@infra:idle", "o@infra:working", "w@infra:working", "q@infra:idle", "y@infra:idle"].map(session);
   const infra = (...under: [string, string?][]) =>
     agent("infra", {
       main: "m",
       orchestrators: [orchestrator("o", { started: [node("w", { role: "worker" })] })],
-      threads: [thread("r1")],
+      threads: [thread("r1", { session: "q" }), thread("r2")],
       yours: [node("y")],
       past: { sessions: under.map(([id, under]) => ({ ...past(`${id}@infra`), ...(under && { under }) })), all: 40 },
     });
@@ -135,10 +198,10 @@ describe("the recent past sessions", () => {
     return [...g.branches.map((b) => `${b.key}: ${b.past.map((s) => s.id)}`), `alone: ${g.past?.rows.map((s) => s.id)}`];
   };
   test("stand under what started them while that has a row, else at the foot of their group", () => {
-    expect(places(infra(["a", "o"], ["b", "w"], ["c", "r1"], ["d", "y"], ["e", "m"], ["f", "gone"], ["g"]))).toEqual(["o: a,b", "r1: c", "yours: d", "alone: e,f,g"]);
+    expect(places(infra(["a", "o"], ["b", "w"], ["c", "r1"], ["d", "y"], ["e", "m"], ["f", "gone"], ["g"], ["h", "r2"]))).toEqual(["o: a,b", "r1: c", "r2: ", "yours: ", "alone: d,e,f,g,h"]);
   });
   test("never have one that lives", () => {
-    expect(places(infra(["w", "o"], ["a"]))).toEqual(["o: ", "r1: ", "yours: ", "alone: a"]);
+    expect(places(infra(["w", "o"], ["a"]))).toEqual(["o: ", "r1: ", "r2: ", "yours: ", "alone: a"]);
   });
   test("are not there until they are asked for", () => {
     const [on] = treeView(tree([infra(["a"])]), live).groups;
