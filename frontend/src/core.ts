@@ -97,7 +97,10 @@ export interface Over {
 export interface Brief {
   task?: string;
   status?: string;
+  /** None once another turn began. */
   now?: string;
+  /** The agent's state as it was written: "works", "waits" or "idle". */
+  state?: string;
   at: string;
 }
 

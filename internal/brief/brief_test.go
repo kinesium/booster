@@ -220,7 +220,7 @@ func turns(pairs ...string) transcript.End {
 	return e
 }
 
-var known = session.Brief{Task: "Draw a map of the harbor", Status: "The piers come next", At: noon}
+var known = session.Brief{State: "idle", Task: "Draw a map of the harbor", Status: "The piers come next", At: noon}
 
 // TestAfterATurn: the run gets what is known of the work and nothing of it stands
 // in its arguments, and the session gets the two sentences.
@@ -234,7 +234,7 @@ func TestAfterATurn(t *testing.T) {
 	w.Heard("map", agentstate.Report{Event: agentstate.Finished, Text: "The piers are drawn. Which colour do you want?"})
 	w.until("the brief", func() bool { return w.brief("map").Status != "" })
 
-	if got, want := w.brief("map"), (session.Brief{Task: "Draw a map of the harbor", Status: "Pick one of two colours; the piers are drawn", Now: "which of the two colours?", At: noon.Add(time.Minute)}); got != want {
+	if got, want := w.brief("map"), (session.Brief{Task: "Draw a map of the harbor", Status: "Pick one of two colours; the piers are drawn", Now: "which of the two colours?", State: "idle", At: noon.Add(time.Minute)}); got != want {
 		t.Errorf("the brief is %+v, want %+v", got, want)
 	}
 	r := w.runs()[0]
@@ -415,6 +415,35 @@ func TestRowsWithTheSwitchOff(t *testing.T) {
 	if len(w.line) != 0 {
 		t.Errorf("%d wait for a run", len(w.line))
 	}
+}
+
+func TestTheEndOfATurnBeforeItsState(t *testing.T) {
+	w := newWorld(t, with(agent("s", agentstate.Working), known))
+	w.sessions[0].Tool = &agentwork.Tool{Name: "Bash", Detail: "make map"}
+	w.ends["s"] = turns("draw the harbor")
+	w.run()
+	w.Heard("s", agentstate.Report{Event: agentstate.Finished, Text: "Drawn."})
+	w.until("the words of its end", func() bool { return w.brief("s").State == "idle" })
+	if r := w.runs()[0].Asked; r.State != "idle" || r.Does != "" {
+		t.Errorf("the run read that it %s: %q", r.State, r.Does)
+	}
+	w.Heard("s", agentstate.Report{Event: agentstate.Prompted})
+	if b := w.brief("s"); b.Now != "" || b.Status == "" {
+		t.Errorf("once another turn began it has %+v", b)
+	}
+	w.change(func() { w.now = noon.Add(rowAgain) })
+	w.Rows([]string{"s"})
+	w.until("the words of its work", func() bool { return w.brief("s").State == "works" })
+}
+
+func TestABriefOfAnOlderCore(t *testing.T) {
+	old := known
+	old.State = ""
+	w := newWorld(t, with(agent("old", agentstate.Idle), old), with(agent("new", agentstate.Idle), known))
+	w.ends["old"], w.ends["new"] = turns("draw the harbor"), turns("draw the harbor")
+	w.run()
+	w.until("the words of the old one", func() bool { return w.brief("old").Now != "" })
+	w.stays(1)
 }
 
 func TestWhatItDoes(t *testing.T) {

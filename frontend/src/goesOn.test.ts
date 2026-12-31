@@ -8,7 +8,7 @@ const now = new Date("2026-12-31T12:00:00Z");
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
 const around: Around = { view: null, live: [], cards: [], home: "/home/me", now };
 const at = (state: string, more: Partial<Session> = {}, since = ago(30)): Session => ({ ...session(`s@quay:${state}`), status: { state: state as "idle", since }, ...more });
-const brief = (words: string, minutes: number) => ({ task: "Draw a map", status: "The piers are drawn", now: words, at: ago(minutes) });
+const brief = (words: string, minutes: number, state = "idle") => ({ task: "Draw a map", status: "The piers are drawn", now: words, state, at: ago(minutes) });
 const does = (name: string, detail?: string) => goesOn({ session: at("working", { tool: { name, detail, since: ago(1) } }) }, undefined, around).says;
 const branch = (rows: string[], sent: string[] = [], more: Partial<TreeBranch> = {}): TreeBranch => ({
   key: "o", rows: rows.map((id) => ({ session: { ...session(id), shortId: `${id}4` }, node: { id, started: [] }, kind: "worker", for: {}, end: "" })), past: [], sent, ...more,
@@ -16,10 +16,10 @@ const branch = (rows: string[], sent: string[] = [], more: Partial<TreeBranch> =
 
 describe("an agent that works", () => {
   test("the words of the model, while they are of this turn and young", () => {
-    const says = (b: Session["brief"], since?: string) => goesOn({ session: at("working", { brief: b, tool: { name: "Bash", detail: "make check", since: ago(1) } }, since) }, undefined, around);
-    expect(says(brief("draws the last piers", 6))).toEqual({ kind: "does", says: "draws the last piers" });
-    expect(says(brief("draws the last piers", 11)).says).toBe("runs make check");
-    expect(says(brief("draws the last piers", 6), ago(2)).says).toBe("runs make check");
+    const says = (b: Session["brief"]) => goesOn({ session: at("working", { brief: b, tool: { name: "Bash", detail: "make check", since: ago(1) } }) }, undefined, around);
+    expect(says(brief("draws the last piers", 6, "works"))).toEqual({ kind: "does", says: "draws the last piers" });
+    expect(says(brief("draws the last piers", 11, "works")).says).toBe("runs make check");
+    expect(says(brief("which of three colours?", 6, "waits")).says).toBe("runs make check");
     expect(says({ status: "The piers are drawn", at: ago(1) }).says).toBe("runs make check");
   });
 
@@ -35,8 +35,8 @@ describe("an agent that works", () => {
 test("an agent that asks: the question in the model's words, else its own first words", () => {
   const asks = at("idle", { shown: { state: "waiting", since: ago(3), question: "Which of these three colours do you want for the piers?" } });
   expect(goesOn({ session: asks }, undefined, around)).toEqual({ kind: "asks", says: "Which of these three colours…" });
-  expect(goesOn({ session: { ...asks, brief: brief("which of three colours?", 2) } }, undefined, around)).toEqual({ kind: "asks", says: "which of three colours?" });
-  expect(goesOn({ session: { ...asks, brief: brief("draws the piers", 4) } }, undefined, around).says).toBe("Which of these three colours…");
+  expect(goesOn({ session: { ...asks, brief: brief("which of three colours?", 2, "waits") } }, undefined, around)).toEqual({ kind: "asks", says: "which of three colours?" });
+  expect(goesOn({ session: { ...asks, brief: brief("which of two piers?", 4, "waits") } }, undefined, around).says).toBe("Which of these three colours…");
 });
 
 test("what else asks for the Operator", () => {
@@ -66,6 +66,11 @@ describe("an agent at rest", () => {
     expect(says(branch([], ["gone"])).says).toBe("waits for another Agent");
     expect(says(branch(["n7j"]), "waits for the checks").says).toBe("waits for the checks");
     expect(says(branch([]))).toEqual({ kind: "rests", says: "the plan is drawn" });
+  });
+
+  test("its last words, also after the core set the moment of its state anew, and not those of its work", () => {
+    const says = (b: Session["brief"]) => goesOn({ session: at("idle", { brief: b }, ago(0)) }, undefined, around).says;
+    expect([says(brief("the piers are drawn", 50)), says(brief("draws the piers", 1, "works"))]).toEqual(["the piers are drawn", "its turn has ended"]);
   });
 
   test("a task in the background, another machine, and nothing", () => {

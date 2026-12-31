@@ -94,7 +94,10 @@ type Briefer struct {
 	// last is the text with which an agent ended its last turn: the transcript can
 	// be a moment behind.
 	last map[string]string
-	// all says that each session with no brief is to get one.
+	// ended are those whose turn ended, which the state says a moment later.
+	ended map[string]bool
+	// all says that each session with no brief, or one with no state from an older
+	// core, is to get one.
 	all bool
 }
 
@@ -119,7 +122,7 @@ func New(opts Options) *Briefer {
 		opts.Now = time.Now
 	}
 	opts.Env = headless.Env(opts.Env)
-	return &Briefer{opts: opts, wake: make(chan struct{}, 1), began: map[string]time.Time{}, last: map[string]string{}, all: true}
+	return &Briefer{opts: opts, wake: make(chan struct{}, 1), began: map[string]time.Time{}, last: map[string]string{}, ended: map[string]bool{}, all: true}
 }
 
 // Changed says that the settings may have changed. It does not block.
@@ -145,8 +148,18 @@ func (b *Briefer) Heard(id string, r agentstate.Report) {
 		delete(b.last, id)
 		b.mu.Unlock()
 	case agentstate.Prompted:
-		if s, ok := b.live(id); ok && s.Brief == nil {
+		b.mu.Lock()
+		delete(b.ended, id)
+		b.mu.Unlock()
+		s, ok := b.live(id)
+		switch {
+		case !ok:
+		case s.Brief == nil:
 			time.AfterFunc(b.opts.First, func() { b.first(id) })
+		case s.Brief.Now != "":
+			before := *s.Brief
+			before.Now = ""
+			b.opts.Set(id, &before)
 		}
 	case agentstate.Finished, agentstate.Asked:
 		s, ok := b.live(id)
@@ -155,7 +168,7 @@ func (b *Briefer) Heard(id string, r agentstate.Report) {
 		}
 		b.mu.Lock()
 		if r.Event == agentstate.Finished {
-			b.last[id] = r.Text
+			b.last[id], b.ended[id] = r.Text, true
 		}
 		b.put(s, forTurn)
 		b.mu.Unlock()
@@ -299,7 +312,7 @@ func (b *Briefer) next() (w waiting, ok bool) {
 	if b.all {
 		b.all = false
 		for _, s := range sessions {
-			if s.Kind != session.KindShell && s.Brief == nil && b.began[s.ID].IsZero() {
+			if s.Kind != session.KindShell && (s.Brief == nil || s.Brief.State == "") && b.began[s.ID].IsZero() {
 				b.put(s, forTurn)
 			}
 		}
@@ -343,6 +356,7 @@ func (b *Briefer) forget(sessions []session.Info) {
 	for id := range b.last {
 		if !stays[id] {
 			delete(b.last, id)
+			delete(b.ended, id)
 		}
 	}
 }
@@ -376,7 +390,7 @@ func (b *Briefer) write(ctx context.Context, w waiting) {
 		says.Task = q.Present
 	}
 	if b.opts.On() {
-		b.opts.Set(s.ID, &session.Brief{Task: says.Task, Status: says.Status, Now: says.Now, At: began})
+		b.opts.Set(s.ID, &session.Brief{Task: says.Task, Status: says.Status, Now: says.Now, State: q.State, At: began})
 	}
 	log.Printf("briefs: session %s has new ones for its %s (%.1f s, %d tokens in, %d out)", s.ID, w.why, time.Since(started).Seconds(), a.Usage.In, a.Usage.Out)
 }

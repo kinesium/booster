@@ -78,12 +78,15 @@ func (b *Briefer) questionOf(ctx context.Context, s session.Info) (q question, o
 	w := b.opts.Work(s)
 	end, _ := b.opts.Said(ctx, s) // without a transcript the rest still says something
 	b.mu.Lock()
-	last := b.last[s.ID]
+	last, ended := b.last[s.ID], b.ended[s.ID]
 	b.mu.Unlock()
 	q = question{
 		Name: s.Called(), Repository: w.Repository, State: stateOf(s), Asks: asksOf(s), Does: doesOf(s),
 		Goal: oneline.Ends(w.Goal, 2000, 500), Asked: w.Asked, Done: append([]string{}, w.Done[max(0, len(w.Done)-lastDone):]...),
 		Prompts: said(end.Turns, transcript.You, "", 250, 150), Said: said(end.Turns, transcript.Agent, last, 600, 1400),
+	}
+	if ended && q.State == "works" {
+		q.State, q.Does = "idle", ""
 	}
 	if s.Brief != nil {
 		q.Present = s.Brief.Task

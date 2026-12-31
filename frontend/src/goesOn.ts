@@ -31,17 +31,16 @@ export function goesOn({ session: s, moved }: Pick<TreeRow, "session" | "moved">
   if (heads && isHeldIn(heads)) return releaseWaits;
   if (isEnded(s)) return { kind: "asks", says: "its program ended" };
   if (holdsPrompt(s)) return { kind: "asks", says: "a prompt waits for you" };
-  const since = Date.parse(shownOf(s)?.since ?? "");
-  const written = wordsAfter(s.brief, since);
   const state = sessionState(s);
   switch (state) {
     case "waiting":
-      return { kind: "asks", says: written || fewWords(askedText(s, around.home)) };
+      return { kind: "asks", says: wordsOf(s.brief, "waits", Date.parse(shownOf(s)?.since ?? "")) || fewWords(askedText(s, around.home)) };
     case "working":
-      return { kind: "does", says: wordsAfter(s.brief, Math.max(since || 0, around.now.getTime() - oldAfter)) || doesWith(s, around.home) };
+      return { kind: "does", says: wordsOf(s.brief, "works", around.now.getTime() - oldAfter) || doesWith(s, around.home) };
     case "background":
-      return { kind: "waits", says: written || `${plural(shownOf(s)?.background ?? 1, "task runs", "tasks run")} on` };
+      return { kind: "waits", says: wordsOf(s.brief, "idle") || `${plural(shownOf(s)?.background ?? 1, "task runs", "tasks run")} on` };
     case "idle": {
+      const written = wordsOf(s.brief, "idle");
       if (moved) return { kind: "rests", says: fewWords(`its work is on ${moved.to}`) };
       const waits = waitsForCard(s, around) || (/^waits for\b/i.test(written) && written) || (heads && waitsForParts(heads, around));
       return waits ? { kind: "waits", says: waits } : { kind: "rests", says: written || "its turn has ended" };
@@ -55,7 +54,7 @@ export function goesOn({ session: s, moved }: Pick<TreeRow, "session" | "moved">
   }
 }
 
-const wordsAfter = (b: Brief | undefined, since: number): string => (b?.now && !(Date.parse(b.at) < since) ? b.now : "");
+const wordsOf = (b: Brief | undefined, state: string, since = 0): string => (b?.now && b.state === state && !(Date.parse(b.at) < since) ? b.now : "");
 
 function waitsForCard(s: Session, { cards, live }: Around): string {
   const waits = cards.find((c) => c.work?.session === s.id)?.work?.waits;
