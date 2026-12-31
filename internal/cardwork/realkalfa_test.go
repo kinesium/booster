@@ -1613,7 +1613,7 @@ case "$1 $2" in
 "list -json") cat '%[1]s/host-sessions' ;;
 "new -kind")
 	echo "$*" >> '%[1]s/host-new'
-	[ -f '%[1]s/host-fails' ] && { echo "booster: it cannot start now" >&2; exit 1; }
+	[ -f '%[1]s/host-fails' ] && { echo "POST /api/sessions: it cannot start now" >&2; exit 1; }
 	cp '%[1]s/host-after' '%[1]s/host-sessions'
 	echo w1 ;;
 esac
