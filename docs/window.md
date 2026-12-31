@@ -86,8 +86,9 @@ phone does not, so its turn is stopped too.
 The pause is for this machine and stays over a restart of booster. Only the window pauses the
 work, so no agent can do it.
 
-All of this holds for Claude Code. pi stops at the same points and goes on in the same way, and castro
-has the same extension but was not tried yet.
+All of this holds for Claude Code. pi and castro stop at the same points and go on in the same way. A
+`/handoff` that you type in castro during the pause moves the session to a new conversation, which
+stays paused until Go on. A handoff that castro begins by itself is stopped.
 
 ## The Overview
 
@@ -125,11 +126,23 @@ the mark opens the Agent, or starts its main session where none runs
 ([Main sessions](agents.md#main-sessions)). It stands in its place again as soon as something goes on
 in it. The Agent that was on the screen last never goes to the foot by itself.
 
-Lines run from the mark to
-the sessions they started and branch off to each orchestrator, or worker that started a part
-of its Task, with its workers and a line for each request thread it sent, to each request thread the Agent
-received, with that thread's workers, and to Yours, the sessions the Operator
-started. A row names its repository when that is not the Agent's store. It goes
+Lines run from the Agent's mark to its rows. A row is one piece of work with the session that
+holds it, and its mark says three things:
+
+- The sign is the type: a hammer for a worker, a plan for an orchestrator or a worker that
+  started a part of its Task, an arrow for a request that the Agent received, and a speech
+  bubble for a session that you opened.
+- The colour is that of the Agent that the work is for. A request and its workers have the
+  colour of the Agent that asked.
+- The dot in the corner is the state: blue works, amber asks you, a grey ring is at rest, and a
+  blue ring waits for work that it gave away, or for a task in the background.
+
+The mark says the type and the Agent in words on hover. A session has the same mark on
+[the map](#the-map) and in Recent, where a main session has the mark of its Agent. The workers of an orchestrator and of a
+request hang below it. A request has a row only at the Agent that does the work, and only while
+a session works on it or it waits for your release, in amber. The Agent that sent it has no
+line for it; the [map](#the-map) shows every request. A row names its repository when that is not
+the Agent's store. It goes
 when its Task is closed or its request has ended, and is there again while the agent
 works or asks ([Finished sessions](agents.md#finished-sessions)). An Agent has one Project,
 the repository that is its store; a button at its header's end, there with the
@@ -141,8 +154,7 @@ its end does so always, and the button before it makes the Project an Agent
 rests as an Agent does. With no Agents at all the tree lists every Project.
 Sessions of no Project and no Agent are the tabs of [the Desk](agents.md#the-desk) and have no
 row here. A click on a row opens its session and leaves the keys
-where they are; a click on a thread, also on a sent one, goes to the session on
-it, else to the main one of the Agent that received it. A session is named by
+where they are; on a request that no session works on yet it opens the Agent's main one. A session is named by
 what the Operator called it, else by its work ([The name of a session](agents.md#the-name-of-a-session)),
 else by the program's title, and after the name stands
 the [short id](agents.md#the-short-id-of-a-sessions-work) of its work:
@@ -188,7 +200,17 @@ the agents whose program ended and the work that [stands still](agents.md#parts-
 while nothing says what it waits for. "Leave it", or L, takes such a row away until its session
 has another turn. The bead counts these two. The reports come last and are not
 counted, since amber is what asks you to act. Up and Down choose a row, and Enter or a click
-goes to its session. With nothing that asks there is no bead; "For you" in Search Everywhere
+goes to its session.
+
+A question that an agent asks at the end of its turn has a field below it. What you type there
+goes to the agent with Enter, as it is and with nothing added, and counts as your own word in its
+session; Shift+Enter begins a new line. While the agent works, or your unsent text stands in its
+terminal, the answer waits, and goes in as soon as it can. It answers only the question that stood
+there when you began to type. When the agent asks something else by then, it does not get the
+answer: the words stay in the field, or a notification gives them back. A permission and a menu of
+the program take a choice and no words, so they have no field.
+
+With nothing that asks there is no bead; "For you" in Search Everywhere
 opens the list then too. Ctrl+Shift+J still goes from one agent that waits to the next.
 
 ## Reports
@@ -220,8 +242,9 @@ and one "Seen" takes it from all. Where no thread runs, For you has it and opens
 
 Ctrl+Shift+M, or Map beside the tree's title, unfolds the tree into the map: every
 Agent with its sessions and the threads between the Agents, over the whole window.
-Each box says what its session does now, in the colour of its state, and amber is one
-that waits for you. Lights go along the lines when an agent starts, asks, sends a
+Each box has the mark of its row and says what its session does now, in the colour of its
+state, and amber is one that waits for you. A request that nobody works on yet has its arrow
+without a state. Lights go along the lines when an agent starts, asks, sends a
 message to another one or has ended its work. The pointer on a box shows what belongs to it, and
 then the card of its row. A click goes where a click on the row goes, the arrows and
 Enter do the same, and a right click opens the row's menu. The map folds back when you
@@ -418,7 +441,8 @@ Search Everywhere (Shift twice, or the magnifier at the top right) finds the Pro
 sessions, the cards of the Board and of its archive, the settings (Enter flips a
 switch there) and the window's commands by name, and in a Project also the files
 of the checkout on the screen; Tab narrows it to one group at a time. It matches
-with VS Code's quick-open scorer and marks the letters that matched. Its last tab,
+with VS Code's quick-open scorer and marks the letters that matched. A command whose whole
+name is typed stands first, above every session, file or card that matches too. Its last tab,
 Output, finds what the agents said and were told, in the transcripts that Claude
 Code, pi and castro keep: the sessions of the Agent on the screen, or every agent's on the
 Overview. Enter opens the transcript at that turn in the terminal's place,
@@ -428,8 +452,8 @@ Alt+W, Alt+X) and a file mask such as `*.go, !*_test.go`, lists at most 1000
 lines, and previews the selected one in its file; Enter opens the file at the
 match, and the next Ctrl+Shift+F shows the last search. Both leave out what git
 ignores. Recent (Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files
-shown last, each with its time, the one before the current one selected, and the same
-key goes further back; its Changed view lists the files the agents changed last in every
+shown last, each session with its [mark](#the-agents-tree) and each with its time, the one
+before the current one selected, and the same key goes further back; its Changed view lists the files the agents changed last in every
 checkout with a session, and Enter there opens the file's review. A file of
 another checkout opens with that checkout in the code room. The core keeps the
 recent list in `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50

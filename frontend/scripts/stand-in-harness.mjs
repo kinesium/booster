@@ -65,11 +65,12 @@ const finish = (more) => {
 };
 let endsAtEsc = null;
 let acting = 0;
-const turn = async (prompt) => {
-  appendFileSync(file, `you: ${prompt}\n`);
+const turn = async (typed) => {
+  const prompt = typed.replace(/\n\nSent by [^\n]*$/, "");
+  appendFileSync(file, `you: ${typed}\n`);
   tellTranscript(prompt);
   state(true);
-  hook("UserPromptSubmit", { prompt });
+  hook("UserPromptSubmit", { prompt: typed });
   draw();
   const goesOn = acts?.(prompt, id);
   if (goesOn) {
@@ -104,9 +105,8 @@ const turn = async (prompt) => {
     asks = true;
     state(false);
     draw();
-  } else if (prompt.startsWith("says: ")) {
-    finish({ last_assistant_message: prompt.slice("says: ".length) });
-  } else finish(prompt === "task" ? { background_tasks: [{ id: "b", type: "monitor", status: "running" }] } : prompt === "wake" ? { session_crons: [{ id: "w", schedule: "5 9 22 12 *", recurring: false }] } : {});
+  } else if (prompt.startsWith("says: ")) finish({ last_assistant_message: prompt.slice("says: ".length) });
+  else finish(prompt === "task" ? { background_tasks: [{ id: "b", type: "monitor", status: "running" }] } : prompt === "wake" ? { session_crons: [{ id: "w", schedule: "5 9 22 12 *", recurring: false }] } : {});
 };
 
 process.stdin.setRawMode(true);

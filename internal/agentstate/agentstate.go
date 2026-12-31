@@ -91,7 +91,8 @@ type Report struct {
 	Subagents bool `json:"subagents,omitempty"`
 	// Woken says that the end of a background task began the turn, and no
 	// prompt.
-	Woken bool `json:"woken,omitempty"`
+	Woken     bool `json:"woken,omitempty"`
+	ByCommand bool `json:"byCommand,omitempty"`
 	// Untyped says that the agent's program gave the prompt by itself: what a
 	// background task or another session says.
 	Untyped bool `json:"untyped,omitempty"`

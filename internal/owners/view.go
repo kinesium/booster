@@ -91,10 +91,6 @@ func questionOf(s session.Info) agentstate.Question {
 	return agentstate.Question{Text: s.Shown.Question, Asked: s.Shown.Since}
 }
 
-func isSame(q, other agentstate.Question) bool {
-	return q.Text == other.Text && q.Asked.Equal(other.Asked)
-}
-
 func restsSince(s session.Info) time.Time {
 	if s.Stopped != nil {
 		return s.Stopped.At

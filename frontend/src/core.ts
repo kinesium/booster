@@ -95,6 +95,12 @@ export interface Over {
   holds?: string;
 }
 
+/** A question of an agent, by its words and the moment it was asked. */
+export interface Asked {
+  text: string;
+  asked: string;
+}
+
 /** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment. */
 export interface Brief {
   task?: string;
@@ -2057,6 +2063,11 @@ export class Core {
   /** The WebSocket of a checkout's thread of Ask about code. */
   askURL(project: string, dir: string): string {
     return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/ask`)}&${new URLSearchParams({ dir })}`;
+  }
+
+  /** Gives a session's agent what the Operator typed under its question, as it is, and only while it asks just that. */
+  answer(id: string, question: Asked, text: string): Promise<{ queued: boolean }> {
+    return this.call("POST", `/api/sessions/${encodeURIComponent(id)}/answer`, { text, question });
   }
 
   /** Says that what a session's agent asks in its last text needs no answer. */

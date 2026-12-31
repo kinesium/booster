@@ -696,7 +696,10 @@ shows the list with six sessions of a stand-in agent.
 
 pi takes the same Esc. Its extension names the command that runs, so that the pause waits for it, and no
 other tool: a turn that is in one of those stops at once. `pause-pi-run.mjs` shows it with the installed
-pi and a scripted model, which costs nothing.
+pi and a scripted model, which costs nothing, and with castro when that is named after the folder.
+
+castro writes a handoff in a turn that looks like one that began by itself, also when the Operator
+typed `/handoff`. The extension reports which of the two it is, since the pause stopped both before.
 
 The global session gets the same list beside its talk once it is built. A pause that is asked for
 in words there needs a click too, since no agent can pause the work.
@@ -735,10 +738,18 @@ The check refused a force push to `main` of a scratch repository, the agent aske
 Operator typed "yes" under the question in the window. The core gave that one word to the
 session, and the check let the same command through. It is one case, of one kind of step.
 
-The other half is that a text from an agent says so. Until now the core typed the prompt of
-`booster prompt` just as it types the Operator's, and Claude Code (2.1.354) records both as typed
-by a human, so nothing but the words themselves can tell them apart. The way in for agents also
-took the keys of a terminal, which no command of booster uses. The terminal is no proof of the
+An answer belongs to the words of its question and to the moment it was asked, so the same words
+asked again are another question. "Shall I go on?" can mean two things within a minute, and a
+refused answer costs a second Enter, where one that goes to the wrong question can allow a step.
+For the same reason the keys never go from a question that went away to the next one in the list.
+
+The other half is that a text from an agent [says so](agents.md#prompts-that-wait). Claude Code
+(2.1.354) records the prompt of `booster prompt` as typed by a human, just as the Operator's, so
+nothing but the words themselves can tell them apart. The first prompt of a new session has no
+such line yet: a worker's comes from kalfa also when the Operator moved a card to Ready, and the
+line would deny that yes. The way in for agents takes no keys of a terminal either, which no
+command of booster uses. So an agent cannot answer the question whether a folder is trusted for a
+session that it started. The terminal is no proof of the
 Operator's words for one more reason: Claude Code proposes a next prompt there, a yes among
 them, that one key accepts. The field under a question proposes nothing.
 
@@ -818,9 +829,10 @@ Code, because kalfa names it when it starts one.
 ## The Agents tree
 
 A calmer form of the tree has the Operator's yes (2026-12-30) and is built in
-steps: [The calm tree](#the-calm-tree). Three are there: the row of a session goes with
-its work, one Agent is open while the others are headers or marks at the foot, and the
-Agents stand in the Operator's own order. What follows here is the tree as it is until the next ones.
+steps: [The calm tree](#the-calm-tree). Four are there: the row of a session goes with
+its work, one Agent is open while the others are headers or marks at the foot, the
+Agents stand in the Operator's own order, and the mark of a row says its type and for whom the
+work is. What follows here is the tree as it is until the next ones.
 
 The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
@@ -854,33 +866,24 @@ registry, each a second list of what the session list already says. A request
 waits for none of this, since its thread has sessions of its own.
 
 Under the header come the workers that the main session started, then the
-Agent's orchestrators, then each request thread the Agent received, as one small
-heading (who asked, and what) over the workers that its request session started;
-a click on the heading goes to that request session. The sessions the Operator
-started themselves sit under **Yours**. The Agent's repository, a way into the
+Agent's orchestrators, then each request that the Agent received, over the workers that
+its request session started, and last the sessions that the Operator opened. What a row
+is and for whom stands in [its mark](#the-calm-tree), so no heading says it. The Agent's
+repository, a way into the
 code room, is a small button at the header's lower end, which comes with the
 pointer and the keys; an Agent with several has their names on one line at the
-group's foot instead. A thread shows only under
-the Agent that received it, with one exception below, and a running subagent
-has no row.
+group's foot instead. A request shows only under
+the Agent that received it, and a running subagent has no row.
 
 An **orchestrator** holds one piece of work with several parts together: workers
-of its own Agent, and requests to others. Its row is a heading of its own,
-whoever started it, with the workers it started below it and then one small line
-for each live thread it sent ("↗ harbour send a crate"). A click on such a line
-goes where a click on the thread's own heading goes, and its card is the
-thread's card. These lines are the one exception to the rule on threads. The
-rule is there because threads under both Agents made the tree too full to read;
-an Agent has few orchestrators, though, and what one of them waits for is mostly
-in those threads, so here the second line says more than it costs. The thread
-stays under the Agent that received it, and the session on it has its mark and
-its place in the count only there. A thread that any other session sent gets no
-second line. Rejected: the sent threads in the orchestrator's card, which takes
-no click, and one line that names all the asked Agents, which leads to none of
-them.
+of its own Agent, and requests to others. Its row stands on the Agent's own line,
+whoever started it, with the workers it started below it. The requests that it sent
+have no line there, since threads under both Agents made the tree too full to read. For
+some weeks an orchestrator was the exception and had a line for each of them; with
+[one row for each piece of work](#the-calm-tree) its own row says that it waits.
 
 A worker that found a second part and started it [leads its
-Task](#threads-owners-and-reports) and has the same heading, with its parts below it. The
+Task](#threads-owners-and-reports) and has the same row, with its parts below it. The
 parts that kalfa lists for its Task say so. The role that booster gave the session at its
 start stays `worker`, since the environment of a program that runs cannot change. Its row goes
 once from its place among the workers to the orchestrators, at the moment when it starts its
@@ -938,10 +941,8 @@ the state the card was loud, and in the theme's solid colour, as a menu, it was 
 over a warm part of the desktop.
 
 **Lines** hold each group together. They run from the Agent's mark down to each
-session that the main one started, and an orchestrator, a thread and Yours branch
-off at their heading, so the line itself shows who started what. An
-orchestrator's branch runs on from its own mark, and a thread it sent leaves that
-branch with an arrow. A session that starts gets a light along these lines from
+row, and from the mark of an orchestrator or a request to its workers, so the line
+itself shows who started what. A session that starts gets a light along these lines from
 the one that started it, and one whose work is over sends a light up as its row goes
 ([the motion](#the-motion)).
 
@@ -953,7 +954,7 @@ here has its first letters without a colour. The session on the screen lies on a
 **plate**, a piece of the glass that is only a little lighter than the rest, with
 no edge and no shadow, and goes to the next one. Names
 start at one edge, whatever the size of the mark before them, and a branch moves
-both 16 px in: the Agent's name in 13.5 px and bold, a session's in 13 px, and
+both 20 px in: the Agent's name in 13.5 px and bold, a session's in 13 px, and
 what stands beside a name in 12 px. The name comes first: what follows it, such
 as what came of a past session, shows only where some words of it fit.
 
@@ -1006,7 +1007,7 @@ Right once more goes to the mark of the repository, so a quiet Agent is one stop
 on the way down. A click does not take the keys, so the Operator types on in the
 session a click opened. The Projects view has no key of its own.
 
-A thread that waits for the Operator's release says so in amber, and its card
+A request that waits for the Operator's release has its row in amber, and its card
 has the command that releases it. A session that asks the Operator something in
 its last text waits as one whose program asks does
 ([why](#a-question-in-the-last-text)).
@@ -1137,10 +1138,35 @@ letters, which do not show the worker of a request; and signs or plain shapes in
 of the state, which do not say which Agent asked. The pills for roles of the first tree
 stay rejected.
 
+A heading over the Operator's own sessions said the type a second time, so they stand on the
+Agent's line as the other rows do. A worker is a circle, and what can have workers below it has
+corners. A row whose Agent booster does not have on this machine has no colour, and the name of
+that Agent is in the tip of the mark and for a screen reader, as for every other one.
+
+An orchestrator or a request session whose turn has ended while its workers or its requests go
+on is not idle, so its dot is the ring of work in the background. For what it waits comes with
+the second line.
+
+A session has **the same mark on the map and in Recent**, so what the eye learned in the tree
+holds there too, and one rule works all of them out. A main session has no sign there either: it
+has the mark of its Agent, as its header does. The map shows each request, so one on which nobody
+works has its arrow with no dot. The word "yours" is gone from the boxes, since the speech bubble
+says it. The chosen row of Recent had a lit dot in the place of its state. That would hide what the
+row is, so the mark stays and gets a lit ring. A session that the tree does not have shows its
+state alone.
+
 **A request is one row**, at the Agent that does the work, and the line under the
-orchestrator that sent it goes. That orchestrator says in its own row what it waits for. A
-request on which no session works has no row. The map shows it, and after ten minutes it stands
-under Stuck in For you.
+orchestrator that sent it is gone. The row is that of the request session, with its name, its
+state and its workers. That orchestrator says in its own row that it waits. A
+request on which no session works has no row, but one that waits for the Operator's release has
+one from the start, since only they can let it go on. The map shows each request, and one on
+which nobody works stands under Stuck in For you after ten minutes. When the workers of such a request go on, they
+stand on the Agent's line. A request that the main session or an orchestrator took itself has
+no second row, since a session is in one place only.
+
+`node frontend/scripts/row-marks-run.mjs <empty folder>` shows both in headless Chrome after
+`make build`, with each type of session, a request that is released, and its sender.
+`same-marks-run.mjs` beside it compares the marks of the same sessions in each place.
 
 **Agents at rest** are marks on one line at the foot, with the name on hover. A click opens
 the Agent as before. An Agent is at rest when it has no row and its main session asks nothing
@@ -1226,8 +1252,8 @@ Operator's own name for it, the name of its work, the program's title.
 
 Where kalfa knows the work, its name comes from there and costs nothing: the
 title of the card that is tied to the session's Task, else the Task's own name,
-and for a request session what its thread asks. Under the heading of a thread
-the Task's name still says something, since the thread asks in a whole sentence
+and for a request session what its thread asks. The worker below it goes by its
+Task's name, which still says something, since the thread asks in a whole sentence
 and the Task names the piece of it. A main session, and one that the Operator
 opened with no Task, goes by what the Operator asks it. Each of their prompts of
 four words or more starts a short run of the smallest model, with no tool. It
@@ -1628,7 +1654,9 @@ What the main session knew has another place now. Who does the work stands on th
 card, `[worker, orchestrator]`: the sort or an agent writes it where the work has
 several parts that need each other, a topic as one Plan has an orchestrator, and
 any other card a worker. A raw card gets its goal and its Done when from its owner,
-before anything else. Which work changes the same files is looked up by the owner
+before anything else, and also its title, which booster's part of the first prompt asks
+for: without one the work has only the id of the card as its name, in the tree, in
+Activity and in its report. Which work changes the same files is looked up by the owner
 too, since it is the first one that knows which files those are. Rejected: a look by
 the core before the start, which could only compare words, and one owner at a time
 in a repository, which would hold work that has nothing in common.
@@ -1981,7 +2009,12 @@ Operator's words, and its brief also shows what the Tasks before it did. A card 
 was undone is in Inbox again, guided and with no Task.
 
 A card that is made guided while an agent works on it keeps its Task. kalfa says what
-changes for that agent, and booster types it into the session of the Task.
+changes for that agent, and booster types it into the session of the Task. Where an agent did
+it with `booster card shape`, the card also keeps its place among the two in work, and its
+Task, until that has a result, since its owner still changes the repository. booster keeps
+this with the starts of the machine. A guided card that the Operator sends back takes no
+place. Rejected: to refuse the command on a card in work, since that takes away a way that
+works today.
 
 **One thing holds a card**, and the card names it. Several can hold it at once, so they have
 an order: the pause, the other card, the limit of the plan, five ends, the fifteen minutes,
@@ -3127,8 +3160,8 @@ asked, and a line of dots comes to it from the one that asks. An Agent with no
 session is a name at the foot, and a Project that no Agent owns stands there only
 while it has one.
 
-A box is clear glass in the light of its session's state, which falls from its
-mark; the one that waits for the Operator is amber as a whole. Under its name
+A box is clear glass in the light of its session's state, which falls from the
+[mark](#the-calm-tree) that its row in the tree has; the one that waits for the Operator is amber as a whole. Under its name
 stands what the session does now. The box under the pointer keeps its light, with
 its branch and the other ends of its threads, while the rest steps back; a moment
 later its card opens, as in the tree. The glass near the pointer shines.

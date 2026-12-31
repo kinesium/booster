@@ -32,7 +32,7 @@ export function stationsOf(view: TreeView): Stations {
   const ofGroups = view.groups.flatMap((g) => [
     ...g.threads.map((r): [string, Station] => [r.session.id, { ...stationOf(r.session), state: headerState(g)! }]),
     ...g.line.map(ofRow),
-    ...g.branches.flatMap((b) => [...rowsOf(b).map(ofRow), ...(b.session ? [[b.session.id, stationOf(b.session)] as [string, Station]] : [])]),
+    ...g.branches.flatMap(rowsOf).map(ofRow),
   ]);
   return new Map([...ofGroups, ...view.projects.flatMap((p) => p.rows).map(ofRow), ...view.over.map(({ session, to }): [string, Station] => [session.id, { state: over, over: to }])]);
 }

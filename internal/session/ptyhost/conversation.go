@@ -129,6 +129,9 @@ func (h *Host) deliver(s *ptySession, p session.Prompt) (session.Delivery, error
 	if err := s.delivery.takes(); err != nil {
 		return session.Delivery{}, err
 	}
+	if !p.Answers.IsNone() && !s.stillAsks(p.Answers) {
+		return session.Delivery{}, session.ErrOtherQuestion
+	}
 	if s.isAsleep() || s.down.Load() && s.info.IsConversation() {
 		return h.wake(s, p)
 	}
@@ -146,7 +149,7 @@ func (h *Host) wake(s *ptySession, p session.Prompt) (session.Delivery, error) {
 		return session.Delivery{}, session.ErrQueueFull
 	}
 	s.again.Store(true)
-	if err := h.replace(s, true, append(line, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key})); err != nil {
+	if err := h.replace(s, true, append(line, waitingOf(p))); err != nil {
 		s.again.Store(false)
 		return session.Delivery{}, fmt.Errorf("the session does not wake: %w", err)
 	}

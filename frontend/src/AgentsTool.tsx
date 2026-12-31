@@ -1,4 +1,4 @@
-import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Eye, EyeOff, FolderGit2, History, Inbox, Laptop, Maximize2, Plus, RotateCw } from "lucide-react";
+import { BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, Eye, EyeOff, FolderGit2, History, Inbox, Laptop, Maximize2, Plus, RotateCw } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { askedText, clockOf } from "./activity";
@@ -8,13 +8,14 @@ import type { AgentsTree, Core, PastSession, PauseState, Session, TreeAgent, Tre
 import { isEnded } from "./ended";
 import { keepFocus, takeKey } from "./input";
 import { isKey, keyOf } from "./keys";
+import { KindMark } from "./KindMark";
 import { Leaves } from "./Leaves";
 import { sessionState, shownOf, tabTitle } from "./model";
 import { SessionNameField } from "./NameField";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { plural } from "./overview";
 import { cameOf } from "./past";
-import { pausedRow } from "./pauseWork";
+import { pausedRow, stateIn } from "./pauseWork";
 import { PastMark } from "./PastMark";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
@@ -22,8 +23,7 @@ import { newIn, newOf, type Results } from "./results";
 import { ShortId } from "./ShortId";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
-import { StateMark } from "./StateMark";
-import { footOf, headerState, isHeld, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, sessionsIn, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, hangsFrom, headerState, isHeldIn, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, rowState, sessionsIn, type ProjectGroup, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { Tile } from "./Tile";
 import { TreeCard } from "./TreeCard";
 import { TreeFoot } from "./TreeFoot";
@@ -33,7 +33,7 @@ import { usePlate } from "./usePlate";
 import { useRowDrag } from "./useRowDrag";
 import { useTreeMotion, type Rising } from "./useTreeMotion";
 
-/** The session has a row or a header on the screen, where its name can be a field; one on a thread has only the thread's heading. */
+/** The session has a row or a header on the screen, where its name can be a field. */
 export function hasRow(view: TreeView | null, look: TreeLook, id: string): boolean {
   const among = (rows: readonly TreeRow[]) => rows.some((r) => r.session.id === id);
   const inGroup = (g: TreeGroup) => (look.footOpen || !isAtFoot(g, look)) && (g.main?.session.id === id || (isOpenIn(look, g.agent.name) && (among(g.line) || g.branches.some((b) => among(rowsOf(b))))));
@@ -118,9 +118,10 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
  * group under the pointer, where there is something to fold. The group on the
  * screen is open, and each other one is its header, which says how many of its
  * rows ask or work, until its arrow opens it too.
- * A line runs from the mark to each session that the main one started; each
- * orchestrator with its workers and the threads it sent, each thread the Agent
- * received and the Operator's own sessions branch off at their heading.
+ * A line runs from the mark to each row, which is one session with its work: a
+ * worker, an orchestrator, a request that the Agent received, or a session of the
+ * Operator's own. The workers of an orchestrator and of a request hang below it.
+ * The mark of a row says its type, the Agent that the work is for and its state.
  * A group ends with the Agent's repositories when they are several. The Agents
  * stand in the Operator's order, which a drag of a header or the keys change,
  * and those that the Operator hid or that are at rest are marks at the foot. After the
@@ -262,29 +263,27 @@ export function AgentsTool(p: AgentsToolProps) {
   };
   const field = (s: Session) => <SessionNameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
 
-  const markOf = (s: Session) => (pausedRow(s, p.pause).paused ? "paused" : sessionState(s));
-  const markOfHeader = (g: TreeGroup) => {
-    const state = headerState(g);
-    return g.main && state !== "waiting" && state !== "working" ? markOf(g.main.session) : state;
-  };
+  const markOf = stateIn(p.pause);
   const wordOf = (s: Session): ReactNode => {
     const { ends } = pausedRow(s, p.pause);
     return endWord(s) ?? (ends ? <span className="end" title={ends}>ends {ends}</span> : null);
   };
 
-  /** A session's row: on the first line of its group, or a step in on a branch, where an orchestrator's is the heading. */
-  const row = (r: TreeRow, on: "line" | "branch" | "lead", last: boolean): ReactNode => (
-    <Leaves key={r.session.id} by={(el) => rowGoes(r.session.id, el)}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"))}</Leaves>
+  /** A session's row: on the first line of its group, or a step in on a branch, whose head is an orchestrator or a request. */
+  const row = (r: TreeRow, on: "line" | "branch" | "lead", last: boolean, heads?: TreeBranch): ReactNode => (
+    <Leaves key={r.session.id} by={(el) => rowGoes(r.session.id, el)}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"), heads)}</Leaves>
   );
 
-  const stationRow = (r: TreeRow, where: string): ReactElement => {
-    const state = markOf(r.session);
+  const stationRow = (r: TreeRow, where: string, heads: TreeBranch | undefined): ReactElement => {
+    const state = rowState(r, heads, markOf);
+    const cardKey = heads?.thread ? `t:${heads.key}` : `s:${r.session.id}`;
+    const mark = <KindMark kind={r.kind} of={r.for} state={state} />;
     const here = r.session.id === current;
     const place = words(where, state === "waiting" && "waits", here && "here", r.moved && "moved");
     if (r.session.id === renaming) {
       return (
         <div className={place} data-session={r.session.id}>
-          <StateMark state={state} bare />
+          {mark}
           {field(r.session)}
         </div>
       );
@@ -295,17 +294,17 @@ export function AgentsTool(p: AgentsToolProps) {
         className={place}
         data-nav
         data-session={r.session.id}
-        data-card={`s:${r.session.id}`}
+        data-card={cardKey}
         aria-current={here}
-        aria-describedby={card.at?.key === `s:${r.session.id}` ? cardId : undefined}
+        aria-describedby={card.at?.key === cardKey ? cardId : undefined}
         onClick={() => p.onSession(r.session.id)}
         onContextMenu={menu(r.session.id)}
       >
-        {r.moved && state === "idle" ? <Laptop className="gaway" /> : <StateMark state={state} bare />}
+        {mark}
         <span className="name">{tabTitle(r.session)}</span>
         <ShortId of={r.session} />
         <ResultMark of={newIn(results, r.session.id)} />
-        {wordOf(r.session) ?? (r.end && <span className="end">{r.end}</span>)}
+        {heads && isHeldIn(heads) ? held : (wordOf(r.session) ?? (r.end && <span className="end">{r.moved && <Laptop className="gaway" />}{r.end}</span>))}
       </button>
     );
   };
@@ -337,7 +336,7 @@ export function AgentsTool(p: AgentsToolProps) {
   /** The last past sessions that stand under nothing that lives, at the foot of their Agent's group; the heading leads to all of them. */
   const pastBranch = (agent: string, rows: PastSession[], all: number): ReactNode => (
     <div className="gbranch last">
-      <button type="button" className="gsub thread pasts" data-nav title={`All past sessions of ${agent}`} onClick={() => p.onAllPast(agent)}>
+      <button type="button" className="gsub" data-nav title={`All past sessions of ${agent}`} onClick={() => p.onAllPast(agent)}>
         <span className="t">Past</span>
         <span className="end">{all} in all</span>
       </button>
@@ -345,75 +344,32 @@ export function AgentsTool(p: AgentsToolProps) {
     </div>
   );
 
-  const threadButton = ({ key, target }: ThreadLine, className: string, here: boolean, says: ReactNode, session?: string) => (
+  /** A request that waits for the Operator's release before a session works on it. */
+  const heldRow = ({ key, thread, target, for: of }: TreeBranch, last: boolean): ReactNode => (
     <button
       key={key}
       type="button"
-      className={className}
+      className={words("gr lead", last && "last", "waits")}
       data-nav
-      data-session={session}
       data-card={`t:${key}`}
-      aria-current={here}
       aria-describedby={card.at?.key === `t:${key}` ? cardId : undefined}
       onClick={() => target && p.onSession(target.id)}
       onContextMenu={menu(target?.id)}
     >
-      {says}
+      <KindMark kind="request" of={of!} state="waiting" />
+      <span className="name">{thread!.summary}</span>
+      {held}
     </button>
   );
 
-  /** The heading of a thread that the Agent received, which stands for the session on it. */
-  const threadHead = (l: ThreadLine, alone: boolean): ReactNode => {
-    const { thread, session } = l;
-    const here = !!thread.session && thread.session === current;
-    return threadButton(
-      l,
-      words("gsub thread", alone && "alone", here && "here"),
-      here,
-      <>
-        <CornerDownRight className="sign" />
-        <span className="t">
-          <b>{thread.from.agent}</b> {thread.summary}
-        </span>
-        <ShortId of={session} />
-        {thread.session && <ResultMark of={newIn(results, thread.session)} />}
-        {isHeld(thread) ? held : session && wordOf(session)}
-      </>,
-      session?.id,
-    );
-  };
-
-  /** A thread that an orchestrator sent: only a way there. The session on it, and what it says of itself, is under its own Agent. */
-  const sentLine = (l: ThreadLine, last: boolean): ReactNode =>
-    threadButton(
-      l,
-      words("gsent", last && "last"),
-      false,
-      <>
-        <ArrowUpRight className="sign" />
-        <span className="t">
-          <span className="visually-hidden">Asked </span>
-          <b>{l.thread.to}</b> {l.thread.summary}
-        </span>
-        {isHeld(l.thread) && held}
-      </>,
-    );
-
   const branch = (b: TreeBranch, last: boolean): ReactNode => {
-    const { thread, lead, rows, past, sent } = b;
-    const after = past.length + sent.length;
+    const { lead, rows, past } = b;
+    const alone = rows.length + past.length === 0;
     return (
-      <div key={b.key} className={words("gbranch", lead && "led", last && "last")}>
-        {lead && row(lead, "lead", rows.length + after === 0)}
-        {thread && threadHead({ ...b, thread }, rows.length + after === 0)}
-        {!lead && !thread && (
-          <div className="gsub">
-            <span className="t">Yours</span>
-          </div>
-        )}
-        {rows.map((r, i) => row(r, "branch", after === 0 && i === rows.length - 1))}
-        {past.map((s, i) => pastRow(s, sent.length === 0 && i === past.length - 1))}
-        {sent.map((l, i) => sentLine(l, i === sent.length - 1))}
+      <div key={b.key} className={words("gbranch led", last && "last")}>
+        {lead ? row(lead, "lead", alone, b) : heldRow(b, alone)}
+        {rows.map((r, i) => row(r, "branch", past.length === 0 && i === rows.length - 1))}
+        {past.map((s, i) => pastRow(s, i === past.length - 1))}
       </div>
     );
   };
@@ -490,9 +446,10 @@ export function AgentsTool(p: AgentsToolProps) {
 
   /** An Agent's group, in its place or, with none, at the foot. */
   const group = (g: TreeGroup, place?: number): ReactNode => {
-    const { agent, main, line, branches } = g;
+    const { agent, main } = g;
     const past = g.past?.rows ?? [];
-    const runs = line.length + branches.length > 0;
+    const hanging = hangsFrom(g);
+    const runs = hanging.length > 0;
     const only = onlyRepository(agent);
     const foot = agent.repositories.length > 1;
     const isOpen = isOpenIn(look, agent.name);
@@ -505,7 +462,7 @@ export function AgentsTool(p: AgentsToolProps) {
           {
             group: agent.name,
             name: agent.name,
-            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={markOfHeader(g)} />,
+            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={headerState(g, markOf)} />,
             open,
             counts: rowCounts(g),
             waiting: newOf(results, agent.name),
@@ -532,8 +489,10 @@ export function AgentsTool(p: AgentsToolProps) {
         )}
         {open && (
           <div className="grows">
-            {line.map((r, i) => row(r, "line", branches.length + past.length === 0 && i === line.length - 1))}
-            {branches.map((b, i) => branch(b, past.length === 0 && i === branches.length - 1))}
+            {hanging.map((h, i) => {
+              const last = past.length === 0 && i === hanging.length - 1;
+              return "rows" in h ? branch(h, last) : row(h, "line", last);
+            })}
             {g.past && past.length > 0 && pastBranch(agent.name, past, g.past.all)}
             {foot && <Repositories list={agent.repositories} {...ways} />}
           </div>
@@ -679,7 +638,7 @@ export function AgentsTool(p: AgentsToolProps) {
 
 const groupAt = (group: string | undefined) => (group ? `[data-group="${CSS.escape(group)}"]` : "[data-foot]");
 const groupWith = (el: HTMLElement) => el.dataset.group ?? el.closest(".ag-group")?.querySelector<HTMLElement>("[data-group]")?.dataset.group;
-const hasInside = (g: TreeGroup) => g.line.length + g.branches.length + (g.past?.rows.length ?? 0) > 0 || g.agent.repositories.length > 1;
+const hasInside = (g: TreeGroup) => hangsFrom(g).length + (g.past?.rows.length ?? 0) > 0 || g.agent.repositories.length > 1;
 
 const secondLine = (kind: string, says: ReactNode, end?: ReactNode) => (
   <span className={words("gtopic", kind)}>

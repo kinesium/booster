@@ -70,6 +70,29 @@ describe("sectionsOf", () => {
   });
 });
 
+describe("a command by its exact name", () => {
+  const everywhere = { group: true, project: true, code: true, session: true, prompt: true, question: true, transcript: false, ordered: true, agent: true, column: true, file: true, shellKept: true, temporary: true, offers: true, picked: 2, unsorted: true, agents: true, elsewhere: true, update: true, sync: true };
+  const places = [everywhere, { ...everywhere, owner: "agent" as const, threads: true }, { ...everywhere, owner: "none" as const }];
+  const mainSession = { ...session("m1@booster"), name: "You are the Agent of this repository, new since today" };
+  const firstOf = (q: string, place = everywhere) => {
+    const src = sources();
+    return sectionsOf({ ...src, sessions: [...src.sessions, mainSession], actions: actionsAt(place) }, q, "all", now)[0].rows[0];
+  };
+
+  test("stands above a session whose title only matches it", () => {
+    expect(firstOf("New Agent")).toMatchObject({ kind: "action", command: { do: "newAgent" } });
+    expect(firstOf("  new   agent ")).toMatchObject({ kind: "action", command: { do: "newAgent" } });
+  });
+
+  test("is the first row for each command", () => {
+    for (const place of places) for (const { name, command } of actionsAt(place)) expect(firstOf(name, place)).toMatchObject({ kind: "action", label: name, command });
+  });
+
+  test("a part of the name leaves the sections in their order", () => {
+    expect(firstOf("Agent")).toMatchObject({ kind: "session", session: "m1" });
+  });
+});
+
 describe("symbols", () => {
   const found = [
     { name: "Double", kind: 12, container: "main", path: "util.go", at: { line: 4, column: 5 } },

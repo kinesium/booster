@@ -100,6 +100,8 @@ type Starts struct {
 
 	Paused *time.Time
 	Now    map[string]StartNow
+
+	GuidedInWork map[string]bool
 	// Machine is the name of this one: what became of a card that got its yes on
 	// another one is known there alone.
 	Machine string
@@ -113,6 +115,7 @@ type Starts struct {
 
 func (s Starts) clone() Starts {
 	s.Given, s.Waits, s.From, s.Now = maps.Clone(s.Given), maps.Clone(s.Waits), maps.Clone(s.From), maps.Clone(s.Now)
+	s.GuidedInWork = maps.Clone(s.GuidedInWork)
 	return s
 }
 
@@ -189,6 +192,21 @@ func (s *state) moveWaits(from []string, to string) {
 
 // Board gives the cards of the Board in its order, with what became of those of
 // Ready, at one moment.
+func (s *Store) Board() ([]Card, Starts) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	starts := s.state.starts.clone()
+	starts.Machine, starts.Unsure, starts.Waiting = s.state.machine, s.state.unsure, s.state.waits
+	list := s.state.listed()
+	starts.Notes = map[string]bool{}
+	for _, c := range list {
+		if s.state.where.isNote(s.state.folderOf(c)) {
+			starts.Notes[c.ID] = true
+		}
+	}
+	return list, starts
+}
+
 func (s *Store) WaitsForCard(project, task string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -205,21 +223,6 @@ func (s *Store) Machine() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.state.machine
-}
-
-func (s *Store) Board() ([]Card, Starts) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	starts := s.state.starts.clone()
-	starts.Machine, starts.Unsure, starts.Waiting = s.state.machine, s.state.unsure, s.state.waits
-	list := s.state.listed()
-	starts.Notes = map[string]bool{}
-	for _, c := range list {
-		if s.state.where.isNote(s.state.folderOf(c)) {
-			starts.Notes[c.ID] = true
-		}
-	}
-	return list, starts
 }
 
 // Give writes down that a session is to get a card, before it does. It is refused

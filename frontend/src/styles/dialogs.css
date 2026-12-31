@@ -77,18 +77,20 @@
 .recent-face { width: min(620px, calc(100vw - 24px)); }
 .recent-face .way-back { max-height: min(62dvh, 456px); padding: 4px var(--pad-view); mask-image: linear-gradient(transparent, black 6px calc(100% - 10px), transparent); }
 .way-back .row { position: relative; gap: 11px; height: 38px; padding-inline: 10px 12px; font-size: 13.5px; }
-.way-back .row::before, .way-back .row::after { content: ""; position: absolute; z-index: 1; left: 16.4px; top: 19px; width: 1.25px; height: 38px; background: var(--color-rule-strong); pointer-events: none; }
-.way-back .row::after { left: 16px; width: 2px; background: linear-gradient(color-mix(in oklab, var(--color-accent) 30%, transparent), var(--color-accent)); box-shadow: 0 0 10px color-mix(in oklab, var(--color-accent) 60%, transparent); transform: scaleY(0); transform-origin: 0 0; transition: transform 200ms var(--ease-glide); }
+.way-back .row::before, .way-back .row::after { content: ""; position: absolute; z-index: 1; left: 19.4px; top: 19px; width: 1.25px; height: 38px; background: var(--color-rule-strong); pointer-events: none; }
+.way-back .row::after { left: 19px; width: 2px; background: linear-gradient(color-mix(in oklab, var(--color-accent) 30%, transparent), var(--color-accent)); box-shadow: 0 0 10px color-mix(in oklab, var(--color-accent) 60%, transparent); transform: scaleY(0); transform-origin: 0 0; transition: transform 200ms var(--ease-glide); }
 .way-back .row:has(~ .row[aria-current="true"])::after { transform: none; }
 .way-back .row:last-of-type::before { content: none; }
-.way-back .stop { position: relative; z-index: 2; display: grid; flex: none; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--black-island); }
+.way-back .stop { position: relative; z-index: 2; display: grid; flex: none; place-items: center; width: var(--kind); height: var(--kind); border-radius: 50%; background: var(--black-island); }
 .way-back .stop > .state { grid-area: 1 / 1; margin: 0; }
 .way-back .stop:not(:has(.state))::before { content: ""; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--color-idle); }
 .way-back .stop.modified::before { background: var(--color-git-modified); box-shadow: none; }
 .way-back .stop:is(.added, .untracked)::before { background: var(--color-git-added); box-shadow: none; }
 .way-back .row[aria-current="true"] .stop { background: none; }
 .way-back .row[aria-current="true"] .stop > .state { opacity: 0; }
-.way-back .row[aria-current="true"] .stop::after { content: ""; grid-area: 1 / 1; width: 9px; height: 9px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 25%, transparent), 0 0 16px color-mix(in oklab, var(--color-accent) 60%, transparent); }
+/* The chosen one: a lit stop where there is only a dot, and a lit ring round a mark, which stays to be read. */
+.way-back .row[aria-current="true"] .stop:has(> :is(.kind, .tile)) { box-shadow: 0 0 0 2.5px var(--black-island), 0 0 0 4px var(--color-accent), 0 0 16px 3px color-mix(in oklab, var(--color-accent) 50%, transparent); }
+.way-back .row[aria-current="true"] .stop:not(:has(> :is(.kind, .tile)))::after { content: ""; grid-area: 1 / 1; width: 9px; height: 9px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 25%, transparent), 0 0 16px color-mix(in oklab, var(--color-accent) 60%, transparent); }
 .way-back .row[aria-current="true"] .stop::before { grid-area: 1 / 1; opacity: 0; }
 .way-back .name { flex: none; max-width: 62%; font-weight: 500; }
 .way-back .row[aria-current="true"] .name { font-weight: 640; }

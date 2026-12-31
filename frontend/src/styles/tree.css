@@ -7,8 +7,8 @@
   --line: color-mix(in oklab, var(--color-ink) 30%, transparent);
   --h-head: 42px; --tile: 26px; --h-one: 27px; /* a header with the Agent's mark and two lines, and one with a single line */
   --h-session: 24px; /* a row; nothing that takes a click is lower than 22 px */
-  --trunk: 20px; --mark: 34px; --text: 51px; --head-text: 44px; /* from a row's left edge: the first line, the marks, the names, and the names in a header */
-  --step: 16px; /* how far a branch moves its rows in */
+  --trunk: 20px; --mark: 34px; --text: 57px; --head-text: 44px; /* from a row's left edge: the first line, the state of a past row, the names, and the names in a header */
+  --step: 20px; /* how far a branch moves its rows in */
   --bend: 7px;
   --round: 10px;
 }
@@ -20,12 +20,12 @@
 .tree-lights stop { stop-color: currentColor; }
 .tree-lights .ring { stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; transform-box: fill-box; transform-origin: center; }
 
-.atree :is(.row, .gh, .gr, .gsub, .gsent) { position: relative; border-radius: var(--round); transition: background-color var(--dur-micro) var(--ease-out); }
+.atree :is(.row, .gh, .gr, .gsub) { position: relative; border-radius: var(--round); transition: background-color var(--dur-micro) var(--ease-out); }
 :is(.atree, .set-nav) .row[aria-current="true"] { background: none; } /* the plate is its ground, and leaves it at the press */
-.atree :is(.row, .gh, .gr, .gsub.thread, .gsent):hover { background: var(--pointed); }
+.atree :is(.row, .gh, .gr, .gsub):hover { background: var(--pointed); }
 /* The ground under the pointer goes out of the row while the plate comes in: neither a gap between the two, nor both. */
-.atree :is(.row, .gh, .gr, .gsub.thread):has(> .plate), .set-nav .row:has(> .plate) { background: none; transition: background-color 140ms ease-in-out; }
-.atree :is(.to-main, .gr, .gsub, .gsent, .rp):focus-visible { outline-offset: -2px; }
+.atree :is(.row, .gh, .gr, .gsub):has(> .plate), .set-nav .row:has(> .plate) { background: none; transition: background-color 140ms ease-in-out; }
+.atree :is(.to-main, .gr, .gsub, .rp):focus-visible { outline-offset: -2px; }
 .atree :is(.row, .to-main, .gr) .name, .atree :is(.gname, .t) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The places of every Project. */
@@ -64,7 +64,7 @@
 /* A result that waits asks nothing, so it has the colour of work that is done and no amber. */
 .atree .gresult { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--color-ok); font-size: var(--text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .atree .gresult svg { width: 15px; height: 15px; }
-.atree :is(.gr, .gsub) .gresult { margin-left: auto; }
+.atree .gr .gresult { margin-left: auto; }
 
 /* One line: an Agent with no session, a Project that no Agent owns, and Folders. */
 .atree .single .to-main { grid-template-rows: var(--h-one); height: var(--h-one); }
@@ -131,12 +131,13 @@
 
 /* A session: its mark, its name and at most one word. */
 .atree .gr { --in: 0px; display: flex; align-items: center; gap: 9px; width: 100%; min-height: var(--h-session); padding: 0 10px 0 calc(var(--text) + var(--in)); color: var(--color-ink-2); }
-.atree :is(.gr.d1, .gsent) { --in: var(--step); }
-.atree .gr > :is(.state, .gdone), .atree .sign { position: absolute; left: calc(var(--mark) + var(--in, 0px)); }
+.atree .gr.d1 { --in: var(--step); }
+.atree .gr > :is(.state, .gdone) { position: absolute; left: calc(var(--mark) + var(--in, 0px)); }
+.atree .kind { position: absolute; left: calc(var(--mark) + var(--in, 0px) + 4px - var(--kind) / 2); }
 .atree .gr > .gdone { margin-left: -1px; }
 .atree .gr.here { color: var(--color-ink); }
-.atree :is(.gr, .gsub, .gsent, .gtopic) .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
-.atree :is(.gr, .gsub) .gresult + .end { margin-left: 0; }
+.atree :is(.gr, .gsub, .gtopic) .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.atree .gr .gresult + .end { margin-left: 0; }
 .atree .end.held { color: var(--color-waiting-text); font-weight: 600; }
 /* A past session whose Task held: a check in the place of a state, then what came of it as far as it fits, and when. */
 .gdone { flex: none; display: grid; place-content: center; width: 10px; height: 10px; color: var(--color-muted); }
@@ -144,32 +145,29 @@
 .atree .gr .came { color: var(--color-faint); font-size: var(--text-xs); }
 /* A past session: quieter than one that lives. */
 .atree .gr.past:not(.here) :is(.gdone, .name) { color: var(--color-muted); }
-/* An orchestrator: its row is the heading of its branch. */
+/* An orchestrator or a request: its row is the head of its branch. */
 .atree .gr.lead .name { font-weight: 600; }
 .atree .gr.lead { color: var(--color-ink); }
 
-/* A heading: a thread the Agent received, or the Operator's own sessions; and a thread that an orchestrator sent. */
-.atree :is(.gsub, .gsent) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--h-session); padding: 0 10px 0 calc(var(--text) + var(--in, 0px)); color: var(--color-muted); font-size: var(--text-xs); }
-.atree .gsub:not(:has(.sign)) { padding-left: calc(var(--mark) - 1px); } /* a word in the place of a mark */
-.atree .sign { width: 13px; height: 13px; margin-left: -2.5px; color: var(--color-faint); }
-.atree :is(.gsub, .gsent) b { margin-right: 2px; color: var(--color-ink-2); font-weight: 600; }
-.atree .gsub.here .t { color: var(--color-ink); }
+/* The heading of the past sessions, whose word stands in the place of a mark. */
+.atree .gsub { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--h-session); padding: 0 10px 0 calc(var(--mark) - 1px); color: var(--color-muted); font-size: var(--text-xs); }
 
 /* The lines. A row hangs from its line by an elbow, which begins at the row's top; where another row comes after it, the line
    goes on from there to the row's foot. A heading's own branch begins below its mark, and the first line in the header, below
    the Agent's. No two parts lie on each other, since they can be seen through, and none leaves its row: WebKit lets a row that
    moved on a layer of its own jump by as much as stands out of it. */
-.atree .ag-group:not(.plain) :is(.gr, .gsub, .gsent)::before {
-  content: ""; position: absolute; left: var(--trunk); top: 0; width: 9px; height: calc(var(--h-session) / 2 + 1px);
+.atree .ag-group:not(.plain) :is(.gr, .gsub)::before {
+  content: ""; position: absolute; left: var(--trunk); top: 0; width: 8px; height: calc(var(--h-session) / 2 + 1px);
   border: solid var(--line); border-width: 0 0 1px 1px; border-bottom-left-radius: var(--bend);
 }
-.atree .ag-group:not(.plain) :is(.gr.d1, .gsent)::before { left: calc(var(--mark) + 4px); width: 7px; }
+.atree .ag-group:not(.plain) .gr.d1::before { left: calc(var(--mark) + 4px); width: 10px; }
 .atree .ag-group:not(.plain):has(> .grows > :is(.gr, .gsub, .gbranch):first-child) > .gh::after { content: ""; position: absolute; left: var(--trunk); bottom: 0; width: 1px; height: 5px; background: var(--line); }
-.atree .ag-group:not(.plain) :is(.gr, .gsent):not(.last)::after, .atree .gbranch:not(.last)::after, .atree .gsub:not(.alone)::after {
+.atree .ag-group:not(.plain) .gr:not(.last)::after, .atree .gbranch:not(.last)::after, .atree .gsub::after {
   content: ""; position: absolute; left: var(--trunk); top: calc(var(--h-session) / 2 + 1px - var(--bend)); bottom: 0; width: 1px; background: var(--line);
 }
-.atree .ag-group:not(.plain) :is(.gr.d1, .gsent):not(.last)::after { left: calc(var(--mark) + 4px); }
-.atree .ag-group:not(.plain) .gr.lead:not(.last)::after, .atree .gsub:not(.alone)::after { left: calc(var(--mark) + 4px); top: calc(var(--h-session) / 2 + 7px); }
+.atree .ag-group:not(.plain) .gr.d1:not(.last)::after { left: calc(var(--mark) + 4px); }
+.atree .gsub::after { left: calc(var(--mark) + 4px); top: calc(var(--h-session) / 2 + 7px); }
+.atree .ag-group:not(.plain) .gr.lead:not(.last)::after { left: calc(var(--mark) + 4px); top: calc((var(--h-session) + var(--kind)) / 2); }
 .atree .gbranch { position: relative; }
 
 /* The repositories of an Agent with several, on one line at the foot of the group. */

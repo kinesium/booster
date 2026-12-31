@@ -9,7 +9,7 @@ import type { Project, Session, TreeThread } from "./core";
 import { isEnded } from "./ended";
 import { plural } from "./overview";
 import { sessionState, shownOf } from "./model";
-import { ageOf, headerState, isHeld, lastMove, nowOf, rowsOf, type ThreadLine, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { ageOf, headerState, isHeld, lastMove, nowOf, rowState, type StateOf, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView, type WorkFor } from "./tree";
 
 interface Stands {
   id: string;
@@ -34,14 +34,14 @@ export interface SessionNode extends Stands {
   row: TreeRow;
   /** An orchestrator, with the workers that it started. */
   leads: boolean;
-  /** The Operator started it. */
-  yours: boolean;
 }
 
 /** A request thread that its Agent received, which stands for the session on it. */
 export interface ThreadNode extends Stands {
   kind: "thread";
   line: ThreadLine;
+  /** The Agent that asked. */
+  for: WorkFor;
 }
 
 export type MapNode = HeadNode | SessionNode | ThreadNode;
@@ -67,24 +67,23 @@ const headOf = (agent: string) => `a:${agent}`;
 const boxOf = (session: Pick<Session, "id">) => `s:${session.id}`;
 const threadOf = (id: string) => `t:${id}`;
 
-function sessionNode(row: TreeRow, more: Partial<Pick<SessionNode, "kids" | "leads" | "yours">> = {}): SessionNode {
-  return { kind: "session", id: boxOf(row.session), state: sessionState(row.session), row, kids: [], leads: false, yours: false, ...more };
-}
-
 /** The map of a tree. A Project that no Agent owns stands on it only with a session. */
-export function mapScene({ groups, projects }: TreeView): MapScene {
+export function mapScene({ groups, projects }: TreeView, stateOf: StateOf = sessionState): MapScene {
+  const sessionNode = (row: TreeRow, heads?: TreeBranch): SessionNode => ({
+    kind: "session", id: boxOf(row.session), state: rowState(row, heads, stateOf), row, leads: !!heads, kids: heads?.rows.map((r) => sessionNode(r)) ?? [],
+  });
   /** The orchestrators that sent a thread, which is then no line of their Agent's main session. */
-  const sentBy = new Map(groups.flatMap((g) => g.branches.flatMap((b) => b.sent.map(({ thread }): [string, string] => [thread.id, boxOf(b.lead!.session)]))));
+  const sentBy = new Map(groups.flatMap((g) => g.branches.flatMap((b) => b.sent.map((id): [string, string] => [id, boxOf(b.lead!.session)]))));
   const agents = groups.map((group): HeadNode => {
     const { agent, main, line, branches } = group;
-    const ofBranch = (b: TreeGroup["branches"][number]): MapNode[] => {
-      if (b.lead) return [sessionNode(b.lead, { leads: true, kids: b.rows.map((r) => sessionNode(r)) })];
-      if (!b.thread) return rowsOf(b).map((r) => sessionNode(r, { yours: true }));
-      const state = isHeld(b.thread) ? "waiting" : b.session ? sessionState(b.session) : "none";
-      return [{ kind: "thread", id: threadOf(b.thread.id), state, line: { ...b, thread: b.thread }, kids: b.rows.map((r) => sessionNode(r)) }];
+    const ofBranch = (b: TreeBranch): MapNode[] => {
+      if (!b.thread) return b.lead ? [sessionNode(b.lead, b)] : b.rows.map((r) => sessionNode(r));
+      const alone = b.session ? stateOf(b.session) : "none";
+      const state = isHeld(b.thread) ? "waiting" : b.lead ? rowState(b.lead, b, stateOf) : alone;
+      return [{ kind: "thread", id: threadOf(b.thread.id), state, line: { ...b, thread: b.thread }, for: b.for!, kids: b.rows.map((r) => sessionNode(r)) }];
     };
     const kids = [...line.map((r) => sessionNode(r)), ...branches.flatMap(ofBranch)];
-    return { kind: "head", id: headOf(agent.name), name: agent.name, state: headerState(group) ?? "none", group, kids, quiet: !main && kids.length === 0 };
+    return { kind: "head", id: headOf(agent.name), name: agent.name, state: headerState(group, stateOf) ?? "none", group, kids, quiet: !main && kids.length === 0 };
   });
   const others = projects.map((g): HeadNode => ({ kind: "head", id: `g:${g.project.name}`, name: g.project.name, state: "none", quiet: false, project: g.project, kids: g.rows.map((r) => sessionNode(r)) }));
   const trees = [...agents, ...others.filter((t) => t.kids.length > 0)];
@@ -154,10 +153,7 @@ export interface MapWords {
 
 /** The words of a session or a thread. An agent that thinks between two tools says nothing new: null. */
 export function wordsOf(n: SessionNode | ThreadNode, home: string, now: Date): MapWords | null {
-  if (n.kind === "session") {
-    const words = wordsOfSession(n.row.session, home, now);
-    return words && n.yours ? { ...words, text: ["yours", words.text].filter(Boolean).join(", ") } : words;
-  }
+  if (n.kind === "session") return wordsOfSession(n.row.session, home, now);
   const { thread, session } = n.line;
   if (isHeld(thread)) return { asks: "waits for your release" };
   if (session) return wordsOfSession(session, home, now);

@@ -455,6 +455,17 @@ is typed or kept, and the command exits with status 3 and says `not ready:`
 with the reason on stderr: `turn`, `question`, `draft`, `panel` (a menu),
 `quiet`, `queue` when other prompts wait before it, or `pause`.
 
+Below such a prompt stands a line that says who sent it, such as `Sent by an agent, not by the
+user in booster's window: worker m3e3 of harbor, session 1ab90b92.` Claude Code records what
+booster types as typed by a person, so only the words can tell an agent's prompt from the
+Operator's. The line has no name of a session, since an agent can choose one. A command that
+stands alone, such as `/clear`, has no such line, a shell gets none, and neither does the first
+prompt of a new session. What the Operator types under a question in [For
+you](window.md#for-you) goes to the agent without one, and only the window can send it. For the
+same reason a program on the core's socket sees the screen of a session and gives it no keys, and
+its prompt with `-now` is refused while a question or a menu is open, which its Enter would
+answer. Control characters are left out of every prompt.
+
 In a [pause of all work](window.md#pausing-all-work) every prompt that a program or an agent sends
 waits, also one with `-now`, and only the Operator's own goes through. A worker that an agent
 starts then begins with an empty input, and its first prompt waits as any other.

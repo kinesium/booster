@@ -588,7 +588,7 @@ for their look.
 
 - [x] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds, in a run with the real kalfa (#226).
 - [x] (b) booster: the Agent on the screen is open, the others are headers with counts, and those at rest join the hidden ones of (f) at the foot. Seen with twelve Agents, by mouse and keys, 900 px high (`frontend/scripts/one-open-run.mjs`). (PR #245)
-- [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
+- [x] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, with a worker of a request, and with a request before and after its release (`frontend/scripts/row-marks-run.mjs`). (PR #266)
 - [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
 - [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
 - [x] (f) booster: the Operator's order of the Agents, and the hidden ones as marks at the foot. Seen with twelve Agents, by mouse and by keys, over a restart of the core and of the window. (PR #233)
@@ -666,7 +666,7 @@ The Operator said on 2026-12-31 that the pause is done as a whole. Steps (e) and
 - [x] (c) The list in the pause: what still ends a command with Cut off now, what is paused, what asks and what waits, and the two bars on the rows of the tree. Seen with six sessions of a stand-in agent (`pause-list-run.mjs`), and Cut off now with a real one.
 - [x] (d) pi stops and goes on in the same way. Seen with three sessions of the installed pi and a scripted model (`pause-pi-run.mjs`).
 - [ ] (e) Form C, once the global session is built: the list beside its talk. Seen when the Operator asks for a pause there and clicks it.
-- [ ] (f) castro, which has the same extension as pi. Seen with `pause-pi-run.mjs <empty folder> castro` on a machine that has it.
+- [x] (f) castro, which has the same extension as pi, also when the Operator hands a paused session off to a new conversation. Seen with castro 0.12.0 and a scripted model (`pause-pi-run.mjs <empty folder> castro`).
 
 ## 21. The global session
 
@@ -709,7 +709,7 @@ The reasons, what the guard does not catch and what was rejected are in
 step (c). The Operator said yes to the statements on 2026-12-31. kalfa's guard is asked for in a
 request; its other parts are, when their step begins.
 
-- [ ] (a) booster: an answer typed under a question in For you reaches its owner unchanged, from the window alone. An agent's prompt says who sent it. Seen with a yes that the check takes, and an agent's, refused.
+- [ ] (a) booster: an answer typed under a question in For you reaches its owner unchanged, from the window alone. An agent's prompt says who sent it. Seen with a yes that the check takes, and an agent's, refused. Built, and seen with a choice in the real Claude Code and with an agent's call that is refused (`frontend/scripts/answer-run.mjs`). What is left is a yes that the Operator types in this field, and the sender of a session's first prompt.
 - [ ] (b) Both: the payment question and the guard with its list. Seen with an invented shop: refused, asked, run once after the typed yes, refused the second time, and refused after a yes to something else.
 - [ ] (c) Both: the global session with what waits of all Agents beside it. It changes no file. Seen with a question that it answers and with new work for two Agents.
 - [ ] (d) Both: a remark reaches the owner, and the answer comes back beside the talk, also beside a thread. It takes this over from step (e) of part 17. Seen with two owners at once.

@@ -66,17 +66,18 @@ A card with a "mode" is autonomous: the Operator marked it in the window, which 
 their yes, so it needs no move to ready. With a goal, a Done when that a check can
 prove and a kind of work it stands in ready and starts by itself a while later;
 "needs" names what is missing. Only the Operator gives the mark. An agent may take
-it away: booster card shape -mode guided <id>. An agent changes its words only on the
-machine where it was marked, and not once the Operator has answered it ("reply"), until
-its next Task has started. When kalfa refuses the start of such a card, the session
-that was asked says so on it with booster card refused.
+it away: booster card shape -mode guided <id>. One in work then keeps its place among the
+two in work, and its Task, until that has a result. An agent changes the words of a card
+with a mode only on the machine where it was marked, and not once the Operator has
+answered it ("reply"), until its next Task has started. When kalfa refuses the start of
+such a card, the session that was asked says so on it with booster card refused.
 
 Nobody moves a card to work or you: it stands there by its kalfa Task and that
 Task's session ("work" in -json). So tie a card to its Task as soon as you start
 that: booster card link -task <Task> <id>. A card with a "mode" keeps its Task until
-that has a result. A card that was sent back has the Operator's words: start a new
-Task for them and tie the card to it. A card whose id begins with task: is an open
-Task that no card is tied to; it takes no change and goes away with its session.
+the Operator has answered its result. A card that was sent back has their words: start
+a new Task for them and tie the card to it. A card whose id begins with task: is an
+open Task that no card is tied to; it takes no change and goes away with its session.
 
 The Operator's own words, under "notes" in -json, never change. What else they
 gave a card is in its "yours" (title, goal, doneWhen, kind, place, mark), and a change

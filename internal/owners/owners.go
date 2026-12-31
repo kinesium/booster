@@ -310,7 +310,7 @@ func (o *Owners) tellOwners(v view, stops map[string]stop) (wait time.Duration) 
 			continue
 		}
 		if st.isGivenTo(owner) {
-			if asks.Text != "" && isSame(asks, st.Question) {
+			if asks.Text != "" && asks.Is(st.Question) {
 				o.drop(id)
 			}
 			continue

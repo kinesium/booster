@@ -4,41 +4,76 @@ import { inTabOrder, isThreadOf } from "./desk";
 import type { AgentsTree, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
 import { baseName, isOver, questionIn, sessionState, shortDir, shownOf } from "./model";
 
+/** The type of the session in a row; yours is one that the Operator opened. */
+export type RowKind = "worker" | "orchestrator" | "request" | "yours";
+
+/** For whom a row's work is. */
+export interface WorkFor {
+  /** The Project whose colour stands for the Agent; none where booster does not have it. */
+  project?: string;
+  /** The Agent that asked for the work, when it is another one. */
+  asker?: string;
+}
+
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
   session: Session;
   node: TreeNode;
+  kind: RowKind;
+  for: WorkFor;
   /** Its one word at the end: the repository, when it is not the Agent's store. */
   end: string;
   /** Another machine has its work now. */
   moved?: TreeTask["moved"];
 }
 
-/** A request thread as one line: its heading under the Agent that received it, or the line under the orchestrator that sent it. */
+/** A request thread, under the Agent that received it. */
 export interface ThreadLine {
-  /** Of this line: a thread can have both. */
   key: string;
   thread: TreeThread;
-  /** The live session on the thread, for which the heading stands. */
+  /** The live session on the thread. */
   session?: Session;
   /** Where a click goes: that session, else the main one of the Agent that received the thread. */
   target?: Session;
 }
 
-/** A heading that branches off the main line, and its sessions: an orchestrator, a thread the Agent received, or, with neither, the Operator's own sessions. */
+/** An orchestrator or a request with the sessions that it started, or, with neither, the Operator's own sessions. */
 export interface TreeBranch extends Partial<ThreadLine> {
   key: string;
-  /** The orchestrator, whose row is the heading. */
+  /** Whom the thread is for. */
+  for?: WorkFor;
+  /** The orchestrator, or the request session on the thread. */
   lead?: TreeRow;
   rows: TreeRow[];
   /** The past sessions that one of its sessions started, or that worked on its thread. */
   past: PastSession[];
-  /** The live threads that the orchestrator sent. */
-  sent: ThreadLine[];
+  /** The ids of the live threads that the orchestrator sent. */
+  sent: string[];
 }
 
-/** The sessions of a branch that have a row, the orchestrator first. */
+/** The sessions of a branch that have a row, the one at its head first. */
 export const rowsOf = (b: TreeBranch): TreeRow[] => (b.lead ? [b.lead, ...b.rows] : b.rows);
+
+/** The branch has a row at its head. A request has one while a session works on it, and while it waits for the Operator's release. */
+export const hasHead = (b: TreeBranch): boolean => !!b.lead || isHeldIn(b);
+
+export const isHeldIn = (b: TreeBranch): boolean => !!b.thread && isHeld(b.thread);
+
+/** What hangs from the line of an Agent, in its order: the rows of a branch with no head stand on the line themselves. */
+export const hangsFrom = (g: TreeGroup): (TreeRow | TreeBranch)[] => [...g.line, ...g.branches.flatMap((b): (TreeRow | TreeBranch)[] => (hasHead(b) ? [b] : b.rows))];
+
+/** The one at the head gave work away that still goes on, so at rest it waits for that. */
+const gaveWork = (b: TreeBranch): boolean => b.rows.length + b.sent.length > 0;
+
+/** The state of a session as its mark shows it. */
+export type StateOf = (s: Session) => string;
+
+/** The state in the mark of a row; heads is the branch that the row is the head of. */
+export function rowState(r: TreeRow, heads: TreeBranch | undefined, stateOf: StateOf): string {
+  if (heads && isHeldIn(heads)) return "waiting";
+  const state = stateOf(r.session);
+  return state === "idle" && !r.moved && heads && gaveWork(heads) ? "waits" : state;
+}
 
 export const sessionsIn = (rows: readonly TreeRow[]): Session[] => rows.map((r) => r.session);
 
@@ -62,8 +97,7 @@ export interface ProjectGroup {
 }
 
 /** A session whose work is over: it lives, and has no row. */
-export interface Rowless {
-  session: Session;
+export interface Rowless extends Pick<TreeRow, "session" | "kind" | "for"> {
   /** The session with a row that its end is told to: the one that started it, else the one in the header of its Agent. */
   to?: string;
 }
@@ -110,25 +144,27 @@ export function treeView(tree: AgentsTree, live: readonly Session[], projects: r
   const headerOf = (a: TreeAgent) => threadsOf(a).find((id) => id === lastShown[a.name]) ?? threadsOf(a)[0];
   const headers = new Map(tree.agents.flatMap((a) => threadsOf(a).map((id): [string, string] => [id, headerOf(a)])));
   const over: Rowless[] = [];
-  const rowOf = (node: TreeNode, store: string | undefined, main?: string): TreeRow[] => {
+  const rowOf = (node: TreeNode, { store, main, ...own }: RowPlace): TreeRow[] => {
     const session = byId.get(node.id);
-    const own: TreeRow[] = session && hasRow(node.id) ? [{ session, node, ...endOf(session, node, store) }] : [];
-    if (session && own.length === 0) over.push({ session, to: [headers.get(session.startedBy ?? "") ?? session.startedBy, main].find(hasRow) });
-    return [...own, ...node.started.flatMap((n) => rowOf(n, store, main))];
+    const kind = kindOf(node) ?? own.kind;
+    const row: TreeRow[] = session && hasRow(node.id) ? [{ session, node, kind, for: own.for, ...endOf(session, node, store) }] : [];
+    if (session && row.length === 0) over.push({ session, kind, for: own.for, to: [headers.get(session.startedBy ?? "") ?? session.startedBy, main].find(hasRow) });
+    return [...row, ...node.started.flatMap((n) => rowOf(n, { store, main, for: own.for, kind: "worker" }))];
   };
-  const threadLines = new Map(
-    tree.agents.flatMap((a) =>
-      a.threads.map((thread): [string, ThreadLine] => {
-        const session = byId.get(thread.session ?? "");
-        return [thread.id, { key: thread.id, thread, session, target: session ?? byId.get(headerOf(a) ?? "") }];
-      }),
-    ),
-  );
   const groups = tree.agents.map((agent): TreeGroup => {
     const store = projectOfAgent(agent);
     const header = headerOf(agent);
-    const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store, header));
-    const threadRows = inTabOrder(threadsOf(agent).map((id) => byId.get(id)!)).flatMap((s) => rowOf({ id: s.id, role: "main", started: [] }, store));
+    const place: RowPlace = { store, main: header, for: { project: store }, kind: "worker" };
+    const askedBy = ({ from }: TreeThread): WorkFor => {
+      const asker = tree.agents.find((a) => a.name === from.agent);
+      return { project: asker && projectOfAgent(asker), ...(from.agent !== agent.name && { asker: from.agent }) };
+    };
+    const forOf = (id: string): WorkFor => {
+      const thread = agent.threads.find((t) => t.session === id);
+      return thread ? askedBy(thread) : place.for;
+    };
+    const rows = (nodes: TreeNode[], more: Partial<RowPlace> = {}) => nodes.flatMap((n) => rowOf(n, { ...place, for: forOf(n.id), ...more }));
+    const threadRows = inTabOrder(threadsOf(agent).map((id) => byId.get(id)!)).flatMap((s) => rowOf({ id: s.id, role: "main", started: [] }, { ...place, main: undefined }));
     const main = threadRows.find((r) => r.session.id === header);
     const orchestrators = agent.orchestrators ?? [];
     // With its orchestrator gone a worker is one like the others.
@@ -136,25 +172,46 @@ export function treeView(tree: AgentsTree, live: readonly Session[], projects: r
     const led = orchestrators
       .filter((o) => hasRow(o.id))
       .map((o): TreeBranch => {
-        const [lead, ...own] = rowOf(o, store, header);
-        return { key: o.id, lead, rows: own, past: [], sent: o.sent.flatMap((id) => threadLines.get(id) ?? []).map((l) => ({ ...l, key: `sent ${l.key}` })) };
+        const [lead, ...own] = rows([o]);
+        return { key: o.id, lead: { ...lead, kind: "orchestrator" }, rows: own, past: [], sent: o.sent };
       });
-    const threads = agent.threads.map((t): TreeBranch => ({ ...threadLines.get(t.id)!, rows: rows(t.workers), past: [], sent: [] }));
-    const yours = rows(agent.yours);
+    const placed = new Set([...threadsOf(agent), ...idsIn([...agent.workers, ...orchestrators, ...agent.threads.flatMap((t) => t.workers), ...agent.yours])]);
+    const threads = agent.threads.map((thread): TreeBranch => {
+      const session = byId.get(thread.session ?? "");
+      const work = askedBy(thread);
+      const [lead] = session && !placed.has(session.id) ? rowOf({ id: session.id, role: "request", started: [] }, { ...place, for: work }) : [];
+      return { key: thread.id, thread, session, target: session ?? byId.get(header ?? ""), for: work, lead, rows: rows(thread.workers, { for: work }), past: [], sent: [] };
+    });
+    const yours = rows(agent.yours, { kind: "yours" });
     const branches = [...led, ...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours, past: [], sent: [] }] : [])];
     // One that runs again is not past here.
     const past = (agent.past?.sessions ?? []).filter((s) => !byId.has(s.id));
     const under = (b: TreeBranch) => past.filter((s) => s.under && (s.under === b.thread?.id || rowsOf(b).some((r) => r.session.id === s.under)));
-    for (const b of branches) b.past = under(b);
+    for (const b of branches.filter(hasHead)) b.past = under(b);
     const alone = past.filter((s) => !branches.some((b) => b.past.includes(s)));
     return { agent, main, threads: threadRows, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null };
   });
-  const unowned = tree.folders.flatMap((n) => rowOf(n, undefined));
+  const unowned = tree.folders.flatMap((n) => rowOf(n, { for: { project: byId.get(n.id)?.project }, kind: "yours" }));
   const lone = projects.filter((p) => !isOwned(tree, p));
   const ofProjects = lone.map((project): ProjectGroup => ({ project, rows: unowned.filter((r) => r.session.project === project.name).map((r) => (r.moved ? r : { ...r, end: "" })) }));
   const loose = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
   return { groups, over, projects: ofProjects, loose, faults: [...tree.errors, ...tree.problems] };
 }
+
+/** Where a row stands, and what it is unless its role says more. */
+interface RowPlace {
+  store?: string;
+  /** The session in the header of its Agent. */
+  main?: string;
+  for: WorkFor;
+  kind: RowKind;
+}
+
+function kindOf({ role }: TreeNode): RowKind | undefined {
+  return role === "worker" || role === "orchestrator" || role === "request" ? role : undefined;
+}
+
+const idsIn = (nodes: readonly TreeNode[]): string[] => nodes.flatMap((n) => [n.id, ...idsIn(n.started)]);
 
 const isOwned = (tree: AgentsTree, project: Project): boolean => ownerOf(tree, project) !== undefined;
 
@@ -190,9 +247,31 @@ export function rowOfSession(view: TreeView | null, id: string): TreeRow | undef
 }
 
 /** The state of an Agent's header: one thread that asks comes before one that works, and both before the thread that it names. */
-export function headerState({ main, threads }: TreeGroup): string | undefined {
+export function headerState({ main, threads }: TreeGroup, stateOf: StateOf = sessionState): string | undefined {
   const states: string[] = threads.map((r) => sessionState(r.session));
-  return ["waiting", "working"].find((s) => states.includes(s)) ?? (main && sessionState(main.session));
+  return ["waiting", "working"].find((s) => states.includes(s)) ?? (main && stateOf(main.session));
+}
+
+/** What the mark of a session shows. A main session has no sign of its own, but the mark of its Agent. */
+export type MarkOfSession = { state: string } & ({ kind: RowKind; for: WorkFor } | { kind: "main"; agent: string; project?: string });
+
+/** The marks of the sessions that the tree knows, by their ids: every place that shows a session takes its mark from here. */
+export function marksOfSessions(view: TreeView | null, stateOf: StateOf): ReadonlyMap<string, MarkOfSession> {
+  const marks = new Map<string, MarkOfSession>();
+  if (!view) return marks;
+  const { groups, over, projects, loose } = view;
+  const add = (r: TreeRow, heads?: TreeBranch) => marks.set(r.session.id, { kind: r.kind, for: r.for, state: rowState(r, heads, stateOf) });
+  for (const { session, kind, for: work } of over) marks.set(session.id, { kind, for: work, state: stateOf(session) });
+  for (const r of [...projects.flatMap((g) => g.rows), ...loose]) add(r);
+  for (const { agent, threads, line, branches } of groups) {
+    line.forEach((r) => add(r));
+    for (const b of branches) {
+      if (b.lead) add(b.lead, b);
+      b.rows.forEach((r) => add(r));
+    }
+    for (const { session } of threads) marks.set(session.id, { kind: "main", agent: agent.name, project: projectOfAgent(agent), state: stateOf(session) });
+  }
+  return marks;
 }
 
 /** What an Agent says in the place of the main session that it has not. */

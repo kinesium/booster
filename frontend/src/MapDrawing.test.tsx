@@ -74,6 +74,12 @@ describe("the drawing of the map", () => {
     expect(["a:quay", "s:night", "s:ink", "s:crates"].map((id) => part(h, "name", id)!.is.includes("kin"))).toEqual([true, true, true, false]);
     expect(h.match(/<g class="kin/g)).toHaveLength(4);
   });
+  test("each box has the mark of its row: the type and for whom the work is, and a dot only where a session is", () => {
+    const h = html();
+    const names = h.slice(h.indexOf('class="map-names"'));
+    const markIn = (id: string) => /<span class="map-mark"><span class="([^"]*)"><i [^>]*aria-label="([^"]*)".*?<\/i>(<span class="state \w+)?/.exec(names.slice(names.indexOf(`data-id="${id}"`)))?.slice(1).map((s) => s?.replace(/<span class="state (\w+)/, "$1"));
+    expect(["s:crates", "s:night", "s:alone", "t:r1", "t:r2"].map(markIn)).toEqual([["kind worker", "Worker", "working"], ["kind orchestrator", "Orchestrator", "working"], ["kind yours", "Your own session", "idle"], ["kind request", "Request for quay", undefined], ["kind request", "Request for infra", "working"]]);
+  });
   test("a low window leaves the words out", () => {
     expect(html({ height: 240 })).not.toContain("map-now");
     expect(part(html({ height: 240 }), "name", "s:crates")!.says).toEqual(["Crates"]);
