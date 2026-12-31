@@ -65,3 +65,6 @@ export function pausedRow(s: Session, pause: PauseState | undefined): PausedRow 
   if (!pause) return { paused: false, ends: "" };
   return { paused: pausedOf([s], pause.stopped).length > 0 && sessionState(s) !== "waiting", ends: worksNow(s) ? commandText(s) : "" };
 }
+
+/** The state in the mark of a session: a pause of all work shows on each that it stopped. */
+export const stateIn = (pause: PauseState | undefined) => (s: Session): string => (pausedRow(s, pause).paused ? "paused" : sessionState(s));

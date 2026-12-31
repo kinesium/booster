@@ -137,7 +137,8 @@ holds it, and its mark says three things:
 - The dot in the corner is the state: blue works, amber asks you, a grey ring is at rest, and a
   blue ring waits for work that it gave away, or for a task in the background.
 
-The mark says the type and the Agent in words on hover. The workers of an orchestrator and of a
+The mark says the type and the Agent in words on hover. A session has the same mark on
+[the map](#the-map) and in Recent, where a main session has the mark of its Agent. The workers of an orchestrator and of a
 request hang below it. A request has a row only at the Agent that does the work, and only while
 a session works on it or it waits for your release, in amber. The Agent that sent it has no
 line for it; the [map](#the-map) shows every request. A row names its repository when that is not
@@ -228,8 +229,9 @@ and one "Seen" takes it from all. Where no thread runs, For you has it and opens
 
 Ctrl+Shift+M, or Map beside the tree's title, unfolds the tree into the map: every
 Agent with its sessions and the threads between the Agents, over the whole window.
-Each box says what its session does now, in the colour of its state, and amber is one
-that waits for you. Lights go along the lines when an agent starts, asks, sends a
+Each box has the mark of its row and says what its session does now, in the colour of its
+state, and amber is one that waits for you. A request that nobody works on yet has its arrow
+without a state. Lights go along the lines when an agent starts, asks, sends a
 message to another one or has ended its work. The pointer on a box shows what belongs to it, and
 then the card of its row. A click goes where a click on the row goes, the arrows and
 Enter do the same, and a right click opens the row's menu. The map folds back when you
@@ -437,8 +439,8 @@ Alt+W, Alt+X) and a file mask such as `*.go, !*_test.go`, lists at most 1000
 lines, and previews the selected one in its file; Enter opens the file at the
 match, and the next Ctrl+Shift+F shows the last search. Both leave out what git
 ignores. Recent (Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files
-shown last, each with its time, the one before the current one selected, and the same
-key goes further back; its Changed view lists the files the agents changed last in every
+shown last, each session with its [mark](#the-agents-tree) and each with its time, the one
+before the current one selected, and the same key goes further back; its Changed view lists the files the agents changed last in every
 checkout with a session, and Enter there opens the file's review. A file of
 another checkout opens with that checkout in the code room. The core keeps the
 recent list in `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50

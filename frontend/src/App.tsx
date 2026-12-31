@@ -122,7 +122,7 @@ import { followHands, Hands, tellLongRest, whenTheyRest } from "./hands";
 import { agentsOnly, restartsDue } from "./restart";
 import { RestartDialog } from "./RestartDialog";
 import { PauseDialog } from "./PauseDialog";
-import { pausedText } from "./pauseWork";
+import { pausedText, stateIn } from "./pauseWork";
 import { SendDialog } from "./SendDialog";
 import { ShareDialog } from "./ShareDialog";
 import { RoomBar } from "./RoomBar";
@@ -131,7 +131,7 @@ import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState,
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
 import { Transcript } from "./Transcript";
-import { ownerOf, projectGroup, projectOfAgent, rowOfSession, treeView } from "./tree";
+import { marksOfSessions, ownerOf, projectGroup, projectOfAgent, rowOfSession, treeView } from "./tree";
 import { agentsGroup, agentsSession, codePlace, boardSource, currentGroup, currentSession, escapeOf, followedPlace, groups, initial, placeIn, projectPlace, reduce, roomOf, shownSession, viewPlace, type ProjectPlace } from "./ui";
 import { useAgentsTree } from "./useAgentsTree";
 import { useTreeLook } from "./useTreeLook";
@@ -325,6 +325,7 @@ function WindowPage() {
     setAnswered((was) => (was.join("\n") === projects.join("\n") ? was : projects));
   }, [agents.tree]);
   const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, ui.feed?.projects, ui.lastThreads), [agents.tree, sessions, ui.feed?.projects, ui.lastThreads]);
+  const sessionMarks = useMemo(() => marksOfSessions(tree, stateIn(ui.feed?.pause)), [tree, ui.feed?.pause]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
   const setup = useSetup(core, onSetup, ui.feed, () => agents.read(true));
@@ -2032,6 +2033,7 @@ function WindowPage() {
           <Recent
             core={core}
             sessions={sessions}
+            marks={sessionMarks}
             projects={ui.feed?.projects ?? []}
             here={{ session: shown?.id, file: codeAt && checkout.active ? { dir: codeAt.dir, path: checkout.active } : undefined }}
             now={now}
