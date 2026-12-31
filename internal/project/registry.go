@@ -72,10 +72,13 @@ type Registry struct {
 	now        func() time.Time
 	marksFault string // why the marks could not be read or stored the last time
 	iconsFault string // the same of the icons
+	reads      sharedReads
 }
 
 func NewRegistry(path string) *Registry {
-	return &Registry{path: path, now: time.Now}
+	r := &Registry{path: path, now: time.Now}
+	r.reads.read = r.readAll
+	return r
 }
 
 // List gives the Projects alone, with no run of git.
@@ -87,6 +90,10 @@ func (r *Registry) List() ([]Project, error) {
 }
 
 func (r *Registry) Overview() (Overview, error) {
+	return r.reads.next()()
+}
+
+func (r *Registry) readAll() (Overview, error) {
 	f, marks, icons, err := r.loadMarked()
 	if err != nil {
 		return Overview{}, err

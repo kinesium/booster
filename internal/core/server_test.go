@@ -153,7 +153,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	}
 	var cfg Config
 	gives = cardwork.NewGiver(deck, cardwork.GiverSources{
-		Owner: tasks.Owner, KnownOwner: tasks.KnownOwner, Sessions: host.List, Prompt: host.Prompt, Withdraw: host.Withdraw, OnChange: f.Changed,
+		Owner: tasks.OwnerAmong, KnownOwner: tasks.KnownOwner, Sessions: host.List, Prompt: host.Prompt, Withdraw: host.Withdraw, OnChange: f.Changed,
 		Open: func(ctx context.Context, agent string) (session.Info, error) {
 			return cfg.Keeper.Open(ctx, agent, session.Size{})
 		},

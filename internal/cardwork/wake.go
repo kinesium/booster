@@ -62,7 +62,7 @@ func (g *Giver) wakeOwner(id string, w cards.Wait, of *cards.Task, typed map[str
 	if of == nil {
 		return
 	}
-	owner, err := g.deck.SessionOn(w.Task, of.Project)
+	owner, err := g.deck.sessionOn(g.projects, w.Task, of.Project)
 	if err != nil {
 		return
 	}
