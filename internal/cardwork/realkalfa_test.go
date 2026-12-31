@@ -808,6 +808,62 @@ func TestNotesThatKalfaWrote(t *testing.T) {
 	}
 }
 
+func TestACardOfAnAgentWithARealKalfa(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	s := h.store()
+	own := must(s.Add(cards.Draft{Project: "harbor", Text: "Paint the gate"}))(t).ID
+	must(s.Shape(own, cards.Shape{Title: new("The gate"), TopicName: new("Paint")}))(t)
+	topic := must(s.Get(own))(t).Topic
+	for _, args := range [][]string{{"--title", "The hinge", "--id", "the-hinge", "--topic", topic}, {"--title", "The lock", "--id", "the-lock"}, {"--title", "The bell", "--id", "the-bell", "--state", "deferred", "--when", "the spring"}} {
+		h.kalfa("harbor", "It is loose.", append([]string{"planner", "note", "add"}, args...)...)
+	}
+	s = h.store()
+	agents := func(id string, want bool) {
+		t.Helper()
+		if c := must(h.store().Get(id))(t); c.Agents != want {
+			t.Errorf("%s is an agent's: %v, with %v", id, c.Agents, c.Yours)
+		}
+	}
+	agents(own, false)
+	for _, id := range []string{"the-hinge", "the-lock", "the-bell"} {
+		agents(id, true)
+		before := h.note(id)
+		must(s.Place(id, cards.Place{Mine: new(true)}))(t)
+		agents(id, false)
+		if c := must(h.store().Get(id))(t); c.Topic != text(before["topic"]) || c.Later != (id == "the-bell") || c.Column != cards.Inbox {
+			t.Errorf("%s moved: %+v", id, c)
+		}
+		must(s.Place(id, cards.Place{Mine: new(false)}))(t)
+		agents(id, true)
+	}
+	must(s.Place("the-lock", cards.Place{Topic: &topic}))(t)
+	agents("the-lock", false)
+	must(s.Place("the-lock", cards.Place{Topic: new(""), Mine: new(false)}))(t)
+	agents("the-lock", true)
+
+	if _, err := s.Close(own, cards.Closing{How: cards.Dropped}); !errors.Is(err, cards.ErrInvalid) {
+		t.Errorf("a card of the Operator is closed as not to be done: %v", err)
+	}
+	must(s.Close("the-lock", cards.Closing{How: cards.Dropped}))(t)
+	if n := h.note("the-lock"); n["state"] != "dropped" {
+		t.Errorf("the closed one: %v", n)
+	}
+	must(s.PutBack("the-lock", cards.Back{}))(t)
+	agents("the-lock", true)
+
+	if plan := must(s.TopicToReady(topic, "", ""))(t); len(plan.Joined.Cards) != 1 || plan.Joined.Cards[0].ID != own {
+		t.Errorf("the Plan of the topic: %+v", plan.Joined)
+	}
+	if c := must(s.Get("the-hinge"))(t); c.Column != cards.Inbox || !c.Agents {
+		t.Errorf("the agent's card of that topic: %+v", c)
+	}
+	if len(s.Problems()) > 0 {
+		t.Errorf("the Operator is told %q", s.Problems())
+	}
+}
+
+func text(v any) string { s, _ := v.(string); return s }
+
 // TestATopicFollowsWithAClick: the Projects of a topic's cards go to the other machines
 // one after the other. The cards keep their topic, whose own words go only after the
 // Operator read them.

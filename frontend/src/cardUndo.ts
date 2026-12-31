@@ -36,6 +36,8 @@ export function stepsBack(was: readonly Card[], now: readonly Card[], ready: rea
     // A topic takes a card out of Deferred, so that goes with it.
     if (before.later && (!after.later || place.topic !== undefined)) place.later = true;
     if (!before.later && after.later && place.topic === undefined) place.later = false;
+    const placed = (c: Card) => !!c.yours?.includes("place");
+    if (column === "inbox" && placed(after) && !placed(before)) place.mine = false;
     if (Object.keys(place).length > 0) steps.push({ card: before.id, place });
   }
   return steps;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { aboutColumn, archiveGroup, archiveShelves, changeBoard, chips, destinations, doneGroups, firstBoard, followBoard, groupOf, inboxGroups, inColumn, isOpen, nextTo, noFilter, openCounts, passes, projectsOf, rowKey, sortText, stopsOf, topicGroup, type BoardChange, type BoardSource, type BoardState } from "./board";
+import { aboutColumn, agentsGroup, agentsLater, archiveGroup, archiveShelves, changeBoard, chips, destinations, doneGroups, firstBoard, followBoard, groupOf, inboxGroups, inColumn, isOpen, isUnseen, nextTo, noFilter, openCounts, ownCards, passes, projectsOf, rowKey, sortText, stopsOf, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState } from "./board";
 import type { Card } from "./core";
 import { card, closedAt } from "./fixtures";
 
@@ -45,6 +45,53 @@ describe("Inbox", () => {
     expect(sortText({ running: false }, now)).toBe("Sorted when you say so");
     expect(sortText({ running: false, failed: { at: at(13), why: "no network" } }, now)).toBe("The last sort failed: no network");
     expect(sortText({ running: false, next: soon, failed: { at: at(13), why: "no network" } }, now)).toBe("The last sort failed: no network. The next one starts at 18:20");
+  });
+});
+
+describe("From agents", () => {
+  const found = (id: string, day: number, more: Partial<Card> = {}) => card(id, { notes: [], title: id, agents: true, added: at(day), ...more });
+  const src2: BoardSource = { ...src, cards: [...cards, found("old@p", 3, { topic: "t" }), found("other@q", 9), found("young@p", 11, { fresh: true }), found("off@p", 4, { later: true }), found("twice@p", 5, { mark: { kind: "duplicate", reason: "r" } })] };
+  const on = (s: BoardState, ...changes: BoardChange[]) => changes.reduce((s, c) => changeBoard(s, c, src2, now), s);
+  const flipAgents: BoardChange = { do: "flip", group: agentsGroup };
+  const look = (s: Partial<BoardSource> = {}) => inboxGroups({ ...src2, ...s }, noFilter, now).map((g) => `${g.id}: ${ids(g.cards)}`);
+
+  test("stands under New by Project, the one with the newest card first, and no topic holds its cards", () => {
+    expect(look()).toEqual(["new: new", "agents: young old other", "agents:later: off", "topic:t: b a", "alone: alone", "close: built twice", "later: later"]);
+    expect(ids(topicCards("t", src2.cards).go)).toBe("a b");
+  });
+  test("is there for deferred cards alone, and gone with no card", () => {
+    expect(look({ cards: [found("off@p", 4, { later: true })] })).toEqual(["agents: ", "agents:later: off"]);
+    expect(look({ cards: [] })).toEqual([]);
+  });
+  test("its cards do not count as the Operator's, but one to close does", () => {
+    expect(ids(ownCards(src2.cards.filter((c) => c.column === "inbox")))).toBe("new a b alone built later twice");
+  });
+  test("shows what agents put off only while it is open, and stays open with it", () => {
+    const stops = (s: BoardState) => stopsOf(src2, s, null, now).join(" ");
+    expect(stops(firstBoard)).toMatch(/^row:new row:agents row:topic:t /);
+    const open = on(firstBoard, flipAgents);
+    expect(stops(open)).toMatch(/^row:new row:agents young old other row:agents:later row:topic:t /);
+    const both = on(open, { do: "flip", group: agentsLater });
+    expect([isOpen(agentsGroup, both), isOpen(agentsLater, both)]).toEqual([true, true]);
+    expect(on(both, { do: "flip", group: agentsLater }).inbox).toBe(agentsGroup);
+    expect(on(both, flipAgents).inbox).toBeNull();
+    expect(on(firstBoard, { do: "reveal", card: src2.cards.find((c) => c.id === "off")! }).inbox).toBe(agentsLater);
+  });
+  test("what came since the Operator last closed it is new", () => {
+    const seen = { ...firstBoard, agentsSeen: at(10) };
+    const unseen = (s: BoardState) => ids(src2.cards.filter((c) => isUnseen(c, s.agentsSeen)));
+    expect(unseen(firstBoard)).toBe("");
+    expect(unseen(on(seen, flipAgents))).toBe("young");
+    expect(unseen(on(seen, flipAgents, flipAgents))).toBe("");
+    expect(unseen(on(seen, flipAgents, { do: "flip", group: "new" }))).toBe("");
+    expect(unseen(on(seen, { do: "flip", group: "new" }, { do: "flip", group: "new" }))).toBe("young");
+    expect(unseen(on(seen, { do: "narrow", project: "q" }, flipAgents, flipAgents))).toBe("young");
+  });
+  test("all of a Project are picked in one go, and unpicked in one go", () => {
+    const all: BoardChange = { do: "pickAll", cards: ["young", "old"] };
+    const s = on(firstBoard, { do: "pick", card: "other" }, { do: "pick", card: "old" }, all);
+    expect(s.picked).toEqual(["other", "young", "old"]);
+    expect(on(s, all).picked).toEqual(["other"]);
   });
 });
 

@@ -2,7 +2,8 @@ import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck,
 import { memo, type ReactNode } from "react";
 import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
 import { takesAnswer } from "./cardAnswer";
-import { answeredOf, closedVerdict, doingOf, endText, isHeld, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, ownerStarts, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { answeredOf, closedVerdict, doingOf, endText, isHeld, isRaw, markText, mayTake, movedAt, movedOnADay, nameOf, newestNote, oneLine, ownerStarts, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { isUnseen } from "./board";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -28,6 +29,7 @@ interface Props {
   /** The Tab key comes to it. */
   tab: boolean;
   answers: boolean;
+  unseen: boolean;
 }
 
 /** What a tile is made from. */
@@ -42,6 +44,7 @@ export interface TileOf {
   landed: ReadonlySet<string>;
   at: string | null;
   answered: readonly string[];
+  agentsSeen: string;
 }
 
 export function tileProps(card: Card, t: TileOf, turn?: number): Props {
@@ -57,6 +60,7 @@ export function tileProps(card: Card, t: TileOf, turn?: number): Props {
     landed: t.landed.has(card.id),
     tab: t.at === card.id,
     answers: takesAnswer(card, t.answered),
+    unseen: isUnseen(card, t.agentsSeen),
   };
 }
 
@@ -155,7 +159,30 @@ const bodies: Record<Card["column"], (p: Props, raw: boolean) => ReactNode> = {
   done: DoneBody,
 };
 
-function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
+const AgentsBody = ({ card, unseen }: Props) => (
+  <>
+    <p className="board-name">
+      {unseen && <i className="unseen" title="New since you looked" />}
+      {nameOf(card)}
+    </p>
+    {(card.goal || card.condition) && <p className="board-more">{card.later && card.condition ? `Waits for: ${card.condition}` : card.goal}</p>}
+    <div className="board-foot on-point">
+      <button className="board-do main" type="button" tabIndex={-1} data-do="ready" title={`An agent starts it now (${keyOf("moveRight")})`}>
+        Start
+      </button>
+      <button className="board-do" type="button" tabIndex={-1} data-do="take" title="It stands with your cards from now on (M)">
+        Take
+      </button>
+      <button className="board-do" type="button" tabIndex={-1} data-do="drop" title="Not to be done">
+        Close
+      </button>
+    </div>
+  </>
+);
+
+function InboxBody(p: Props, raw: boolean) {
+  const { card, owner, age, aside } = p;
+  if (mayTake(card)) return <AgentsBody {...p} />;
   const note = newestNote(card)?.text ?? "";
   return (
     <div className={aside || card.joined ? "board-top short" : "board-top"}>

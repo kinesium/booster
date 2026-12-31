@@ -596,7 +596,7 @@ while they had asked for work without questions, and wait for their look. Two of
 standing rules say the opposite of statement 2, that a next step waits as a card and that each
 step needs a yes; they change with the Operator's word, before step (b).
 
-- [ ] (a) booster: the row From agents, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys.
+- [x] (a) booster: the row From agents, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys. (PR #230)
 - [ ] (b) Both: a close names what comes next by its kind, a continuation starts by itself, and the card of the work stays and shows its steps. Seen with a card of three steps that needs one move by hand.
 - [ ] (c) Both: a continuation that waits, one that stops with a question, and one that the Operator stops. Seen with a card of each.
 - [ ] (d) Both: an idea on a report and in a session, with Now, Later and Not. Seen with one of each.

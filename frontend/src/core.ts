@@ -413,6 +413,7 @@ export interface Card {
   archived?: string;
   /** No sort has read it. */
   fresh?: boolean;
+  agents?: boolean;
   /** Its file goes to the Operator's other machines, with its Project. */
   shared?: boolean;
   /** It lies in kalfa's Personal layer. */
@@ -463,6 +464,7 @@ export interface CardPlace {
   /** A topic's id; "" for none. */
   topic?: string;
   later?: boolean;
+  mine?: boolean;
 }
 
 /** The text of cards that a change would bring to the Operator's other machines for the first time. */
@@ -1692,8 +1694,8 @@ export class Core {
     return this.call("POST", cardPath(id, "shape"), words);
   }
 
-  /** Closes a card: by hand, as what an agent marked it, or with the result that shows. */
-  closeCard(id: string, how: "hand" | "accepted" | CardMark["kind"]): Promise<Card> {
+  /** Closes a card: by hand, as what an agent marked it, with the result that shows, or an agent's as not to be done. */
+  closeCard(id: string, how: "hand" | "accepted" | "dropped" | CardMark["kind"]): Promise<Card> {
     return this.call("POST", cardPath(id, "close"), { how });
   }
 

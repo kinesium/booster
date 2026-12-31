@@ -5,7 +5,7 @@ import { closedText } from "./cards";
 import type { Card } from "./core";
 import { card, closedAt } from "./fixtures";
 
-const tile = (more: Partial<Card>) => renderToStaticMarkup(<CardTile card={card("1@p", { title: "The tap", ...more })} owner doing={null} picked={false} open={false} landed={false} tab answers={false} age="now" aside="" />);
+const tile = (more: Partial<Card>) => renderToStaticMarkup(<CardTile card={card("1@p", { title: "The tap", ...more })} owner doing={null} picked={false} open={false} landed={false} tab answers={false} unseen={false} age="now" aside="" />);
 
 test("a dropped card has not the mark of finished work", () => {
   const mark = (how: "dropped" | "hand" | "kalfa") => renderToStaticMarkup(<EndMark card={card("1@p", closedAt("2026-12-13T09:00:00Z", { how }))} />);
@@ -15,7 +15,7 @@ test("a dropped card has not the mark of finished work", () => {
 
 test("what has a day alone shows the day, never minutes or hours", () => {
   const noon = new Date(2026, 11, 13, 12, 0);
-  const of = (more: Partial<Card>) => tileProps(card("1@p", { notes: [], title: "The tap", ...more }), { cards: [], sessions: [], home: "", now: noon, project: "", picked: [], open: null, landed: new Set(), at: null, answered: [] }).age;
+  const of = (more: Partial<Card>) => tileProps(card("1@p", { notes: [], title: "The tap", ...more }), { cards: [], sessions: [], home: "", now: noon, project: "", picked: [], open: null, landed: new Set(), at: null, answered: [], agentsSeen: "" }).age;
   const day = (d: number, month = 11) => new Date(2026, month, d).toISOString();
   expect([of({ added: day(13), addedDay: true }), of({ added: day(12, 10), addedDay: true }), of({ added: day(13) })]).toEqual(["today", "12 Nov", "12 h"]);
   const closed = closedAt(day(13), { how: "dropped", day: true });
@@ -28,4 +28,11 @@ test("a card with no Project says whether it is of the Personal layer", () => {
   expect(tile({ project: "", personal: true })).toContain('<span class="board-none">Personal</span>');
   expect(tile({ project: "" })).toContain('<span class="board-none">No project</span>');
   expect(tile({})).not.toContain("board-none");
+});
+
+test("a card of an agent shows its name, one sentence and three ways", () => {
+  const agents: Partial<Card> = { agents: true, notes: [], goal: "It drips at night." };
+  expect(tile(agents)).toMatch(/The tap.*It drips at night\..*data-do="ready".*data-do="take".*data-do="drop"/);
+  expect(tile({ ...agents, later: true, condition: "the spring" })).toContain("Waits for: the spring");
+  expect(tile({ goal: "It drips at night." })).not.toContain('data-do="take"');
 });

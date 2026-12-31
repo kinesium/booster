@@ -1,5 +1,5 @@
 import { ArrowRight, Combine, Folder, Hourglass, ListChecks, SendHorizontal, SquarePlus, X } from "lucide-react";
-import { cardsText, mayPlace } from "./cards";
+import { cardsText, mayPlace, mayTake } from "./cards";
 import { mergeWhy } from "./joined";
 import { keyOf } from "./keys";
 import type { Point } from "./popup";
@@ -29,6 +29,19 @@ export function PickBar({ board }: { board: BoardWays }) {
         <button className="btn" type="button" title="Yes to each: they go to the archive, with your words" onClick={() => board.confirm(cards)}>
           Close them
         </button>
+      ) : cards.every(mayTake) ? (
+        <>
+          <button className="btn primary" type="button" title={`An agent starts each of them now (${keyOf("moveRight")})`} onClick={() => board.move(picked, "ready")}>
+            <ArrowRight />
+            Start
+          </button>
+          <button className="btn" type="button" title="They stand with your cards from now on (M)" onClick={() => board.run("take", first)}>
+            Take
+          </button>
+          <button className="btn" type="button" title="Not to be done: they go to the archive, and no agent starts them" onClick={() => board.run("drop", first)}>
+            Close
+          </button>
+        </>
       ) : (
         <>
           <button className="btn primary" {...join(false, "Every note stays, and an agent gives the card one title and goal")}>
@@ -71,7 +84,7 @@ export function PickBar({ board }: { board: BoardWays }) {
         <X />
         <span className="visually-hidden">Pick none</span>
       </button>
-      {!marked && why && (
+      {!marked && !cards.every(mayTake) && why && (
         <span className="board-why" id="board-why">
           {why}
         </span>

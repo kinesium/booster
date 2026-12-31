@@ -2283,9 +2283,10 @@ with the way of the rest below it, which moves the whole Board when an agent ask
 
 ### Cards from agents
 
-This is a design of 2026-12-30 that is not built yet. Its statements and its steps stand in
+This is a design of 2026-12-30. Its statements and its steps stand in
 [part 19 of the Plan](plan.md#19-agents-go-on-and-inbox-is-the-operators); here are the
-reasons and the form in the window.
+reasons and the form in the window. The row From agents is built ([how it
+works](board.md#cards-from-agents)); that work goes on by itself, and the short form, are not.
 
 **What was wrong.** Inbox was made for the Operator's notes. In the last days of 2026 the
 agents wrote more cards than the Operator, since each next step and each fault that they came

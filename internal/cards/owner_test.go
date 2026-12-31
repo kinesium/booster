@@ -112,3 +112,22 @@ func TestACardInWorkWaits(t *testing.T) {
 		t.Errorf("the wait of an old Task: %+v", starts.Waits)
 	}
 }
+
+func TestWhoDecidedOnACard(t *testing.T) {
+	word, answer := Note{Text: "open the gate"}, Note{Text: "take the left one", First: "open-the-gate"}
+	for name, c := range map[string]struct {
+		card   Card
+		agents bool
+	}{
+		"nobody but an agent":              {Card{Title: "The gate", Body: "The Operator: “open it”"}, true},
+		"a word of the Operator":           {Card{Notes: []Note{word}}, false},
+		"only an answer to its Task":       {Card{Notes: []Note{answer}}, true},
+		"a title of theirs":                {Card{Yours: []Part{PartTitle}}, false},
+		"one that they took or put off":    {Card{Yours: []Part{PartPlace}}, false},
+		"a mark that they refused, a kind": {Card{Yours: []Part{PartMark, PartKind}}, true},
+	} {
+		if got := c.card.byAgent(); got != c.agents {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
