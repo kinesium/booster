@@ -93,7 +93,7 @@ export class Player {
     private readonly panes: { code: CodePane; strip: CodePane },
     private readonly soundOf: SoundOf,
     start: { rate: number; voice: string; voices: readonly string[]; spot: Spot; playing: boolean },
-    private readonly events: { changed(view: PlayerView): void; progress(p: Progress): void; moved(spot: Spot): void },
+    private readonly events: { changed(view: PlayerView): void; progress(p: Progress): void; moved(spot: Spot): void; tells(voice: string): void },
   ) {
     const { spot, ...view } = start;
     this.spot = spot;
@@ -119,6 +119,8 @@ export class Player {
     clearInterval(this.timer);
     this.sizes.disconnect();
     this.teller.dispose();
+    const { voice, coming } = this.view;
+    if (coming) this.handOver(voice, coming);
     for (const sound of this.known.values()) URL.revokeObjectURL(sound.url);
   }
 
@@ -177,6 +179,11 @@ export class Player {
     this.making.get(voice)?.abort();
     this.making.delete(voice);
     for (const key of this.sounds.keys()) if (key.startsWith(`${voice} `) && !this.known.has(key)) this.sounds.delete(key);
+  }
+
+  private handOver(from: string, to: string): void {
+    this.drop(from);
+    this.events.tells(to);
   }
 
   /** Has all the parts said, the one that plays now first, and the last line at the end. */
@@ -493,11 +500,13 @@ export class Player {
   private async getReady(voice: string): Promise<void> {
     let part = this.partToSay;
     for (;;) {
-      const silent = await this.sound(part, voice).then(
+      const sound = this.sound(part, voice);
+      const making = this.making.get(voice);
+      const silent = await sound.then(
         () => "",
         (e: unknown) => faultOf(voice, e),
       );
-      if (this.gone || this.view.coming !== voice) return;
+      if (this.gone || this.view.coming !== voice || this.making.get(voice) !== making) return;
       if (silent) return this.change({ coming: "", silent });
       const here = this.partToSay;
       if (this.known.has(this.key(here, voice))) return this.setVoice(voice);
@@ -517,7 +526,7 @@ export class Player {
   private speakWith(voice: string, silent = ""): void {
     const { voice: before, coming } = this.view;
     this.teller.stop();
-    this.drop(before);
+    this.handOver(before, voice);
     this.change({ voice, silent, coming: coming === voice ? "" : coming, preparing: false });
     void this.fetchSounds();
   }

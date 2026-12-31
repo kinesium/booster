@@ -1,10 +1,12 @@
 package core
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -29,7 +31,11 @@ while read -r line; do echo '{"type":"result","subtype":"success"}'; done
 // standInVoice is a voice named zoe that says half a second of the same tone each time.
 func standInVoice(t *testing.T, sounds string) *voice.Voice {
 	t.Helper()
-	home := t.TempDir()
+	return standInVoiceIn(t, t.TempDir(), sounds)
+}
+
+func standInVoiceIn(t *testing.T, home, sounds string) *voice.Voice {
+	t.Helper()
 	tone := make([]byte, 24000)
 	for i := 0; i < len(tone); i += 2 {
 		binary.LittleEndian.PutUint16(tone[i:], 8000)
@@ -48,6 +54,74 @@ func standInVoice(t *testing.T, sounds string) *voice.Voice {
 		}
 	}
 	return voice.New(voice.Options{Home: home, Sounds: sounds, Boxed: []string{"/usr/bin/env"}})
+}
+
+func waitFor(t *testing.T, what string, holds func() bool) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); !holds(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("not within 20 s: %s", what)
+		}
+	}
+}
+
+func TestAVoiceThatIsLeftSaysNoMore(t *testing.T) {
+	home, sounds := t.TempDir(), t.TempDir()
+	s := &Server{voice: standInVoiceIn(t, home, sounds)}
+	t.Cleanup(s.voice.Close)
+	mux := http.NewServeMux()
+	s.walkRoutes(mux)
+	choose := func(name string) {
+		t.Helper()
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, httptest.NewRequest("PUT", "/api/walks/voice", strings.NewReader(`{"voice":"`+name+`"}`)))
+		if res.Code != http.StatusOK {
+			t.Fatalf("the voice %q: %d %s", name, res.Code, res.Body)
+		}
+	}
+	said := func() int {
+		files, _ := filepath.Glob(filepath.Join(sounds, "*.wav"))
+		return len(files)
+	}
+	part := func(line string) walk.Part { return walk.Part{Beats: []walk.Beat{{Say: line}}} }
+	w := walk.Walk{Parts: []walk.Part{part("One."), part("Two."), part("Three.")}, End: "The end."}
+
+	choose("zoe")
+	choose("")
+	s.sayAhead(t.Context(), w)
+	if said() != 0 {
+		t.Fatal("a voice that was left while the walk was written says it")
+	}
+
+	program, begun := filepath.Join(home, "pocket-tts"), filepath.Join(home, "begun")
+	quick, err := os.ReadFile(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slow := "#!/bin/sh\nread -r line\ncase $line in One*) for last; do :; done; exec cp '" + home + "/sound.wav' \"$last\";; esac\ntouch '" + begun + "'\nexec sleep 60\n"
+	if err := os.WriteFile(program, []byte(slow), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	choose("zoe")
+	s.sayAhead(t.Context(), w)
+	if said() != 1 {
+		t.Fatalf("%d sounds before the walk is ready, want its first part", said())
+	}
+	waitFor(t, "the second part begins", func() bool { _, err := os.Stat(begun); return err == nil })
+	choose("zoe")
+	if err := os.WriteFile(program, quick, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	choose("")
+	ctx, done := context.WithTimeout(t.Context(), 20*time.Second)
+	defer done()
+	if _, err := s.voice.Say(ctx, "zoe", []string{"Two."}); err != nil {
+		t.Fatalf("the second part is still made for the voice that was left: %v", err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if said() != 2 {
+		t.Errorf("%d sounds, want the first part and the one that was asked for", said())
+	}
 }
 
 // TestWalkThroughTheLastWork has the walk of a checkout's last merged work written, said

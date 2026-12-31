@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { openPage, scratchHome, wait } from "./scratch.mjs";
+import { limitUnderLoad, openPage, scratchHome, wait } from "./scratch.mjs";
 
 const scratch = process.argv[2] && resolve(process.argv[2]);
 if (!scratch) throw new Error("usage, after make build: node frontend/scripts/walk-run.mjs <empty folder with a short path>");
@@ -199,6 +199,61 @@ await run(async () => {
     await click("George");
     await until("the voice is off", says("No voice", ".walk-foot"));
     await shot("no-voice");
+
+    const [begun, goOn, failed] = ["begun", "go-on", "failed"].map((name) => at("home", name));
+    const speaksAs = (script) => writeFileSync(program, `#!/bin/sh\ncase "$*" in *alba*) voice=alba;; *) voice=george;; esac\n${script}\nexec '${at("home/.local/share/booster/voice/speaks")}' "$@"\n`);
+    const nextVoice = async (times) => {
+      for (let i = 0; i < times; i++) await evaluate(`document.querySelector(".walk .voice").click()`);
+    };
+    const toldBy = (voice) => `document.querySelector(".walk .voice")?.innerText.trim() === ${JSON.stringify(voice)}`;
+    const madeByAlba = () => (existsSync(begun) ? readFileSync(begun, "utf8").split("alba").length - 1 : 0);
+    const eventually = async (what, holds) => {
+      for (const end = Date.now() + limitUnderLoad(20_000); !holds(); await wait(20)) if (Date.now() > end) throw new Error(`not seen: ${what}`);
+    };
+    const leaves = {
+      "no voice": async () => {
+        await nextVoice(2);
+        await until("no voice tells it", toldBy("No voice"));
+      },
+      "another voice, and then the walk": async () => {
+        await nextVoice(1);
+        await until("the other voice gets ready", toldBy("George…"));
+        await press("Escape");
+      },
+    };
+    for (const [i, what] of Object.keys(leaves).entries()) {
+      if (await evaluate(`!!document.querySelector(".walk")`)) await press("Escape");
+      for (const old of [begun, goOn, at("home/.local/state/booster-walk/walks/sounds")]) rmSync(old, { recursive: true, force: true });
+      speaksAs(`echo $voice >> '${begun}'\n[ "$(wc -l < '${begun}')" -eq 1 ] || until [ -e '${goOn}' ]; do sleep 0.1; done`);
+      writeFileSync(`${harbour}/crate${i}.go`, "package harbour\n");
+      git("add", `crate${i}.go`);
+      git("commit", "-q", "-m", `crate ${i}`);
+      await evaluate(`localStorage.setItem("booster.walk.voice", "alba")`);
+      await send("Page.reload");
+      await click("Open harbour in the code room");
+      await until("the next work takes the row", `${says(`crate ${i}`, ".walk-row")} && ${says("Prepare a walk", ".walk-row")}`);
+      await click("Prepare a walk");
+      await click("Walk me through it");
+      await until("the voice that said it ahead tells it", toldBy("Alba"));
+      await eventually("the voice says the next part ahead", () => madeByAlba() === 2);
+      await leaves[what]();
+      await wait(1500);
+      writeFileSync(goOn, "");
+      await wait(2500);
+      isTrue(`a voice that is left for ${what} is no longer made`, madeByAlba() === 2);
+    }
+
+    speaksAs(`[ $voice = alba ] || if [ -e '${failed}' ]; then sleep 3; else touch '${failed}'; echo 'ERROR: too early' >&2; exit 1; fi`);
+    await evaluate(`localStorage.setItem("booster.walk.voice", "alba")`);
+    rmSync(at("home/.local/state/booster-walk/walks/sounds"), { recursive: true, force: true });
+    await click("Walk me through it");
+    await until("the first voice tells it", `${toldBy("Alba")} && !document.querySelector(".walk-wait") && !${paused}`);
+    await nextVoice(1);
+    await eventually("the other voice fails", () => existsSync(failed));
+    await wait(300);
+    await nextVoice(3);
+    await until("a voice that was left and is chosen again gets ready", toldBy("George…"));
+    await until("it takes over, and nothing is said of the time before", `${toldBy("George")} && !document.querySelector(".walk-silent")`, 12_000);
   }
-  isTrue("the walk is one file for the merge", readFileSync(at(`home/.local/state/booster-walk/walks/${git("rev-parse", "HEAD~1").toString().trim()}.json`), "utf8").includes("What a full cart does"));
+  isTrue("the walk is one file for the merge", readFileSync(at(`home/.local/state/booster-walk/walks/${git("rev-parse", ":/Merge the full cart").toString().trim()}.json`), "utf8").includes("What a full cart does"));
 });

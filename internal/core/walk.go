@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/stevetosak/booster/internal/voice"
 	"github.com/stevetosak/booster/internal/walk"
@@ -26,6 +26,10 @@ type walkView struct {
 type walkRequest struct {
 	Commit string `json:"commit"`
 	// Voice will tell it, "" for none.
+	Voice string `json:"voice"`
+}
+
+type tellerRequest struct {
 	Voice string `json:"voice"`
 }
 
@@ -66,7 +70,8 @@ func (s *Server) walkRoutes(mux *http.ServeMux) {
 			err = errOldWork
 		}
 		if err == nil {
-			err = s.walks.Make(string(c), work, s.sayAhead(req.Voice))
+			s.teller.take(req.Voice)
+			err = s.walks.Make(string(c), work, s.sayAhead)
 		}
 		s.replyWalk(w, err, nil)
 	})
@@ -77,6 +82,14 @@ func (s *Server) walkRoutes(mux *http.ServeMux) {
 			kept, err = s.walks.Kept(string(c))
 		}
 		s.replyFiles(w, err, kept)
+	})
+	mux.HandleFunc("PUT /api/walks/voice", func(w http.ResponseWriter, r *http.Request) {
+		var req tellerRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		s.teller.take(req.Voice)
+		s.reply(w, nil, nil)
 	})
 	mux.HandleFunc("POST /api/walks/{commit}/stop", func(w http.ResponseWriter, r *http.Request) {
 		s.walks.Stop(r.PathValue("commit"))
@@ -101,24 +114,50 @@ func (s *Server) walkRoutes(mux *http.ServeMux) {
 	})
 }
 
+// teller is the voice that tells the walks now. What it says ahead ends when it is left.
+type teller struct {
+	mu    sync.Mutex
+	voice string
+	stays context.Context
+	leave context.CancelFunc
+}
+
+func (t *teller) take(voice string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.leave != nil && t.voice == voice {
+		return
+	}
+	if t.leave != nil {
+		t.leave()
+	}
+	t.voice = voice
+	t.stays, t.leave = context.WithCancel(context.Background())
+}
+
+func (t *teller) now() (string, context.Context) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.voice, t.stays
+}
+
 // sayAhead has a walk said as soon as it is written, so that it plays at once: its
-// first part before it is ready, and the others behind it.
-func (s *Server) sayAhead(name string) func(context.Context, walk.Walk) {
-	if !slices.Contains(s.voice.Names(), name) {
-		return nil
+// first part before it is ready, and the others behind it, until its voice is left.
+func (s *Server) sayAhead(ctx context.Context, w walk.Walk) {
+	name, stays := s.teller.now()
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	defer context.AfterFunc(stays, stop)()
+	if _, err := s.voice.Say(ctx, name, linesOf(w, 0)); err != nil {
+		return
 	}
-	return func(ctx context.Context, w walk.Walk) {
-		if _, err := s.voice.Say(ctx, name, linesOf(w, 0)); err != nil {
-			return
-		}
-		go func() {
-			for n := 1; n <= len(w.Parts); n++ {
-				if _, err := s.voice.Say(context.Background(), name, linesOf(w, n)); err != nil {
-					return
-				}
+	go func() {
+		for n := 1; n <= len(w.Parts); n++ {
+			if _, err := s.voice.Say(stays, name, linesOf(w, n)); err != nil {
+				return
 			}
-		}()
-	}
+		}
+	}()
 }
 
 // linesOf is what is said in a part; the one after the last is the walk's last line.
