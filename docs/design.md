@@ -675,6 +675,11 @@ An agent that was cut off in its turn cannot say which background tasks it began
 Code names them only at the end of a turn, so the list shows those of the turns before. A command
 that is cut off runs again after Go on when its agent finds it unfinished. `pause-list-run.mjs`
 shows the list with six sessions of a stand-in agent.
+
+pi takes the same Esc. Its extension names the command that runs, so that the pause waits for it, and no
+other tool: a turn that is in one of those stops at once. `pause-pi-run.mjs` shows it with the installed
+pi and a scripted model, which costs nothing.
+
 The global session gets the same list beside its talk once it is built. A pause that is asked for
 in words there needs a click too, since no agent can pause the work.
 
