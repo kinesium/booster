@@ -24,6 +24,12 @@ as tabs over the terminal. What a thread gives away comes back beside that threa
 report of a card or of a closed thread lies beside each of them. `booster transcript` gives
 the end of a talk to the agent of another one.
 
+A thread stays free for your talk, and no longer by its word alone: [kalfa refuses
+work](docs/design.md#threads-owners-and-reports) there, such as a change of a file, a commit or a
+merge, and names the way to a worker. A worker that finds a second part of its Task starts it
+and leads both, and the [Agents tree](docs/window.md#the-agents-tree) shows its parts below it. You
+get one report, on the whole. Both need the kalfa that has them.
+
 The Agents tree is yours to arrange. [Drag an Agent](docs/window.md#the-agents-tree) to its
 place, or hide one that you do not work on now: it is a mark at the foot of the tree, still
 works, and still tells you when it asks.

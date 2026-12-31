@@ -132,6 +132,7 @@ func TestWhatAnAgentMayDo(t *testing.T) {
 		{"POST", path + "/guided", nil},
 		{"POST", path + "/now", nil},
 		{"POST", "/api/cards/pause", pauseRequest{Paused: true}},
+		{"POST", "/api/pause", pauseAllRequest{Paused: true}},
 		{"POST", path + "/leave", nil},
 		{"DELETE", path, nil},
 		{"DELETE", path + "/mark", nil},

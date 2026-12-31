@@ -609,7 +609,7 @@ the Tasks again before it ends the session.
 | When it ends | Which session |
 |---|---|
 | Its report is gone: by "Seen", by a yes to the card on the Board, by Undo the work there, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
-| Together with the session that got its result as a prompt | A worker of an orchestrator or of a request session, and a request session on a thread that an orchestrator sent |
+| Together with the session that got its result as a prompt | A part: a worker of an orchestrator, of a worker that leads or of a request session, and a request session on a thread that one of them sent |
 | After an hour at rest | One with neither, such as after a close that reached no session |
 
 [Undo the work](board.md#autonomous-cards) of an autonomous card takes the report on that
@@ -651,7 +651,9 @@ after a restart of the core and after an update. `GET /api/sessions` gives such 
 /api/sessions/{id}/over` takes `task` and `text`, or `thread`.
 
 `node frontend/scripts/calm-rows-run.mjs <empty folder> <kalfa.mjs>` runs all of it with a
-real core, the real kalfa and a stand-in for Claude Code.
+real core, the real kalfa and a stand-in for Claude Code. `leads-run.mjs` beside it does the same
+for a worker that leads a part and a request, and for what kalfa refuses in a thread. Its folder
+cannot be a temporary one, since kalfa leaves those free.
 
 ## Past sessions
 

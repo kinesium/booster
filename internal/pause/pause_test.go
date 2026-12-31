@@ -1,0 +1,197 @@
+package pause
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+type world struct {
+	sessions     []session.Info
+	interrupted  []string
+	told         []string
+	startsPaused bool
+	at           time.Time
+}
+
+func agent(id string, state agentstate.State, tool string) session.Info {
+	s := session.Info{ID: id, Status: &agentstate.Status{State: state}}
+	if tool != "" {
+		s.Tool = &agentwork.Tool{Name: tool}
+	}
+	return s
+}
+
+func (w *world) open(t *testing.T, file string) *Pause {
+	t.Helper()
+	p, err := Open(file, Sources{
+		Sessions:  func() []session.Info { return w.sessions },
+		Interrupt: func(id string) error { w.interrupted = append(w.interrupted, id); return nil },
+		Prompt: func(id string, p session.Prompt) (session.Delivery, error) {
+			if !slices.ContainsFunc(w.sessions, func(s session.Info) bool { return s.ID == id }) {
+				return session.Delivery{}, session.ErrNoSession
+			}
+			if p.Text != GoOnText || !p.Submit || p.Key == "" {
+				t.Errorf("session %s got the prompt %+v", id, p)
+			}
+			w.told = append(w.told, id)
+			return session.Delivery{Queued: true}, nil
+		},
+		PauseStarts: func(paused bool) error { w.startsPaused = paused; return nil },
+		OnChange:    func() {},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.clock = func() time.Time { return w.at }
+	return p
+}
+
+func do(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func same(t *testing.T, what string, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("%s: got %v, want %v", what, got, want)
+	}
+}
+
+func TestAPauseStopsWhatThinksAndLeavesTheRest(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("thinks", agentstate.Working, ""), agent("runs", agentstate.Working, "Bash"), agent("asks", agentstate.Waiting, "Bash"), agent("rests", agentstate.Idle, ""), {ID: "shell"}}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	p.look()
+	same(t, "interrupted with no pause", w.interrupted)
+	do(t, p.All())
+	p.look()
+	same(t, "interrupted", w.interrupted, "thinks")
+	if !w.startsPaused {
+		t.Error("the starts of cards go on")
+	}
+	w.sessions[1].Tool = nil
+	p.look()
+	same(t, "interrupted once the command ended", w.interrupted, "thinks", "runs")
+	same(t, "stopped", p.State().Stopped, "runs", "thinks")
+	do(t, p.GoOn())
+	same(t, "told to go on", w.told, "runs", "thinks")
+	if w.startsPaused || p.State() != nil {
+		t.Error("the pause stands after Go on")
+	}
+}
+
+func TestAPauseThatStoppedNobodySaysSoWithAList(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0)}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	if said, err := json.Marshal(p.State()); err != nil || !strings.Contains(string(said), `"stopped":[]`) {
+		t.Errorf("the window gets %s, %v", said, err)
+	}
+}
+
+func TestATurnThatBeginsByItselfIsStopped(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("woken", agentstate.Idle, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.Heard("woken", agentstate.Report{Event: agentstate.Prompted, Woken: true}, false)
+	w.sessions[0].Status.State = agentstate.Working
+	p.look()
+	same(t, "interrupted", w.interrupted, "woken")
+	do(t, p.GoOn())
+	same(t, "told to go on", w.told, "woken")
+}
+
+func TestTheOperatorsOwnWordPassesForOneTurn(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("asked", agentstate.Idle, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, true)
+	w.sessions[0].Status.State = agentstate.Working
+	p.look()
+	same(t, "interrupted in the Operator's turn", w.interrupted)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Finished}, false)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted, Woken: true}, false)
+	p.look()
+	same(t, "interrupted in the next turn", w.interrupted, "asked")
+}
+
+func TestTheOperatorsOwnWordPassesWhenTheTitleComesBeforeTheReport(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("asked", agentstate.Working, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.look()
+	same(t, "stopped by the pause", w.interrupted, "asked")
+	w.sessions[0].Status.State = agentstate.Idle
+	p.look()
+	w.at = w.at.Add(time.Minute)
+	w.sessions[0].Status.State = agentstate.Working
+	p.look()
+	w.at = w.at.Add(hearsWithin - time.Second)
+	p.look()
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, true)
+	w.at = w.at.Add(time.Hour)
+	p.look()
+	same(t, "still only stopped once", w.interrupted, "asked")
+}
+
+func TestATurnThatNoReportTellsOfIsStoppedLater(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("a", agentstate.Idle, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	w.sessions[0].Status.State = agentstate.Working
+	p.look()
+	same(t, "interrupted at once", w.interrupted)
+	w.at = w.at.Add(hearsWithin)
+	p.look()
+	same(t, "interrupted later", w.interrupted, "a")
+}
+
+func TestATurnThatEndsByItselfIsNotToldToGoOn(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("ends", agentstate.Working, "Bash")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.Heard("ends", agentstate.Report{Event: agentstate.Finished}, false)
+	w.sessions[0] = agent("ends", agentstate.Idle, "")
+	do(t, p.GoOn())
+	same(t, "told to go on", w.told)
+}
+
+func TestAnAgentThatDoesNotStopIsStoppedAgain(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("a", agentstate.Working, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.look()
+	p.look()
+	same(t, "interrupted at once", w.interrupted, "a")
+	w.at = w.at.Add(stopAgain)
+	p.look()
+	same(t, "interrupted again", w.interrupted, "a", "a")
+}
+
+func TestThePauseOutlivesTheCore(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pause.json")
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("runs", agentstate.Working, "Bash"), agent("gone", agentstate.Working, "")}}
+	do(t, w.open(t, file).All())
+	w.sessions = []session.Info{agent("runs", agentstate.Idle, "")}
+	next := w.open(t, file)
+	s := next.State()
+	if s == nil || !s.Since.Equal(w.at) {
+		t.Fatalf("the next core has the pause %+v", s)
+	}
+	same(t, "stopped before the restart", s.Stopped, "gone", "runs")
+	do(t, next.GoOn())
+	same(t, "told to go on", w.told, "runs")
+	if w.open(t, file).State() != nil {
+		t.Error("a third core still has the pause")
+	}
+}

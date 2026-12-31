@@ -302,7 +302,7 @@ func (p *placer) place(s session.Info) {
 }
 
 func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
-	if s.KalfaRole == kalfa.RoleOrchestrator && agent != noAgent {
+	if leads(s, n.Task) && agent != noAgent {
 		return spot{agent, orchestrators, ""}
 	}
 	starter := starterOf(s, n.Task)
@@ -339,6 +339,12 @@ func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
 		return spot{agent, yours, ""}
 	}
 	return spot{agent, workers, ""}
+}
+
+// leads says that a session holds work with several parts together: an orchestrator,
+// or a worker that found a second part.
+func leads(s session.Info, t *kalfa.Task) bool {
+	return s.KalfaRole == kalfa.RoleOrchestrator || s.KalfaRole == kalfa.RoleWorker && t != nil && len(t.Parts) > 0
 }
 
 // starterOf is the session that started s; a worker's Task says it for one that

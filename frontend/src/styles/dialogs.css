@@ -52,6 +52,17 @@
 .restart-rows li { display: flex; align-items: center; gap: 10px; height: 28px; padding-right: 8px; color: var(--color-ink-2); font-size: 13px; white-space: nowrap; }
 .restart-rows .when { flex: none; margin-left: auto; color: var(--color-muted); font-size: 12px; }
 
+.pause-face { width: min(600px, calc(100vw - 24px)); }
+.pause-face > header { display: flex; align-items: center; gap: 10px; padding: 20px var(--at-text) 0; }
+.pause-face > header h2 { font-size: 17px; }
+.pause-face > header svg.lucide { width: 16px; height: 16px; }
+.pause-face > header span { color: var(--color-muted); font-size: 12.5px; }
+.pause-face > section { max-height: 26dvh; padding: 14px var(--at-text) 0; overflow-y: auto; }
+.pause-face h3 { margin-bottom: 4px; color: var(--color-muted); font-size: 12.5px; font-weight: 400; }
+.pause-face li { display: flex; align-items: baseline; gap: 10px; min-height: 26px; color: var(--color-ink); font-size: 13.5px; }
+.pause-face code { min-width: 0; overflow: hidden; color: var(--color-ink-2); font: 12.5px var(--font-code); text-overflow: ellipsis; white-space: nowrap; }
+.pause-face > p { margin: 14px 0 0; padding: 0 var(--at-text); color: var(--color-ink-2); font-size: 13px; line-height: 19px; }
+
 /* Recent: one line from now into the past, lit as far as the chosen one. */
 .recent-face { width: min(620px, calc(100vw - 24px)); }
 .recent-face .way-back { max-height: min(62dvh, 456px); padding: 4px var(--pad-view); mask-image: linear-gradient(transparent, black 6px calc(100% - 10px), transparent); }

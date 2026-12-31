@@ -204,7 +204,7 @@ func prompt(about string, fresh bool) string {
 	}
 	next := "Read the repository first. Then tell me in short what you found and what you propose to do first."
 	if fresh {
-		next = "The repository is new: it has kalfa's setup and nothing else. Set up the stack and the first docs together with me: propose them, and ask me what is still open, before you write them."
+		next = "The repository is new: it has kalfa's setup and nothing else. Settle the stack and the first docs with me: propose them, and ask me what is still open. This session writes no file itself, so once I say yes, give the work to a worker."
 	}
 	return "You are the Agent of this repository. What you are for, in my words:\n\n" + about + "\n\n" + next
 }
