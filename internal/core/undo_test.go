@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 )
 
 type oneNote struct {
+	mu    *sync.Mutex
 	place kalfa.NotePlace
 	note  map[string]any
 }
@@ -31,6 +33,8 @@ func (o oneNote) Ask(ctx context.Context) (cards.Answer, error) {
 }
 
 func (o oneNote) ListNotes(context.Context) (kalfa.NoteList, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	b, err := json.Marshal(o.note)
 	if err != nil {
 		return kalfa.NoteList{}, err
@@ -43,8 +47,10 @@ func (o oneNote) ApplyNotes(ctx context.Context, _ bool, changes []kalfa.Change)
 	for _, c := range changes {
 		if set, ok := c["set"].(map[string]any); ok && set["reply"] != nil {
 			reply := set["reply"].(map[string]any)
+			o.mu.Lock()
 			o.note["reply"] = map[string]any{"is": reply["is"], "task": "feat-gate", "written": time.Now()}
 			o.note["version"] = "two"
+			o.mu.Unlock()
 		}
 	}
 	return o.ListNotes(ctx)
@@ -52,7 +58,15 @@ func (o oneNote) ApplyNotes(ctx context.Context, _ bool, changes []kalfa.Change)
 
 const aStop = "The tiles cost money, so the Task is closed as stopped.\n\nMay I buy the tiles?"
 
-func autonomousCore(t *testing.T, end *kalfa.End) (p Paths, gate string) {
+type answersCore struct {
+	Paths
+	gate  string
+	home  oneNote
+	store *cards.Store
+	deck  *cardwork.Deck
+}
+
+func autonomousCore(t *testing.T, end *kalfa.End) (a answersCore) {
 	t.Helper()
 	marked := time.Now().Add(-2 * time.Hour)
 	mark := map[string]any{"is": kalfa.ModeAutonomous, "at": marked, "changed": marked, "machine": "desk"}
@@ -60,23 +74,24 @@ func autonomousCore(t *testing.T, end *kalfa.End) (p Paths, gate string) {
 		"id": "c1", "version": "one", "layer": "project", "key": "local/app", "state": "inbox", "title": "The gate", "goal": "It opens.", "doneWhen": "A test opens it.", "kind": "small",
 		"made": map[string]any{"at": marked, "machine": "desk"}, "words": []map[string]any{{"text": "open the gate", "written": marked}}, "mode": mark, "task": map[string]any{"id": "feat-gate"},
 	}
-	p, _, gate = workCore(t, func(cfg *Config) {
+	a.Paths, _, a.gate = workCore(t, func(cfg *Config) {
 		dir := t.TempDir()
-		home := oneNote{place: kalfa.NotePlace{Layer: kalfa.LayerProject, Key: "local/app", Dir: filepath.Join(dir, "app"), Form: kalfa.FormNote}, note: note}
+		home := oneNote{mu: &sync.Mutex{}, place: kalfa.NotePlace{Layer: kalfa.LayerProject, Key: "local/app", Dir: filepath.Join(dir, "app"), Form: kalfa.FormNote}, note: note}
 		store := cards.New(dir, home, nil)
 		store.UseNotes(home)
 		if err := store.Load(); err != nil {
 			t.Fatal(err)
 		}
 		cfg.Cards = cardwork.New(store, cardwork.Sources{Sessions: cfg.Backend.List, Projects: cfg.Projects.Overview, Tasks: cfg.Overview.Tasks, Settle: cfg.Backend.Settle})
+		a.home, a.store, a.deck = home, store, cfg.Cards
 	})
-	theClosedTasks(t, p, end, nil)
+	theClosedTasks(t, a.Paths, end, nil)
 	for _, id := range []string{"feat-gate", "feat-lamp"} {
-		if err := NewClient(p).Result("harbour", "", "", "Task "+id+" closed, Done when holds"); err != nil {
+		if err := NewClient(a.Paths).Result("harbour", "", "", "Task "+id+" closed, Done when holds"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return p, gate
+	return a
 }
 
 func theClosedTasks(t *testing.T, p Paths, end *kalfa.End, on *kalfa.HostSession) {
@@ -111,7 +126,8 @@ func TestAnAnsweredCardSettlesItsOldSession(t *testing.T) {
 		"done by a main session":        {role: kalfa.RoleMain, path: "reply", body: goOn, asksOn: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			p, gate := autonomousCore(t, stopped)
+			a := autonomousCore(t, stopped)
+			p, gate := a.Paths, a.gate
 			c := NewClient(p)
 			worker, err := c.Create(session.Spec{Kind: "agent", Dir: gate, KalfaAgent: "harbour", KalfaRole: cmp.Or(one.role, kalfa.RoleWorker)})
 			if err != nil {
@@ -185,7 +201,7 @@ func TestAnAnswerTakesTheReportOnTheWorkAway(t *testing.T) {
 		"Make it guided": {end: stopped, path: "guided", stays: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			p, _ := autonomousCore(t, one.end)
+			p := autonomousCore(t, one.end).Paths
 			info, err := ReadInfo(p)
 			if err != nil {
 				t.Fatal(err)

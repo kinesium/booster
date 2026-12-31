@@ -26,8 +26,9 @@ type Shown struct {
 
 // Question is what the text of an agent asks the Operator, and since when.
 type Question struct {
-	Text  string    `json:"text"`
-	Asked time.Time `json:"asked"`
+	Text   string    `json:"text"`
+	Asked  time.Time `json:"asked"`
+	TurnAt time.Time `json:"turnAt,omitzero"`
 }
 
 func (q Question) IsNone() bool { return q == Question{} }
@@ -36,17 +37,24 @@ func (q Question) Is(other Question) bool {
 	return q.Text == other.Text && q.Asked.Equal(other.Asked)
 }
 
+func (q Question) begun() time.Time {
+	if q.TurnAt.IsZero() {
+		return q.Asked
+	}
+	return q.TurnAt
+}
+
 // maxQuestion is how many characters of a question are kept; it is shown on one
 // line.
 const maxQuestion = 300
 
 // asksIn is the question in an agent's last text; the zero Question for none.
-func asksIn(text string, now time.Time) Question {
+func asksIn(text string, now, turnAt time.Time) Question {
 	asks := oneline.Of(QuestionIn(text), maxQuestion)
 	if asks == "" {
 		return Question{}
 	}
-	return Question{Text: asks, Asked: now}
+	return Question{Text: asks, Asked: now, TurnAt: turnAt}
 }
 
 // ShownOf gives what is shown of an agent with that status. An open question
@@ -105,7 +113,7 @@ func (t *Tracker) Unanswered() Question {
 func (t *Tracker) opens(text string) {
 	t.dialog = Question{}
 	if asks := oneline.Of(text, maxQuestion); asks != "" {
-		t.dialog = Question{Text: asks, Asked: t.last}
+		t.dialog = Question{Text: asks, Asked: t.last, TurnAt: t.turnAt}
 	}
 	if t.question.Text == t.dialog.Text {
 		t.question = Question{}
@@ -122,11 +130,17 @@ func (t *Tracker) SetQuestion(q Question) {
 	t.changed()
 }
 
-func (t *Tracker) Settle() {
+func (t *Tracker) Settle(answered time.Time) (isNew bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.question, t.settled = Question{}, t.turn
+	if !t.question.IsNone() && !t.question.begun().After(answered) {
+		t.question, isNew = Question{}, true
+	}
+	if t.turn && !t.settled && !t.turnAt.After(answered) {
+		t.settled, isNew = true, true
+	}
 	t.changed()
+	return isNew
 }
 
 // Typed says that the core types a prompt and submits it now, or gives it to the

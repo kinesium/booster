@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
@@ -42,7 +43,7 @@ type Sources struct {
 	Spell func(command string) string
 	// StartAfter is how long a card waits that starts by itself.
 	StartAfter time.Duration
-	Settle     func(session string) error
+	Settle     func(session string, answered time.Time) error
 }
 
 const StartAfter = 15 * time.Minute
@@ -281,17 +282,42 @@ func (d *Deck) Close(id string, how cards.Closing) (Card, error) {
 func (d *Deck) settled(c Card, answer func() (cards.Card, error)) (Card, error) {
 	now, err := answer()
 	if err == nil {
-		d.settle(c.Work.Session)
+		d.settle(c.Work.Session, d.clock())
 	}
 	return d.shown(now, err)
 }
 
-func (d *Deck) settle(id string) {
+func (d *Deck) settle(id string, answered time.Time) {
 	if d.src.Settle == nil || !slices.ContainsFunc(d.src.Sessions(), func(s session.Info) bool { return s.ID == id && s.HasOwnWork() }) {
 		return
 	}
-	if err := d.src.Settle(id); err != nil && !errors.Is(err, session.ErrNoSession) {
+	if err := d.src.Settle(id, answered); err != nil && !errors.Is(err, session.ErrNoSession) {
 		log.Printf("cards: session %s asks on, though the Operator answered its card: %v", id, err)
+	}
+}
+
+func (d *Deck) settleAnsweredElsewhere(projects ProjectsRead) {
+	sessions := d.src.Sessions()
+	mayAsk := func(s session.Info) bool {
+		return s.HasOwnWork() && (s.Shown != nil && s.Shown.Question != "" || s.Status != nil && s.Status.State != agentstate.Idle)
+	}
+	if !slices.ContainsFunc(sessions, mayAsk) {
+		return
+	}
+	all, err := projects()
+	if err != nil {
+		return
+	}
+	tasks := d.src.Tasks(sessions, all.Projects)
+	for _, s := range sessions {
+		if !mayAsk(s) {
+			continue
+		}
+		if w, ok := tasks.WorkOf(s); ok && w.Task != "" && !w.Open {
+			if answered := d.Store.Answered(w.Project, w.Task); !answered.IsZero() {
+				d.settle(s.ID, answered)
+			}
+		}
 	}
 }
 

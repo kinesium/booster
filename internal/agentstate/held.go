@@ -12,6 +12,7 @@ type Held struct {
 	Program    string    `json:"program,omitempty"`
 	Asking     string    `json:"asking,omitempty"` // what a blocked program asks
 	Turn       bool      `json:"turn,omitempty"`
+	TurnAt     time.Time `json:"turnAt,omitzero"`
 	Asks       int       `json:"asks,omitempty"`
 	Detail     string    `json:"detail,omitempty"`
 	Background int       `json:"background,omitempty"`
@@ -37,7 +38,7 @@ func (t *Tracker) Held() Held {
 	return Held{
 		Launched: t.launched, Heard: t.heard, Glyph: string(t.glyph),
 		Program: string(t.program.state), Asking: t.program.detail,
-		Turn: t.turn, Asks: t.asks, Detail: t.detail,
+		Turn: t.turn, TurnAt: t.turnAt, Asks: t.asks, Detail: t.detail,
 		Background: t.background, Wakeups: t.wakeups, Planned: t.planned, Down: t.down,
 		Status: t.status, Begun: t.begun, Last: t.last,
 		Question: t.question, Settled: t.settled, Dialog: t.dialog,
@@ -51,7 +52,7 @@ func (t *Tracker) GoOn(h Held) {
 	defer t.mu.Unlock()
 	t.launched, t.heard, t.glyph = h.Launched, h.Heard, glyph(h.Glyph)
 	t.program = programStatus{state: programState(h.Program), detail: h.Asking}
-	t.turn, t.asks, t.detail = h.Turn, h.Asks, h.Detail
+	t.turn, t.turnAt, t.asks, t.detail = h.Turn, h.TurnAt, h.Asks, h.Detail
 	t.background, t.wakeups, t.planned, t.down = h.Background, h.Wakeups, h.Planned, h.Down
 	t.status, t.begun, t.last = h.Status, h.Begun, h.Last
 	t.question, t.settled, t.dialog = h.Question, h.Settled, h.Dialog
