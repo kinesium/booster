@@ -147,7 +147,7 @@ func (s *state) shapeMode(c *Card, to *string) error {
 	switch {
 	case to == nil:
 	case *to == modeGuided:
-		if c.Mode != nil && c.HasWork() {
+		if c.Mode != nil && c.Task != nil {
 			s.starts.keepsPlace(c.ID)
 		}
 		c.unmark()

@@ -329,6 +329,7 @@ export interface CardResult {
   proof?: string;
   done?: string;
   at: string;
+  counted?: boolean;
   end?: CardEnd;
   brief?: CardBrief;
   before?: CardEarlier[];

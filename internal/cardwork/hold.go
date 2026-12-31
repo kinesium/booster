@@ -96,7 +96,7 @@ func (n now) holds(limitedUntil time.Time, calling string) holds {
 			continue
 		}
 		atWork, isEnd := n.standsAt(c, calling)
-		if isEnd && c.Mode != nil {
+		if isEnd {
 			ends[*c.Task] = true
 		}
 		if atWork {
@@ -241,11 +241,7 @@ func (n now) checkTie(c cards.Card, to cards.Task) error {
 	if isSame || n.isTiedToNothing(c) {
 		return nil
 	}
-	atWork, _ := n.standsAt(c, "")
-	switch {
-	case !atWork && c.Mode == nil:
-		return nil
-	case !atWork:
+	if atWork, _ := n.standsAt(c, ""); !atWork {
 		return fmt.Errorf("%w: the result of its Task %s waits in For you, so the card keeps that one until the Operator answers it", ErrBegun, c.Task.ID)
 	}
 	isSentBack := c.SentBack != nil && c.SentBack.Task == *c.Task

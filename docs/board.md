@@ -82,8 +82,8 @@ that one in work waits for starts in the place of the one that waits, so In work
 more than two while two work; until a place is free again, that wait is not taken back. An
 autonomous card also keeps its Task until you have answered its result, so `booster card link`
 can neither free its place while its owner works nor take the result out of For you. A card
-that an agent makes guided while it is in work keeps its place too, until its Task has a
-result.
+that an agent makes guided once its work has begun keeps all of this: its place, its Task, and
+its result among the five. Only what you do with the result takes it out of them.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the
@@ -188,7 +188,7 @@ booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3
 booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
 booster card shape -kind small 1a2b3c4d           # the kind of its work, which an autonomous card needs
 booster card shape -owner orchestrator 1a2b3c4d   # who does the work, where it has several parts; else a worker
-booster card shape -mode guided 1a2b3c4d          # takes the mark of an autonomous card away; one in work keeps its place
+booster card shape -mode guided 1a2b3c4d          # takes the mark of an autonomous card away; one with a Task is still counted
 booster card refused -reason 'harbor is closed' 1a2b3c4d   # why kalfa did not start an autonomous card
 ```
 
