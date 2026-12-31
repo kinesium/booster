@@ -34,7 +34,7 @@ function endOf(s: Session, now: Date): string {
  */
 export function runsOf(group: TreeGroup | undefined, tree: AgentsTree | null, of: Session, live: readonly Session[], now: Date): Run[] {
   if (!group) return [];
-  const rows = [...group.line, ...group.branches.flatMap((b) => (b.lead ? [b.lead] : []))];
+  const rows = [...group.line, ...group.branches.flatMap((b) => (b.lead && !b.thread ? [b.lead] : []))];
   const isIts = (s: Session) => s.startedBy === of.id || !live.some((other) => other.id === s.startedBy);
   const owners = rows.filter((r) => !r.moved && isIts(r.session));
   const sent = (tree?.agents ?? []).flatMap((a) => a.threads).filter((t) => t.from.session?.id === of.id);

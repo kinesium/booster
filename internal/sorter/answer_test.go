@@ -106,31 +106,31 @@ func TestSorting(t *testing.T) {
 }
 
 func TestASortOfGuidedCardsAlone(t *testing.T) {
-	guided := cards.Reading{Fresh: []cards.Card{{ID: "a", Kind: "small", Notes: []cards.Note{{Text: "raw"}}}}}
-	if q := string(question(guided, nil)); strings.Contains(q, "kind") || strings.Contains(q, "autonomous") || hasMarked(guided.Fresh) {
+	guided := cards.Reading{Fresh: []cards.Card{{ID: "a", Kind: "small", Body: "a body", Notes: []cards.Note{{Text: "raw"}}}}}
+	if q := string(question(guided, nil)); strings.Contains(q, "kind") || strings.Contains(q, "autonomous") || strings.Contains(q, "a body") || hasMarked(guided.Fresh) {
 		t.Errorf("the question of a guided card: %s", q)
 	}
 	told := strings.Join(runArgs(Default, nil, false), " ")
-	if strings.Contains(told, "autonomous") || strings.Contains(told, `"kind"`) || strings.Contains(told, "waitsFor") {
+	if strings.Contains(told, "autonomous") || strings.Contains(told, `"kind"`) || strings.Contains(told, "waitsFor") || strings.Contains(told, `"asks"`) {
 		t.Errorf("a run with no marked card is told of them: %s", told)
 	}
 
-	marked := cards.Reading{Fresh: []cards.Card{{ID: "b", Mode: &cards.Mode{}}}}
+	marked := cards.Reading{Fresh: []cards.Card{{ID: "b", Body: "a body", Mode: &cards.Mode{}}}}
 	var q asked
-	if err := json.Unmarshal(question(marked, nil), &q); err != nil || !q.Fresh[0].Autonomous {
+	if err := json.Unmarshal(question(marked, nil), &q); err != nil || !q.Fresh[0].Autonomous || q.Fresh[0].Body != "a body" {
 		t.Errorf("the question of a marked card: %+v, %v", q.Fresh, err)
 	}
 	told = strings.Join(runArgs(Default, nil, hasMarked(marked.Fresh)), " ")
-	for _, want := range append([]string{"# Cards that start by themselves", `"kind":{"enum":["small"`, `"waitsFor":{"type":"object"`}, kalfa.WorkKinds...) {
+	for _, want := range append([]string{"# Cards that start by themselves", `"kind":{"enum":["small"`, `"waitsFor":{"type":"object"`, `"asks":{"type":"string"`}, kalfa.WorkKinds...) {
 		if !strings.Contains(told, want) {
 			t.Errorf("a run with a marked card is not told of %s", want)
 		}
 	}
 	var a answer
-	if err := json.Unmarshal([]byte(`{"cards":[{"id":"b","goal":"G","doneWhen":"D","kind":"small","waitsFor":{"of":"c","reason":"It needs the gate."}}],"topics":[]}`), &a); err != nil {
+	if err := json.Unmarshal([]byte(`{"cards":[{"id":"b","goal":"G","doneWhen":"D","kind":"small","asks":"Which gate?","waitsFor":{"of":"c","reason":"It needs the gate."}}],"topics":[]}`), &a); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := a.sorting(marked, nil); got.Cards[0].Kind != "small" || got.Cards[0].WaitsFor != "c" || got.Cards[0].WaitsWhy != "It needs the gate." {
+	if got, _ := a.sorting(marked, nil); got.Cards[0].Kind != "small" || got.Cards[0].Asks != "Which gate?" || got.Cards[0].WaitsFor != "c" || got.Cards[0].WaitsWhy != "It needs the gate." {
 		t.Errorf("the sorting: %+v", got)
 	}
 }

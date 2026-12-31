@@ -70,8 +70,10 @@ place among the two in work, and the next free place is its own before that of a
 autonomous card. A guided card goes behind it only while nothing holds the answer. A new card
 that one in work waits for starts in the place of the one that waits, so In work can show
 more than two while two work; until a place is free again, that wait is not taken back. An
-autonomous card also keeps its Task until that has a result, so `booster card link` cannot
-free its place while its owner works.
+autonomous card also keeps its Task until you have answered its result, so `booster card link`
+can neither free its place while its owner works nor take the result out of For you. A card
+that an agent makes guided while it is in work keeps its place too, until its Task has a
+result.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the
@@ -176,14 +178,16 @@ booster card link -task feat-gate -pr https://github.com/harbor/app/pull/4 1a2b3
 booster card wait -for 5e6f7a8b -reason 'Both change the gate' 1a2b3c4d
 booster card shape -kind small 1a2b3c4d           # the kind of its work, which an autonomous card needs
 booster card shape -owner orchestrator 1a2b3c4d   # who does the work, where it has several parts; else a worker
-booster card shape -mode guided 1a2b3c4d          # takes the mark of an autonomous card away
+booster card shape -mode guided 1a2b3c4d          # takes the mark of an autonomous card away; one in work keeps its place
 booster card refused -reason 'harbor is closed' 1a2b3c4d   # why kalfa did not start an autonomous card
 ```
 
 For a card that the Operator moves to Ready the core starts its owner at once, unless the
 starts are paused, and with no limit on the cards in work: a worker, or an orchestrator where the card says so or
 is a Plan. The owner has a Task that the card is tied to and a branch named after the
-title, or after the card's id where no agent wrote the title. No session is asked
+title, or after the card's id where no agent wrote the title. Where the card has no title
+at all, the owner gives it one before it changes a file, and the tree, Activity and the
+report call the work by that; the branch keeps the id. No session is asked
 first. `booster card list -column ready`, like the card on the Board, says of each one
 that its owner starts, after how many others, for which other card it waits, what holds it, or
 why it did not start, for example because no Agent of kalfa's registry owns the Project

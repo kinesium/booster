@@ -100,6 +100,8 @@ type Starts struct {
 
 	Paused *time.Time
 	Now    map[string]StartNow
+
+	GuidedInWork map[string]bool
 	// Machine is the name of this one: what became of a card that got its yes on
 	// another one is known there alone.
 	Machine string
@@ -113,6 +115,7 @@ type Starts struct {
 
 func (s Starts) clone() Starts {
 	s.Given, s.Waits, s.From, s.Now = maps.Clone(s.Given), maps.Clone(s.Waits), maps.Clone(s.From), maps.Clone(s.Now)
+	s.GuidedInWork = maps.Clone(s.GuidedInWork)
 	return s
 }
 

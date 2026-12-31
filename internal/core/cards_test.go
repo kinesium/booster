@@ -130,6 +130,8 @@ func TestWhatAnAgentMayDo(t *testing.T) {
 		{"POST", path + "/reply", map[string]string{"is": "go-on", "text": "x"}},
 		{"POST", path + "/reply", map[string]string{"is": "undo"}},
 		{"POST", path + "/guided", nil},
+		{"POST", path + "/autonomous", nil},
+		{"POST", path + "/asked", askedRequest{Text: "one hour"}},
 		{"POST", path + "/now", nil},
 		{"POST", "/api/cards/pause", pauseRequest{Paused: true}},
 		{"POST", "/api/pause", pauseAllRequest{Paused: true}},

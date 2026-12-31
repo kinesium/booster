@@ -40,7 +40,7 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
    screen, 144 times a second on some. All of them step together (breath.ts). */
 .state { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .state.working { background: var(--color-working); animation: breathe 2.8s steps(7) infinite; }
-.state.background { background: none; box-shadow: inset 0 0 0 1.75px var(--color-working); } /* a ring in the colour of work, and still: it can run for days */
+.state:is(.background, .waits) { background: none; box-shadow: inset 0 0 0 1.75px var(--color-working); } /* a ring in the colour of work, and still: it can run for days */
 .state.waiting { background: var(--color-waiting); box-shadow: 0 0 0 3.5px color-mix(in oklab, var(--color-waiting) 26%, transparent); }
 /* Amber that is bright enough to mean waiting is too pale for a light glass, so its mark has a dark ring there. */
 :root[data-ground="light"] :is(.on-glass, .page) .state.waiting { box-shadow: 0 0 0 1.5px var(--color-waiting-text), 0 0 0 4px color-mix(in oklab, var(--color-waiting) 40%, transparent); }

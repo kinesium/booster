@@ -80,7 +80,8 @@ describe("what is at rest", () => {
   test("not one with a row, also when that is idle, nor in the hour after the last one went", () => {
     expect(rests({ workers: [node("w")] }, [session("w@ledger:idle")])).toBe(false);
     expect(rests({ yours: [node("w")] }, [session("w@ledger:idle")])).toBe(false);
-    expect(rests({ threads: [thread("t")] })).toBe(false);
+    expect(rests({ threads: [thread("t", { waits: "operator" })] })).toBe(false);
+    expect(rests({ threads: [thread("t")] })).toBe(true);
     const done = (minutes: number) => over("w@ledger:idle", { kalfaAgent: "ledger", over: { at: ago(minutes), task: "t" } });
     expect([30, 90].map((minutes) => rests({ workers: [node("w")] }, [done(minutes)]))).toEqual([false, true]);
     expect([30, 90].map((minutes) => rests({ activity: [event(minutes)] }))).toEqual([false, true]);
@@ -139,6 +140,12 @@ describe("the counts of a shut group", () => {
     expect(count(["idle", "waiting"], { workers: [], threads: [thread("r", { session: "s1" })] })).toBe("1 0");
     expect(count(["idle", "waiting"], { workers: [], threads: [thread("r", { session: "s1", waits: "operator" })] })).toBe("1 0");
     expect(count(["waiting"], { threads: [thread("r", { session: "s0" })] })).toBe("0 0");
+    expect(count(["idle"], { threads: [thread("r", { waits: "operator" })] })).toBe("1 0");
+  });
+  test("have nothing of a request that the Agent sent", () => {
+    const sent = thread("r", { from: { agent: "work" }, waits: "operator" });
+    const all = groups(tree([agent("work", { orchestrators: [orchestrator("o", { sent: ["r"] })] }), agent("infra", { threads: [sent] })]), [session("o@work:idle")]);
+    expect(all.map(rowCounts)).toEqual([{ asks: 0, works: 0 }, { asks: 1, works: 0 }]);
   });
   test("have no session whose work is over, and take a held prompt and an ended program for a question", () => {
     const of = (s: Session) => rowCounts(groups(tree([agent("infra", { workers: [node("w")] })]), [s])[0]);

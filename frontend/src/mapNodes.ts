@@ -9,7 +9,7 @@ import type { Project, Session, TreeThread } from "./core";
 import { isEnded } from "./ended";
 import { plural } from "./overview";
 import { sessionState, shownOf } from "./model";
-import { ageOf, headerState, isHeld, lastMove, nowOf, rowsOf, type ThreadLine, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { ageOf, headerState, isHeld, lastMove, nowOf, type ThreadLine, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 
 interface Stands {
   id: string;
@@ -74,12 +74,12 @@ function sessionNode(row: TreeRow, more: Partial<Pick<SessionNode, "kids" | "lea
 /** The map of a tree. A Project that no Agent owns stands on it only with a session. */
 export function mapScene({ groups, projects }: TreeView): MapScene {
   /** The orchestrators that sent a thread, which is then no line of their Agent's main session. */
-  const sentBy = new Map(groups.flatMap((g) => g.branches.flatMap((b) => b.sent.map(({ thread }): [string, string] => [thread.id, boxOf(b.lead!.session)]))));
+  const sentBy = new Map(groups.flatMap((g) => g.branches.flatMap((b) => b.sent.map((id): [string, string] => [id, boxOf(b.lead!.session)]))));
   const agents = groups.map((group): HeadNode => {
     const { agent, main, line, branches } = group;
     const ofBranch = (b: TreeGroup["branches"][number]): MapNode[] => {
-      if (b.lead) return [sessionNode(b.lead, { leads: true, kids: b.rows.map((r) => sessionNode(r)) })];
-      if (!b.thread) return rowsOf(b).map((r) => sessionNode(r, { yours: true }));
+      if (b.lead && !b.thread) return [sessionNode(b.lead, { leads: true, kids: b.rows.map((r) => sessionNode(r)) })];
+      if (!b.thread) return b.rows.map((r) => sessionNode(r, { yours: true }));
       const state = isHeld(b.thread) ? "waiting" : b.session ? sessionState(b.session) : "none";
       return [{ kind: "thread", id: threadOf(b.thread.id), state, line: { ...b, thread: b.thread }, kids: b.rows.map((r) => sessionNode(r)) }];
     };

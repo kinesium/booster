@@ -10,7 +10,7 @@ import type { Brief, PastSession, Project, Session, ToolNow, TreeAgent, TreeTask
 import { questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { lastSection, plural } from "./overview";
 import { cameOf } from "./past";
-import { ageOf, ago, footOf, isHeld, repositoryName, threadText, toolText, type NoMain, type TreeRow } from "./tree";
+import { ageOf, ago, footOf, isHeld, repositoryName, threadText, toolText, type NoMain } from "./tree";
 import type { CardOf } from "./treeCards";
 import { heldOf } from "./waiting";
 
@@ -31,7 +31,7 @@ export function aboutOf({ agent, none, thread, row, past, project, starts }: Car
   return ofAgent(agent!, none!);
 }
 
-function ofSession({ session: s, node, moved }: TreeRow, asked: string | undefined, home: string, now: Date): About {
+function ofSession({ session: s, node, moved }: NonNullable<CardOf["row"]>, asked: string | undefined, home: string, now: Date): About {
   const task = s.brief?.task || firstOf(node.task?.goal ?? asked) || tabTitle(s);
   const held = heldOf(s);
   if (held?.yours) return { task, status: held.text, state: "waiting", age: "" };

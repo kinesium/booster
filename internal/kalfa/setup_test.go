@@ -15,6 +15,8 @@ func TestAnAgentIsAddedAndRemoved(t *testing.T) {
 	for args, run := range map[string]func(*Client) (AgentChange, error){
 		"agents add /code/boats --json":                        func(c *Client) (AgentChange, error) { return c.AddAgent(ctx, "/code/boats", "", false) },
 		"agents add /code/boats --name boats --dry-run --json": func(c *Client) (AgentChange, error) { return c.AddAgent(ctx, "/code/boats", "boats", true) },
+		"agents change boats --autonomous open --json":         func(c *Client) (AgentChange, error) { return c.OpenAgent(ctx, "boats", true) },
+		"agents change boats --autonomous closed --json":       func(c *Client) (AgentChange, error) { return c.OpenAgent(ctx, "boats", false) },
 		"agents remove boats --json":                           func(c *Client) (AgentChange, error) { return c.RemoveAgent(ctx, "boats", false) },
 	} {
 		got, err := run(prints(t, args, said))
@@ -45,6 +47,9 @@ func TestNamesAreCheckedBeforeKalfaRuns(t *testing.T) {
 		}
 		if _, err := c.RemoveAgent(ctx, name, false); err == nil {
 			t.Errorf("remove took the name %q", name)
+		}
+		if _, err := c.OpenAgent(ctx, name, true); err == nil {
+			t.Errorf("open took the name %q", name)
 		}
 		if _, err := c.SwitchModule(ctx, name, true, false); err == nil {
 			t.Errorf("the switch took the name %q", name)
