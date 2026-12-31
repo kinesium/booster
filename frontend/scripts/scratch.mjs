@@ -2,11 +2,13 @@ import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
+import { cpus, loadavg } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+export const limitUnderLoad = (ms) => Math.round(ms * Math.min(8, Math.max(1, loadavg()[0] / cpus().length)));
 const chromePath = process.env.CHROME ?? (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
 
 /**
@@ -117,7 +119,8 @@ export async function openPage({ at, env, args = [] }) {
     await wait(700);
     writeFileSync(at("shots", `${name}.png`), Buffer.from((await send("Page.captureScreenshot")).data, "base64"));
   };
-  async function until(what, expression, limit = 8_000) {
+  async function until(what, expression, quietLimit = 8_000) {
+    const limit = limitUnderLoad(quietLimit);
     const end = Date.now() + limit;
     for (;;) {
       const got = await evaluate(expression);

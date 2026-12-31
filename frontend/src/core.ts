@@ -365,8 +365,8 @@ export interface CardWork {
 
 /** What became of the yes to a card of Ready, while it has no Task. */
 export interface CardStart {
-  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, it is another machine's to start, it starts by itself at a time, or its owner starts. */
-  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere" | "timed" | "starting";
+  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, it is another machine's to start, it starts by itself at a time, its owner starts, or something else holds it. */
+  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere" | "timed" | "starting" | "held";
   owner?: boolean;
   /** The session that got it, with its title then, and when; ended when it lives no more. */
   session?: { id: string; title: string };
@@ -383,6 +383,8 @@ export interface CardStart {
   /** The name of the other machine that starts it; none where no machine does. */
   machine?: string;
   starts?: string;
+  hold?: "pause" | "card" | "limit" | "ends" | "time" | "work";
+  until?: string;
 }
 
 /** An idea of the Operator's, from the first note to what came of it. */
@@ -554,6 +556,7 @@ export interface Feed {
   /** What the Operator should know of where the cards lie, with no word of a card. */
   cardProblems?: string[];
   sort?: SortState;
+  startsPaused?: string;
   /** The repositories of kalfa's Agents that no Project has. None from a core older than them. */
   offers?: Offer[];
   limits?: Limits;
@@ -1707,6 +1710,14 @@ export class Core {
   /** Has a card of Ready given to its Project's agent once more. */
   giveCard(id: string): Promise<Card> {
     return this.call("POST", cardPath(id, "give"));
+  }
+
+  startNow(id: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "now"));
+  }
+
+  pauseStarts(paused: boolean): Promise<void> {
+    return this.call("POST", "/api/cards/pause", { paused });
   }
 
   /** Sends a result back: the agent gets the words as its next prompt. The size is of the terminal of a session that starts for it. */

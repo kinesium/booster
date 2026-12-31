@@ -88,6 +88,9 @@ type (
 		Given map[string]Given       `json:"given"`
 		Waits map[string]Wait        `json:"waits"`
 		From  map[string]StartedFrom `json:"from,omitempty"`
+
+		Paused *time.Time          `json:"paused,omitempty"`
+		Now    map[string]StartNow `json:"now,omitempty"`
 	}
 )
 
@@ -114,7 +117,7 @@ func (f *file) path() string { return filepath.Join(f.folder.Dir, f.name) }
 func (d *disk) load() error {
 	var starts startsFile
 	err := errors.Join(d.read(hereName, &d.here), d.read(startsName, &starts), d.loadWaiting())
-	d.starts = Starts{Given: starts.Given, Waits: starts.Waits, From: starts.From}
+	d.starts = Starts{Given: starts.Given, Waits: starts.Waits, From: starts.From, Paused: starts.Paused, Now: starts.Now}
 	d.kept, _ = indented(d.here)
 	if d.here.Machine == "" {
 		d.here.Machine = machineName()
@@ -442,7 +445,7 @@ func (d *disk) save(base, next *state, how saving) error {
 		return err
 	}
 	if !reflect.DeepEqual(next.starts, d.starts) {
-		b, err := indented(startsFile{Given: next.starts.Given, Waits: next.starts.Waits, From: next.starts.From})
+		b, err := indented(startsFile{Given: next.starts.Given, Waits: next.starts.Waits, From: next.starts.From, Paused: next.starts.Paused, Now: next.starts.Now})
 		if err != nil {
 			return err
 		}

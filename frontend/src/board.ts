@@ -23,6 +23,7 @@ export interface BoardSource {
   /** The Project that the Operator works in or came from, whose chip goes first. */
   current: string;
   answered: readonly string[];
+  paused: boolean;
 }
 
 /** What narrows the Board. */
@@ -177,16 +178,30 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
         return [fresh > 0 && `${fresh} new`, last && `${fresh > 0 ? "last sorted" : "sorted"} ${last}`];
       }
       case "ready":
+        if (src.paused) return ["Paused, no card starts here"];
         return [some(list.filter(startsItself).length, "starts by itself", "start by themselves") || (list.length > 1 && "in your order")];
       case "work":
         return [some(working, "agent works", "agents work")];
       case "you":
-        return [some(list.filter((c) => c.work?.question).length, "question", "questions"), some(list.filter((c) => c.work?.result).length, "result", "results")];
+        return aboutYou(src, list);
       case "done":
         return [list.length > 0 && "14 days"];
     }
   };
   return words().filter(Boolean).join(", ");
+}
+
+const mostEnds = 5;
+
+function aboutYou(src: BoardSource, list: readonly Card[]): (string | false)[] {
+  const questions = list.filter((c) => c.work?.question).length;
+  const results = list.filter((c) => c.work?.result).length;
+  const ends = new Set(src.cards.filter((c) => c.mode && c.work?.result).map((c) => `${c.task?.project}/${c.task?.id}`)).size;
+  const asked = questions > 0 && plural(questions, "question", "questions");
+  const came = results > 0 && plural(results, "result", "results");
+  if (ends >= mostEnds) return [asked, `${ends} of ${mostEnds}, so no new one starts`];
+  const isAllOfThem = list.length > 0 && list.every((c) => c.mode && c.work?.result) && !src.cards.some((c) => c.mode && c.work?.result && !list.includes(c));
+  return isAllOfThem ? [`${ends} of ${mostEnds}, then no new one starts`] : [asked, came];
 }
 
 /** The Projects with a card that is not done, the current one first, and how many each has. */

@@ -231,7 +231,8 @@ agent) echo '{"schema":1,"agents":[{"name":"kalfa","repositories":[],"systems":[
 request) echo '{"schema":1,"requests":[],"problems":[]}' ;;
 esac
 `
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	fresh := path + ".new"
+	if err := errors.Join(os.WriteFile(fresh, []byte(script), 0o755), os.Rename(fresh, path)); err != nil {
 		t.Fatal(err)
 	}
 	return path

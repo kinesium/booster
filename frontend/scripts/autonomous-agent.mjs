@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const home = process.env.HOME;
-const note = (kind, text) => appendFileSync(`${home}/acts.log`, `${JSON.stringify({ kind, session: process.env.BOOSTER_SESSION_ID, ...text })}\n`);
+const note = (kind, text) => appendFileSync(`${home}/acts.log`, `${JSON.stringify({ kind, at: Date.now(), session: process.env.BOOSTER_SESSION_ID, ...text })}\n`);
 const startsBefore = (card) => readFileSync(`${home}/acts.log`, "utf8").split("\n").filter((l) => l.startsWith('{"kind":"start"') && JSON.parse(l).card === card).length;
+const taskOf = (card) => readFileSync(`${home}/acts.log`, "utf8").split("\n").filter((l) => l.startsWith('{"kind":"work"')).map((l) => JSON.parse(l)).findLast((l) => l.card === card).task;
 const git = (...args) => spawnSync("git", args, { encoding: "utf8" }).stdout.trim();
 
 async function waitsFor(name) {
@@ -53,12 +54,27 @@ export async function acts(prompt, id) {
     if (status !== 0) spawnSync("booster", ["card", "refused", "-reason", says.split("\n")[0], card]);
     return;
   }
+  const woken = /^Go on with your Task: .*?^Your card is (\S+)\. /ms.exec(prompt)?.[1];
+  if (woken) {
+    note("woken", { card: woken, prompt });
+    return finishes(taskOf(woken), woken, prompt, id);
+  }
   const task = /^kalfa worker: .*?--task (\S+?)[.\s]/s.exec(prompt)?.[1];
   if (!task) return note("other", { prompt });
   const of = /kalfa planner note show (\w+)/.exec(prompt)?.[1] ?? /card-([^-]+)/.exec(task)?.[1];
   if (prompt.includes("From the session host:")) note("start", { card: of, prompt });
   note("work", { task, card: of, prompt });
   await waitsFor(of);
+  const other = `${home}/waits-${of}`;
+  if (existsSync(other)) {
+    const { status, stdout, stderr } = spawnSync("booster", ["card", "wait", "-for", readFileSync(other, "utf8"), "-reason", "it needs what that one makes", of], { encoding: "utf8" });
+    rmSync(other);
+    return note("waits", { card: of, status, says: `${stdout}${stderr}`.trim() });
+  }
+  finishes(task, of, prompt, id);
+}
+
+function finishes(task, of, prompt, id) {
   const { after } = JSON.parse(kalfa(id, ["planner", "task", "show", "--task", task, "--json"]).out).task;
   const own = `${home}/ends-as-${of}`;
   const ends = after ? "done" : readFileSync(existsSync(own) ? own : `${home}/ends-as`, "utf8").trim();
@@ -70,12 +86,19 @@ export async function acts(prompt, id) {
   const close = (flags, parts) => kalfa(id, ["planner", "task", "close", "--task", task, ...flags], parts.map(([name, text]) => `**${name}:** ${text}\n`).join("\n"));
   const isGuidedNow = close(flags, parts).status !== 0;
   if (isGuidedNow) close([], parts.slice(0, parts.length - more.length));
+  note("ended", { card: of });
 }
 
 export function sorts(args, stdin) {
-  const { fresh } = JSON.parse(stdin);
+  const { fresh, others } = JSON.parse(stdin);
   const isAsked = args.some((a) => a.includes('"kind":{"enum":["small"'));
+  const isAskedWait = args.some((a) => a.includes('"waitsFor":{"type":"object"'));
   note("sort", { fresh, isAsked });
-  const cards = fresh.map((c) => ({ id: c.id, title: `Card: ${c.notes[0].split(" ").slice(0, 4).join(" ")}`, goal: "The search finds a berth by the name of its boat.", doneWhen: "A test finds every boat of the test harbor by its name.", ...(c.autonomous && isAsked && { kind: "small" }) }));
+  const waitOf = ({ autonomous, notes }) => {
+    const first = autonomous && isAskedWait && /^after “(.+?)”/.exec(notes[0])?.[1];
+    const other = first && [...fresh, ...(others ?? [])].find((c) => c.notes?.[0] === first);
+    return other && { waitsFor: { of: other.id, reason: "The note says that the other one comes first." } };
+  };
+  const cards = fresh.map((c) => ({ id: c.id, title: `Card: ${c.notes[0].split(" ").slice(0, 4).join(" ")}`, goal: "The search finds a berth by the name of its boat.", doneWhen: "A test finds every boat of the test harbor by its name.", ...(c.autonomous && isAsked && { kind: "small" }), ...waitOf(c) }));
   return JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 1, total_cost_usd: 0, result: "", structured_output: { cards, topics: [] } });
 }

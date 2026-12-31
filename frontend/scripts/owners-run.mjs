@@ -40,7 +40,7 @@ async function goesToTheMainSession(main) {
   const before = promptsOf(main.id).length;
   await toReady(card);
   await eventually("a kalfa with no direct start: the main session gets the card as a prompt", async () => promptsOf(main.id).length === before + 1 && promptsOf(main.id).at(-1).includes(card.id));
-  isTrue("the card is given to the main session, as before", (await cardNow(card)).start.state === "given");
+  isTrue("the card is given to the main session, as before", await eventually("the core knows that the session took it", async () => (await cardNow(card)).start?.state === "given"));
   const report = await gives(main, "feat/evening-reminder", "Evening reminder");
   closes(report, "holds — the test is green.", "The page asks at 19:00.", "Paint the fence.");
   await until("a report shows its next step as text, with no Start", `${says("Paint the fence.", ".thread-column")} && !document.querySelector(".report-card .next")`, 15_000);

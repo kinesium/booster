@@ -21,7 +21,8 @@ var errOperator = errors.New("only the Operator does this, in booster's window")
 // The window has the core's token and speaks for the Operator; a program on the
 // Unix socket, such as booster card, is an agent's. An agent reads, shapes and
 // links cards, and says that one waits or was refused its start. What says yes to
-// work, also by the mark of an autonomous card or an answer to one, makes cards one,
+// work, also by the mark of an autonomous card, an answer to one or a start before
+// its turn, what pauses every start and lets them go on, makes cards one,
 // ends a card or writes the Operator's words is refused on the socket, so that
 // no agent gets to it past the command.
 //
@@ -62,6 +63,9 @@ type (
 	}
 	refusedRequest struct {
 		Reason string `json:"reason"`
+	}
+	pauseRequest struct {
+		Paused bool `json:"paused"`
 	}
 	topicReadyRequest struct {
 		Before string `json:"before"` // the card of Ready that it goes in front of; "" for the foot
@@ -138,6 +142,17 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 	operators("POST /api/cards/{id}/give", func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.cards.GiveAgain(r.PathValue("id"))
 		s.reply(w, err, c)
+	})
+	operators("POST /api/cards/{id}/now", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.StartNow(r.PathValue("id"))
+		s.reply(w, err, c)
+	})
+	operators("POST /api/cards/pause", func(w http.ResponseWriter, r *http.Request) {
+		var req pauseRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		s.reply(w, s.cards.Pause(req.Paused), nil)
 	})
 	operators("POST /api/cards/send", s.handleSendCards)
 	operators("POST /api/cards/start", s.handleStartCards)
