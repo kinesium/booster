@@ -181,7 +181,7 @@ await steps(async () => {
   await saysInTerminal("ask");
   await until("the tab of a thread that asks is amber", `!!document.querySelector('.tab-row [data-session="${second.id}"].waits')`, 15_000);
   await tab("The reminder");
-  await until("so is the header of its Agent, which names the thread on the screen", `(${says("The reminder", '[aria-label="The Agent harbor"]')}) && (${says("asks", '[aria-label="The Agent harbor"]')}) && !!document.querySelector('[aria-label="The Agent harbor"] [data-session="${first.id}"]')`, 15_000);
+  await until("so is the header of its Agent, which has the question and stays the thread on the screen", `!!document.querySelector('[aria-label="The Agent harbor"] .gtopic.asks') && !!document.querySelector('[aria-label="The Agent harbor"] [data-session="${first.id}"]')`, 15_000);
   await shot("5-one-asks");
   for (const id of [second.id, third.id]) run("booster", ["close", id]);
   await until("with one thread left the row goes and the button comes back", `!document.querySelector(".tab-row") && !!document.querySelector(".session-bar .thread")`, 15_000);

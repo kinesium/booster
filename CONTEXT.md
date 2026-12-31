@@ -62,6 +62,10 @@ _Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agen
 A kalfa Agent that the Operator put at the foot of the Agents tree, where it is a mark with its state. Its sessions work and ask as before, and only the Operator brings it back.
 _Avoid_: at rest (nothing goes on in it), folded (its rows are shut, and its header stays in its place)
 
+**At rest**:
+Said of a kalfa Agent, or of a Project that no Agent owns, that has no row in the Agents tree, asks nothing and did nothing for an hour. It is a mark at the foot of the tree until something goes on in it, and the one that was on the screen last never is.
+_Avoid_: hidden (the Operator's choice), idle (a session between two turns), asleep (a session whose program ended to give back its memory)
+
 **Map**:
 Every kalfa Agent with its sessions and the request threads between them, all at once over the whole window. The Agents tree unfolds into it and folds back.
 _Avoid_: graph, flow, Overview (which is of the work, not of the sessions)

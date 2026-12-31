@@ -79,8 +79,11 @@ const turn = async (prompt) => {
   }
   if (prompt === "work") {
     const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
-  } else if (prompt === "ask") {
-    hook("PermissionRequest", { tool_name: "AskUserQuestion" });
+  } else if (prompt === "ask" || prompt.startsWith("ask: ")) {
+    const question = prompt.slice("ask: ".length);
+    const tool = { tool_name: "AskUserQuestion", ...(question && { tool_input: { questions: [{ question }] } }) };
+    if (question) hook("PreToolUse", { ...tool, tool_use_id: "asks" });
+    hook("PermissionRequest", tool);
     asks = true;
     state(false);
     draw();

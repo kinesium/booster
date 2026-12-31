@@ -11,7 +11,7 @@ the role `main`, in the main checkout of the Agent's store (`kalfa agents list`)
 from the Project list. It lives from when the Operator opens the Agent until
 they close it, and an Agent that nobody opened has none, so an Agent new in the
 registry starts nothing. The Operator opens an Agent with a click on its header
-in the Agents tree or on its Project's mark in Switch Project. Both ask `POST
+in the Agents tree, on its mark at the tree's foot, or on its Project's mark in Switch Project. Each asks `POST
 /api/agents/<name>/main`, which answers the main session that lives and starts
 one only when none does, so two clicks or two windows get the same one. When
 none can start, the window says why, for example that the Project list has no
