@@ -38,7 +38,11 @@ says SessionStart
 while IFS= read -r line; do
 	line=${line//$'\033[200~'/}
 	line=${line//$'\033[201~'/}
-	[ -n "$line" ] && answers "$line"
+	case "$line" in
+	"") ;;
+	"Sent by "*) note "signed $line" ;;
+	*) answers "$line" ;;
+	esac
 done
 `
 
@@ -190,8 +194,8 @@ func TestAConversationFromItsStartToItsClose(t *testing.T) {
 			t.Errorf("start %d is %q, want %s%s", i, line, how, same)
 		}
 	}
-	if got, signed := r.log("got "), r.log("got Sent by "); len(starts) != 5 || len(signed) != 4 || len(got)-len(signed) != 5 {
-		t.Errorf("%d starts and the prompts %q, want 5 and each one once, with its sender after the first", len(starts), got)
+	if got, signed := r.log("got "), r.log("signed "); len(starts) != 5 || len(got) != 5 || len(signed) != 4 {
+		t.Errorf("%d starts, the prompts %q and the senders %q, want 5, each one once, and a sender for all but the first", len(starts), got, signed)
 	}
 
 	r.runs(0, "result", "-session", id, "an answer that was refused")
