@@ -1,16 +1,20 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/session"
 )
 
 type oneNote struct {
@@ -46,14 +50,17 @@ func (o oneNote) ApplyNotes(ctx context.Context, _ bool, changes []kalfa.Change)
 	return o.ListNotes(ctx)
 }
 
-func TestUndoTakesTheReportOnTheWorkAway(t *testing.T) {
+const aStop = "The tiles cost money, so the Task is closed as stopped.\n\nMay I buy the tiles?"
+
+func autonomousCore(t *testing.T, end *kalfa.End) (p Paths, gate string) {
+	t.Helper()
 	marked := time.Now().Add(-2 * time.Hour)
 	mark := map[string]any{"is": kalfa.ModeAutonomous, "at": marked, "changed": marked, "machine": "desk"}
 	note := map[string]any{
 		"id": "c1", "version": "one", "layer": "project", "key": "local/app", "state": "inbox", "title": "The gate", "goal": "It opens.", "doneWhen": "A test opens it.", "kind": "small",
 		"made": map[string]any{"at": marked, "machine": "desk"}, "words": []map[string]any{{"text": "open the gate", "written": marked}}, "mode": mark, "task": map[string]any{"id": "feat-gate"},
 	}
-	p, _, _ := workCore(t, func(cfg *Config) {
+	p, _, gate = workCore(t, func(cfg *Config) {
 		dir := t.TempDir()
 		home := oneNote{place: kalfa.NotePlace{Layer: kalfa.LayerProject, Key: "local/app", Dir: filepath.Join(dir, "app"), Form: kalfa.FormNote}, note: note}
 		store := cards.New(dir, home, nil)
@@ -61,22 +68,119 @@ func TestUndoTakesTheReportOnTheWorkAway(t *testing.T) {
 		if err := store.Load(); err != nil {
 			t.Fatal(err)
 		}
-		cfg.Cards = cardwork.New(store, cardwork.Sources{Sessions: cfg.Backend.List, Projects: cfg.Projects.Overview, Tasks: cfg.Overview.Tasks})
+		cfg.Cards = cardwork.New(store, cardwork.Sources{Sessions: cfg.Backend.List, Projects: cfg.Projects.Overview, Tasks: cfg.Overview.Tasks, Settle: cfg.Backend.Settle})
 	})
-	ended := time.Now().Add(-time.Hour)
-	day := ended.Format(time.DateOnly)
-	closed := func(id string) kalfa.Task {
-		return kalfa.Task{ID: id, Status: kalfa.StatusClosed, Mode: kalfa.ModeAutonomous, Branch: "feat/gate", Started: day, Closed: day, ClosedAt: &ended, Record: "/r"}
-	}
-	kalfaSays(t, p, "task-list", map[string]any{"schema": 1, "tasks": []kalfa.Task{closed("feat-gate"), closed("feat-lamp")}})
-	if code := call(t, p, "GET", "/api/overview", nil, nil); code != http.StatusOK {
-		t.Fatalf("the overview: %d", code)
-	}
+	theClosedTasks(t, p, end, nil)
 	for _, id := range []string{"feat-gate", "feat-lamp"} {
 		if err := NewClient(p).Result("harbour", "", "", "Task "+id+" closed, Done when holds"); err != nil {
 			t.Fatal(err)
 		}
 	}
+	return p, gate
+}
+
+func theClosedTasks(t *testing.T, p Paths, end *kalfa.End, on *kalfa.HostSession) {
+	t.Helper()
+	ended := time.Now().Add(-time.Hour)
+	day := ended.Format(time.DateOnly)
+	closed := func(id string, on *kalfa.HostSession) kalfa.Task {
+		return kalfa.Task{ID: id, Status: kalfa.StatusClosed, Mode: kalfa.ModeAutonomous, End: end, Session: on, Branch: "feat/gate", Started: day, Closed: day, ClosedAt: &ended, Record: "/r"}
+	}
+	kalfaSays(t, p, "task-list", map[string]any{"schema": 1, "tasks": []kalfa.Task{closed("feat-gate", on), closed("feat-lamp", nil)}})
+	if code := call(t, p, "GET", "/api/overview?refresh=1", nil, nil); code != http.StatusOK {
+		t.Fatalf("the overview: %d", code)
+	}
+}
+
+func TestAnAnsweredCardSettlesItsOldSession(t *testing.T) {
+	stopped := &kalfa.End{Is: kalfa.EndStopped, For: "payment"}
+	goOn := cardwork.Answer{Is: kalfa.ReplyGoOn, Text: "Yes, buy them."}
+	for name, one := range map[string]struct {
+		role      string
+		path      string
+		body      any
+		inItsTurn bool
+		mayEnd    bool
+		asksOn    bool
+	}{
+		"answered":                      {path: "reply", body: goOn},
+		"undone":                        {path: "reply", body: cardwork.Answer{Is: kalfa.ReplyUndo}, mayEnd: true},
+		"put back":                      {path: "leave"},
+		"accepted":                      {path: "close", body: cards.Closing{How: cards.Accepted}, mayEnd: true},
+		"answered before the last word": {path: "reply", body: goOn, inItsTurn: true},
+		"made guided":                   {path: "guided", asksOn: true},
+		"done by a main session":        {role: kalfa.RoleMain, path: "reply", body: goOn, asksOn: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, gate := autonomousCore(t, stopped)
+			c := NewClient(p)
+			worker, err := c.Create(session.Spec{Kind: "agent", Dir: gate, KalfaAgent: "harbour", KalfaRole: cmp.Or(one.role, kalfa.RoleWorker)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if one.role != "" {
+				theClosedTasks(t, p, stopped, &kalfa.HostSession{Host: kalfa.HostBooster, ID: worker.ID})
+			}
+			report := func(r agentstate.Report) {
+				t.Helper()
+				if err := c.Report(t.Context(), worker.ID, r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			find := func() (session.Info, bool) {
+				t.Helper()
+				list, err := c.List()
+				if err != nil {
+					t.Fatal(err)
+				}
+				i := slices.IndexFunc(list, func(s session.Info) bool { return s.ID == worker.ID })
+				if i < 0 {
+					return session.Info{}, false
+				}
+				return list[i], true
+			}
+			shows := func(when string, state agentstate.State, question string) {
+				t.Helper()
+				if s, lives := find(); !lives || s.Shown.State != state || s.Shown.Question != question {
+					t.Fatalf("%s: it lives: %v, and shows %+v, want %s with %q", when, lives, s.Shown, state, question)
+				}
+			}
+			ends := agentstate.Report{Event: agentstate.Finished, Text: aStop}
+			report(agentstate.Report{Event: agentstate.Prompted})
+			if !one.inItsTurn {
+				report(ends)
+				shows("before the answer", agentstate.Waiting, "May I buy the tiles?")
+			}
+			waitCard(t, p, "c1", "the stop, with its session", func(c cardwork.Card) bool {
+				return c.Work != nil && c.Work.Result != nil && c.Work.Result.End != nil && c.Work.Session == worker.ID
+			})
+			if code := callAsWindow(t, p, "POST", "/api/cards/c1/"+one.path, one.body, nil); code != http.StatusOK {
+				t.Fatalf("%s: %d", one.path, code)
+			}
+			if one.inItsTurn {
+				report(ends)
+			}
+			if one.asksOn {
+				shows("after it", agentstate.Waiting, "May I buy the tiles?")
+				return
+			}
+			if one.mayEnd {
+				if s, lives := find(); lives && s.Shown.State != agentstate.Idle {
+					t.Fatalf("after it: it shows %+v", s.Shown)
+				}
+				return
+			}
+			shows("after it", agentstate.Idle, "")
+
+			report(agentstate.Report{Event: agentstate.Prompted})
+			report(agentstate.Report{Event: agentstate.Finished, Text: "Which colour?"})
+			shows("with a new question", agentstate.Waiting, "Which colour?")
+		})
+	}
+}
+
+func TestUndoTakesTheReportOnTheWorkAway(t *testing.T) {
+	p, _ := autonomousCore(t, nil)
 	info, err := ReadInfo(p)
 	if err != nil {
 		t.Fatal(err)

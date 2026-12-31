@@ -18,6 +18,7 @@ function kalfa(id, args, input, cwd) {
   return { status, says: `${stdout}${stderr}`.trim(), out: stdout };
 }
 
+const stopQuestion = "Do I take the payment service?";
 const closes = {
   done: [[], "holds — the test of the search finds every boat by its name.", ["See", "Write “Alba” in the search box."], ["Undo", "Take back the one commit. No stored data changed."]],
   stopped: [["--end", "stopped", "--reason", "payment"], "not met — the payment service costs 12 euro a month. Do I take it? I recommend to take it: the free one takes a part of each deposit."],
@@ -72,7 +73,7 @@ export async function acts(prompt, id) {
     rmSync(other);
     return note("waits", { card: of, status, says: `${stdout}${stderr}`.trim() });
   }
-  finishes(task, of, prompt, id);
+  return finishes(task, of, prompt, id);
 }
 
 function writesFinds(task, id) {
@@ -97,6 +98,7 @@ function finishes(task, of, prompt, id) {
   const isGuidedNow = close(flags, parts).status !== 0;
   if (isGuidedNow) close([], parts.slice(0, parts.length - more.length));
   note("ended", { card: of });
+  if (ends === "stopped") return `The Task is closed as stopped.\n\n${stopQuestion}`;
 }
 
 export function sorts(args, stdin) {

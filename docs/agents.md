@@ -194,7 +194,8 @@ waits for them: a question anywhere in its last text, or a request near its end
 such as "Tell me when it is installed". The mark goes with the Operator's next
 prompt, or with Needs no answer in the bar over the session, which is also an
 action of Search Everywhere; a prompt that a program typed leaves it, and so does
-a restart. A question or a permission that Claude Code has open in a dialog when
+a restart. It goes too when the Operator answers the card of the session's closed Task on
+the Board. A question or a permission that Claude Code has open in a dialog when
 its program ends becomes such a mark too, since the resumed agent does not ask
 again by itself. An agent whose turn ended while background tasks run on works, with a
 mark and words of its own, until the last one ended; a server that it left
@@ -662,6 +663,12 @@ work away with the click. The session that did the work ends then, while the Tas
 it back may still wait for its turn. That Task has a session and a report of its own. Both
 stay until "Seen", also once the card is in Inbox again, since the report says how the Undo
 went.
+
+An answer to the card of a closed Task also answers what the session of that Task asks: Answer,
+Change, Undo the work, Put it back and Accept take its question away, so it has no row and is
+in no count. That holds as well for the last words of a turn that still runs at that moment. A
+question that it asks after a later prompt counts again. Make it guided answers nothing, so the
+question stands.
 
 A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
 Enter in its terminal starts it again in its conversation, with its Agent, its role and its
