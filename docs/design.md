@@ -646,7 +646,7 @@ them, that one key accepts. The field under a question proposes nothing.
 **A payment** has a question of its own because a yes in general is how one slips through. The
 question holds the exact step, and the guard lets that step run once. It takes the yes from the
 core, which has it from the field, and never from a line of the talk. The guard is a hook of
-kalfa before a tool runs. It refuses, and does not ask: a dialog in the owner's session can be
+kalfa before a tool runs, and it asks the core at that moment. With no core to ask, it refuses. It refuses, and does not ask: a dialog in the owner's session can be
 closed with one Enter and shows a command, not an amount. It gives no permission either, so
 Claude Code's check still judges the step after it. That check has a rule against purchases
 too, which a model applies and which the words of the user can lift, so it is a second look and
@@ -664,8 +664,9 @@ What the guard does not catch, in plain words:
 - An agent that means to get round it. It runs as the same user as booster, so it can read the
   key of the window and change the hook. The guard stops a mistake and no attack.
 
-What holds in all five cases is outside of both programs: no agent has a key that can buy, or
-the provider has a limit.
+What holds in these cases is outside of both programs: no agent has a key that can buy, and the
+Operator unlocks one for each purchase. An agent can then create no server without them, which
+is the price that they chose. A price by use needs a limit at the provider beside it.
 
 **What it changes.** Of decision 37 the way in goes from the Agent's main session to the global
 one; the tree, the room and the threads stay. Of [part 17](plan.md#17-threads-owners-and-reports)
