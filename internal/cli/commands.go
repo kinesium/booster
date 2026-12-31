@@ -245,6 +245,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Window: func() bool { return srv.HasWindow() },
 		Took:   readAgain,
 		File:   filepath.Join(state, "sync-told.json"),
+		Names:  filepath.Join(state, "sync-machines.json"),
 		Woke:   func() { newer.Soon() },
 	}
 	if *kalfaFirst != 0 {

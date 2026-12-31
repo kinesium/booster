@@ -20,7 +20,7 @@ line on the sync that leads to the rest:
 | The sign | What it means |
 |---|---|
 | Two lights on a whole thread | In step. A light goes along the thread while a sync runs. |
-| A thread of dots, and one light out | Something waits for the next sync, or the remote does not answer. It goes on by itself. |
+| A thread of dots, and one light out | Something waits for the next sync, the remote does not answer, or kalfa has not answered yet. It goes on by itself. |
 | The light at the right in blue | Work of the other machine can go on here. A click on the sign lists it. |
 | An amber knot on the thread | The sync stands still, and needs you. |
 | An open ring at the right | The kalfa of the other machine is too old. booster there has the click that updates it. |
