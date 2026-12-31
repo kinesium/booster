@@ -206,6 +206,7 @@ type Server struct {
 	asker     *ask.Asker
 	walks     *walk.Maker
 	voice     *voice.Voice
+	teller    teller
 	icons     *icon.Maker
 	harnesses func(ctx context.Context, renew bool) []setup.Tool
 	// transcripts are the agents' own, which the core only reads.

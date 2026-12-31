@@ -1993,6 +1993,10 @@ export class Core {
     return this.call("GET", `/api/projects/${encodeURIComponent(project)}/walks?${new URLSearchParams({ dir })}`);
   }
 
+  tellWalks(voice: string): Promise<unknown> {
+    return this.call("PUT", "/api/walks/voice", { voice });
+  }
+
   stopWalk(commit: string): Promise<unknown> {
     return this.call("POST", `/api/walks/${commit}/stop`);
   }

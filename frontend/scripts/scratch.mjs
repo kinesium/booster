@@ -61,6 +61,7 @@ export async function openPage({ at, env, args = [] }) {
         r.pipe(res);
       });
       up.on("error", () => res.destroy());
+      res.on("close", () => up.destroy());
       return req.pipe(up);
     }
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname);

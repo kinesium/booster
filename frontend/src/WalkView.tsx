@@ -11,7 +11,7 @@ import { chosenVoice, keepVoice, nameOf } from "./walk/voice";
 
 interface Props {
   showing: Showing;
-  core: Pick<Core, "walkSound">;
+  core: Pick<Core, "walkSound" | "tellWalks">;
   room: Pick<CodeRoom, "walkCode">;
   /** The code room is on the screen. */
   seen: boolean;
@@ -72,6 +72,7 @@ export function WalkView({ showing, core, room, seen, onLeave, ref }: Props) {
           },
           progress: showProgress,
           moved: (spot) => (mark.spot = spot),
+          tells: (voice) => void core.tellWalks(voice).catch((e: unknown) => console.warn("the voice of the walks:", e)),
         },
       );
       mark.plays = false;
