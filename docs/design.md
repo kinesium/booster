@@ -637,9 +637,25 @@ turn, because what the task said would be lost.
 
 Whose word began a turn decides whether it is stopped. The title of Claude Code says that it works
 a moment before its hook says whose prompt it was, so the pause gives a turn of which it has heard
-nothing ten seconds. Without them it cut off what the Operator had typed.
+nothing ten seconds. Without them it cut off what the Operator had typed. A wakeup that an agent
+planned and the report of a subagent come as plain prompts, which look like typed ones. So the
+pause takes nothing from the prompt itself: the Operator's word is an Enter in a terminal of
+booster or a send from its window, at most a minute before the turn. A prompt from another way
+into Claude Code is not known as theirs, and its turn is stopped.
+
+**A background subagent has no Esc.** Claude Code stops all of a session's subagents with Ctrl+X
+Ctrl+K, pressed twice, and cuts their commands. The pause waits for the command that ran when it
+began, and a subagent that calls several at once begins the next one in the same moment, so only
+those from before the pause may end. The stop wakes the agent. That turn is stopped as well, with
+a second between Esc and the next key, since a terminal reads the two together as one. The agent
+hears that the user stopped its subagents and does not start them again by itself, so Go on says
+that it was the pause. Rejected: to let subagents run to their end, since they use the plan's
+limit for as long as an agent does.
+
 `node frontend/scripts/pause-run.mjs <empty folder>`, after `make build`, shows the pause with
-four real sessions, on the login of the person who runs it.
+four real sessions, on the login of the person who runs it. `pause-starts-run.mjs` beside it shows
+what would begin by itself: a subagent, a planned wakeup, a prompt from an agent and a worker that
+an agent starts.
 
 **Rejected: to freeze the programs.** Stopping the processes of a session for twenty seconds lost
 nothing, not even the command that ran, and it would free the processor at once. But a frozen
