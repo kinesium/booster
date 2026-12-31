@@ -234,8 +234,9 @@ type Agent struct {
 
 // HostSession is a session in its host, as a request thread names it.
 type HostSession struct {
-	Host string `json:"host"` // booster or herdr
-	ID   string `json:"id"`
+	Host    string `json:"host"` // booster or herdr
+	ID      string `json:"id"`
+	Machine string `json:"machine,omitempty"`
 }
 
 // Request is one request thread between two Agents (kalfa agents request list).
@@ -278,6 +279,9 @@ type Request struct {
 
 // Live says that an Agent still has a move to make on the thread.
 func (r Request) Live() bool { return r.Status != "done" && r.Status != "dropped" }
+
+// WaitsForAsker says that the next move is the asking side's.
+func (r Request) WaitsForAsker() bool { return r.Status == "question" || r.Status == "answered" }
 
 const (
 	WaitsOperator = "operator"

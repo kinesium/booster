@@ -31,6 +31,7 @@ import (
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/owners"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/recent"
@@ -146,7 +147,11 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	if err != nil {
 		t.Fatal(err)
 	}
-	f = feed.New(feed.Sources{Sessions: host.List, Over: ends.Over, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: host.Limits})
+	parts, err := owners.Open(filepath.Join(dir, "owners.json"), owners.Sources{OnChange: func() { changed() }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f = feed.New(feed.Sources{Sessions: host.List, Owned: parts.Mark, Stuck: parts.Stuck, Over: ends.Over, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: host.Limits})
 	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
 	steps, err := setup.Open(setup.Options{File: filepath.Join(dir, "setup.json"), Projects: projects, Offers: missing.List, Worked: func() bool { return len(host.List()) > 0 }, Tools: setup.NewTools(os.Environ(), nil), Kalfa: kalfas.State, Agents: tasks.Agents})
 	if err != nil {
@@ -180,7 +185,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	})
 	cfg = Config{
 		NewAgent: maker,
-		Paths:    p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Reports: told, Ends: ends, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		Paths:    p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Reports: told, Ends: ends, Owners: parts, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Overview: tasks, Arranged: arranged, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {
@@ -505,6 +510,17 @@ func TestAQuestionThatNeedsNoAnswer(t *testing.T) {
 	state(agentstate.Idle, "")
 	if code := callAsWindow(t, p, "DELETE", path, nil, nil); code != http.StatusConflict {
 		t.Errorf("with no question: %d, want 409", code)
+	}
+}
+
+func TestOnlyTheWindowPutsAwayWhatIsStuck(t *testing.T) {
+	p, _, _ := startCore(t)
+	key := map[string]string{"key": "w"}
+	if code := call(t, p, "POST", "/api/stuck/leave", key, nil); code != http.StatusForbidden {
+		t.Errorf("an agent puts it away: %d, want 403", code)
+	}
+	if code := callAsWindow(t, p, "POST", "/api/stuck/leave", key, nil); code != http.StatusConflict {
+		t.Errorf("with nothing stuck: %d, want 409", code)
 	}
 }
 

@@ -111,7 +111,7 @@ Everything that waits for the Operator, of all kalfa Agents and of the Desk, in 
 _Avoid_: inbox (a column of the Board), notifications
 
 **Stuck**:
-A Task whose Owner stopped and names nothing that it waits for, or whose program ended.
+A Task whose Owner stopped and names nothing that it waits for, or whose program ended; and a Request thread on which no session works. A part that is stuck is its Owner's matter first.
 _Avoid_: blocked, waiting (the Owner names what it waits for, or asks)
 
 **Request thread**:

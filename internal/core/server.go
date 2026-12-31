@@ -42,6 +42,7 @@ import (
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/owners"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
@@ -88,6 +89,8 @@ type Config struct {
 	Reports reports.Sources
 	// Ends has the sessions whose work is over.
 	Ends *over.Ends
+	// Owners has what is stuck.
+	Owners *owners.Owners
 	// Past are the sessions that ended, as the Overview's are; nil for none.
 	Past *past.Store
 	// Returns brings a session that ended back; nil for never.
@@ -189,6 +192,7 @@ type Server struct {
 	results   *results.Store
 	reports   reports.Sources
 	ends      *over.Ends
+	owners    *owners.Owners
 	past      *past.Store
 	returns   *bringback.Returns
 	recent    *recent.Store
@@ -276,7 +280,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, pause: cfg.Pause, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, proposals: cmp.Or(cfg.Proposals, proposal.New(proposal.Options{})), names: cmp.Or(cfg.Names, naming.New(naming.Options{})), feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
+		backend: cfg.Backend, pause: cfg.Pause, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, proposals: cmp.Or(cfg.Proposals, proposal.New(proposal.Options{})), names: cmp.Or(cfg.Names, naming.New(naming.Options{})), feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, owners: cfg.Owners, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), builds: cmp.Or(cfg.Builds, kalfabuilds.New(kalfabuilds.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), stayed: cfg.Stayed, can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -362,6 +366,12 @@ func (s *Server) routes() http.Handler {
 	// Only the Operator can say it: an agent could hide what it asks.
 	mux.HandleFunc("DELETE /api/sessions/{id}/question", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.backend.DropQuestion(r.PathValue("id")), nil)
+	}))
+	mux.HandleFunc("POST /api/stuck/leave", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		var req leaveRequest
+		if decode(w, r, &req) {
+			s.reply(w, s.owners.Leave(req.Key), nil)
+		}
 	}))
 	// The Operator rests on its row, where it says what it is about.
 	mux.HandleFunc("POST /api/sessions/{id}/brief", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
@@ -582,7 +592,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours), errors.Is(err, cards.ErrMode):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrAnswered), errors.Is(err, cards.ErrWaits), errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrPart), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, cardwork.ErrPlaceTaken), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
-		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrOtherQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput), errors.Is(err, session.ErrAwake), errors.Is(err, bringback.ErrNoWay), errors.Is(err, errOwned), errors.Is(err, pause.ErrNotPaused):
+		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrOtherQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput), errors.Is(err, session.ErrAwake), errors.Is(err, bringback.ErrNoWay), errors.Is(err, errOwned), errors.Is(err, pause.ErrNotPaused), errors.Is(err, owners.ErrNotStuck):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)

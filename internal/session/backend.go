@@ -127,6 +127,9 @@ type Info struct {
 	Over *Over `json:"over,omitempty"`
 	// Proposes is the offer of a new thread that stands in this one.
 	Proposes *Proposal `json:"proposes,omitempty"`
+	// Owner is the session that this one asks in place of the Operator (see package
+	// owners); nil for one that asks the Operator. It is added as Over is.
+	Owner *Owner `json:"owner,omitempty"`
 	// Temporary tells a shell that ends by itself after its last command (see
 	// Spec).
 	Temporary bool `json:"temporary,omitempty"`
@@ -202,6 +205,11 @@ func (i Info) Called() string { return cmp.Or(i.Name, i.WorkName, i.Title) }
 
 // Label names a session as its tab does: what it is called, else its kind.
 func (i Info) Label() string { return cmp.Or(i.Called(), string(i.Kind)) }
+
+type Owner struct {
+	Session  string `json:"session"`
+	Question string `json:"question,omitempty"` // that waits for its answer
+}
 
 // Over is the end of a session's work: its Task was closed, whatever the answer to
 // the Done when, or its request ended.

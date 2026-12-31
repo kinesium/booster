@@ -44,6 +44,7 @@ type View struct {
 	Sort         sorter.State      `json:"sort"`    // of Inbox
 	Results      []results.Waiting `json:"results"` // the oldest first
 	Reports      []reports.Report  `json:"reports"` // the oldest first
+	Stuck        []Stuck           `json:"stuck"`   // see package owners
 	// Offers are the repositories of kalfa's Agents that no Project has.
 	Offers []offers.Offer `json:"offers"`
 	// Limits are the account's usage limits; none until an agent reported
@@ -66,6 +67,16 @@ type View struct {
 }
 
 // NoticeFault is why the Operator gets no desktop notifications.
+// Stuck is work that stands still while nothing says what it waits for: that of a
+// session, or a request on which no session works.
+type Stuck struct {
+	Key     string    `json:"key"`
+	Session string    `json:"session,omitempty"`
+	Agent   string    `json:"agent,omitempty"` // that got the request
+	Says    string    `json:"says"`
+	Since   time.Time `json:"since"`
+}
+
 type NoticeFault struct {
 	Why string `json:"why"`
 	// Settings is the address of the system's settings that change it.
@@ -87,7 +98,10 @@ type Sources struct {
 	Over func() map[string]session.Over
 	// Proposals are the offers of a new thread that stand, by the ids of their threads.
 	Proposals func() map[string]session.Proposal
-	Projects  func() (project.Overview, error)
+	// Owned says of each part which session it asks; it changes none without it.
+	Owned    func([]session.Info) []session.Info
+	Stuck    func() []Stuck // none without it
+	Projects func() (project.Overview, error)
 	// ShortIDs gives kalfa's short ids of what the sessions work on, by the
 	// session's id; none without it.
 	ShortIDs func([]session.Info, []project.Detail) map[string]string
@@ -211,7 +225,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), StartsPaused: f.startsPaused(), Pause: f.pause(), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), StartsPaused: f.startsPaused(), Pause: f.pause(), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Stuck: listOf(f.src.Stuck), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
 		}
 
 		var tick <-chan time.Time
@@ -263,6 +277,9 @@ func (f *Feed) sort() sorter.State {
 }
 
 func (f *Feed) withMore(sessions []session.Info) []session.Info {
+	if f.src.Owned != nil {
+		sessions = f.src.Owned(sessions)
+	}
 	var over map[string]session.Over
 	var proposes map[string]session.Proposal
 	if f.src.Over != nil {

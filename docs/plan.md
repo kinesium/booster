@@ -531,13 +531,22 @@ Added while step (d) was built, on 2026-12-31:
 - e. A prompt that booster sends to an Agent and to no certain session goes to its first thread.
 - f. An Agent with one thread has no row of tabs and works as before.
 
+Added while step (e) was built, on 2026-12-31:
+
+- g. A part is work that was started by a session which has work of its own that goes on. That session is its owner, and what a part asks at the end of a turn goes to the owner as a prompt.
+- h. What a program asks by itself, such as a permission, is the Operator's, also in a part: no agent may answer it.
+- i. A part that is stuck is told to its owner once for each stop. When the owner rests too, the whole is stuck, in one row that names the part.
+- j. An owner names what it waits for with `[a card, a part that goes on, a background task, a planned wakeup]`. After a minute at rest with none of these it is stuck. In a pause of all work, on the screen and on another machine nothing is.
+- k. A request on which no session works is stuck too.
+- l. The Operator can leave a stuck one. It comes back with the next stop.
+
 Added while step (f) was built, on 2026-12-31:
 
-- a. The offer names the other subject. It is `[taken, left]`. Taken: a new thread begins with the same words, and the turn that they began in the old one stops. Left: by "Stay here" or by the next words.
-- b. booster makes every offer, in one form and in one place. In a thread it notices the new subject itself, after the words went to the agent. In the [global session](#21-the-global-session) the agent asks booster for the offer.
-- c. Only words that the Operator typed are judged, never a prompt of a program or of another agent.
-- d. A thread is in use while `[a turn runs, its program asks, a background task or a planned wakeup is left, text is not sent, the window stands in it]`. The hour begins after the last of these.
-- e. The words that wake a thread are the Operator's own, as if typed in its terminal.
+- m. The offer names the other subject. It is `[taken, left]`. Taken: a new thread begins with the same words, and the turn that they began in the old one stops. Left: by "Stay here" or by the next words.
+- n. booster makes every offer, in one form and in one place. In a thread it notices the new subject itself, after the words went to the agent. In the [global session](#21-the-global-session) the agent asks booster for the offer.
+- o. Only words that the Operator typed are judged, never a prompt of a program or of another agent.
+- p. A thread is in use while `[a turn runs, its program asks, a background task or a planned wakeup is left, text is not sent, the window stands in it]`. The hour begins after the last of these.
+- q. The words that wake a thread are the Operator's own, as if typed in its terminal.
 
 The form in the window, what changes from today and the reasons are in
 [design.md](design.md#threads-owners-and-reports). The Operator said yes to the statements
@@ -548,8 +557,8 @@ in a request when its step begins.
 - [x] (b) booster: the report beside the main session, in the column that folds and as the plate, and For you behind the bead. Seen with a question, a report and a session of no Task that asks. (PR #201)
 - [x] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each. (PR #208)
 - [x] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker. (kalfa PR #191, PR #232 and #234; `frontend/scripts/threads-run.mjs`)
-- [ ] (e) Both: only the owner asks, and a stuck Task stands in For you. Seen with one case of each. That a remark reaches the owner is step (d) of [part 21](#21-the-global-session), and that a worker leads its Task is step (h).
-- [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
+- [x] (e) Both: only the owner asks, and a stuck Task stands in For you. Seen with one case of each. That a remark reaches the owner is step (d) of [part 21](#21-the-global-session), and that a worker leads its Task is step (h). (kalfa PR #202, PR #274; `frontend/scripts/stuck-run.mjs`)
+- [x] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects. (PR #275; `frontend/scripts/thread-sleeps-run.mjs`, and with the real Claude Code and a rest of 25 s)
 - [x] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written. (kalfa PR #198; `frontend/scripts/leads-run.mjs`)
 - [x] (h) Both: a worker that finds a second part starts it and leads its Task. It gets the result as a prompt, booster shows its parts below it, and they end with it. Seen with a worker that leads a part and a request. (kalfa PR #199, PR #255; `frontend/scripts/leads-run.mjs`)
 

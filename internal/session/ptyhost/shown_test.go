@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -129,6 +130,31 @@ func TestAQuestionThatNeedsNoAnswer(t *testing.T) {
 	shell := create(t, h, kindShell, t.TempDir())
 	if err := h.DropQuestion(shell.ID); !errors.Is(err, session.ErrNoQuestion) || shell.Shown != nil {
 		t.Errorf("a shell: %v, shown %+v", err, shell.Shown)
+	}
+}
+
+func TestAQuestionComesBack(t *testing.T) {
+	h, id, _ := deliveryHost(t, fastTiming)
+	report(t, h, id, restsWith["a question"])
+	list := h.List()
+	i := slices.IndexFunc(list, func(s session.Info) bool { return s.ID == id })
+	asked := agentstate.Question{Text: list[i].Shown.Question, Asked: list[i].Shown.Since}
+	if err := h.DropQuestion(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.AskAgain(id, asked); err != nil {
+		t.Fatal(err)
+	}
+	shows(t, h, id, agentstate.Waiting, agentstate.Idle, asked.Text)
+	if again := h.List()[i].Shown.Since; !again.Equal(asked.Asked) {
+		t.Errorf("asked at %v, want %v", again, asked.Asked)
+	}
+	if err := h.AskAgain("none", asked); !errors.Is(err, session.ErrNoSession) {
+		t.Errorf("no session: %v, want %v", err, session.ErrNoSession)
+	}
+	shell := create(t, h, kindShell, t.TempDir())
+	if err := h.AskAgain(shell.ID, asked); !errors.Is(err, session.ErrNoQuestion) {
+		t.Errorf("a shell: %v, want %v", err, session.ErrNoQuestion)
 	}
 }
 

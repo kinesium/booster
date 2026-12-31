@@ -142,7 +142,8 @@ The mark says the type and the Agent in words on hover. A session has the same m
 
 Below the name stands in at most five words what goes on: what the agent does, what it asks you,
 in amber, or what it waits for, such as another card (by its short id), a part, another Agent or the
-checks. At rest it says what is finished. A small model writes the words with [the
+checks. A part that [asks its owner](agents.md#parts-and-stuck-work) says whom, such as "asks
+b2n9". At rest it says what is finished. A small model writes the words with [the
 card](agents.md#what-a-session-is-about), and anew every five minutes while the agent works and
 you can see its row. Without the model the line has the words of the agent's program, such as the
 command that it runs or the start of its question.
@@ -202,8 +203,11 @@ has the numbers and the resets.
 
 For you is the one list of what waits for you, of every Agent and of the Desk. The amber bead
 opens it in the island. First come the questions, the oldest on top: each agent that asks,
-also one with no Task, and each request that waits for your release. Under Stuck stand the
-agents whose program ended. The bead counts these two. The reports come last and are not
+also one with no Task, and each request that waits for your release. A part of a larger work
+asks the session that holds the whole, so you read its question there, once. Under Stuck stand
+the agents whose program ended and the work that [stands still](agents.md#parts-and-stuck-work)
+while nothing says what it waits for. "Leave it", or L, takes such a row away until its session
+has another turn. The bead counts these two. The reports come last and are not
 counted, since amber is what asks you to act. Up and Down choose a row, and Enter or a click
 goes to its session.
 

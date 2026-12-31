@@ -48,6 +48,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads |
 | `internal/over` | The sessions whose work is over, and their end: with the report, with the session that got the result, or after an hour at rest; and the sleep of a thread |
 | `internal/proposal` | The offer of a new thread: a short run of a small model says whether the Operator's last prompt in a thread opens another subject |
+| `internal/owners` | Which session asks which: the question or the stop of a part, told to its owner once, and the work that is stuck |
 | `internal/past` | Every session that ended, with its transcript's id, its Task and what came of it, in a file that only grows |
 | `internal/bringback` | Whether a past session can come back, why not, and its way back, with its checkout made again from the branch |
 | `internal/attention` | What the Operator is told, and when |
