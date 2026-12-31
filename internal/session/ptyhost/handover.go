@@ -38,7 +38,7 @@ type Handover struct {
 // start it again, and what only a program that runs needs.
 type heldSession struct {
 	record
-	PID    int     `json:"pid,omitempty"` // none when no program runs (see Host.stop)
+	heldAgent
 	Screen drawing `json:"screen"`
 	Called string  `json:"called,omitempty"`
 
@@ -52,12 +52,16 @@ type heldSession struct {
 	Stopped   *session.Stop `json:"stopped,omitempty"`
 	Restart   *heldRestart  `json:"restart,omitempty"`
 
-	Agent *agentstate.Held    `json:"agentState,omitempty"` // none for a program that is no agent
+	Input heldInput          `json:"input,omitzero"`
+	Line  []heldPrompt       `json:"line,omitempty"` // in place of the record's prompts
+	Waits session.WaitReason `json:"waits,omitempty"`
+	Typed *heldTyped         `json:"typed,omitempty"`
+}
+
+type heldAgent struct {
+	PID   int                 `json:"pid,omitempty"`        // none when no program runs (see Host.stop)
+	State *agentstate.Held    `json:"agentState,omitempty"` // none for a program that is no agent
 	Tools agentwork.HeldTools `json:"tools,omitzero"`
-	Input heldInput           `json:"input,omitzero"`
-	Line  []heldPrompt        `json:"line,omitempty"` // in place of the record's prompts
-	Waits session.WaitReason  `json:"waits,omitempty"`
-	Typed *heldTyped          `json:"typed,omitempty"`
 	Tasks heldTasks           `json:"tasks,omitzero"`
 }
 
@@ -219,25 +223,15 @@ func within(limit time.Duration, do func()) bool {
 // given is the held session for the next core.
 func (s *ptySession) given() heldSession {
 	g := heldSession{
-		record: s.record(), Launched: s.launched, Resumed: s.resumed, Restarted: s.restarted,
+		record: s.record(), heldAgent: s.agentNow(), Launched: s.launched, Resumed: s.resumed, Restarted: s.restarted,
 		Talks: s.talks.Load(), Again: s.again.Load(), Stopped: s.stopped.Load(),
 	}
 	g.Prompts = nil
 	if w := s.wanted.Load(); w != nil {
 		g.Restart = &heldRestart{Now: w.now, Holds: w.holds}
 	}
-	if s.agent != nil {
-		agent := s.agent.Held()
-		g.Agent, g.Tools = &agent, s.work.Tools()
-	}
 	g.Input = s.input.given()
 	g.Line, g.Waits, g.Typed = s.delivery.given()
-	if !s.down.Load() {
-		g.PID = s.proc.Pid
-		s.tasks.mu.Lock()
-		g.Tasks = heldTasks{Count: s.tasks.count, Leaders: slices.Clone(s.tasks.leaders)}
-		s.tasks.mu.Unlock()
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	g.Called, g.DrawnAt, g.Screen = s.called, s.drawnAt, s.scr.carry()
@@ -245,6 +239,19 @@ func (s *ptySession) given() heldSession {
 		g.Quiet = s.expiry.give()
 	}
 	return g
+}
+
+func (s *ptySession) agentNow() (a heldAgent) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+	if s.agent != nil {
+		state := s.agent.Held()
+		a.State, a.Tools = &state, s.work.Tools()
+	}
+	if !s.down.Load() {
+		a.PID, a.Tasks = s.proc.Pid, heldTasks{Count: s.tasks.count, Leaders: slices.Clone(s.tasks.leaders)}
+	}
+	return a
 }
 
 func (i *input) given() heldInput {
@@ -389,7 +396,7 @@ func (h *Host) goOn(g heldSession, pty *os.File) (*ptySession, error) {
 	if g.PID != 0 && pty == nil {
 		return nil, errors.New("its terminal did not come with it")
 	}
-	s := h.newSession(g.record, h.opts.Programs[g.Kind], g.Agent != nil)
+	s := h.newSession(g.record, h.opts.Programs[g.Kind], g.State != nil)
 	s.launched, s.resumed, s.restarted, s.called, s.drawnAt = g.Launched, g.Resumed, g.Restarted, g.Called, g.DrawnAt
 	s.talks.Store(g.Talks)
 	s.again.Store(g.Again)
@@ -397,8 +404,8 @@ func (h *Host) goOn(g heldSession, pty *os.File) (*ptySession, error) {
 	if g.Restart != nil {
 		s.wanted.Store(&wantedRestart{now: g.Restart.Now, holds: g.Restart.Holds})
 	}
-	if g.Agent != nil {
-		s.agent.GoOn(*g.Agent)
+	if g.State != nil {
+		s.agent.GoOn(*g.State)
 		s.work = agentwork.GoOn(g.Work, g.Tools)
 	}
 	s.input.goOn(g.Input)
