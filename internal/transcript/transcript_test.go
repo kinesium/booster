@@ -183,6 +183,63 @@ func TestTheFoldersOfTheEnvironment(t *testing.T) {
 	if p := read(t, New(append(env, "PI_CODING_AGENT_SESSION_DIR=~/flat")), session.KindPi, piID); len(p) != 2 {
 		t.Errorf("pi's own session folder: %d turns, want 2", len(p))
 	}
+	write(t, filepath.Join(home, ".castro", "agent", "sessions", "--p--", "t_"+piID+".jsonl"), piLines[2])
+	write(t, filepath.Join(home, "ca", "sessions", "--p--", "t_"+piID+".jsonl"), piLines[2], piLines[9])
+	if p := read(t, s, session.KindCastro, piID); len(p) != 1 {
+		t.Errorf("castro's own folder: %d turns, want 1", len(p))
+	}
+	if p := read(t, New(append(env, "CASTRO_CODING_AGENT_DIR=~/ca")), session.KindCastro, piID); len(p) != 2 {
+		t.Errorf("castro's folder of the environment: %d turns, want 2", len(p))
+	}
+	if p := read(t, New(append(env, "CASTRO_CODING_AGENT_SESSION_DIR=~/flat")), session.KindCastro, piID); len(p) != 2 {
+		t.Errorf("castro's folder for the sessions alone: %d turns, want 2", len(p))
+	}
+}
+
+func TestATranscriptGoesBackOverHandoffs(t *testing.T) {
+	home := t.TempDir()
+	keep := func(id string, lines ...string) {
+		write(t, filepath.Join(home, ".castro", "agent", "sessions", "--p--", "t_"+id+".jsonl"), lines...)
+	}
+	said := func(role, text string) string {
+		return `{"type":"message","message":{"role":"` + role + `","content":[{"type":"text","text":"` + text + `"}],"usage":{"totalTokens":9}}}`
+	}
+	from := func(id string) string {
+		return `{"type":"custom_message","customType":"castro-handoff","content":"The handoff","display":true,"details":{"from":"` + id + `","reason":"idle"}}`
+	}
+	copied := []string{
+		`{"type":"message","message":{"role":"user","content":"Draw the pier"}}`,
+		`{"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"Drawn."}],"usage":{"totalTokens":0}}}`,
+	}
+	keep("one", said("user", "Draw the pier"), said("assistant", "Drawn."), `{"type":"custom_message","customType":"castro-handoff-request","details":{"reason":"idle"}}`, said("assistant", "To do: the lamp"))
+	keep("two", append([]string{from("one")}, append(copied, said("user", "Now the lamp"), said("assistant", "It shines."))...)...)
+	keep("three", from("two"), said("user", "And the boat"))
+	keep("lost", from("gone"), said("user", "Who was here?"))
+	keep("round", from("round"), said("user", "Again?"))
+	keep("away", from("../../secret"), said("user", "Where?"))
+	s := New([]string{"HOME=" + home})
+	for id, want := range map[string]string{
+		"one":   "Draw the pier|Drawn.|To do: the lamp",
+		"two":   "Draw the pier|Drawn.|To do: the lamp|Now the lamp|It shines.",
+		"three": "Draw the pier|Drawn.|To do: the lamp|Now the lamp|It shines.|And the boat",
+		"lost":  "Who was here?",
+		"round": "Again?",
+		"away":  "Where?",
+	} {
+		end, err := s.End(context.Background(), session.KindCastro, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for how, turns := range map[string][]Turn{"read": read(t, s, session.KindCastro, id), "end": end.Turns} {
+			var texts []string
+			for _, turn := range turns {
+				texts = append(texts, turn.Text)
+			}
+			if got := strings.Join(texts, "|"); got != want {
+				t.Errorf("%s of %s: %q, want %q", how, id, got, want)
+			}
+		}
+	}
 }
 
 func TestTheNewestOfTwoTranscriptsCounts(t *testing.T) {

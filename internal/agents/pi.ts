@@ -1,4 +1,4 @@
-// booster's pi extension: it reports this session's state, and the files it
+// booster's extension for pi, and for castro, which is built on pi: it reports this session's state, and the files it
 // writes, to booster's core.
 // booster writes this file and loads it with --extension; edits are lost.
 import http from "node:http";
@@ -14,10 +14,11 @@ interface Report {
   detail?: string;
   prompt?: string;
   text?: string;
+  woken?: boolean;
 }
 
 // What outlives this load of the extension: /new and /reload load it anew.
-const kept = globalThis as { boosterLast?: Promise<void>; boosterAside?: string };
+const kept = globalThis as { boosterLast?: Promise<void>; boosterAside?: string; boosterAgent?: string };
 
 function report(r: Report): void {
   send("agent", r);
@@ -103,6 +104,13 @@ function lastText(messages: any): string {
   return parts.map((p: any) => (p?.type === "text" ? p.text : "")).join("\n\n").trim();
 }
 
+// goesOnFrom is the conversation that this one goes on from: castro moves a
+// session to a new conversation by itself, and that one names the one before.
+function goesOnFrom(ctx: any): string | undefined {
+  const entries = ctx?.sessionManager?.getEntries?.() ?? [];
+  return entries.find((e: any) => e?.type === "custom_message" && e.customType === "castro-handoff")?.details?.from;
+}
+
 export default function (pi: any) {
   if (!socketPath || !session) return;
   // A session without a terminal (print mode, a subagent's own runtime) is not
@@ -127,7 +135,10 @@ export default function (pi: any) {
     listen();
     // A reload replaces this extension in the middle of a run.
     const running = event?.reason === "reload" && ctx.isIdle?.() === false;
-    report({ event: running ? "renewed" : "started", agent: ctx.sessionManager?.getSessionId?.() });
+    const agent = ctx.sessionManager?.getSessionId?.();
+    const handedOff = event?.reason === "new" && kept.boosterAgent !== undefined && goesOnFrom(ctx) === kept.boosterAgent;
+    kept.boosterAgent = agent;
+    report({ event: running || handedOff ? "renewed" : "started", agent });
     if (running) report({ event: "prompted" });
     tellDraft = watchEditor(ctx?.ui);
   });
@@ -138,8 +149,17 @@ export default function (pi: any) {
     const text = event?.source === "interactive" && !event.streamingBehavior ? event.text : undefined;
     prompt = typeof text === "string" && text.length > 4000 ? `${text.slice(0, 2000)} … ${text.slice(-2000)}` : text;
   });
+  // A run that an extension's message began has no prompt behind it, and the one
+  // that writes castro's handoff says nothing to the Operator. An older pi does
+  // not tell the two apart.
+  let woken: true | undefined;
+  let handsOff = false;
+  pi.on("before_agent_start", (event: any) => {
+    woken = event?.messageType === "custom" || undefined;
+    handsOff = event?.message?.customType === "castro-handoff-request";
+  });
   pi.on("agent_start", () => {
-    if (shown) report({ event: "prompted", prompt });
+    if (shown) report({ event: "prompted", prompt, woken });
     prompt = undefined;
   });
   // agent_end is not the end: pi may retry, compact or go on with a queued
@@ -151,7 +171,7 @@ export default function (pi: any) {
   pi.on("agent_settled", (event: any, ctx: any) => {
     if (!shown) return;
     tellDraft?.(); // pi puts back the messages that an Esc kept from it
-    if (ctx?.isIdle?.() !== false) report({ event: "finished", text: event?.aborted || !text ? undefined : text });
+    if (ctx?.isIdle?.() !== false) report({ event: "finished", text: event?.aborted || handsOff || !text ? undefined : text });
   });
   pi.on("tool_result", (event: any, ctx: any) => {
     if (!shown || event?.isError || (event?.toolName !== "write" && event?.toolName !== "edit")) return;

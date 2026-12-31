@@ -11,7 +11,7 @@ https://github.com/user-attachments/assets/0fe47904-5a73-479d-9e0a-03f67bdcf4ee
 
 <p align="center"><sub>One piece of work, from the idea to the result. The agents in the film are stand-ins at invented work, as in <code>make demo</code>.</sub></p>
 
-booster hosts [Claude Code](https://code.claude.com/docs) and [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) in full terminals, so an agent is the program you know, with your own login and your own settings. Around the terminals stands what one person needs to work with ten of them: who started whom, who waits for an answer, what is done, and what changed in the code.
+booster hosts [Claude Code](https://code.claude.com/docs), [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) and [castro](https://github.com/kinesium/castro) in full terminals, so an agent is the program you know, with your own login and your own settings. Around the terminals stands what one person needs to work with ten of them: who started whom, who waits for an answer, what is done, and what changed in the code.
 
 ## What it does
 

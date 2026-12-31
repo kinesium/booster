@@ -126,7 +126,7 @@ for good is in the menu of a closed card, and asks first. The field at the top
 
 Send to a session, in the menu of a card and in the bar of the picked ones, types
 the cards into an agent session of their Projects as one prompt and submits it;
-New session with it starts Claude Code or pi with them as the first prompt, which
+New session with it starts Claude Code, pi or castro with them as the first prompt, which
 a resume does not send again. The agent gets each card in a frame that says where
 it comes from ("The Operator's note, written in booster while the window showed
 …"), with the card's title, goal and Done when under it. Text that stands unsent

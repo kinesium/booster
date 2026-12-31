@@ -1,6 +1,6 @@
 /** What the window shows, worked out from the feed. No DOM, no React. */
 
-import type { AgentShown, AgentStatus, Feed, Kind, Project, Session } from "./core";
+import type { AgentKind, AgentShown, AgentStatus, Feed, Kind, Project, Session } from "./core";
 import { matchItems, type Matched } from "./match";
 
 /** The key of the Desk: the group of the sessions in no Project. */
@@ -18,7 +18,10 @@ export interface Group {
 /** The strongest state of a group's agents, or that it has none. */
 export type GroupState = "waiting" | "working" | "background" | "idle" | "none";
 
-export const kindNames: Record<Kind, string> = { claude: "Claude Code", pi: "pi", shell: "shell" };
+export const kindNames: Record<Kind, string> = { claude: "Claude Code", pi: "pi", castro: "castro", shell: "shell" };
+
+/** What the Operator can start, in the order of their digits. */
+export const agentKinds: readonly AgentKind[] = ["claude", "pi", "castro"];
 
 /** The Projects in the Operator's order, then the Desk. */
 export function groupsOf(feed: Feed): Group[] {

@@ -34,7 +34,8 @@ test("in a Project that no Agent owns its checkouts hang from it, the preferred 
   expect(checkouts(html)).toEqual(["true parser", "false main"]);
   expect(html).toContain('<span class="name">Claude Code</span><kbd>1</kbd>');
   expect(html).toContain('<span class="name">pi</span><kbd>2</kbd>');
-  expect(html).not.toContain("<kbd>3</kbd>"); // a shell is opened in the Shells view
+  expect(html).toContain('<span class="name">castro</span><kbd>3</kbd>');
+  expect(html).not.toContain("<kbd>4</kbd>"); // a shell is opened in the Shells view
   expect(html).toMatch(/>main<\/span><span class="run">.*?<kbd title="Tab picks the next checkout">/); // the one that is not chosen
   expect(draw("q", [])).not.toContain("Tab picks"); // it has one
 });
@@ -56,6 +57,7 @@ test("the menu opens on the kind the settings name, or on the first one", () => 
   const chosen = (html: string) => /aria-current="true"[^>]*><svg[^]*?<span class="name">([^<]*)</.exec(html)?.[1];
   expect(chosen(draw("p", []))).toBe("Claude Code");
   expect(chosen(draw("p", [], { firstKind: "pi" }))).toBe("pi");
+  expect(chosen(draw("p", [], { firstKind: "castro" }))).toBe("castro");
 });
 
 test("a checkout has the marks of the agents that run in it, and each kind says how many of its own", () => {
