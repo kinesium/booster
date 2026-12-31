@@ -678,7 +678,10 @@ shows the list with six sessions of a stand-in agent.
 
 pi takes the same Esc. Its extension names the command that runs, so that the pause waits for it, and no
 other tool: a turn that is in one of those stops at once. `pause-pi-run.mjs` shows it with the installed
-pi and a scripted model, which costs nothing.
+pi and a scripted model, which costs nothing, and with castro when that is named after the folder.
+
+castro writes a handoff in a turn that looks like one that began by itself, also when the Operator
+typed `/handoff`. The extension reports which of the two it is, since the pause stopped both before.
 
 The global session gets the same list beside its talk once it is built. A pause that is asked for
 in words there needs a click too, since no agent can pause the work.
