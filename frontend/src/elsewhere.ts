@@ -1,6 +1,7 @@
 /** The work of the Operator's other machines, and Continue here: what the list says of each, and what became of a click. No DOM, no React. */
 
-import type { CodeElsewhere, OtherCode, Elsewhere, WorkClick, WorkElsewhere, WorkRefusal } from "./core";
+import type { CodeElsewhere, OtherCode, Elsewhere, Session, WorkClick, WorkElsewhere, WorkRefusal } from "./core";
+import { tabTitle } from "./model";
 import { firstStep, listed, plural, taskName } from "./overview";
 import { ageOf, ago, repositoryName } from "./tree";
 
@@ -203,6 +204,24 @@ function linesOf(no: WorkRefusal, home: string): ReasonLine[] {
     const text = line.split(`${home}/`).join("~/");
     return { text: i === 0 && /^(?!kalfa|booster)[a-z]+ /.test(text) ? text[0].toUpperCase() + text.slice(1) : text, isCommand: false };
   });
+}
+
+const sessionByItsId = /\b(?:booster )?session ([0-9a-f]{8})\b/g;
+
+function namedAsInTheTree(id: string, sessions: readonly Session[]): string {
+  const session = sessions.find((s) => s.id === id);
+  return session ? [`“${tabTitle(session)}”`, session.shortId].filter(Boolean).join(" ") : "a session";
+}
+
+export function withSessionNames<T extends { refused?: WorkRefusal }>(of: T, sessions: readonly Session[]): T {
+  if (!of.refused) return of;
+  const message = of.refused.message.replace(sessionByItsId, (_, id: string) => namedAsInTheTree(id, sessions));
+  return { ...of, refused: { ...of.refused, message } };
+}
+
+export function listWithSessionNames(state: Elsewhere, sessions: readonly Session[]): Elsewhere {
+  const named = <T extends { refused?: WorkRefusal }>(list: readonly T[]) => list.map((of) => withSessionNames(of, sessions));
+  return { ...state, works: named(state.works), code: state.code && named(state.code), clicks: named(state.clicks) };
 }
 
 /** Why a click is refused, in kalfa's words, as sentences of their own; without the commands. */

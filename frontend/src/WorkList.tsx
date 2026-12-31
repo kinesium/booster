@@ -2,7 +2,7 @@ import { ArrowRight, Check, Clock, FileLock, GitBranch, GitMerge, Laptop, Termin
 import type { KeyboardEvent } from "react";
 import { Branches, type BranchRow } from "./Branches";
 import type { Elsewhere, Session, SyncView, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickOn, codeName, codeOffer, codeRows, comesNow, goesOn, leadCame, machineOf, offerOf, refusedWords, showedHow, wasBusy, whyNone, workKey, workName, workRows, type CodeRow, type Fact, type Offer, type WorkRow } from "./elsewhere";
+import { cameWords, clickOn, codeName, codeOffer, codeRows, comesNow, goesOn, leadCame, listWithSessionNames, machineOf, offerOf, refusedWords, showedHow, wasBusy, whyNone, withSessionNames, workKey, workName, workRows, type CodeRow, type Fact, type Offer, type WorkRow } from "./elsewhere";
 import { keepFocus, takeKey } from "./input";
 import { islandQuestion } from "./islandQuestion";
 import { Machines } from "./Machines";
@@ -22,7 +22,7 @@ interface Props {
   onChoose(work: string): void;
   /** The Project here with a repository's key; none where booster has none. */
   projectOf(key: string): string | undefined;
-  /** The running sessions, for what the one of before asks. */
+  /** The running sessions, for what the one of before asks and for the names in a refusal. */
   sessions: readonly Session[];
   home: string;
   now: Date;
@@ -64,7 +64,8 @@ const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: 
  * session goes on with it, so there the click copies the command that brings it. The list is dismissed at any
  * time, and that stops nothing.
  */
-export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, now, sync, update, onSync, onSyncOpen, onContinue, onSession, onCopy, onDismiss }: Props) {
+export function WorkList({ state: given, chosen, onChoose, projectOf, sessions, home, now, sync, update, onSync, onSyncOpen, onContinue, onSession, onCopy, onDismiss }: Props) {
+  const state = listWithSessionNames(given, sessions);
   const works = workRows(state.works);
   const codes = codeRows(state.code);
   const keys = [...works, ...codes].map((r) => r.key);
@@ -214,8 +215,8 @@ function Facts({ of, onCopy }: { of: readonly Fact[]; onCopy: Props["onCopy"] })
 }
 
 /** The word after a click: what came, what stayed and what comes after it, under a line that is whole now; or why nothing came, or that the command is there which joins two branches, with the way back to the work. */
-export function ClickFace({ click, works, home, onOpen }: { click: WorkClick; works: readonly WorkElsewhere[]; home: string; onOpen(): void }) {
-  const { title, text } = click.came ? cameWords(click, works) : refusedWords(click, home);
+export function ClickFace({ click, works, sessions, home, onOpen }: { click: WorkClick; works: readonly WorkElsewhere[]; sessions: readonly Session[]; home: string; onOpen(): void }) {
+  const { title, text } = click.came ? cameWords(click, works) : refusedWords(withSessionNames(click, sessions), home);
   return (
     <section className="over-word" onMouseDown={keepFocus}>
       <Machines there={click.came?.from ?? click.work.from?.machine ?? "your other machine"} stop={click.came ? "all" : "middle"} knot={click.came ? Check : showedHow(click) ? GitMerge : TriangleAlert} />

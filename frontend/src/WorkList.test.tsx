@@ -206,7 +206,7 @@ describe("the line on the sync", () => {
 });
 
 test("the word after a click has both machines, and after a refusal the way back to the work", () => {
-  const face = (more: object) => renderToStaticMarkup(<ClickFace click={{ at: "", work: work("feat-tides"), ...more }} works={[]} home="/home/me" onOpen={nothing} />);
+  const face = (more: object) => renderToStaticMarkup(<ClickFace click={{ at: "", work: work("feat-tides"), ...more }} works={[]} sessions={[]} home="/home/me" onOpen={nothing} />);
   const came = face({ came: { from: "macbook", how: "started", session: { host: "booster", id: "s1" }, notes: [] } });
   expect(came).toMatch(/data-stop="all"[^]*this machine<\/span>[^]*macbook<\/span>[^]*Tides goes on here/);
   expect(came).not.toContain("Look at it");
@@ -215,4 +215,46 @@ test("the word after a click has both machines, and after a refusal the way back
   expect(how).toMatch(/lucide-git-merge[^]*Tides can be joined now[^]*Look at it/);
   expect(how).not.toContain("lucide-triangle-alert");
   expect(face(refused("offline"))).toMatch(/data-stop="middle"[^]*macbook<\/span>[^]*Tides did not come here[^]*Why offline[^]*Look at it/);
+});
+
+describe("a refusal names the sessions as the Agents tree does", () => {
+  const sessions = [
+    { ...session("0a1b2c3d@harbor"), workName: "The tide table", shortId: "t4k2" },
+    { ...session("4e5f6a7b@harbor"), name: "Harbour talk" },
+  ];
+  const inUse = {
+    refused: {
+      reason: "checkout-in-use",
+      message: "booster session 0a1b2c3d (worker) and booster session 4e5f6a7b (main) and booster session 8c9d0e1f (request) work in /home/me/harbor, so nothing was changed there; end them first",
+    },
+  };
+  const names = "“The tide table” t4k2 (worker) and “Harbour talk” (main) and a session (request) work in ~/harbor, so nothing was changed there; end them first";
+  const ids = /0a1b2c3d|4e5f6a7b|8c9d0e1f/;
+  const list = (state: Partial<Elsewhere>, chosen: string) =>
+    renderToStaticMarkup(
+      <WorkList state={{ stand: "on", works: [], clicks: [], problems: [], ...state }} chosen={chosen} onChoose={nothing} projectOf={() => "harbor"} sessions={sessions} home="/home/me" now={now} sync={inStep} update={null} onSync={nothing} onSyncOpen={nothing} onContinue={nothing} onSession={nothing} onCopy={async () => {}} onDismiss={nothing} />,
+    );
+  const [tides, lead, part, code] = [work("feat-tides"), work("winter", { role: "orchestrator" }), work("feat-snow", { partOf: "winter", ...inUse }), otherCode("main", inUse)];
+
+  test.each([
+    ["work that the list refuses", { works: [work("feat-tides", inUse)] }, workKey(tides)],
+    ["work whose click was refused", { works: [tides], clicks: [{ at: now.toISOString(), work: tides, ...inUse }] }, workKey(tides)],
+    ["a part of an orchestrator", { works: [lead, part] }, workKey(lead)],
+    ["code that no work shows", { code: [code] }, codeRows([code])[0].key],
+  ])("beside %s", (_, state, chosen) => {
+    const html = list(state, chosen);
+    expect(html).toContain(names);
+    expect(html).not.toMatch(ids);
+  });
+
+  test("in the word after a click", () => {
+    const html = renderToStaticMarkup(<ClickFace click={{ at: "", work: tides, ...inUse }} works={[]} sessions={sessions} home="/home/me" onOpen={nothing} />);
+    expect(html).toContain(names);
+    expect(html).not.toMatch(ids);
+  });
+
+  test("a session that is not in the window starts a sentence as any other word does", () => {
+    const refused = { reason: "busy", message: "booster session 8c9d0e1f, which had the Task here, ended at this moment; try again" };
+    expect(list({ works: [work("feat-tides", { refused })] }, workKey(tides))).toContain("A session, which had the Task here, ended at this moment; try again");
+  });
 });
