@@ -163,6 +163,10 @@ type looked struct {
 	Come bool `json:"come"` // new words are on their way, since those there are old
 }
 
+type rowsInSight struct {
+	Sessions []string `json:"sessions"`
+}
+
 // Server serves the API on both listeners.
 type Server struct {
 	backend  session.Backend
@@ -365,6 +369,16 @@ func (s *Server) routes() http.Handler {
 	// The Operator rests on its row, where it says what it is about.
 	mux.HandleFunc("POST /api/sessions/{id}/brief", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, nil, looked{Come: s.briefs != nil && s.briefs.Look(r.PathValue("id"))})
+	}))
+	mux.HandleFunc("POST /api/briefs/rows", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		var req rowsInSight
+		if !decode(w, r, &req) {
+			return
+		}
+		if s.briefs != nil {
+			s.briefs.Rows(req.Sessions)
+		}
+		s.reply(w, nil, nil)
 	}))
 	mux.HandleFunc("POST /api/sessions/{id}/agent", s.handleReport)
 	mux.HandleFunc("POST /api/sessions/{id}/draft", s.handleDraft)

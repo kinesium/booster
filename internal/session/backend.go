@@ -70,7 +70,8 @@ type Info struct {
 	Title string `json:"title"`           // what the program calls itself, an agent's without its state glyph
 	// WorkName is what booster calls an agent's session by the work that it does
 	// now (see package naming); none while booster has no name for it.
-	WorkName string `json:"workName,omitempty"`
+	WorkName  string `json:"workName,omitempty"`
+	WorkTitle string `json:"workTitle,omitempty"`
 	// ShortID is what kalfa calls the work of a worker, an orchestrator or a
 	// request session by, as m3e3. No Backend knows it and nothing keeps it: the
 	// feed and the core's list of the sessions add it. It is no key, since two
@@ -143,6 +144,8 @@ type Info struct {
 type Brief struct {
 	Task   string `json:"task,omitempty"`   // what the work is for
 	Status string `json:"status,omitempty"` // where it stands
+	Now    string `json:"now,omitempty"`    // what goes on, in at most five words; none once another turn began
+	State  string `json:"state,omitempty"`  // of the agent as it was written: works, waits or idle
 	// At is the moment that it speaks of: what the session did later it does not
 	// know.
 	At time.Time `json:"at"`

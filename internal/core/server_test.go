@@ -535,6 +535,13 @@ func TestALookAtWhatASessionIsAbout(t *testing.T) {
 	if code := callAsWindow(t, p, "POST", path, nil, nil); code != http.StatusOK {
 		t.Errorf("the window looks: %d", code)
 	}
+	rows := map[string][]string{"sessions": {"any"}}
+	if code := call(t, p, "POST", "/api/briefs/rows", rows, nil); code != http.StatusForbidden {
+		t.Errorf("an agent says which rows are seen: %d, want 403", code)
+	}
+	if code := callAsWindow(t, p, "POST", "/api/briefs/rows", rows, nil); code != http.StatusOK {
+		t.Errorf("the window says which rows are seen: %d", code)
+	}
 }
 
 // TestAPromptThatWaits: the API says that a prompt waits and why, delivers it

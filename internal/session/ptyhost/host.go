@@ -823,11 +823,12 @@ func (h *Host) Arrange(tabs []string) {
 	h.save()
 }
 
-// SetWorkName gives a session the name of its work, "" to take it away; the next
-// core has it too. The Operator's name stays before it (see session.Info.Called).
-func (h *Host) SetWorkName(id, name string) {
+// SetWorkName gives a session the name of its work, "" to take it away, with the
+// whole title where the name is a short form of it; the next core has both too.
+// The Operator's name stays before it (see session.Info.Called).
+func (h *Host) SetWorkName(id, name, title string) {
 	s, err := h.get(id)
-	if err != nil || !s.setWorkName(session.CleanName(name)) {
+	if err != nil || !s.setWorkName(session.CleanName(name), title) {
 		return // it ended a moment ago, or has the name
 	}
 	h.opts.OnChange()

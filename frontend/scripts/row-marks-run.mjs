@@ -38,8 +38,8 @@ await run(async () => {
   await opens("harbor");
   const harborsOwn = ["worker | harbor | working | A calmer arrivals board", "orchestrator | harbor | waits | Berths that wait", "  worker | harbor | working | What holds a berth"];
   const ofRequest = ["request | ledger | waits | The tides go by themselves", "  worker | ledger | working | The tide sign"];
-  const tour = "yours | harbor | waiting | The guided tour: asks";
-  await stands("each row says its type, the Agent that the work is for, and its state; one that waits for a release is there, and one that nobody works on is not", "harbor", [...harborsOwn, ...ofRequest, `request | ledger | waiting | ${rules}: waits`, tour]);
+  const tour = "yours | harbor | waiting | The guided tour";
+  await stands("each row says its type, the Agent that the work is for, and its state; one that waits for a release is there, and one that nobody works on is not", "harbor", [...harborsOwn, ...ofRequest, `request | ledger | waiting | ${rules}`, tour]);
   isTrue("the two Agents have two colours", await evaluate(`${colourOf("harbor")} !== ${colourOf("ledger")}`));
   isTrue("a mark says the same in words", (await evaluate(`[...${groupOf("harbor")}.querySelectorAll(".kind > i")].map((i) => i.title).join()`)) === "Worker,Orchestrator,Worker,Request for ledger,Worker for ledger,Request for ledger,Your own session");
   await shot("1-the-types");
