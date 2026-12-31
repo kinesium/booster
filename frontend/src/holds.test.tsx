@@ -90,7 +90,7 @@ describe("the pause", () => {
 });
 
 describe("the head of For you", () => {
-  const end = (n: number, more: Partial<Card> = {}) => card(`e${n}@harbor`, { column: "you", mode, task: { project: "harbor", id: `t${n}` }, work: { result: { verdict: "holds", at: inHours(-1) } } as Card["work"], ...more });
+  const end = (n: number, more: Partial<Card> = {}) => card(`e${n}@harbor`, { column: "you", mode, task: { project: "harbor", id: `t${n}` }, work: { result: { verdict: "holds", at: inHours(-1), counted: true } }, ...more });
   const ends = (n: number) => Array.from({ length: n }, (_, i) => end(i));
   const about = (list: Card[], all = list) => aboutColumn(source(all), "you", list, 0, now);
 
@@ -102,8 +102,12 @@ describe("the head of For you", () => {
   });
 
   test("is as before with guided ones alone, and with both", () => {
-    const own = end(9, { mode: undefined });
+    const own = end(9, { mode: undefined, work: { result: { verdict: "holds", at: inHours(-1) } } });
     expect(about([own])).toBe("1 result");
     expect(about([own, ...ends(2)])).toBe("3 results");
+  });
+
+  test("counts one that an agent made guided", () => {
+    expect(about([...ends(4), end(4, { mode: undefined })])).toBe("5 of 5, so no new one starts");
   });
 });

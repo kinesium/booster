@@ -210,15 +210,16 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
 }
 
 const mostEnds = 5;
+const isCounted = (c: Card) => !!c.work?.result?.counted;
 
 function aboutYou(src: BoardSource, list: readonly Card[]): (string | false)[] {
   const questions = list.filter((c) => c.work?.question).length;
   const results = list.filter((c) => c.work?.result).length;
-  const ends = new Set(src.cards.filter((c) => c.mode && c.work?.result).map((c) => `${c.task?.project}/${c.task?.id}`)).size;
+  const ends = new Set(src.cards.filter(isCounted).map((c) => `${c.task?.project}/${c.task?.id}`)).size;
   const asked = questions > 0 && plural(questions, "question", "questions");
   const came = results > 0 && plural(results, "result", "results");
   if (ends >= mostEnds) return [asked, `${ends} of ${mostEnds}, so no new one starts`];
-  const isAllOfThem = list.length > 0 && list.every((c) => c.mode && c.work?.result) && !src.cards.some((c) => c.mode && c.work?.result && !list.includes(c));
+  const isAllOfThem = list.length > 0 && list.every(isCounted) && !src.cards.some((c) => isCounted(c) && !list.includes(c));
   return isAllOfThem ? [`${ends} of ${mostEnds}, then no new one starts`] : [asked, came];
 }
 

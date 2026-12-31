@@ -1964,7 +1964,7 @@ it, so that one nobody thought of does not run alone.
 **What holds a card back** is always one thing that the card names. Two cards in work
 per Project keep the changes of agents that do not know of each other apart. Five ends
 that wait, over all Projects, hold new starts, since work that nobody looks at is no
-work done; an end of a guided card does not count. The numbers follow from what the
+work done; an end of a guided card does not count, unless an agent made it guided. The numbers follow from what the
 machine knows, so two machines that did not sync yet can go over them for a while. The
 start itself is the one of [Ready](#from-ready-to-a-session), with the machine of the
 mark in place of the machine of the move.
@@ -2107,11 +2107,14 @@ was undone is in Inbox again, guided and with no Task.
 
 A card that is made guided while an agent works on it keeps its Task. kalfa says what
 changes for that agent, and booster types it into the session of the Task. Where an agent did
-it with `booster card shape`, the card also keeps its place among the two in work, and its
-Task, until that has a result, since its owner still changes the repository. booster keeps
-this with the starts of the machine. A guided card that the Operator sends back takes no
-place. Rejected: to refuse the command on a card in work, since that takes away a way that
-works today.
+it with `booster card shape`, the card also keeps its place among the two in work until its Task
+has a result, since its owner still changes the repository. That result then counts among the
+five ends, and the card keeps its Task, until the Operator answers it: the count is there for
+the one person who reads the results, so no agent lowers it. The same holds for a result that is
+there already, and for one whose answer goes away with the mark. booster keeps this with the
+starts of the machine, so another machine counts such a card as guided. A card that the
+Operator makes guided or sends back as a guided one is out of both counts. Rejected: to refuse
+the command on a card in work or with a result, since that takes away a way that works today.
 
 **One thing holds a card**, and the card names it. Several can hold it at once, so they have
 an order: the pause, the other card, the limit of the plan, five ends, the fifteen minutes,

@@ -1019,3 +1019,98 @@ func TestAnUnreadTaskIsNotTakenAway(t *testing.T) {
 	}
 	d.keepsItsTask("before kalfa names its Task", id, cards.Task{})
 }
+
+func (d *ownerDesk) resultGuidedByAnAgent(id string) {
+	d.t.Helper()
+	if c, err := d.Shape(id, cards.Shape{Mode: new("guided")}); err != nil || c.Mode != nil || c.Column != ForYou || c.Work.Result == nil {
+		d.t.Fatalf("a result made guided by an agent: %+v, %v", c, err)
+	}
+}
+
+func (d *ownerDesk) fiveEnds() (ends []string) {
+	d.t.Helper()
+	for i := range 5 {
+		ends = append(ends, d.ended(fmt.Sprintf("the map %d", i), fmt.Sprintf("map-%d", i), []*kalfa.End{nil, stopped}[i%2]))
+	}
+	return ends
+}
+
+func TestAResultThatAnAgentMakesGuidedStillCounts(t *testing.T) {
+	d := newOwnerDesk(t)
+	ends := d.fiveEnds()
+	next := d.shaped("a berth")
+	d.resultGuidedByAnAgent(ends[0])
+	d.due()
+	isKept := func(when string) {
+		t.Helper()
+		d.looks()
+		d.called(when, 0)
+		d.held(when, next, HoldEnds, heldByEnds)
+		for _, to := range []cards.Task{{}, {ID: "feat-nothing"}} {
+			if _, err := d.Link(ends[0], cards.Links{Task: &to}); !errors.Is(err, ErrBegun) || !strings.Contains(err.Error(), "map-0") {
+				t.Errorf("%s, tied to %q: %v", when, to.ID, err)
+			}
+		}
+		if c := d.get(ends[0]); c.Column != ForYou || c.Work.Result == nil || c.Task.ID != "map-0" {
+			t.Errorf("%s: %s, %+v", when, c.Column, c.Work)
+		}
+	}
+	isKept("made guided by an agent")
+	d.core()
+	d.reread()
+	isKept("after a restart")
+	d.accept(ends[0])
+	d.looks()
+	d.inWork("once it is accepted", next, "w1")
+}
+
+func TestAResultWhoseAnswerAnAgentTakesAwayStillCounts(t *testing.T) {
+	d := newOwnerDesk(t)
+	ends := d.fiveEnds()
+	next := d.shaped("a berth")
+	if err := d.Pause(true); err != nil {
+		t.Fatal(err)
+	}
+	d.answer(ends[0], kalfa.ReplyGoOn, "Smaller.")
+	d.resultGuidedByAnAgent(ends[0])
+	if err := d.Pause(false); err != nil {
+		t.Fatal(err)
+	}
+	d.due()
+	d.called("with its answer gone", 0)
+	d.held("with its answer gone", next, HoldEnds, heldByEnds)
+}
+
+func TestAResultThatTheOperatorTakesOutOfTheFiveCountsNoMore(t *testing.T) {
+	for what, take := range map[string]func(d *ownerDesk, id string) error{
+		"made guided in the window": func(d *ownerDesk, id string) error { return second(d.Guide(id)) },
+		"made guided by both": func(d *ownerDesk, id string) error {
+			d.resultGuidedByAnAgent(id)
+			return second(d.Guide(id))
+		},
+		"put back": func(d *ownerDesk, id string) error {
+			d.resultGuidedByAnAgent(id)
+			return second(d.Leave(id))
+		},
+		"sent back": func(d *ownerDesk, id string) error {
+			d.resultGuidedByAnAgent(id)
+			d.sentBack(id)
+			return nil
+		},
+	} {
+		d := newOwnerDesk(t)
+		ends := d.fiveEnds()
+		next := d.shaped("a berth")
+		if err := take(d, ends[0]); err != nil {
+			t.Errorf("%s: %v", what, err)
+		}
+		d.due()
+		d.called(what, 1)
+		if d.calls[0].Note != next {
+			t.Errorf("%s: %+v started", what, d.calls)
+		}
+		if c, err := d.Link(ends[0], cards.Links{Task: &cards.Task{}}); err != nil || c.Task != nil {
+			t.Errorf("%s, untied: %+v, %v", what, c.Task, err)
+		}
+	}
+}

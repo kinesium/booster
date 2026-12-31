@@ -79,10 +79,11 @@ type Work struct {
 // Result is what a closed Task gave.
 type Result struct {
 	cards.Result
-	At     time.Time       `json:"at"` // when the Task was closed
-	End    *kalfa.End      `json:"end,omitempty"`
-	Brief  *kalfa.Brief    `json:"brief,omitempty"`
-	Before []kalfa.Earlier `json:"before,omitempty"`
+	At      time.Time       `json:"at"` // when the Task was closed
+	Counted bool            `json:"counted,omitempty"`
+	End     *kalfa.End      `json:"end,omitempty"`
+	Brief   *kalfa.Brief    `json:"brief,omitempty"`
+	Before  []kalfa.Earlier `json:"before,omitempty"`
 }
 
 func (r Result) goesOn() bool { return r.End != nil && r.End.Is != kalfa.EndDone }
@@ -172,6 +173,7 @@ func (n now) show(c cards.Card) Card {
 		out.Column, out.SentBack = ForYou, nil
 		out.Work.Question = nil
 		out.Work.Result, out.Work.Problem = resultOf(t), cmp.Or(t.Closing.Err, out.Work.Problem)
+		out.Work.Result.Counted = n.keepsPlace(c)
 	}
 	return out
 }

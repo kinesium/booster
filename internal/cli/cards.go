@@ -67,11 +67,11 @@ their yes, so it needs no move to ready. With a goal, a Done when that a check c
 prove and a kind of work it stands in ready and starts by itself a while later;
 "needs" names what is missing, and "asks" what the sort of Inbox asks the Operator for
 it. Only the Operator gives the mark. An agent may take it away: booster card shape
--mode guided <id>. One in work then keeps its place among the two in work, and its Task,
-until that has a result. An agent changes the words of a card with a mode only on the
-machine where it was marked, and not once the Operator has answered it ("reply"), until
-its next Task has started. When kalfa refuses the start of such a card, the session that
-was asked says so on it with booster card refused.
+-mode guided <id>. One with a Task then keeps it, with its place among the two in work and
+its result among the five, until the Operator answers that. An agent changes the words of a
+card with a mode only on the machine where it was marked, and not once the Operator has
+answered it ("reply"), until its next Task has started. When kalfa refuses the start of
+such a card, the session that was asked says so on it with booster card refused.
 
 Nobody moves a card to work or you: it stands there by its kalfa Task and that
 Task's session ("work" in -json). So tie a card to its Task as soon as you start
