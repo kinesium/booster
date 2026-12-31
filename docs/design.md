@@ -2016,13 +2016,19 @@ again all that it has from kalfa, and only then the sync comes.
 
 - Events that come together share one wait, which ends after five minutes. The run comes then
   with the kalfa that is live, and one more comes when the new kalfa is there.
-- The other events wait for nothing, since the Operator or a sleep waits for them. One case is
-  apart: the window that opens with the core says its focus at once, and that focus shares the
-  run of the start. Else the first sync would nearly always run with the old kalfa.
+- A focus and a card meanwhile wait too, and share that run. A machine that wakes has booster's
+  window open and in focus, and a window that opens with the core says its focus at once, so
+  else the first sync would nearly always run with the old kalfa. A focus can also come before
+  the core has seen the wake. The core looks for one before each run, and what is due then
+  waits as well. Until the run comes the window shows the memory of before the sleep: about two
+  seconds when there is no new kalfa, and the time of a build when there is one.
+- The run before a sleep waits for nothing, and neither does a click: the one that opens the
+  sync or the list of the other machine's work, and the end of a turn of the agent that joins
+  two texts. What waits is not lost by such a run, and has its own after it.
 - The two minutes and the wait after a failed run hold back meanwhile, and look for a wake
   first, because they can be over in the seconds before a wake is seen.
-- booster's look for its own version waits for the sync, and so for kalfa, on every machine. A
-  click on **Look now** ends that wait.
+- booster's look for its own version waits for the sync, and so for kalfa, on every machine. It
+  looks for a wake first too. A click on **Look now** or on the new version ends that wait.
 
 While a window is open kalfa is asked each minute, and no sync waits for that run. A kalfa
 that follows its releases, or that has no such command, builds nothing, so it is asked each
