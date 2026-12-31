@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/stevetosak/booster/internal/devbuild"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/realpath"
+	"github.com/stevetosak/booster/internal/session/ptyhost"
 	"github.com/stevetosak/booster/internal/takeover"
 	"github.com/stevetosak/booster/internal/updates"
 	"github.com/stevetosak/booster/internal/versions"
@@ -321,7 +323,8 @@ type trial struct {
 	fell    bool
 	// kept is what this core took from the version before, once more: that version gets
 	// it back whatever became of the first one. Nil when it took nothing.
-	kept *takeover.Taken
+	kept     *takeover.Taken
+	sessions string // the path of the saved list
 
 	mu   sync.Mutex // held for good by a watch that gives this core's place away
 	left bool       // the core ends as it was told to
@@ -341,7 +344,7 @@ var coreAnswers = (*core.Client).Answers
 
 // begin is for the one core of the instance.
 func (t *trial) begin(state, self string, taken *takenCore) error {
-	t.store, t.item = versions.In(state), itemOf(self)
+	t.store, t.item, t.sessions = versions.In(state), itemOf(self), filepath.Join(state, sessionsFile)
 	var err error
 	t.running, t.fell, err = t.store.Begin(t.item)
 	if t.fell {
@@ -440,7 +443,21 @@ func (t *trial) back(e env, args []string, taken *takenCore, why error) error {
 		files = taken.files
 	}
 	if files != nil {
-		log.Print(takeover.Exec(files.GiveOn(next)))
+		log.Print(takeover.Exec(t.withWhatItDid(files.GiveOn(next), files)))
 	}
 	return errors.Join(why, takeover.Become(next.Program, append([]string{next.Program}, next.Args...), next.Env))
+}
+
+func (t *trial) withWhatItDid(next takeover.Next, files *takeover.Taken) takeover.Next {
+	var given map[string]json.RawMessage
+	err := files.State(&given)
+	if err == nil {
+		given["host"], err = ptyhost.UpToDate(given["host"], t.sessions)
+	}
+	if err != nil {
+		log.Printf("the version before gets the sessions as they were at the takeover: %v", err)
+		return next
+	}
+	next.State = given
+	return next
 }
