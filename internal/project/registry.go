@@ -1,6 +1,7 @@
 // Package project is booster's list of Projects. A Project is a git
 // repository opened by name; its main checkout is what the registry keeps,
-// and its worktrees and their kalfa project keys come from git on each read.
+// and its worktrees and their kalfa project keys come from git, which runs again
+// only when the files of the repository changed (see keptWorktrees).
 package project
 
 import (
@@ -73,6 +74,7 @@ type Registry struct {
 	marksFault string // why the marks could not be read or stored the last time
 	iconsFault string // the same of the icons
 	reads      sharedReads
+	kept       keptWorktrees
 }
 
 func NewRegistry(path string) *Registry {
@@ -100,7 +102,7 @@ func (r *Registry) readAll() (Overview, error) {
 	}
 	o := Overview{Projects: make([]Detail, 0, len(f.Projects)), Import: f.Import}
 	for i, p := range f.Projects {
-		o.Projects = append(o.Projects, describe(p, marks[i], icons[i]))
+		o.Projects = append(o.Projects, r.describe(p, marks[i], icons[i]))
 	}
 	return o, nil
 }
@@ -115,7 +117,7 @@ func (r *Registry) Get(name string) (Detail, error) {
 	if i < 0 {
 		return Detail{}, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
-	return describe(f.Projects[i], marks[i], icons[i]), nil
+	return r.describe(f.Projects[i], marks[i], icons[i]), nil
 }
 
 // Add registers the repository around dir, an absolute path, by its main
@@ -246,9 +248,9 @@ func checkName(name string) error {
 	return nil
 }
 
-func describe(p Project, mark *Mark, shown *icon.Icon) Detail {
+func (r *Registry) describe(p Project, mark *Mark, shown *icon.Icon) Detail {
 	d := Detail{Project: p, Mark: mark, Icon: shown, Worktrees: []Worktree{}}
-	list, err := Worktrees(p.Dir)
+	list, err := r.kept.of(p.Dir, r.now())
 	if err != nil {
 		d.Error = err.Error()
 		return d

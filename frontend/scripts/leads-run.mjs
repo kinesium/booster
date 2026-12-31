@@ -73,7 +73,8 @@ await steps(async () => {
   await send("Page.reload");
   await until("the page has the Agents again", says("harbor"));
   await click("ha", { within: `[aria-label="The Agent harbor"]` });
-  await until("the worker leads: its part and its request stand below it", `${branchOf(lead)}?.querySelector('[data-session="${part.id}"]') && ${branchOf(lead)}.querySelector(".gsent")?.innerText.includes("What does the pier cost")`, slow);
+  await until("the worker leads: its part stands below it, and its mark is that of an orchestrator", `!!${branchOf(lead)}?.querySelector('[data-session="${part.id}"]') && !!${branchOf(lead)}.querySelector(".gr.lead .kind.orchestrator")`, slow);
+  isTrue("the request that it sent has no line there", !(await evaluate(`${branchOf(lead)}.innerText`)).includes("What does the pier cost"));
   isTrue("it is the session that it was", (await now(lead)).kalfaRole === "worker" && (await now(lead)).dir === lead.dir);
   await shot("1-leads");
   isTrue("a part starts no part", refused(() => kalfaAs(part, ["agents", "worker", "--branch", "feat/lamp-glass", "The glass", "--done-when", "it is there"])) !== "");

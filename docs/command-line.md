@@ -272,7 +272,9 @@ token) and `core.log` are in `$XDG_RUNTIME_DIR/booster` (on macOS in
 Projects in `$XDG_CONFIG_HOME/booster/projects.json` (each name and main
 checkout, and when the import last ran) and reads it again on each request,
 so an edit by hand counts at once. The worktrees come from `git worktree list`, and each
-worktree's kalfa project key is computed as kalfa computes it.
+worktree's kalfa project key is computed as kalfa computes it. The core keeps both for a
+repository until its files say that a worktree, a branch or the origin changed, and for a
+minute at most, since the address of the origin also depends on git's own configuration.
 
 Each Project's mark (two letters and a colour) is in `project-marks.json` in
 the same folder. The core gives one to each Project that has none the next time

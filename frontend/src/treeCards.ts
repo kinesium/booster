@@ -9,7 +9,7 @@ export interface CardOf {
   /** Why the Agent has no main session. */
   none?: NoMain;
   thread?: TreeThread;
-  row?: TreeRow;
+  row?: Omit<TreeRow, "kind" | "for">;
   past?: PastSession;
   project?: Project;
   /** A click on the Project's header starts a session. */
@@ -22,7 +22,7 @@ export function cardOf(key: string, view: TreeView | null, live: readonly Sessio
   const groups = view?.groups ?? [];
   switch (kind) {
     case "t": {
-      const thread = groups.flatMap((g) => g.branches).flatMap((b) => [b, ...b.sent]).find((l) => l.key === id)?.thread;
+      const thread = groups.flatMap((g) => g.branches).find((b) => b.key === id)?.thread;
       if (!thread) return null;
       const session = thread.session ? live.find((s) => s.id === thread.session) : undefined;
       return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "" } };

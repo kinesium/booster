@@ -50,11 +50,8 @@ function ownerOf(view: TreeView | null, group: Group | null, session: Session | 
   return project === undefined ? undefined : view.groups.find((g) => g.agent.repositories.some((r) => r.project === project));
 }
 
-/** An Agent's sessions from the top of its group to the foot: a thread's heading stands for the session on it. */
-export function sessionsOf(g: TreeGroup): Session[] {
-  const all = [...sessionsIn(g.threads), ...sessionsIn(g.line), ...g.branches.flatMap((b) => [b.session, ...sessionsIn(rowsOf(b))])];
-  return [...new Map(all.filter((s) => s !== undefined).map((s) => [s.id, s])).values()];
-}
+/** An Agent's sessions from the top of its group to the foot. */
+export const sessionsOf = (g: TreeGroup): Session[] => sessionsIn([...g.threads, ...g.line, ...g.branches.flatMap(rowsOf)]);
 
 /** Every session of a crew, the threads first. */
 export function membersOf(crew: Crew): Session[] {

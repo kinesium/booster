@@ -84,7 +84,7 @@
 .over-word .asked { margin: 0; font-size: 17px; font-weight: 560; line-height: 24px; letter-spacing: -0.008em; }
 .over-word .why { margin: 3px 0 0; color: var(--color-muted); font-size: 12.5px; line-height: 17px; white-space: pre-line; overflow-wrap: anywhere; }
 
-/* A session here whose work went on there: its row is quiet and has the sign of a machine, and a strip under its terminal says where the work is. */
-.atree .gr > .gaway { position: absolute; left: calc(var(--mark) + var(--in, 0px) - 2.5px); width: 13px; height: 13px; color: var(--color-muted); }
+/* A session here whose work went on there: its row is quiet and names the machine beside its sign, and a strip under its terminal says where the work is. */
+.atree .end > .gaway { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; color: var(--color-muted); }
 .atree .gr.moved:not(.waits) .name { color: var(--color-muted); }
 .moved-strip > svg { flex: none; width: 18px; height: 18px; margin-inline: 4px; color: var(--color-ink-2); }

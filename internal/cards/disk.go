@@ -92,6 +92,8 @@ type (
 
 		Paused *time.Time          `json:"paused,omitempty"`
 		Now    map[string]StartNow `json:"now,omitempty"`
+
+		GuidedInWork map[string]bool `json:"guidedInWork,omitempty"`
 	}
 )
 
@@ -118,7 +120,7 @@ func (f *file) path() string { return filepath.Join(f.folder.Dir, f.name) }
 func (d *disk) load() error {
 	var starts startsFile
 	err := errors.Join(d.read(hereName, &d.here), d.read(startsName, &starts), d.loadWaiting())
-	d.starts = Starts{Given: starts.Given, Waits: starts.Waits, From: starts.From, Paused: starts.Paused, Now: starts.Now}
+	d.starts = Starts{Given: starts.Given, Waits: starts.Waits, From: starts.From, Paused: starts.Paused, Now: starts.Now, GuidedInWork: starts.GuidedInWork}
 	d.kept, _ = indented(d.here)
 	if d.here.Machine == "" {
 		d.here.Machine = machineName()
@@ -446,7 +448,7 @@ func (d *disk) save(base, next *state, how saving) error {
 		return err
 	}
 	if !reflect.DeepEqual(next.starts, d.starts) {
-		b, err := indented(startsFile{Given: next.starts.Given, Waits: next.starts.Waits, From: next.starts.From, Paused: next.starts.Paused, Now: next.starts.Now})
+		b, err := indented(startsFile{Given: next.starts.Given, Waits: next.starts.Waits, From: next.starts.From, Paused: next.starts.Paused, Now: next.starts.Now, GuidedInWork: next.starts.GuidedInWork})
 		if err != nil {
 			return err
 		}
