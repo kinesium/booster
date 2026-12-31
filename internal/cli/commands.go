@@ -23,6 +23,7 @@ import (
 	"github.com/stevetosak/booster/internal/agents"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/arrangement"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/brief"
@@ -301,6 +302,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		return nil, err
 	}
 	ended := past.Open(filepath.Join(state, "past-sessions.jsonl"))
+	arranged := arrangement.New(filepath.Join(state, arrangedFile))
 	transcripts := transcript.New(environ)
 	live := func() []session.Info { return host.List() }
 	tasks = overview.New(overview.Sources{
@@ -327,6 +329,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Nudge:    *nudge,
 		Activity: did,
 		Past:     ended,
+		Arranged: arranged.Read,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
 	var ends *over.Ends
@@ -510,6 +513,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Kalfa:     kalfas,
 		NewAgent:  maker,
 		Overview:  tasks,
+		Arranged:  arranged,
 		Keeper:    keep,
 		Feed:      feeds,
 		Cards:     deck,

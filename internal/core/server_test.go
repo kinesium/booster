@@ -18,6 +18,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/arrangement"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/conversations"
@@ -111,9 +112,10 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	projects := project.NewRegistry(filepath.Join(dir, "projects.json"))
 	kept := cards.New(dir, testPlaces{projects: projects.List, dir: dir}, func() { changed() })
 	kalfaCLI := &kalfa.Client{Command: fakeKalfa(t, dir)}
+	arranged := arrangement.New(filepath.Join(dir, "agents-tree.json"))
 	tasks = overview.New(overview.Sources{Kalfa: kalfaCLI, Projects: projects.Overview, Sessions: host.List, Linked: func(project string) []string {
 		return slices.Concat(kept.Linked(project), waiting.Reported(results.OfTask))
-	}, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Activity: did, Past: ended})
+	}, Plans: kept.Plans, OnTasks: func() { changed() }, OnAgents: func() { changed() }, Home: dir, Activity: did, Past: ended, Arranged: arranged.Read})
 	var f *feed.Feed
 	missing, err := offers.Open(offers.Options{File: filepath.Join(dir, "offers.json"), Agents: tasks.KnownAgents, Projects: projects, Home: dir, OnChange: func() { changed() }, OnAdded: func() { f.Refresh(); kept.Look() }})
 	if err != nil {
@@ -178,7 +180,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	cfg = Config{
 		NewAgent: maker,
 		Paths:    p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Reports: told, Ends: ends, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
-		Overview: tasks, BeforeStop: gives.Stop,
+		Overview: tasks, Arranged: arranged, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {
 		change(&cfg)

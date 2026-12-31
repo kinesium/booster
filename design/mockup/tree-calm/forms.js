@@ -101,6 +101,8 @@
     short: `<section class="slot-view agents-tool"><div class="scroll atree"><div class="by-mark ${k}">${groups(`<section class="ag-group open">${header(harbor, second(harbor))}${inside(ways)(harbor)}</section>`)}</div></div></section>`,
   }]));
 
+  window.calmParts = { mark, agents, asks, oldGroup, groups, isAtRest, liveOf, picked: (shown, foot) => `<div class="by-mark m2">${groups(shown.map((a) => (a.here ? `<section class="ag-group open">${header(a, second(a))}${inside(sets.m2[2])(withMore(a))}</section>` : `<section class="ag-group shut">${shut(a)}</section>`)).join("")) + foot}</div>` };
+
   const line = ([kind, text]) => `<p class="${kind}">${text}</p>`;
   const key = (icon, on) => `<span class="glass-key" aria-pressed="${!!on}">${I[icon]}</span>`;
   window.calmTree = (form) => `<section class="slot-view agents-tool"><header><h2>Agents</h2><button class="map-key">${I.Maximize2}Map</button></header><div class="scroll atree">${places}${form.draw()}</div></section>`;

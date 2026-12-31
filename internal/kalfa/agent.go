@@ -44,6 +44,9 @@ func RoleNames() string { return strings.Join(roles, ", ") }
 // agentName is the shape of a name in kalfa's Agent registry.
 var agentName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
+// IsAgentName says whether name can be one in that registry.
+func IsAgentName(name string) bool { return agentName.MatchString(name) }
+
 // CheckAgent says why an Agent name and a role cannot name a session's Agent;
 // nil when they can. The role is optional, the name is not when a role is given,
 // but for a conversation, which has none.

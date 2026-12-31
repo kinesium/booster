@@ -1,6 +1,7 @@
 package core
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/stevetosak/booster/internal/session"
@@ -10,6 +11,15 @@ import (
 type openRequest struct {
 	Size session.Size `json:"size"` // of the terminal of a main session that starts
 }
+
+type (
+	moveAgentRequest struct {
+		Before string `json:"before"` // the Agent it stands before then; "" for after all others
+	}
+	hideAgentRequest struct {
+		Hidden bool `json:"hidden"`
+	}
+)
 
 // The Overview's API. `refresh=1` reads every Project again, whatever the age
 // of what the core has.
@@ -43,4 +53,36 @@ func (s *Server) overviewRoutes(mux *http.ServeMux) {
 			s.reply(w, err, info)
 		}
 	})
+	// The arrangement of the tree is the Operator's alone.
+	mux.HandleFunc("POST /api/agents/{name}/move", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		var req moveAgentRequest
+		if decode(w, r, &req) {
+			s.arrange(w, r, func(agent string, agents []string) error { return s.arranged.Move(agent, req.Before, agents) })
+		}
+	}))
+	mux.HandleFunc("POST /api/agents/{name}/hidden", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		var req hideAgentRequest
+		if decode(w, r, &req) {
+			s.arrange(w, r, func(agent string, agents []string) error { return s.arranged.Hide(agent, req.Hidden, agents) })
+		}
+	}))
+}
+
+func (s *Server) arrange(w http.ResponseWriter, r *http.Request, change func(agent string, agents []string) error) {
+	known, err := s.overview.Agents(r.Context(), false)
+	if err != nil {
+		s.reply(w, err, nil)
+		return
+	}
+	agents := make([]string, 0, len(known))
+	for _, a := range known {
+		agents = append(agents, a.Name)
+	}
+	s.reply(w, change(r.PathValue("name"), agents), nil)
+}
+
+func (s *Server) forgetPlace(agent string) {
+	if err := s.arranged.Forget(agent); err != nil {
+		log.Printf("the place of the Agent %s in the tree is not forgotten: %v", agent, err)
+	}
 }
