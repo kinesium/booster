@@ -31,12 +31,25 @@ func Worktrees(dir string) ([]Worktree, error) {
 	if err != nil {
 		return nil, err
 	}
+	keyAt := Key
+	if haveOneConfig(list[0]) {
+		origin, _ := originOf(dir)
+		keyAt = func(checkout string) string { return keyFrom(origin, checkout) }
+	}
 	for i := range list {
 		if !list[i].Bare && !list[i].Prunable {
-			list[i].Key = Key(list[i].Dir)
+			list[i].Key = keyAt(list[i].Dir)
 		}
 	}
 	return list, nil
+}
+
+func haveOneConfig(main Worktree) bool {
+	config, err := os.ReadFile(filepath.Join(main.Dir, ".git", "config"))
+	if err != nil && main.Bare {
+		config, err = os.ReadFile(filepath.Join(main.Dir, "config"))
+	}
+	return err == nil && !strings.Contains(strings.ToLower(string(config)), "worktreeconfig")
 }
 
 // MainCheckout returns the main checkout of the repository around dir. It

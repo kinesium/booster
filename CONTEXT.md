@@ -90,6 +90,18 @@ _Avoid_: chat, tab (only its form), Conversation (belongs to no Agent), Request 
 The one session that holds a kalfa Task from its start to its Report: a worker, or an orchestrator when the Task has several parts. A worker that finds a second part leads its Task from then on, as an orchestrator does, and does its own part still. For work that is wholly another kalfa Agent's, that Agent. It alone asks the Operator about the Task, and gets what the Operator says of it.
 _Avoid_: Operator (the person), kalfa Agent (which owns a repository), assignee
 
+**Global session**:
+The one Agent session of no kalfa Agent in which the Operator gives words for all of them. It answers from the records, gives everything else to its Owner, and has what comes back beside it. It holds no subject and changes no repository.
+_Avoid_: main session (that of a kalfa Agent), Conversation (a talk about one thing, on the Desk), orchestrator (holds one piece of work)
+
+**Typed answer**:
+What the Operator types under a question in the window, which the Core gives to its Owner unchanged. It alone allows a step that is hard to take back. A carried answer is one that an agent passes on, and it settles a choice only.
+_Avoid_: approval, prompt (what an agent sends is one too)
+
+**Payment question**:
+A question that names what is bought, from whom, the amount, whether it repeats, and the exact step. The Typed answer to it allows this step once, and no other yes does.
+_Avoid_: confirmation, budget
+
 **Report**:
 What an Owner gives back at the end of a Task: whether it is done, the proof, what nobody checked, what is left, and the next step as a Card. It lies beside the Thread that started the Task and starts no turn there.
 _Avoid_: result (what the agent gets, with the next prompt), notification, Brief (what an autonomous Card brings)

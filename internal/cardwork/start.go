@@ -370,7 +370,7 @@ func (d *Deck) Unwait(id string) (Card, error) {
 	}
 	d.waiting.Lock()
 	defer d.waiting.Unlock()
-	n, err := d.boardNow()
+	n, err := d.boardNow(d.src.Projects)
 	if err == nil {
 		err = n.checkWait(id, "", d.calling())
 	}

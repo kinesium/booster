@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/cards"
+	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
@@ -1354,6 +1356,67 @@ func (h *realHome) task(card, id, header string) {
 	})
 	if err != nil {
 		h.t.Fatal(err)
+	}
+}
+
+func TestAFindWithARealKalfa(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.kalfa("ledger", "", "agents", "add", ".", "--name", "clerk")
+	agents, _, err := h.client.Agents(t.Context(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || agents[0].Autonomous == nil {
+		t.Skip("this kalfa knows no autonomous work")
+	}
+	h.kalfa("", "", "agents", "change", "clerk", "--autonomous", "open")
+	s := h.store()
+	own := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for each month", Autonomous: true}))(t)
+	h.task(own.ID, "month-one", "status: closed\nclosed: 2026-01-06\nclosed-at: 2026-01-06T10:00:00.000Z\nupdated: 2026-01-06T10:00:00.000Z\n")
+	must(s.Link(own.ID, cards.Links{Task: &cards.Task{ID: "month-one"}}))(t)
+	h.kalfa("ledger", "Found on the way.", "planner", "note", "add", "--title", "The sums have no year", "--task", "month-one")
+	h.kalfa("ledger", "Found on the way too.", "planner", "note", "add", "--title", "The pages have no number")
+
+	s = h.store()
+	ledger := h.projects[slices.IndexFunc(h.projects, func(p project.Project) bool { return p.Name == "ledger" })]
+	projects := project.Overview{Projects: []project.Detail{{Project: ledger}}}
+	closed, err := closings.Open(filepath.Join(h.dir, "card-results.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := Sources{Sessions: func() []session.Info { return nil }, Projects: func() (project.Overview, error) { return projects, nil }}
+	read := make(chan struct{}, 1)
+	o := overview.New(overview.Sources{Closed: closed, Kalfa: h.client, Projects: src.Projects, Sessions: src.Sessions, Linked: s.Linked, OnTasks: func() { read <- struct{}{} }})
+	src.Tasks = o.Tasks
+	d := New(s, src)
+	if _, err := o.View(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+	<-read
+
+	columns := func() map[string]cards.Column {
+		t.Helper()
+		out := map[string]cards.Column{}
+		for _, c := range must(d.List())(t) {
+			out[c.Name()] = c.Column
+		}
+		return out
+	}
+	want := map[string]cards.Column{own.Name(): ForYou, "The sums have no year": cards.Inbox, "The pages have no number": cards.Inbox}
+	if got := columns(); !maps.Equal(got, want) {
+		t.Errorf("before a look: %v, want %v", got, want)
+	}
+	NewGiver(d, GiverSources{}).untieFinds()
+	if got := columns(); !maps.Equal(got, want) {
+		t.Errorf("after a look: %v, want %v", got, want)
+	}
+	for _, c := range s.List() {
+		if task := h.note(c.ID)["task"]; (task != nil) != (c.ID == own.ID) {
+			t.Errorf("kalfa has %q tied to %v", c.Name(), task)
+		}
+	}
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("the Operator is told %q", p)
 	}
 }
 

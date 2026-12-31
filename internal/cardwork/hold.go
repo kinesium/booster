@@ -292,18 +292,18 @@ func (h holds) aheadOf(project string, c cards.Card) (ahead string) {
 
 func isMarkedAndOpen(c cards.Card) bool { return c.Mode != nil && c.Closed == nil }
 
-func (d *Deck) boardNow() (now, error) {
+func (d *Deck) boardNow(projects ProjectsRead) (now, error) {
 	n := d.started(d.src.Sessions())
 	if !slices.ContainsFunc(n.stored, isMarkedAndOpen) {
 		return n, nil
 	}
-	return d.now()
+	return d.nowIn(projects)
 }
 
 func (g *Giver) whileFree(c cards.Card, start func() error) error {
 	g.deck.waiting.Lock()
 	defer g.deck.waiting.Unlock()
-	n, err := g.deck.boardNow()
+	n, err := g.deck.boardNow(g.projects)
 	if err != nil || !n.starts.Given[c.ID].MadeWork(c) && n.holds(g.limitedUntil(n.clock), g.calling).of(c).by != "" {
 		return cards.ErrNotReady
 	}

@@ -38,7 +38,7 @@ func (g *Giver) untieFinds() {
 	if !slices.ContainsFunc(list, mayUntie) {
 		return
 	}
-	n, err := g.deck.now()
+	n, err := g.deck.nowIn(g.projects)
 	if err != nil {
 		return
 	}

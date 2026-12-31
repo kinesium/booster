@@ -15,15 +15,16 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
 
 // GiverSources are what the Giver reads, and how a session gets a card.
 type GiverSources struct {
-	// Owner is the Agent that owns a Project; it may run kalfa. KnownOwner is the
-	// one by what was read last, and runs nothing.
-	Owner      func(ctx context.Context, project string) (string, error)
-	KnownOwner func(project string) (string, bool)
+	// Owner is the Agent that owns one of the Projects; it may run kalfa. KnownOwner
+	// is the one by what was read last, and runs nothing.
+	Owner      func(ctx context.Context, projects []project.Detail, name string) (string, error)
+	KnownOwner func(projects []project.Detail, name string) (string, bool)
 	// Open gives the main session of an Agent, which starts when none lives.
 	Open func(ctx context.Context, agent string) (session.Info, error)
 	// Sessions are the live ones, with the keys of the prompts that wait.
@@ -33,7 +34,7 @@ type GiverSources struct {
 	Agents     func() []kalfa.Agent
 	StartOwner func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error)
 	Changed    func(project string)
-	OnLooked   func()
+	OnLooked   func(ProjectsRead)
 	// OnChange, when set, runs after what a card of Ready shows may have changed
 	// with no change of the store.
 	OnChange func()
@@ -57,11 +58,12 @@ type GiverSources struct {
 // given waits for a sign that it can be: an Agent in the registry, a main session
 // that lives, room in its line.
 type Giver struct {
-	deck *Deck
-	src  GiverSources
-	wake chan struct{}
-	gap  time.Duration // the least time between two looks
-	next time.Time     // when the next card starts by itself; the looks alone use it
+	deck     *Deck
+	src      GiverSources
+	wake     chan struct{}
+	gap      time.Duration // the least time between two looks
+	next     time.Time     // when the next card starts by itself; the looks alone use it
+	projects ProjectsRead  // one read for a whole look; the looks alone use it
 
 	mu    sync.Mutex
 	typed map[string]bool // the keys of prompts that a session got since the last look
@@ -79,7 +81,7 @@ type Giver struct {
 }
 
 func NewGiver(deck *Deck, src GiverSources) *Giver {
-	g := &Giver{deck: deck, src: src, wake: make(chan struct{}, 1), gap: 100 * time.Millisecond, typed: map[string]bool{}, outcomes: make(chan outcome, 1), holds: map[string]hold{}, renamed: map[string]int{}, tied: map[string]bool{}, untied: map[string]time.Time{}}
+	g := &Giver{deck: deck, src: src, projects: deck.src.Projects, wake: make(chan struct{}, 1), gap: 100 * time.Millisecond, typed: map[string]bool{}, outcomes: make(chan outcome, 1), holds: map[string]hold{}, renamed: map[string]int{}, tied: map[string]bool{}, untied: map[string]time.Time{}}
 	g.ctx, g.stop = context.WithCancel(context.Background())
 	deck.wake, deck.calling = g.Wake, func() string { return g.calling }
 	return g
@@ -160,6 +162,7 @@ func (g *Giver) look(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
+	g.projects = sync.OnceValues(g.deck.src.Projects)
 	typed := g.takeTyped()
 	g.takeOutcome()
 	g.withdrawStrays()
@@ -191,13 +194,13 @@ func (g *Giver) look(ctx context.Context) {
 	g.release(typed)
 	g.give(ctx)
 	if g.src.OnLooked != nil {
-		g.src.OnLooked()
+		g.src.OnLooked(g.projects)
 	}
 }
 
 // knows says that a card is there, on the Board, in the archive or in another one.
 func (g *Giver) knows(id string) bool {
-	_, err := g.deck.Get(id)
+	_, err := g.deck.getIn(g.projects, id)
 	return !errors.Is(err, cards.ErrNotFound)
 }
 
@@ -249,8 +252,24 @@ func (g *Giver) settle(id string, given cards.Given, typed map[string]bool) (_ c
 }
 
 func (g *Giver) agentOf(project string) string {
-	agent, _ := g.src.KnownOwner(project)
+	agent, _ := g.knownOwner(project)
 	return agent
+}
+
+func (g *Giver) knownOwner(name string) (string, bool) {
+	all, err := g.projects()
+	if err != nil {
+		return "", false
+	}
+	return g.src.KnownOwner(all.Projects, name)
+}
+
+func (g *Giver) owner(ctx context.Context, name string) (string, error) {
+	all, err := g.projects()
+	if err != nil {
+		return "", err
+	}
+	return g.src.Owner(ctx, all.Projects, name)
 }
 
 // revoke takes a card's prompt back: out of the line, or where the agent has it
@@ -346,7 +365,7 @@ func (g *Giver) release(typed map[string]bool) {
 		}
 		if n.stored == nil { // the first that waits
 			var err error
-			if n, err = g.deck.now(); err != nil {
+			if n, err = g.deck.nowIn(g.projects); err != nil {
 				return
 			}
 		}
@@ -374,7 +393,7 @@ func (g *Giver) release(typed map[string]bool) {
 // give gives each Agent its next card, and says of the others how many stand
 // before them.
 func (g *Giver) give(ctx context.Context) {
-	n, err := g.deck.boardNow()
+	n, err := g.deck.boardNow(g.projects)
 	if err != nil {
 		log.Printf("cards: nothing starts by itself now: %v", err)
 		return
@@ -432,7 +451,7 @@ func (g *Giver) give(ctx context.Context) {
 		case HoldLimit:
 			g.lookAt(by.until)
 		}
-		agent, known := g.src.KnownOwner(c.Project)
+		agent, known := g.knownOwner(c.Project)
 		if isGiven {
 			switch {
 			case given.State == cards.Taken || given.State == cards.Refused || given.Call != nil:
@@ -459,7 +478,7 @@ func (g *Giver) give(ctx context.Context) {
 		}
 		if !known {
 			var err error
-			if agent, err = g.src.Owner(ctx, c.Project); ctx.Err() != nil {
+			if agent, err = g.owner(ctx, c.Project); ctx.Err() != nil {
 				return
 			} else if err != nil {
 				left[c.ID] = trouble{yes: yes, project: c.Project, reason: err.Error()}
@@ -538,7 +557,7 @@ func (g *Giver) stepBack(id string, given cards.Given) bool {
 // mayGoOn says that what kept a card from a session is gone.
 func (g *Giver) mayGoOn(t trouble, sessions []session.Info) bool {
 	if t.agent == "" {
-		_, known := g.src.KnownOwner(t.project)
+		_, known := g.knownOwner(t.project)
 		return known
 	}
 	main, lives := mainOf(t.agent, sessions)
