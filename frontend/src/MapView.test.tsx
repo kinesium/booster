@@ -10,7 +10,7 @@ const html = (more: Partial<MapViewProps> = {}) => {
   const of = tree([agent("quay")]);
   return renderToStaticMarkup(
     <MapView
-      core={{} as Core} tree={of} view={treeView(of, [])} error="" live={[]} results={[]} home="/home/me" current={null} offers={[]} opening={new Set()} rising={new Map()} asking={new Map()} focus={{ current: null }} open
+      core={{} as Core} tree={of} view={treeView(of, [])} error="" live={[]} results={[]} cards={[]} home="/home/me" current={null} offers={[]} opening={new Set()} rising={new Map()} asking={new Map()} focus={{ current: null }} open
       onFold={nothing} onSession={nothing} onOpenAgent={nothing} onOffer={nothing} onProject={nothing} onNewAgent={nothing} onMenu={nothing} onAgentMenu={nothing} {...more}
     />,
   );

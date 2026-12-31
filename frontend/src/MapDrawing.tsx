@@ -1,6 +1,7 @@
 import { Check, Folder, Mail, MessageCircleQuestion } from "lucide-react";
 import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { TreeAgent } from "./core";
+import type { Around } from "./goesOn";
 import { KindMark } from "./KindMark";
 import { Leaves } from "./Leaves";
 import type { Letter } from "./mapLife";
@@ -25,8 +26,7 @@ interface Props {
   kin: ReadonlySet<string> | null;
   /** The session that the map covers. */
   current: string | null;
-  home: string;
-  now: Date;
+  around: Around;
   /** Why an Agent has no main session, in a few words. */
   noneOf(agent: TreeAgent): string;
   /** What a click on a box does; none where it does nothing. */
@@ -42,12 +42,12 @@ interface Props {
  * names and the letters. The planes of lights are empty here (mapLife.ts). Tab
  * stops at one box, and the arrows go on from there.
  */
-export function MapDrawing({ scene, places, lines, kin, current, home, now, noneOf, wayOf, onMenu, card }: Props) {
+export function MapDrawing({ scene, places, lines, kin, current, around, noneOf, wayOf, onMenu, card }: Props) {
   const isHere = (n: MapNode) => !!current && sessionOf(n)?.id === current;
   const isQuiet = (n: MapNode) => n.kind === "head" && n.quiet;
   const boxOf = (n: MapNode): OfABox => {
     const { x, y, width, height } = places.boxes.get(n.id)!;
-    const className = words(n.kind, n.state, n.kind === "session" && n.leads && "leads", isQuiet(n) && "quiet", isHere(n) && "here", kin?.has(n.id) && "kin");
+    const className = words(n.kind, n.state, n.kind === "session" && n.heads && "leads", isQuiet(n) && "quiet", isHere(n) && "here", kin?.has(n.id) && "kin");
     return { id: n.id, className, place: { left: x, top: y, width, height } };
   };
   const nodes = [...scene.nodes.values()].map((n) => ({ n, box: boxOf(n) }));
@@ -61,7 +61,7 @@ export function MapDrawing({ scene, places, lines, kin, current, home, now, none
       </div>
       <div className="map-lights" />
       <div className="map-words" aria-hidden="true">
-        {places.roomy && nodes.map(({ n, box }) => n.kind !== "head" && <Says key={n.id} {...box} words={wordsOf(n, home, now)} />)}
+        {places.roomy && nodes.map(({ n, box }) => n.kind !== "head" && <Says key={n.id} {...box} words={wordsOf(n, around)} />)}
       </div>
       <div className="map-names">
         {nodes.map(({ n, box }) => {
@@ -171,25 +171,20 @@ const MapBox = memo(function MapBox({ id, className, place }: OfABox) {
   );
 }, isSame);
 
-/** What the session of a box does, as its second line. Words that change roll on; an agent that thinks says nothing new (null), so the last ones stay. */
-const Says = memo(function Says({ id, className, place, words: now }: OfABox & { words: MapWords | null }) {
-  const last = useRef<MapWords>({ text: "works" });
-  if (now) last.current = now;
-  const { asks, text, code, age } = last.current;
+/** What goes on in a box, as its second line. Words that change roll on. */
+const Says = memo(function Says({ id, className, place, words: { kind, says, age } }: OfABox & { words: MapWords }) {
   const el = useRef<HTMLSpanElement>(null);
   const picture = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const line = el.current!;
     if (picture.current && !isCalm()) rollOn(line, picture.current);
     picture.current = line.cloneNode(true) as HTMLElement;
-  }, [asks, text, code]);
+  }, [kind, says]);
   return (
     <Leaves by={fades}>
       <span className={words("map-now", className)} style={place} data-id={id}>
         <span ref={el}>
-          {asks && <b>{asks}</b>}
-          {text && <span>{text}</span>}
-          {code && <code>{code}</code>}
+          {kind === "asks" ? <b>{says}</b> : <span>{says}</span>}
           {age && <span>{age}</span>}
         </span>
       </span>

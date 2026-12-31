@@ -18,14 +18,15 @@ const live = [
   titled("q@quay:idle", "The quay this week"), titled("crates@quay:working", "Crates", { tool: { name: "Edit", detail: "/p/quay/src/crane.ts", since: "2026-12-12T10:20:00Z" } }),
   titled("night@quay:working", "The quay at night"), titled("ink@quay:waiting", "Ink"), titled("i@infra:idle", "Mail"), titled("l@lamp:working", "Dusk"), titled("alone@orchard:idle", "Pears"),
 ];
-const scene = mapScene(treeView(tree(agents, [node("alone")]), [...live, over("gate@quay:idle", { title: "The gate" })], [project("orchard")]));
+const view = treeView(tree(agents, [node("alone")]), [...live, over("gate@quay:idle", { title: "The gate" })], [project("orchard")]);
+const scene = mapScene(view);
 
 type More = Partial<Parameters<typeof MapDrawing>[0]> & { height?: number };
 const html = ({ height = 846, ...more }: More = {}) => {
   const places = mapPlaces(scene.trees, { width: 1400, height, dock: { width: 280, column: false } });
   return renderToStaticMarkup(
     <MapDrawing
-      scene={scene} places={places} lines={linesOf(scene, places)} kin={null} current={null} home="/home/me" now={new Date("2026-12-12T10:26:00Z")} card={null}
+      scene={scene} places={places} lines={linesOf(scene, places)} kin={null} current={null} around={{ view, live, cards: [], home: "/home/me", now: new Date("2026-12-12T10:26:00Z") }} card={null}
       noneOf={() => "a click starts it"} wayOf={() => () => {}} onMenu={() => {}} {...more}
     />,
   );
@@ -42,7 +43,8 @@ describe("the drawing of the map", () => {
     expect(part(h, "name", "a:quay")!.says).toEqual(["quay", "The quay this week"]);
     expect(part(h, "box", "s:crates")!.is).toEqual(["session", "working"]);
     expect(part(h, "name", "s:crates")!.says).toEqual(["Crates"]);
-    expect(h).toContain("<code>src/crane.ts</code>");
+    expect(part(h, "now", "s:crates")!.says).toEqual(["edits crane.ts"]);
+    expect(h).toMatch(/data-id="s:ink"><span><b>/);
     expect(part(h, "name", "s:night")!.is).toContain("leads");
     expect(part(h, "name", "t:r1")!.says).toEqual(["quay", "raise the limit"]);
     expect(part(h, "name", "s:gate")).toBeNull();

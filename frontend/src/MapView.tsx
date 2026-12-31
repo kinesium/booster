@@ -22,7 +22,7 @@ import type { Rising } from "./useTreeMotion";
 /** What the map has in common with the tree that unfolds into it. */
 type OfTheTree = Pick<
   AgentsToolProps,
-  "core" | "tree" | "view" | "error" | "rising" | "live" | "results" | "pause" | "home" | "current" | "onSession" | "onOpenAgent" | "opening" | "onMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
+  "core" | "tree" | "view" | "error" | "rising" | "live" | "results" | "cards" | "pause" | "home" | "current" | "onSession" | "onOpenAgent" | "opening" | "onMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
 >;
 
 export interface MapViewProps extends OfTheTree {
@@ -208,8 +208,7 @@ function OpenMap(p: MapViewProps & { onFolded(): void }) {
               lines={lines}
               kin={kin}
               current={current}
-              home={home}
-              now={now}
+              around={{ view, live, cards: p.cards, home, now }}
               noneOf={(agent) => none(agent).says}
               wayOf={wayOf}
               onMenu={onMenu}

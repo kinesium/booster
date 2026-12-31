@@ -254,9 +254,9 @@ and one "Seen" takes it from all. Where no thread runs, For you has it and opens
 
 Ctrl+Shift+M, or Map beside the tree's title, unfolds the tree into the map: every
 Agent with its sessions and the threads between the Agents, over the whole window.
-Each box has the mark of its row and says what its session does now, in the colour of its
-state, and amber is one that waits for you. A request that nobody works on yet has its arrow
-without a state. Lights go along the lines when an agent starts, asks, sends a
+Each box has the mark and the second line of its row, in the colour of its state, and amber is
+one that waits for you. A request that nobody works on yet has its arrow without a state, and
+says what happened last. Lights go along the lines when an agent starts, asks, sends a
 message to another one or has ended its work. The pointer on a box shows what belongs to it, and
 then the card of its row. A click goes where a click on the row goes, the arrows and
 Enter do the same, and a right click opens the row's menu. The map folds back when you

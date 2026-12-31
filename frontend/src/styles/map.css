@@ -68,7 +68,6 @@
 }
 .map-now > span { position: absolute; left: 38px; right: 12px; top: calc(50% + 0.5px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); line-height: 16px; transition: color 300ms; }
 .map-now > span > * + * { margin-left: 5px; }
-.map-now code { font-size: 11px; }
 .map-now b { color: var(--color-waiting-text); font-weight: 600; }
 .map-now:is(.waiting, .here, [data-heard]) > span { color: var(--color-ink); }
 
