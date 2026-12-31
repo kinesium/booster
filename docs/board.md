@@ -22,6 +22,11 @@ in red why it did not start; Give again, in its menu and on the open card, tries
 more. Start on a [report](window.md#reports) is the same move. In In work a card whose owner
 waits for other work names that card, and open it says why.
 
+The two bars beside the name of Ready pause every start on this machine, and Go on in their
+place lets the cards start again. In the pause each card of Ready says that it is held, while
+work that runs goes on to its end. The pause stays over a restart of booster. Start now, on
+an open card and in its menu, starts that one card all the same.
+
 In work and For you follow from the card's kalfa Task and its session, and nobody
 sets them ([docs/design.md](design.md#in-work-and-for-you)). A card there
 leads to its session (Ctrl+Enter), or starts one where none lives; a result is
@@ -45,24 +50,44 @@ design ready, or stopped with the reason, and only a stopped one is amber. The o
 then holds the brief: what changed, what was decided and what else was possible, how to
 see it, the proof, and how to undo it. When kalfa refuses the start, the card says why.
 
+A card whose time has come can still be held, and then it says by what, one thing at a time:
+
+| The card says | It starts |
+|---|---|
+| Held: starts are paused | after Go on |
+| Waits for “another card” | once that one is done or closed; a stopped one and a design hold it on |
+| Held: the limit of the plan is nearly used, until 18:20 | after that time, when the limit of the Claude plan begins anew |
+| Held: five results wait | once fewer than five results of autonomous cards stand in For you |
+| Starts in 11 min | at that time |
+| Held: two are in work in harbor | once one of the two has its result |
+
+Start now passes each of these for that card. The sort writes down which card another one
+depends on, where the words of the note or the work itself need it, and an agent does so with
+`booster card wait`. An answered card waits only for the pause, the limit of the plan and a
+place among the two in work, and the next free place is its own before that of any new
+autonomous card. A guided card goes behind it only while nothing holds the answer. A new card
+that one in work waits for starts in the place of the one that waits, so In work can show
+more than two while two work.
+
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the
 work has an agent take back what was merged. A stopped card has its question first, with
 Answer, Make it guided and Put it back. An answered card goes on by itself, before every
-new one, and comes back with a new brief; an undone one is in Inbox again, guided. With a
-kalfa from before these answers, and after a design, the card has Accept and Send back.
+new autonomous one, and comes back with a new brief; an undone one is in Inbox again,
+guided. With a kalfa from before these answers, and after a design, the card has Accept and
+Send back.
 Work that needs a payment, a change of infrastructure, an install or a secret starts all
 the same: its agent does what it can without that yes, and the card comes back as stopped
 with the question.
 
-Without an open Project there is no switch. What the design has beyond this, such as the
-limits and the pause, is not built yet
+Without an open Project there is no switch, and of all this only the pause is there. What
+the design has beyond it, such as the switch on an open card, is not built yet
 ([docs/design.md](design.md#what-is-there-of-the-autonomous-cards)). `node
 frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the way from the
-mark to the brief in headless Chrome after a `make build`, and
-`autonomous-answers-run.mjs` beside it the three answers. Each has a home of its own in
-that folder, with the real kalfa and a stand-in for Claude Code. The folder needs a short
-path, since a socket lies in it.
+mark to the brief in headless Chrome after a `make build`, `autonomous-answers-run.mjs`
+beside it the three answers, and `holds-run.mjs` what holds a card, in three parts side by
+side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
+Claude Code. The folder needs a short path, since a socket lies in it.
 
 ## The keys on a card
 
@@ -130,14 +155,16 @@ booster card shape -mode guided 1a2b3c4d          # takes the mark of an autonom
 booster card refused -reason 'harbor is closed' 1a2b3c4d   # why kalfa did not start an autonomous card
 ```
 
-For a card that the Operator moves to Ready the core starts its owner at once, with
-no limit on the cards in work: a worker, or an orchestrator where the card says so or
+For a card that the Operator moves to Ready the core starts its owner at once, unless the
+starts are paused, and with no limit on the cards in work: a worker, or an orchestrator where the card says so or
 is a Plan. The owner has a Task that the card is tied to and a branch named after the
 title, or after the card's id where no agent wrote the title. No session is asked
 first. `booster card list -column ready`, like the card on the Board, says of each one
-that its owner starts, after how many others, for which other card it waits, or why
-it did not start, for example because no Agent of kalfa's registry owns the Project
-([docs/design.md](design.md#from-ready-to-a-session)).
+that its owner starts, after how many others, for which other card it waits, what holds it, or
+why it did not start, for example because no Agent of kalfa's registry owns the Project
+([docs/design.md](design.md#from-ready-to-a-session)). With `-json` the `start` of a held
+card has the one hold, `pause`, `card`, `limit`, `ends`, `time` or `work`, with its reason
+and, for the limit, the time when it ends.
 
 An owner whose work changes the same files as other work, or needs its result, says so
 with `booster card wait`, leaves its Task open and ends its turn. booster wakes it with a
@@ -161,7 +188,8 @@ whether it hangs before booster made the session, and `orchestrator` behind that
 instead of a worker.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, makes it
-autonomous, merges it, closes it, accepts its result, answers it or sends it back, puts it back or deletes it.
+autonomous, merges it, closes it, accepts its result, answers it or sends it back, puts it
+back or deletes it, and the same hand alone pauses the starts and starts a held card now.
 The core refuses an agent each of these, and also a change of what the Operator
 gave a card or a topic themselves (a title, a goal, a place, a topic's name). It
 tells the two apart by the way in: the window has the core's token, and what comes
@@ -220,7 +248,7 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
 | `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
-| `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, and from which report one was started; no word of a card but the reason of a wait or of a refused start |
+| `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, from which report one was started, since when the starts are paused, and which held card the Operator had start now; no word of a card but the reason of a wait or of a refused start |
 | `card-results.json` | How the Tasks of the cards were closed, so that a card in For you keeps its result after kalfa has archived the Task |
 | `cards.json`, `cards-archive.json`, `cards-joined.json` | The cards of a booster that kept them together (such as 7fd4904), which the core reads and never writes |
 | `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |

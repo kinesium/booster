@@ -48,6 +48,14 @@ result or is closed. When you are its owner and your Task is open, leave the Tas
 open and end your turn: booster wakes your session with a prompt then. Two cards
 never wait for each other. Nobody has to remember it.
 
+"hold" under "start" in -json names the one thing that keeps a card of ready, or an
+answered one, from its start: pause (the Operator paused every start on this machine),
+card (it waits for another card), limit (the limit of the Operator's plan is nearly
+used), ends (five results of autonomous cards wait for the Operator), time (its time
+has not come) or work (two autonomous cards of its Project are in work). An autonomous
+card that a card in work waits for starts all the same. The Operator alone pauses the
+starts and starts a held card now, in the window.
+
 A card may be made of others, which the Operator merged, or be a whole topic that
 is one Plan: they are under "joined", each as it was. The Plan of such a card is
 a part of the repository's Plan page with the card's title as its heading, and

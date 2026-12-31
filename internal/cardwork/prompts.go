@@ -26,7 +26,7 @@ func (d *Deck) startPrompt(c cards.Card) string {
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
 	over, waited := starts.Waits[c.ID]
-	again, asked := d.book.askedFor(c.ID)
+	again, asked := d.endedWaitOf(c, starts)
 	switch {
 	case waited && over.Over:
 		line("Start the work of a card of booster's Board that waited for another one.\n")
@@ -121,6 +121,16 @@ func (b *book) askedFor(id string) (ended *cards.Wait, asked bool) {
 	defer b.mu.Unlock()
 	ended, asked = b.asked[id]
 	return ended, asked
+}
+
+func (d *Deck) endedWaitOf(c cards.Card, starts cards.Starts) (ended *cards.Wait, asked bool) {
+	if again, asked := d.book.askedFor(c.ID); asked {
+		return again, true
+	}
+	if ended = starts.Now[c.ID].Ended; ended != nil && starts.StartsNow(c) {
+		return ended, true
+	}
+	return nil, false
 }
 
 func planSteps(c cards.Card) string {

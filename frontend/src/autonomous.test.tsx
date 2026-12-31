@@ -15,7 +15,7 @@ const inMinutes = (n: number) => new Date(now.getTime() + n * 60_000).toISOStrin
 const source = (cards: Card[] = []): BoardSource => ({ cards, topics: [], projects: ["harbor"], current: "", sort: {}, problems: [], answered: [] }) as unknown as BoardSource;
 const mode = { at: inMinutes(-4), changed: inMinutes(-4) };
 const whole = { title: "The map opens at the harbor", goal: "Show every pier.", doneWhen: "A test shows them.", kind: "small", mode };
-const timed = card("m1@harbor", { ...whole, column: "ready", start: { state: "timed", starts: inMinutes(11) } });
+const timed = card("m1@harbor", { ...whole, column: "ready", start: { state: "timed", starts: inMinutes(11), hold: "time" } });
 const guided = card("g1@harbor", { title: "The tides", goal: "g", column: "ready", start: { state: "line" } });
 
 const tile = (c: Card) => renderToStaticMarkup(<CardTile {...tileProps(c, { cards: [c], sessions: [], home: "", now, project: "", picked: [], open: null, landed: new Set(), at: null, answered: [] }, 1)} />);
@@ -61,7 +61,7 @@ describe("an autonomous card before its start", () => {
     expect(mayGo(timed)).toEqual(["inbox", "done"]);
     expect(cardMenu(timed).map((o) => o.command)).not.toContain("up");
     expect(cardMenu(guided).map((o) => o.command)).toContain("up");
-    expect(cardWays(timed).map((w) => w.command)).toEqual(["inbox", "edit"]);
+    expect(cardWays(timed).map((w) => w.command)).toEqual(["now", "inbox", "edit"]);
   });
 
   test("that kalfa refused can be given again, and one of another machine cannot", () => {

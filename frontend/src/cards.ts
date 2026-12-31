@@ -2,7 +2,7 @@
 
 import { startsIn, startsItself } from "./autonomous";
 import { awaitsWords } from "./cardAnswer";
-import type { Card, CardClosed, CardMark, CardNote, Column, Session, Topic } from "./core";
+import type { Card, CardClosed, CardMark, CardNote, CardStart, Column, Session, Topic } from "./core";
 import { findCard, isTopic } from "./joined";
 import { keyOf } from "./keys";
 import { sessionState, tabTitle } from "./model";
@@ -62,10 +62,11 @@ export function isRaw(c: Card): boolean {
 export const projectName = (project: string, personal = false) => project || (personal ? "Personal" : "No project");
 
 /** What the move to Ready says: no agent starts a card that has no Project. */
-export function readyText(cards: readonly Card[], again = false): string {
+export function readyText(cards: readonly Card[], again = false, paused = false): string {
   const one = cards.length === 1;
   const is = `${one ? `${quoted(cards[0])} is` : `${cards.length} cards are`} Ready${again ? " again" : ""}`;
   const bare = cards.filter((c) => !c.project).length;
+  if (paused) return `${is}, and held: starts are paused.`;
   if (bare === 0) return `${is}: an agent starts ${one ? "it" : "them"} now.`;
   if (one) return `${is}, but it has no Project: an agent starts it once you choose one on the card.`;
   if (bare === cards.length) return `${is}, but they have no Project: an agent starts each one once you choose one on the card.`;
@@ -140,7 +141,11 @@ export const startSession = (c: Card) => (c.start && !c.start.ended ? c.start.se
 export const startsElsewhere = (c: Card) => c.start?.state === "elsewhere";
 
 /** A card that its agent may have lost, that waits, that no session could get, or that another machine starts: the Operator can have it given here. */
-export const mayGiveAgain = (c: Card) => (startsElsewhere(c) && !c.mode) || (!!c.start && ["given", "waits", "failed"].includes(c.start.state));
+export const mayGiveAgain = (c: Card) => (startsElsewhere(c) && !c.mode) || (c.start?.state === "waits" && !c.mode) || (!!c.start && ["given", "failed"].includes(c.start.state));
+
+export const mayStartNow = (c: Card) => !!c.start?.hold && !mayGiveAgain(c);
+
+export const isHeld = (c: Card) => c.start?.state === "held" || (c.start?.state === "waits" && !!c.mode);
 
 /** The session that a card was given to: by its name of now, or for one that ended by its name of then. */
 function givenTo(c: Pick<Card, "start">, sessions: readonly Session[]): string {
@@ -167,12 +172,29 @@ export function startText(c: Pick<Card, "start">, sessions: readonly Session[], 
       return `Waits for “${s.forName || "another card"}”`;
     case "failed":
       return `${s.owner ? "Not started" : "Not given"}: ${s.reason}`;
+    case "held":
+      return `Held: ${s.reason}${s.until ? `, until ${untilTime(s.until, now)}` : ""}`;
     case "elsewhere":
       return s.machine ? `Starts on ${s.machine}` : "No machine starts it";
     default:
       return "";
   }
 }
+
+function untilTime(iso: string, now: Date): string {
+  const t = new Date(iso);
+  const time = dayAndTime(iso, t).replace(/^today /, "");
+  return t.toDateString() === now.toDateString() ? time : `${t.getDate()} ${t.toLocaleString("en", { month: "short" })} ${time}`;
+}
+
+const holdsEnd: Partial<Record<NonNullable<CardStart["hold"]>, string>> = {
+  pause: "Go on, beside Ready, lets every card start again. What runs goes on.",
+  limit: "It goes on by itself then.",
+  ends: "It starts by itself once you closed or answered one of them.",
+  work: "It starts by itself once one of them has its result.",
+};
+
+const afterHold = (hold: CardStart["hold"]) => (hold && holdsEnd[hold]) || "It starts by itself after that.";
 
 /** The same in sentences, for the open card: what is so, since when, and what comes next. */
 export function startSays(c: Card, sessions: readonly Session[], now: Date): { text: string; at?: string; reason?: string; next: string; bad?: boolean } | null {
@@ -196,6 +218,8 @@ export function startSays(c: Card, sessions: readonly Session[], now: Date): { t
     case "failed":
       if (s.owner) return { text: "Its owner did not start.", reason: s.reason, next: "It is tried again once that has changed. Give it again tries it now.", bad: true };
       return { text: "Not given to an agent.", reason: s.reason, next: s.session ? "Give it again once that has changed." : "It is given by itself once that has changed.", bad: true };
+    case "held":
+      return { text: `${startText(c, sessions, now)}.`, next: c.reply && s.hold !== "limit" ? `${afterHold(s.hold)} It goes before every new autonomous card.` : afterHold(s.hold) };
     case "elsewhere":
       return s.machine
         ? { text: `The machine ${s.machine} starts it.`, next: c.reply ? "You answered it there." : c.mode ? "You marked it there." : "You moved it to Ready there. Start it here only when that machine has not begun it." }

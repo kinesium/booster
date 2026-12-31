@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
@@ -36,6 +37,7 @@ type GiverSources struct {
 	// OnChange, when set, runs after what a card of Ready shows may have changed
 	// with no change of the store.
 	OnChange func()
+	Limits   func() *agentwork.Limits
 }
 
 // Giver gives each card that the Operator moved to Ready to the main session of
@@ -370,45 +372,71 @@ func (g *Giver) release(typed map[string]bool) {
 // give gives each Agent its next card, and says of the others how many stand
 // before them.
 func (g *Giver) give(ctx context.Context) {
-	list, starts := g.deck.Store.Board()
+	n, err := g.boardNow()
+	if err != nil {
+		log.Printf("cards: nothing starts by itself now: %v", err)
+		return
+	}
+	list, starts := n.stored, n.starts
 	slices.SortStableFunc(list, compareTurns)
 	g.next = time.Time{}
+	h := n.holds(g.limitedUntil(n.clock), g.calling)
 	troubles, asked := g.deck.book.toTry()
 	line, left := map[string]int{}, map[string]trouble{}
+	held := map[string]holding{}
 	before := map[string]int{} // the cards of each Agent so far
 	answers := map[string]bool{}
 	broken := map[string]trouble{} // by the Agent, so that each is tried once in a look
 	sessions := g.src.Sessions()
 	var cutOff, turns []turn
 	for _, c := range list {
-		if given := starts.Given[c.ID]; given.IsCallToMake() && c.ID != g.calling && c.Closed == nil {
-			if asked[c.ID] {
-				delete(g.holds, c.ID)
-			}
-			if reason, isHeld := g.heldBack(c, given.Yes); isHeld {
-				left[c.ID] = trouble{yes: given.Yes, project: c.Project, reason: reason, owner: true}
-			} else {
-				cutOff = append(cutOff, turn{card: c, yes: given.Yes, given: given})
-			}
+		given := starts.Given[c.ID]
+		if !given.IsCallToMake() || c.ID == g.calling || c.Closed != nil {
 			continue
 		}
+		if asked[c.ID] {
+			delete(g.holds, c.ID)
+		}
+		if reason, isHeld := g.heldBack(c, given.Yes); isHeld {
+			left[c.ID] = trouble{yes: given.Yes, project: c.Project, reason: reason, owner: true}
+		} else if by := h.of(c); by.by != "" && !given.MadeWork(c) {
+			held[c.ID] = by
+			g.lookAt(by.until)
+		} else {
+			h.takesPlace(c)
+			cutOff = append(cutOff, turn{card: c, yes: given.Yes, given: given})
+		}
+	}
+	for _, c := range list {
 		yes, ok := c.Yes()
+		given, isGiven := starts.Given[c.ID]
+		if isGiven && given.IsCallToMake() && c.ID != g.calling {
+			continue
+		}
 		if !ok || c.HasWork() || !starts.Here(c) || starts.Waiting[c.ID] {
 			continue
 		}
-		if _, waits := starts.WaitsOn(c.ID); waits {
-			continue
+		by := h.of(c)
+		if by.by == HoldWork && c.Reply != nil && !isGiven {
+			g.makesPlaceFor(c, list, h)
+			by = h.of(c)
 		}
-		if at := dueAt(c, g.deck.src.StartAfter); isEarly(c, at, g.deck.clock()) {
-			if g.next.IsZero() {
-				g.next = at
-			}
+		switch by.by {
+		case HoldCard:
 			continue
+		case HoldTime:
+			g.lookAt(dueAt(c, g.deck.src.StartAfter))
+			continue
+		case HoldLimit:
+			g.lookAt(by.until)
 		}
 		agent, known := g.src.KnownOwner(c.Project)
-		if given, ok := starts.Given[c.ID]; ok {
+		if isGiven {
 			switch {
 			case given.State == cards.Taken || given.State == cards.Refused || given.Call != nil:
+			case by.by != "" && g.stepBack(c.ID, given):
+				h.leavesPlace(c)
+				held[c.ID] = by
 			case c.Reply == nil && answers[agent] && g.stepBack(c.ID, given):
 				line[c.ID] = before[agent]
 				before[agent]++
@@ -437,15 +465,23 @@ func (g *Giver) give(ctx context.Context) {
 				continue
 			}
 		}
-		if g.startsOwner(c, starts) {
+		startsOwner := g.startsOwner(c, starts)
+		if startsOwner {
 			if asked[c.ID] {
 				delete(g.holds, c.ID)
 			}
 			if reason, isHeld := g.heldBack(c, yes); isHeld {
 				left[c.ID] = trouble{yes: yes, project: c.Project, reason: reason, owner: true}
-			} else {
-				turns = append(turns, turn{card: c, yes: yes})
+				continue
 			}
+		}
+		if by.by != "" {
+			held[c.ID] = by
+			continue
+		}
+		if startsOwner {
+			h.takesPlace(c)
+			turns = append(turns, turn{card: c, yes: yes})
 			continue
 		}
 		if t, ok := broken[agent]; ok {
@@ -469,6 +505,7 @@ func (g *Giver) give(ctx context.Context) {
 		} else {
 			line[c.ID] = before[agent]
 		}
+		h.takesPlace(c)
 		before[agent]++
 		answers[agent] = answers[agent] || c.Reply != nil
 	}
@@ -481,7 +518,7 @@ func (g *Giver) give(ctx context.Context) {
 		}
 	}
 	g.startNext(turns, starts)
-	if g.deck.book.set(left, line, owned) && g.src.OnChange != nil {
+	if g.deck.book.set(left, line, owned, held) && g.src.OnChange != nil {
 		g.src.OnChange()
 	}
 }
@@ -491,7 +528,7 @@ func (g *Giver) stepBack(id string, given cards.Given) bool {
 	if err != nil || !found {
 		return false
 	}
-	log.Printf("cards: the card %s steps back in the line of session %s, behind an answer", id, given.Session.ID)
+	log.Printf("cards: the card %s steps back out of the line of session %s", id, given.Session.ID)
 	logged(id, g.deck.Store.Ungive(id, given))
 	return true
 }
@@ -609,11 +646,11 @@ func (b *book) tried(id string) {
 
 // set replaces what is known of all cards, and says whether that is another
 // thing than before.
-func (b *book) set(troubles map[string]trouble, line map[string]int, owned map[string]bool) bool {
+func (b *book) set(troubles map[string]trouble, line map[string]int, owned map[string]bool, held map[string]holding) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	same := maps.Equal(b.troubles, troubles) && maps.Equal(b.line, line) && maps.Equal(b.owned, owned)
-	b.troubles, b.line, b.owned = troubles, line, owned
+	same := maps.Equal(b.troubles, troubles) && maps.Equal(b.line, line) && maps.Equal(b.owned, owned) && maps.Equal(b.held, held)
+	b.troubles, b.line, b.owned, b.held = troubles, line, owned, held
 	return !same
 }
 

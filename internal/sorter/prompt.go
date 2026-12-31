@@ -26,13 +26,13 @@ var answerJSON []byte
 
 var (
 	answerChecker = schema.MustCompile("answer.schema.json", answerJSON)
-	answerSchema  = withoutKind(answerJSON)
+	answerSchema  = ofGuided(answerJSON)
 	answerMarked  = oneLine(answerJSON)
 )
 
-func withoutKind(doc []byte) string {
-	kind := regexp.MustCompile(`(?m)^ *"kind": .*\n`)
-	return oneLine(kind.ReplaceAll(doc, nil))
+func ofGuided(doc []byte) string {
+	marked := regexp.MustCompile(`(?m)^ *"(kind|waitsFor)": .*\n`)
+	return oneLine(marked.ReplaceAll(doc, nil))
 }
 
 func oneLine(doc []byte) string {
@@ -112,13 +112,17 @@ func question(r cards.Reading, places []place) []byte {
 // answer is what a run says, in the form of answer.schema.json.
 type answer struct {
 	Cards []struct {
-		ID        string `json:"id"`
-		Title     string `json:"title"`
-		Goal      string `json:"goal"`
-		DoneWhen  string `json:"doneWhen"`
-		Kind      string `json:"kind"`
-		Owner     string `json:"owner"`
-		Topic     string `json:"topic"`
+		ID       string `json:"id"`
+		Title    string `json:"title"`
+		Goal     string `json:"goal"`
+		DoneWhen string `json:"doneWhen"`
+		Kind     string `json:"kind"`
+		Owner    string `json:"owner"`
+		Topic    string `json:"topic"`
+		WaitsFor *struct {
+			Of     string `json:"of"`
+			Reason string `json:"reason"`
+		} `json:"waitsFor"`
 		Duplicate *struct {
 			Of     string `json:"of"`
 			Reason string `json:"reason"`
@@ -162,6 +166,9 @@ func (a answer) sorting(r cards.Reading, places []place) (out cards.Sorting, unp
 			continue
 		}
 		f.Title, f.Goal, f.DoneWhen, f.Kind, f.Owner = c.Title, c.Goal, c.DoneWhen, c.Kind, c.Owner
+		if c.WaitsFor != nil {
+			f.WaitsFor, f.WaitsWhy = c.WaitsFor.Of, c.WaitsFor.Reason
+		}
 		switch {
 		case c.Built != nil:
 			// What stays here has its proof from its own Project alone: one day that

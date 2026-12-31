@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { root, scratchHome, wait } from "./scratch.mjs";
+import { limitUnderLoad, root, scratchHome, wait } from "./scratch.mjs";
 
 const [scratch, kalfa] = process.argv.slice(2, 4).map((p) => resolve(p));
 if (!scratch || !kalfa) throw new Error(`usage, after make build: node ${relative(process.cwd(), process.argv[1])} <empty folder with a short path> <kalfa.mjs>`);
@@ -48,7 +48,8 @@ echo "$said"
     run("kalfa", ["agents", "add", dir, "--name", name]);
   }
   const lines = () => (existsSync(at("home/acts.log")) ? readFileSync(at("home/acts.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
-  const eventually = async (what, asks, limit = 15_000) => {
+  const eventually = async (what, asks, quietLimit = 15_000) => {
+    const limit = limitUnderLoad(quietLimit);
     for (const end = Date.now() + limit; ; await wait(150)) {
       const got = await asks().catch(() => undefined);
       if (got) return got;

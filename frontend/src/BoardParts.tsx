@@ -1,4 +1,4 @@
-import { Archive, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, Pause, Play, Plus } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { aboutColumn, archiveGroup, archiveShelves, doneGroups, inboxGroups, inColumn, isFiltered, isOpen, projectsOf, rowKey, shelfGroup, topicGroup, type BoardState, type CardGroup } from "./board";
 import { fitting } from "./boardNav";
@@ -97,10 +97,24 @@ function Head({ id, list, of, onNew }: { id: Column; list: readonly Card[]; of: 
           <span className="visually-hidden">Write a note</span>
         </button>
       )}
+      {id === "ready" && <PauseButton paused={of.board.source.paused} onPause={of.board.pause} />}
       <span className="sub">{aboutColumn(of.board.source, id, list, working, of.now) || "\u00a0"}</span>
     </header>
   );
 }
+
+const PauseButton = ({ paused, onPause }: { paused: boolean; onPause(on: boolean): void }) =>
+  paused ? (
+    <button className="board-close goes-on" type="button" title="Cards start on this machine again" onClick={() => onPause(false)}>
+      <Play />
+      Go on
+    </button>
+  ) : (
+    <button className="icon-btn" type="button" title="Pause every start on this machine" onClick={() => onPause(true)}>
+      <Pause />
+      <span className="visually-hidden">Pause every start on this machine</span>
+    </button>
+  );
 
 const None = ({ id, state }: { id: Column; state: BoardState }) => <p className="board-none">{isFiltered(state) ? "No card names it." : infoOf(id).fills}</p>;
 

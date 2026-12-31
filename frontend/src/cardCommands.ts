@@ -7,7 +7,7 @@
 import { isStopped, startsItself } from "./autonomous";
 import { awaitsWords, takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
-import { beforeWork, cardsText, mayGiveAgain, mayGo, mayPlace, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
+import { beforeWork, cardsText, mayGiveAgain, mayGo, mayStartNow, mayPlace, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
 import type { Card } from "./core";
 import { isTopic, maySplit, partsOf } from "./joined";
 import { isKey, keyOf } from "./keys";
@@ -24,6 +24,7 @@ export type CardCommand =
   | "down"
   /** To its Project's agent once more, or to the one of this machine. */
   | "again"
+  | "now"
   | "topic"
   | "later"
   | "outOfLater"
@@ -98,6 +99,7 @@ export function cardMenu(c: Card, answered: readonly string[] = []): Offer<CardC
     c.column === "ready" && { command: "inbox", label: backLabel(c), keys: keyOf("moveLeft") },
     ...(work?.result ? resultMenu(c, answered) : []),
     mayGiveAgain(c) && againWay(c),
+    mayStartNow(c) && nowWay,
     !!c.reply && guidedWay,
     hasSession(c) && { command: "session", label: sessionLabel(c), keys: keyOf("cardSession") },
   );
@@ -120,15 +122,17 @@ const resultMenu = (c: Card, answered: readonly string[]): Offer<CardCommand>[] 
 const answerWays = (c: Card): Way[] =>
   isStopped(c.work?.result)
     ? [
-        { command: "answer", label: "Answer", tip: "The card goes on with your answer, before every new card", asks: true },
+        { command: "answer", label: "Answer", tip: "The card goes on with your answer, before every new autonomous card", asks: true },
         guidedWay,
         { command: "leave", label: "Put it back", tip: "It goes to Inbox as a guided card; its work stays on its branch" },
       ]
     : [
         { command: "accept", label: "Accept", tip: `The card goes to Done (${keyOf("moveRight")})`, primary: true },
-        { command: "change", label: "Change", tip: "Say what should be another way; the card goes on with it, before every new card" },
+        { command: "change", label: "Change", tip: "Say what should be another way; the card goes on with it, before every new autonomous card" },
         { command: "undoWork", label: "Undo the work", tip: "An agent takes the work back, and the card goes to Inbox" },
       ];
+
+const nowWay = { command: "now" as const, label: "Start now", tip: "It starts before its turn, whatever holds it" };
 
 const againWay = (c: Card) =>
   startsElsewhere(c)
@@ -171,15 +175,16 @@ export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
     const stuck = startStuck(c) && mayGiveAgain(c);
     return [
       ...(stuck ? [{ ...againWay(c), primary: true }] : []),
-      { command: "inbox", label: backLabel(c), tip: `No agent starts it (${keyOf("moveLeft")})`, primary: !stuck },
+      ...(mayStartNow(c) ? [{ ...nowWay, primary: true }] : []),
+      { command: "inbox", label: backLabel(c), tip: `No agent starts it (${keyOf("moveLeft")})`, primary: !stuck && !mayStartNow(c) },
       ...(mayEdit(c) ? [{ command: "edit" as const, label: "Edit", tip: "Change its words (F2)" }] : []),
       ...(maySplit(c) ? [splitWay(c)] : []),
-      ...(c.start?.state === "waits" || (startsElsewhere(c) && mayGiveAgain(c) && !stuck) ? [againWay(c)] : startSession(c) ? [session] : []),
+      ...((c.start?.state === "waits" && mayGiveAgain(c)) || (startsElsewhere(c) && mayGiveAgain(c) && !stuck) ? [againWay(c)] : startSession(c) ? [session] : []),
     ];
   }
   if (c.reply) {
     const stuck = startStuck(c) && mayGiveAgain(c);
-    return [...(stuck ? [{ ...againWay(c), primary: true }] : []), ...(startSession(c) ? [{ ...session, primary: !stuck }] : []), guidedWay];
+    return [...(stuck ? [{ ...againWay(c), primary: true }] : []), ...(mayStartNow(c) ? [{ ...nowWay, primary: true }] : []), ...(startSession(c) ? [{ ...session, primary: !stuck && !mayStartNow(c) }] : []), guidedWay];
   }
   if (takesAnswer(c, answered)) return answerWays(c);
   if (c.work?.result) {

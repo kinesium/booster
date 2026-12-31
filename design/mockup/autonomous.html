@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>booster: autonomous cards</title>
-<meta name="description" content="Three forms for the mode of a card and for the brief of its result, side by side over the Board. ?v=a&amp;state=note|board|brief shows one of them at full size, and ?sheet=a the other states of form A.">
+<meta name="description" content="Three forms for the mode of a card and for the brief of its result, side by side over the Board. ?v=a&amp;state=note|board|brief shows one of them at full size, ?sheet=a the other states of form A, and ?sheet=holds what was built of the holds beside them.">
 <!-- The page's own fonts, tokens and styles: run npm ci in frontend/ first. -->
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/inter/index.css">
 <link rel="stylesheet" href="../../frontend/node_modules/@fontsource-variable/jetbrains-mono/index.css">
@@ -30,13 +30,19 @@
 <script src="autonomous/page.js"></script>
 <script src="autonomous/forms.js"></script>
 <script src="autonomous/states.js"></script>
+<script src="autonomous/holds.js"></script>
 <script>
   const asked = new URLSearchParams(location.search), v = asked.get("v"), forms = window.selfForms;
   const states = { note: "1. You write a note", board: "2. The Board", brief: "3. You read a result" };
   document.documentElement.dataset.ground = "dark";
   document.documentElement.style.cssText = window.boardLook;
   if (v) document.body.innerHTML = window.drawSelf(v, asked.get("state") ?? "board");
-  else if (asked.get("sheet")) {
+  else if (asked.get("sheet") === "holds") {
+    const drawn = (s) => (s ? `<a class="shown" href="?v=a&state=${s}"><iframe src="?v=a&state=${s}" title="${s}, as approved"></iframe></a>` : "<p>No picture was approved for it.</p>");
+    document.body.className = "sheet";
+    document.body.innerHTML = `<h1>What holds a card, approved and built</h1><p>On the left is the picture of form A that the Operator approved (2026-12-29), on the right the page as it was built, from a run with invented cards. A click shows a picture at full size.</p><main class="beside">`
+      + window.builtHolds.map(({ name, says, approved, file }, i) => `<h3>${i + 1}. ${name}</h3><p>${says}</p>${drawn(approved)}<a class="shown" href="autonomous/built/${file}.jpg"><img src="autonomous/built/${file}.jpg" alt="${name}, as built"></a>`).join("") + "</main>";
+  } else if (asked.get("sheet")) {
     document.body.className = "sheet";
     document.body.innerHTML = `<h1>Autonomous cards, the other states of form A</h1><p>The Operator picked form A, the switch, the arrow and the brief in the card (2026-12-29). A click shows a picture at full size. The names are invented.</p><main>`
       + Object.entries(window.selfStates).map(([s, { name, says }], i) => `<div class="cell"><h3>${i + 1}. ${name}</h3><p>${says}</p><a class="shown" href="?v=a&state=${s}"><iframe src="?v=a&state=${s}" title="${name}"></iframe></a></div>`).join("") + "</main>";

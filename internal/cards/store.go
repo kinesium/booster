@@ -779,6 +779,7 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 		next.follows = ""
 		next.settleMarks()
 		next.dropWaits()
+		next.dropStartsNow()
 		next.archiveDue(s.clock())
 		if c.edit != nil && !c.migrates {
 			share := next.leaving(base)

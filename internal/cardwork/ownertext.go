@@ -22,7 +22,7 @@ Your close is the report that the Operator reads, and they start what comes next
 
 	_, starts := d.Store.Board()
 	over, waited := starts.Waits[c.ID]
-	again, asked := d.book.askedFor(c.ID)
+	again, asked := d.endedWaitOf(c, starts)
 	switch {
 	case waited && over.Over && over.Task == "":
 		parts = append(parts, fmt.Sprintf("The card waited for %s (%s), which has its result, is closed or was taken apart. See first what came of it: booster card show %s", over.For, over.Reason, quoted(over.For)))

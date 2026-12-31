@@ -227,7 +227,7 @@ const unsorted: SortState = { running: false };
 
 /** The cards, with what the Board makes its groups from. */
 export function boardSource(feed: Feed | null, group: string, answered: readonly string[] = []): BoardSource {
-  return { cards: feed?.cards ?? [], topics: feed?.topics ?? [], problems: feed?.cardProblems ?? [], sort: feed?.sort ?? unsorted, projects: feed?.projects.map((p) => p.name) ?? [], current: group, answered };
+  return { cards: feed?.cards ?? [], topics: feed?.topics ?? [], problems: feed?.cardProblems ?? [], sort: feed?.sort ?? unsorted, projects: feed?.projects.map((p) => p.name) ?? [], current: group, answered, paused: !!feed?.startsPaused };
 }
 
 const sourceOf = (ui: UI) => boardSource(ui.feed, ui.group);
