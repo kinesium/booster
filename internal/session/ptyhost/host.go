@@ -74,7 +74,7 @@ type Options struct {
 	OnTyped func(id, key string)
 	// Paused, when set, reports whether the Operator paused all work: then what
 	// others than the Operator send waits. Passes, when set, runs before a prompt
-	// of the Operator's is typed. Neither may block or call the Host.
+	// of the Operator's is typed, and at an Enter of theirs. Neither may block or call the Host.
 	Paused func() bool
 	Passes func(id string)
 	// ConversationFolder makes the folder of a new conversation from its first
@@ -568,6 +568,9 @@ func (h *Host) Write(id string, input []byte) error {
 		}
 		s.input.typed(input, s.agent.Activity(), time.Now())
 		before := s.agent.Unanswered()
+		if agentstate.Submits(input) {
+			h.passes(id)
+		}
 		s.agent.Input(input)
 		if s.agent.Unanswered() != before {
 			h.save()

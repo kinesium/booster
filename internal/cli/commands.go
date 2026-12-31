@@ -204,6 +204,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	var host *ptyhost.Host // the feed reads it once it runs
 	var feeds *feed.Feed
 	var sorts *sorter.Sorter
+	var pauses *pause.Pause
 	var gives *cardwork.Giver
 	var names *naming.Namer
 	var tasks *overview.Overview
@@ -308,7 +309,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Cards:    kept,
 		Projects: projects.Overview,
 		After:    *sortAfter,
-		On:       func() bool { return settings.Get[bool](prefs, "inbox.sort") },
+		On:       func() bool { return settings.Get[bool](prefs, "inbox.sort") && !pauses.Holds() },
 		Choice: func() headless.Choice {
 			return headless.Choice{Model: settings.Get[string](prefs, "inbox.sortModel"), Effort: settings.Get[string](prefs, "inbox.sortEffort")}
 		},
@@ -354,7 +355,6 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 		Arranged: arranged.Read,
 	})
-	var pauses *pause.Pause
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
 	var ends *over.Ends
 	hearing := func(live []session.Info) []session.Info { return ends.Hearing(live) }
@@ -458,7 +458,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		OnReport: func(id string, r agentstate.Report, own bool) {
 			names.Heard(id, r, own)
 			briefs.Heard(id, r)
-			pauses.Heard(id, r, own)
+			pauses.Heard(id, r)
 		},
 		Paused: func() bool { return pauses.Holds() },
 		Passes: func(id string) { pauses.Passes(id) },
@@ -686,7 +686,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		briefs.Run(ctx) // after Restore: a session with no brief gets one
 	}()
 	drawn := iconHand{
-		wake: make(chan struct{}, 1), on: func() bool { return settings.Get[bool](prefs, "agents.icons") },
+		wake: make(chan struct{}, 1), on: func() bool { return settings.Get[bool](prefs, "agents.icons") && !pauses.Holds() },
 		limits: func() *agentwork.Limits { return host.Limits() }, projects: projects.Overview, agents: tasks.KnownAgents,
 		icons: icons, kept: projects.IconOf, draw: srv.DrawIcon,
 	}

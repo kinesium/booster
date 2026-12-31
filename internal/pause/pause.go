@@ -20,6 +20,7 @@ const (
 	lookEvery   = time.Second
 	stopAgain   = 3 * time.Second
 	hearsWithin = 10 * time.Second
+	wordWithin  = time.Minute
 
 	GoOnText = "The Operator paused all work, and the pause is over. Go on with your work where it was cut off. A command that was cut off did not end, so look at what it left before you run it again."
 )
@@ -40,6 +41,7 @@ type Sources struct {
 type saved struct {
 	Since *time.Time      `json:"since,omitempty"`
 	Owed  map[string]bool `json:"owed,omitempty"`
+	Own   map[string]bool `json:"own,omitempty"`
 }
 
 type starter int
@@ -56,13 +58,49 @@ type turn struct {
 	seen  bool
 }
 
+type words struct {
+	mu   sync.Mutex
+	sent map[string]time.Time
+}
+
+func (w *words) add(id string, at time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.sent == nil {
+		w.sent = map[string]time.Time{}
+	}
+	w.sent[id] = at
+}
+
+func (w *words) take(id string, now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	at, sent := w.sent[id]
+	delete(w.sent, id)
+	return sent && now.Sub(at) <= wordWithin
+}
+
+func (w *words) waited(id string, now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if _, sent := w.sent[id]; sent {
+		w.sent[id] = now
+	}
+}
+
+func (w *words) clear() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	clear(w.sent)
+}
+
 type Pause struct {
 	file  string
 	src   Sources
 	clock func() time.Time
 	wake  chan struct{}
 	holds atomic.Bool
-	words sync.Map
+	words words
 
 	mu        sync.Mutex
 	now       saved
@@ -81,6 +119,9 @@ func Open(file string, src Sources) (*Pause, error) {
 	}
 	if p.now.Owed == nil {
 		p.now.Owed = map[string]bool{}
+	}
+	for id := range p.now.Own {
+		p.turns[id] = turn{by: operator}
 	}
 	p.holds.Store(p.now.Since != nil)
 	p.ctx, p.stop = context.WithCancel(context.Background())
@@ -119,7 +160,7 @@ func (p *Pause) Holds() bool { return p != nil && p.holds.Load() }
 
 func (p *Pause) Passes(id string) {
 	if p.Holds() {
-		p.words.Store(id, true)
+		p.words.add(id, p.clock())
 	}
 }
 
@@ -134,7 +175,7 @@ func (p *Pause) State() *State {
 	return &State{Since: *p.now.Since, Stopped: stopped}
 }
 
-func (p *Pause) Heard(id string, r agentstate.Report, own bool) {
+func (p *Pause) Heard(id string, r agentstate.Report) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.now.Since == nil {
@@ -143,16 +184,17 @@ func (p *Pause) Heard(id string, r agentstate.Report, own bool) {
 	switch r.Event {
 	case agentstate.Prompted:
 		by := other
-		if !r.Woken && !r.Untyped {
-			_, sent := p.words.LoadAndDelete(id)
-			own = own || sent
-		}
-		if own {
+		if !r.Woken && !r.Untyped && p.words.take(id, p.clock()) {
 			by = operator
 		}
 		p.turns[id] = turn{by: by}
+		p.keepOwn()
 	case agentstate.Finished:
+		if p.turns[id].by == operator {
+			p.words.waited(id, p.clock())
+		}
 		delete(p.turns, id)
+		p.keepOwn()
 		if _, wasStopped := p.stoppedAt[id]; !wasStopped && p.now.Owed[id] {
 			delete(p.now.Owed, id)
 			p.save()
@@ -181,7 +223,7 @@ func (p *Pause) All() error {
 	}
 	p.now = next
 	p.holds.Store(true)
-	p.words.Clear()
+	p.words.clear()
 	clear(p.turns)
 	for id := range next.Owed {
 		p.turns[id] = turn{by: other}
@@ -247,6 +289,19 @@ func (p *Pause) look() {
 	}
 	if changed {
 		p.src.OnChange()
+	}
+}
+
+func (p *Pause) keepOwn() {
+	own := map[string]bool{}
+	for id, t := range p.turns {
+		if t.by == operator {
+			own[id] = true
+		}
+	}
+	if !maps.Equal(own, p.now.Own) {
+		p.now.Own = own
+		p.save()
 	}
 }
 

@@ -57,7 +57,13 @@ const made = (file) => existsSync(join(harbour, file));
 await run(async () => {
   const first = await start("Trusts the folder", "Answer with the one word READY.");
   await comes("Claude Code asks for its folder, or knows it", async () => /trust this folder/i.test(await terminal(first)) || (await stateOf(first)) === "idle");
-  if (/trust this folder/i.test(await terminal(first))) await terminal(first, async (keys) => { keys("\x1b[B"); await wait(500); keys("\r"); await wait(300); });
+  const asksForTrust = async () => /trust this folder/i.test(await terminal(first));
+  const isOnYes = async () => /❯ Yes, I trust/.test(await terminal(first));
+  for (let i = 0; i < 8 && (await asksForTrust()) && !(await isOnYes()); i++) await terminal(first, async (keys) => { keys("\x1b[B"); await wait(700); });
+  if (await asksForTrust()) {
+    isTrue("the answer to its question is Yes", await isOnYes());
+    await terminal(first, async (keys) => { keys("\r"); await wait(300); });
+  }
   await comes("the first session is at rest", async () => (await stateOf(first)) === "idle");
   isTrue("Claude Code is logged in", !/not logged in/i.test(await terminal(first)));
 

@@ -103,7 +103,7 @@ func TestATurnThatBeginsByItselfIsStopped(t *testing.T) {
 	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("woken", agentstate.Idle, "")}}
 	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
 	do(t, p.All())
-	p.Heard("woken", agentstate.Report{Event: agentstate.Prompted, Woken: true}, false)
+	p.Heard("woken", agentstate.Report{Event: agentstate.Prompted, Woken: true})
 	w.sessions[0].Status.State = agentstate.Working
 	p.look()
 	same(t, "interrupted", w.interrupted, "woken")
@@ -115,12 +115,13 @@ func TestTheOperatorsOwnWordPassesForOneTurn(t *testing.T) {
 	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("asked", agentstate.Idle, "")}}
 	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
 	do(t, p.All())
-	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, true)
+	p.Passes("asked")
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted})
 	w.sessions[0].Status.State = agentstate.Working
 	p.look()
 	same(t, "interrupted in the Operator's turn", w.interrupted)
-	p.Heard("asked", agentstate.Report{Event: agentstate.Finished}, false)
-	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted, Woken: true}, false)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Finished})
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted, Woken: true})
 	p.look()
 	same(t, "interrupted in the next turn", w.interrupted, "asked")
 }
@@ -138,7 +139,8 @@ func TestTheOperatorsOwnWordPassesWhenTheTitleComesBeforeTheReport(t *testing.T)
 	p.look()
 	w.at = w.at.Add(hearsWithin - time.Second)
 	p.look()
-	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, true)
+	p.Passes("asked")
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted})
 	w.at = w.at.Add(time.Hour)
 	p.look()
 	same(t, "still only stopped once", w.interrupted, "asked")
@@ -153,21 +155,46 @@ func TestAPromptFromTheWindowPassesForOneTurn(t *testing.T) {
 		t.Error("the pause does not hold")
 	}
 	p.Passes("asked")
-	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted, Woken: true}, false)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted, Woken: true})
 	p.look()
 	same(t, "the woken turn is stopped", w.interrupted, "asked")
 	w.at = w.at.Add(time.Minute)
-	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, false)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted})
 	p.look()
 	same(t, "the Operator's turn goes on", w.interrupted, "asked")
-	p.Heard("asked", agentstate.Report{Event: agentstate.Finished}, false)
-	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, false)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Finished})
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted})
 	p.look()
 	same(t, "the turn after it is stopped", w.interrupted, "asked", "asked")
 	do(t, p.GoOn())
 	if p.Holds() {
 		t.Error("the pause holds after Go on")
 	}
+}
+
+func TestAPromptThatTheProgramPlannedIsNotTheOperators(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("a", agentstate.Idle, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	planned := agentstate.Report{Event: agentstate.Prompted, Prompt: "look at the build"}
+	begins := func() {
+		w.sessions[0].Status.State = agentstate.Working
+		p.Heard("a", planned)
+		p.look()
+	}
+	begins()
+	same(t, "a wakeup", w.interrupted, "a")
+	p.Passes("a")
+	w.at = w.at.Add(wordWithin + time.Second)
+	begins()
+	same(t, "a wakeup long after an Enter that sent nothing", w.interrupted, "a", "a")
+	p.Passes("a")
+	begins()
+	p.Passes("a")
+	w.at = w.at.Add(time.Hour)
+	p.Heard("a", agentstate.Report{Event: agentstate.Finished})
+	begins()
+	same(t, "the Operator's prompt, and one that waited for its end", w.interrupted, "a", "a")
 }
 
 func TestATurnThatNoReportTellsOfIsStoppedLater(t *testing.T) {
@@ -186,7 +213,7 @@ func TestATurnThatEndsByItselfIsNotToldToGoOn(t *testing.T) {
 	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("ends", agentstate.Working, "Bash")}}
 	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
 	do(t, p.All())
-	p.Heard("ends", agentstate.Report{Event: agentstate.Finished}, false)
+	p.Heard("ends", agentstate.Report{Event: agentstate.Finished})
 	w.sessions[0] = agent("ends", agentstate.Idle, "")
 	do(t, p.GoOn())
 	same(t, "told to go on", w.told)
@@ -202,6 +229,27 @@ func TestAnAgentThatDoesNotStopIsStoppedAgain(t *testing.T) {
 	w.at = w.at.Add(stopAgain)
 	p.look()
 	same(t, "interrupted again", w.interrupted, "a", "a")
+}
+
+func TestTheOperatorsTurnStaysTheirsForTheNextCore(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pause.json")
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("asked", agentstate.Idle, "")}}
+	p := w.open(t, file)
+	do(t, p.All())
+	p.Passes("asked")
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted})
+	w.sessions[0].Status.State = agentstate.Working
+	next := w.open(t, file)
+	next.look()
+	w.at = w.at.Add(time.Hour)
+	next.look()
+	same(t, "interrupted by the next core", w.interrupted)
+	next.Heard("asked", agentstate.Report{Event: agentstate.Finished})
+	third := w.open(t, file)
+	third.look()
+	w.at = w.at.Add(hearsWithin)
+	third.look()
+	same(t, "a turn after it", w.interrupted, "asked")
 }
 
 func TestThePauseOutlivesTheCore(t *testing.T) {
