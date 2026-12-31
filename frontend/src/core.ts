@@ -77,6 +77,8 @@ export interface SessionInfo {
   restart?: RestartHold;
   /** Its agent's program ended and it keeps its place; why says why it did not start again. None while the program runs. */
   stopped?: { at: string; why?: string; /** Its program ended to give back its memory, and the next prompt starts it again: a conversation, or a session whose work is over. */ asleep?: boolean };
+  /** The offer of a new thread for the last words in this one, which open another subject. */
+  proposes?: { name: string; at: string };
   tab?: number;
   /** How the first prompt of a conversation starts, until its agent takes it. */
   first?: string;
@@ -2073,6 +2075,21 @@ export class Core {
   /** Gives a session's agent what the Operator typed under its question, as it is, and only while it asks just that. */
   answer(id: string, question: Asked, text: string): Promise<{ queued: boolean }> {
     return this.call("POST", `/api/sessions/${encodeURIComponent(id)}/answer`, { text, question });
+  }
+
+  /** Gives a session the Operator's next words, which wake it where it sleeps. */
+  words(id: string, text: string): Promise<{ queued: boolean }> {
+    return this.call("POST", `/api/sessions/${encodeURIComponent(id)}/words`, { text });
+  }
+
+  /** Begins the thread that is offered in a session, with the words that it was offered for. */
+  takeProposal(id: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", `/api/sessions/${encodeURIComponent(id)}/proposal`, { size });
+  }
+
+  /** The words stay where they are, and the offer goes. */
+  leaveProposal(id: string): Promise<void> {
+    return this.call("DELETE", `/api/sessions/${encodeURIComponent(id)}/proposal`);
   }
 
   /** Says that what a session's agent asks in its last text needs no answer. */

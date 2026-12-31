@@ -87,18 +87,19 @@ type waitingPrompt struct {
 	operator bool   // see session.Prompt.Operator
 	close    bool   // ends the program in place of typing a prompt
 	answers  agentstate.Question
+	words    bool // see session.Prompt.Words
 }
 
 func waitingOf(p session.Prompt) waitingPrompt {
-	return waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator, answers: p.Answers}
+	return waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator, answers: p.Answers, words: p.Words}
 }
 
 func (p waitingPrompt) saved() savedPrompt {
-	return savedPrompt{Text: p.text, Submit: p.submit, Key: p.key, Operator: p.operator, Answers: p.answers}
+	return savedPrompt{Text: p.text, Submit: p.submit, Key: p.key, Operator: p.operator, Answers: p.answers, Words: p.words}
 }
 
 func (p savedPrompt) waiting() waitingPrompt {
-	return waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator, answers: p.Answers}
+	return waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator, answers: p.Answers, words: p.Words}
 }
 
 type typedPrompt struct {
@@ -387,7 +388,7 @@ func (s *ptySession) typePrompt(p waitingPrompt) error {
 	switch {
 	case !p.submit:
 		s.input.typed(paste, before, time.Now())
-	case p.answers.IsNone():
+	case p.answers.IsNone() && !p.words:
 		s.agent.Typed()
 	default:
 		s.agent.TypedAnswer()

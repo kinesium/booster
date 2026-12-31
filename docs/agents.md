@@ -51,6 +51,28 @@ to go on from another thread, `booster transcript <id>` gives it the end of that
 text: the last 20 turns that say something, at most 20,000 characters, without the tools that
 ran.
 
+A thread that nobody uses for an hour sleeps: its program stops, which gives its memory back,
+and the tab shows a moon. The hour begins with the last word, the end of the last turn or the
+last look at it, whichever came last. A turn, a question of the program itself, a background
+task, a planned wakeup and text that is not sent keep it awake, and so does the window while
+the thread stands in it and the window has the keys. An open question at the end of an
+answer does not. `booster core -rest-after 10s` makes the hour shorter for a trial.
+
+The next words wake it in the same talk. A session that sleeps has [a field](window.md#a-session-that-sleeps)
+under its terminal for them, and a prompt of booster's or of another agent wakes it as well.
+Claude Code then asks anew for the permissions that were given for that session alone.
+
+When the Operator's words open another subject than the talk had, booster offers a new thread
+for them in [the bar over the terminal](window.md#the-agents-room). The agent has the words
+already, and nothing waits for the answer. New thread begins one with the same words and stops
+the turn that they began in the old one. Stay here, or the next words, take the offer away. A
+short run of Claude Code's `haiku` judges each prompt of 12 words or more that the Operator
+typed in a thread, some 1,500 tokens each. A prompt over 4,000 bytes and one with a picture
+get no offer, since they could not go along whole. "Offer a new thread for another subject"
+in Settings turns it off. Like [the names](#the-name-of-a-session), it rests from 95 % of a
+limit of the account on, and runs outside the main instance only with `-name-sessions`.
+An offer does not outlive the core.
+
 A thread that is down stands among the past sessions meanwhile. That matters for a core from
 before 0.6, which knows one main session: when it takes over while two threads of an Agent
 are down, it starts a new session for one of them and drops the other from its list. Both are
@@ -61,7 +83,9 @@ main session closed first.
 it with a real core, the real kalfa and a stand-in for Claude Code: two threads that each
 start a worker, the report of a card and of a closed thread, one that comes back, and a
 restart of the core. `older` behind a kalfa from before it knew several threads leaves out
-what its session start says of them.
+what its session start says of them. `frontend/scripts/thread-sleeps-run.mjs`, run in the
+same way, has a day with three subjects: the offers, the sleep, the words that wake a thread
+and a restart of the core while two sleep.
 
 ## A new Agent
 
@@ -362,8 +386,7 @@ or unknown it exits with 1, says why and keeps nothing.
 
 The core can also end the program of a talk that rests and start it again in the same talk
 with the next prompt. No tab of the Desk uses this: a Claude Code that is resumed has lost
-the approvals of the session. It is there for the threads of
-[a later part](plan.md#17-threads-owners-and-reports).
+the approvals of the session. [Threads](#several-threads) sleep in this way.
 
 Work that an Agent owns leaves a talk as a request, `kalfa agents request new --to
 <agent>`, and kalfa starts the Agent's request session in booster. The question and the
@@ -394,7 +417,8 @@ limit of the account stands at 95 % or more. "Name sessions by your prompts" in
 Settings turns both runs off: such a session has its program's title again, and the others
 their whole title. An instance other than the main one names them only with `booster core
 -name-sessions`. The core's log has a line for each run, with its time and
-tokens and without the name.
+tokens and without the name. While booster judges or offers a new thread for a prompt, the
+name waits, so that a thread does not take the name of a subject that leaves it.
 
 A name of more than 20 characters, from any of the first three, gets [a short
 form](design.md#the-name-of-a-session). One more run for each title makes it, some 1,100

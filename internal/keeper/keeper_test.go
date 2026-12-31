@@ -283,7 +283,7 @@ func TestBeginStartsOneMore(t *testing.T) {
 	if err != nil || second.ID == first.ID {
 		t.Fatalf("Begin: %+v, %v", second, err)
 	}
-	want := session.Spec{Kind: session.KindPi, Dir: "/p/infra", Size: size, Prompt: "The tide table", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain}
+	want := session.Spec{Kind: session.KindPi, Dir: "/p/infra", Size: size, Prompt: "The tide table", Words: true, KalfaAgent: "infra", KalfaRole: kalfa.RoleMain}
 	if got := w.starts[1]; got != want {
 		t.Errorf("started %+v, want %+v", got, want)
 	}

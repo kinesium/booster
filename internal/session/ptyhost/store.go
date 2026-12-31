@@ -70,6 +70,7 @@ type savedPrompt struct {
 	Operator bool   `json:"operator,omitempty"`
 
 	Answers agentstate.Question `json:"answers,omitzero"`
+	Words   bool                `json:"words,omitempty"`
 }
 
 func recordOf(i session.Info) record {

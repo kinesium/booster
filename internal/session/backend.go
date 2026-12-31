@@ -39,6 +39,9 @@ type Spec struct {
 	// so an agent resumed after a core restart does not get it again; that of a
 	// conversation, a tab of the Desk and a thread it keeps until the agent takes it.
 	Prompt string `json:"prompt,omitempty"`
+	// Words says that the Operator typed the first prompt in the window, so the first
+	// turn is theirs. No request can say it of itself.
+	Words bool `json:"-"`
 	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
 	// its role; the program gets both in its environment, also after a core
 	// restart. Only an agent takes them. A conversation has the role alone.
@@ -122,6 +125,8 @@ type Info struct {
 	// and the core's list of the sessions add it. In the Info of a session that ended
 	// it is why Backend.End ended it.
 	Over *Over `json:"over,omitempty"`
+	// Proposes is the offer of a new thread that stands in this one.
+	Proposes *Proposal `json:"proposes,omitempty"`
 	// Owner is the session that this one asks in place of the Operator (see package
 	// owners); nil for one that asks the Operator. It is added as Over is.
 	Owner *Owner `json:"owner,omitempty"`
@@ -138,6 +143,13 @@ type Info struct {
 	Tab   int    `json:"tab,omitempty"`
 	// Desk tells a tab of the Desk in a folder that the Operator chose.
 	Desk bool `json:"desk,omitempty"`
+}
+
+// Proposal is an offer of a new thread for the last words in one, which open another
+// subject.
+type Proposal struct {
+	Name string    `json:"name"`
+	At   time.Time `json:"at"`
 }
 
 // Brief is what a session is about, for whoever rests on its row.
@@ -434,6 +446,9 @@ type Prompt struct {
 	// Answers is the question that the Operator answers with it: the agent gets it
 	// only while it asks just that (ErrOtherQuestion).
 	Answers agentstate.Question `json:"-"`
+	// Words says that the Operator typed it in the window as their next words, so the
+	// turn that it begins is theirs, as one from the terminal.
+	Words bool `json:"-"`
 	// From is the id of the session whose program sends it, as that program says.
 	From string `json:"from,omitempty"`
 }

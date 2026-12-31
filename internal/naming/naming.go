@@ -57,6 +57,9 @@ type Options struct {
 	Sessions func() []session.Info
 	// WorkNames gives the names that come from kalfa (cardwork.Deck.WorkNames).
 	WorkNames func([]session.Info, []project.Detail) map[string]string
+	// Holds says that the last prompt of a session may be for another one, so the name
+	// waits; nil for never.
+	Holds func(id string) bool
 	// Set gives a session another name of its work, "" to take it away; title is
 	// the whole title that the name shortens, "" where it shortens none.
 	Set func(id, name, title string)
@@ -110,6 +113,9 @@ func New(opts Options) *Namer {
 	if opts.On == nil {
 		opts.On = func() bool { return true }
 	}
+	if opts.Holds == nil {
+		opts.Holds = func(string) bool { return false }
+	}
 	if opts.Limits == nil {
 		opts.Limits = func() *agentwork.Limits { return nil }
 	}
@@ -159,6 +165,15 @@ func (n *Namer) Heard(id string, r agentstate.Report, own bool) {
 		if text := strings.Join(strings.Fields(r.Text), " "); text != "" {
 			n.talk(id).answer = endOf(text, maxAnswer)
 		}
+	}
+}
+
+// Forget drops the last prompt of a session: another one goes on with it.
+func (n *Namer) Forget(id string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if t := n.talks[id]; t != nil && len(t.prompts) > 0 {
+		t.prompts, t.fresh = t.prompts[:len(t.prompts)-1], false
 	}
 }
 
@@ -247,7 +262,7 @@ func (n *Namer) next(sessions []session.Info, names map[string]string, projects 
 		}
 		t := n.talks[s.ID]
 		switch {
-		case t != nil && t.fresh && names[s.ID] == "" && byPrompts(s):
+		case t != nil && t.fresh && names[s.ID] == "" && byPrompts(s) && !n.opts.Holds(s.ID):
 			t.fresh = false
 			j, ok = job{session: s.ID, asked: questionOf(s, t, projects)}, true
 		case isLong && !time.Now().Before(n.failed[title].again):

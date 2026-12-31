@@ -56,6 +56,7 @@ import (
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/proposal"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/reports"
@@ -148,13 +149,13 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
 	startAfter := flags.Duration("autonomous-after", cardwork.StartAfter, "how long an autonomous card waits before it starts by itself; only an instance that is not main takes another time")
-	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, and shorten the long titles of the others, each with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
+	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, shorten the long titles of the others, and offer a new thread for another subject, each with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
 	kalfaFirst := flags.Duration("kalfa-first", kalfaFirst(e.inst), "where kalfa follows its develop, bring it up to date by itself, and how long the memory sync at the start, after a wake and at the return of the network waits for that, 0 for never (default: 5m in the main instance, never in any other, since the Operator's sessions run on that kalfa)")
 	temporaryAfter := flags.Duration("temporary-after", ptyhost.TemporaryAfter, "how long a temporary shell stays with no command that runs")
-	restAfter := flags.Duration("rest-after", over.After, "how long a session whose work is over rests before it sleeps, or ends where there is no report on it")
+	restAfter := flags.Duration("rest-after", over.After, "how long a thread that nobody uses, or a session whose work is over, rests before it sleeps; one with no report on its work ends instead")
 	stuckAfter := flags.Duration("stuck-after", owners.Rest, "how long a session rests with its work open and nothing named that it waits for before it shows as stuck")
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, and at most each minute for a commit of develop on a machine that follows it, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
@@ -400,12 +401,25 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Owned: parts.Mark, Stuck: parts.Stuck, Over: func() map[string]session.Over { return ends.Over() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Pause: func() *pause.State { return pauses.State() }, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	var proposals *proposal.Offers
+	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Owned: parts.Mark, Stuck: parts.Stuck, Over: func() map[string]session.Over { return ends.Over() }, Proposals: func() map[string]session.Proposal { return proposals.Open() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Pause: func() *pause.State { return pauses.State() }, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	proposals = proposal.New(proposal.Options{
+		Sessions: live,
+		On:       func() bool { return *nameSessions && settings.Get[bool](prefs, "threads.offers") },
+		Limits:   func() *agentwork.Limits { return host.Limits() },
+		Env:      environ,
+		Dir:      e.paths().Names,
+		OnChange: func() {
+			feeds.Changed()
+			names.Changed()
+		},
+	})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
 		Set:       func(id, name, title string) { host.SetWorkName(id, name, title) },
 		On:        func() bool { return *nameSessions && settings.Get[bool](prefs, "sessions.names") },
+		Holds:     func(id string) bool { return proposals.Holds(id) },
 		Limits:    func() *agentwork.Limits { return host.Limits() },
 		Env:       environ,
 		Dir:       e.paths().Names,
@@ -479,6 +493,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			}
 		},
 		OnReport: func(id string, r agentstate.Report, own bool) {
+			proposals.Heard(id, r, own)
 			names.Heard(id, r, own)
 			briefs.Heard(id, r)
 			pauses.Heard(id, r)
@@ -573,6 +588,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Overview:  tasks,
 		Arranged:  arranged,
 		Keeper:    keep,
+		Proposals: proposals,
+		Names:     names,
 		Feed:      feeds,
 		Cards:     deck,
 		Sorter:    sorts,
@@ -709,6 +726,11 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		defer close(named)
 		names.Run(ctx, toName)
 	}()
+	judged := make(chan struct{})
+	go func() {
+		defer close(judged)
+		proposals.Run(ctx)
+	}()
 	briefed := make(chan struct{})
 	go func() {
 		defer close(briefed)
@@ -739,7 +761,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		stop()
 		limit := time.After(ownWorkEnds)
 		// A sort that runs ends with the core, and so do a run for a name and a brief.
-		for what, ended := range map[string]chan struct{}{"the sort of Inbox": sorted, "the names of sessions": named, "the briefs": briefed} {
+		for what, ended := range map[string]chan struct{}{"the sort of Inbox": sorted, "the names of sessions": named, "the offer of a thread": judged, "the briefs": briefed} {
 			select {
 			case <-ended:
 			case <-limit:

@@ -540,6 +540,14 @@ Added while step (e) was built, on 2026-12-31:
 - k. A request on which no session works is stuck too.
 - l. The Operator can leave a stuck one. It comes back with the next stop.
 
+Added while step (f) was built, on 2026-12-31:
+
+- m. The offer names the other subject. It is `[taken, left]`. Taken: a new thread begins with the same words, and the turn that they began in the old one stops. Left: by "Stay here" or by the next words.
+- n. booster makes every offer, in one form and in one place. In a thread it notices the new subject itself, after the words went to the agent. In the [global session](#21-the-global-session) the agent asks booster for the offer.
+- o. Only words that the Operator typed are judged, never a prompt of a program or of another agent.
+- p. A thread is in use while `[a turn runs, its program asks, a background task or a planned wakeup is left, text is not sent, the window stands in it]`. The hour begins after the last of these.
+- q. The words that wake a thread are the Operator's own, as if typed in its terminal.
+
 The form in the window, what changes from today and the reasons are in
 [design.md](design.md#threads-owners-and-reports). The Operator said yes to the statements
 and to the picture on 2026-12-30. Each step names who builds it; kalfa's part is asked for
@@ -550,7 +558,7 @@ in a request when its step begins.
 - [x] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each. (PR #208)
 - [x] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker. (kalfa PR #191, PR #232 and #234; `frontend/scripts/threads-run.mjs`)
 - [x] (e) Both: only the owner asks, and a stuck Task stands in For you. Seen with one case of each. That a remark reaches the owner is step (d) of [part 21](#21-the-global-session), and that a worker leads its Task is step (h). (kalfa PR #202, PR #274; `frontend/scripts/stuck-run.mjs`)
-- [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
+- [x] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects. (PR #276; `frontend/scripts/thread-sleeps-run.mjs`, and with the real Claude Code and a rest of 25 s)
 - [x] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written. (kalfa PR #198; `frontend/scripts/leads-run.mjs`)
 - [x] (h) Both: a worker that finds a second part starts it and leads its Task. It gets the result as a prompt, booster shows its parts below it, and they end with it. Seen with a worker that leads a part and a request. (kalfa PR #199, PR #255; `frontend/scripts/leads-run.mjs`)
 
@@ -701,7 +709,7 @@ answer that they typed to its own question; and they say the part is done.
 11. A guard in each agent's session holds this. It refuses every step that it knows as a payment and that has no such answer, and it refuses too when it fails itself.
 12. The guard knows a payment by a list of commands and tools that can buy. It does not catch `[a way that is not on the list, a cost that comes later, a program outside an agent's session, an amount that the agent named wrongly, an agent that means to get round it]`. For these, no agent has a key that can buy. The Operator unlocks one for each purchase.
 13. No session tells the Operator to type in another one. What a program asks by itself, such as a permission, opens over the talk and goes with its answer.
-14. A thread stays for a long talk about one project. The global session offers one and gives it the first words.
+14. A thread stays for a long talk about one project. The global session offers one and gives it the first words. Its agent asks booster for the offer, which has the form of the one in a thread ([part 17](#17-threads-owners-and-reports), since 2026-12-31).
 15. A switch of booster's, such as the pause of all work, stands in the same place, and no agent presses it.
 
 The reasons, what the guard does not catch and what was rejected are in
@@ -714,7 +722,7 @@ request; its other parts are, when their step begins.
 - [ ] (c) Both: the global session with what waits of all Agents beside it. It changes no file. Seen with a question that it answers and with new work for two Agents.
 - [ ] (d) Both: a remark reaches the owner, and the answer comes back beside the talk, also beside a thread. It takes this over from step (e) of part 17. Seen with two owners at once.
 - [ ] (e) booster: what a program asks by itself opens over the talk. Seen with a permission and with the question whether a folder is trusted.
-- [ ] (f) Both: the rules and skills say it: no session sends the Operator to another one, and a long talk is offered a thread. Seen in a day of work.
+- [ ] (f) Both: the rules and skills say it: no session sends the Operator to another one, and a long talk is offered a thread, by a command that asks booster for the offer of step (f) of part 17. Seen in a day of work.
 - [ ] (g) Each Agent with a key that can buy: the key goes to where only the Operator unlocks it, and the daily work gets one that cannot. Seen when a purchase fails with the daily key.
 
 ## Later parts

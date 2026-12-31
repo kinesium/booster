@@ -47,6 +47,38 @@ func TestOnReport(t *testing.T) {
 	}
 }
 
+// TestTheFirstWordsOfTheOperatorAreTheirOwn: what they typed in the window begins the
+// session, by the program's arguments or typed after its start.
+func TestTheFirstWordsOfTheOperatorAreTheirOwn(t *testing.T) {
+	for name, maxBytes := range map[string]int{"as an argument": 100, "typed": 10} {
+		t.Run(name, func(t *testing.T) {
+			o := restoreOptions(t)
+			o.timing, o.maxArgument = fastTiming, maxBytes
+			p := o.Programs[kindAgent]
+			p.Prompt = []string{"--", promptArg}
+			o.Programs[kindAgent] = p
+			told := make(chan bool, 1)
+			o.OnReport = func(_ string, r agentstate.Report, own bool) {
+				if r.Event == agentstate.Prompted {
+					told <- own
+				}
+			}
+			h := New(o)
+			defer h.Shutdown()
+			a, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, Prompt: "draw the harbor map", Words: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			report(t, h, a.ID, agentstate.Report{Event: agentstate.Started, Agent: a.Agent})
+			eventually(t, "the prompt has left the line", func() bool { return infoOf(t, h, a.ID).Waiting == nil })
+			report(t, h, a.ID, agentstate.Report{Event: agentstate.Prompted, Prompt: "draw the harbor map"})
+			if !<-told {
+				t.Error("the first prompt is not the Operator's own")
+			}
+		})
+	}
+}
+
 // TestTheWorkNameOutlivesTheCore, and the Operator's name stands before it.
 func TestTheWorkNameOutlivesTheCore(t *testing.T) {
 	o := restoreOptions(t)

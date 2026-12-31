@@ -96,6 +96,8 @@ type Sources struct {
 	Sessions func() []session.Info
 	// Over gives the live sessions whose work is over, by their ids; none without it.
 	Over func() map[string]session.Over
+	// Proposals are the offers of a new thread that stand, by the ids of their threads.
+	Proposals func() map[string]session.Proposal
 	// Owned says of each part which session it asks; it changes none without it.
 	Owned    func([]session.Info) []session.Info
 	Stuck    func() []Stuck // none without it
@@ -216,7 +218,7 @@ func (f *Feed) Run(ctx context.Context) {
 	}
 	start()
 	for {
-		sessions := f.withOver(f.src.Sessions())
+		sessions := f.withMore(f.src.Sessions())
 		// A new session may be in a worktree the last read did not have.
 		if ids := idsOf(sessions); !slices.Equal(ids, known) {
 			known = ids
@@ -274,18 +276,28 @@ func (f *Feed) sort() sorter.State {
 	return f.src.Sort()
 }
 
-func (f *Feed) withOver(sessions []session.Info) []session.Info {
+func (f *Feed) withMore(sessions []session.Info) []session.Info {
 	if f.src.Owned != nil {
 		sessions = f.src.Owned(sessions)
 	}
-	if f.src.Over == nil {
+	var over map[string]session.Over
+	var proposes map[string]session.Proposal
+	if f.src.Over != nil {
+		over = f.src.Over()
+	}
+	if f.src.Proposals != nil {
+		proposes = f.src.Proposals()
+	}
+	if len(over) == 0 && len(proposes) == 0 {
 		return sessions
 	}
-	over := f.src.Over()
 	out := slices.Clone(sessions)
 	for i := range out {
 		if o, ok := over[out[i].ID]; ok {
 			out[i].Over = &o
+		}
+		if p, ok := proposes[out[i].ID]; ok {
+			out[i].Proposes = &p
 		}
 	}
 	return out
@@ -315,7 +327,7 @@ func (f *Feed) withShortIDs(v View) View {
 // Named are the sessions with the short ids that the last view gave them, and with
 // the end of their work, so that a list of them says the same as the windows.
 func (f *Feed) Named(sessions []session.Info) []session.Info {
-	sessions = f.withOver(sessions)
+	sessions = f.withMore(sessions)
 	f.mu.Lock()
 	last := f.last
 	f.mu.Unlock()

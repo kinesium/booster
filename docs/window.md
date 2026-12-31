@@ -332,6 +332,17 @@ the column and the reports are those of the thread on the screen. A closed threa
 session, and with one left the row goes. What the threads share and what each one keeps is in
 [Several threads](agents.md#several-threads).
 
+When the words that were just sent open another subject, the bar over the terminal says which
+one, with two buttons in the place of the plain New thread. New thread begins a thread with
+these words and shows it, and Stay here takes the offer away.
+
+### A session that sleeps
+
+A thread sleeps after an hour without use, and so does a session whose work is over. Its
+terminal keeps the last screen, and under it stands a field that has the keys. Enter there
+sends the words and wakes the session, and Shift+Enter begins a new line. What is typed and
+not sent stays with its session while the window is open. An empty field sends nothing.
+
 Activity lists what the Agent's sessions did,
 the newest first: the starts, the closed Sections and Tasks, and the moves of
 its request threads, each with its time. What waits for the Operator stands on
