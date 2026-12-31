@@ -53,6 +53,7 @@ func (w *world) nextCore() {
 			w.leaves(id)
 			return "", nil
 		},
+		Read: func(dir string) { w.did = append(w.did, "read "+dir) },
 		Rest: func(id string) error {
 			w.did = append(w.did, "sleep "+id)
 			w.at(id).Stopped = &session.Stop{At: w.now, Asleep: true}
@@ -68,7 +69,7 @@ func (w *world) nextCore() {
 }
 
 func worker(id, by string) session.Info {
-	return idle(session.Info{ID: id, KalfaAgent: "shop", KalfaRole: kalfa.RoleWorker, StartedBy: by})
+	return idle(session.Info{ID: id, Dir: "/src/shop", KalfaAgent: "shop", KalfaRole: kalfa.RoleWorker, StartedBy: by})
 }
 
 func idle(s session.Info) session.Info {
@@ -224,10 +225,24 @@ func TestATurnThatMayHaveOpenedTheTaskIsReadFirst(t *testing.T) {
 	w.now = w.now.Add(time.Minute)
 	w.turn("w", agentstate.Idle)
 	w.reports = nil
+	w.after(time.Second, "read /src/shop")
 	w.after(time.Second)
 	w.kalfaSays("w", "cart", true)
 	w.after(time.Second)
 	w.over()
+}
+
+func TestATurnThatOpenedNothingHoldsTheEndNoLongerThanTheRead(t *testing.T) {
+	w := newWorld(t, worker("w", "m"))
+	w.reportOn("cart")
+	w.kalfaSays("w", "cart", false)
+	w.after(time.Second)
+	w.now = w.now.Add(time.Minute)
+	w.turn("w", agentstate.Idle)
+	w.reports = nil
+	w.after(time.Second, "read /src/shop")
+	w.kalfaSays("w", "cart", false)
+	w.after(time.Second, "end w")
 }
 
 func TestThePartsEndWithTheWhole(t *testing.T) {

@@ -52,6 +52,7 @@ type Sources struct {
 	Reports  func([]session.Info, []project.Detail) []reports.Report
 	End      func(id string, why session.Over) (session.WaitReason, error)
 	Rest     func(id string) error
+	Read     func(dir string) // asks for a read of kalfa's Tasks there, and does not wait for it
 	OnChange func()
 	After    time.Duration
 }
@@ -82,10 +83,11 @@ type Ends struct {
 	due    map[string]time.Time // since when a session is to end
 	looks  map[any]string       // per window, the session on its screen
 	leftAt map[string]time.Time // when a session left the last screen
+	readOf map[string]time.Time // the last turn of a session for which a read was asked
 }
 
 func Open(path string, src Sources) (*Ends, error) {
-	e := &Ends{src: src, path: path, now: time.Now, poke: make(chan struct{}, 1), holds: map[string]session.WaitReason{}, due: map[string]time.Time{}, looks: map[any]string{}, leftAt: map[string]time.Time{}}
+	e := &Ends{src: src, path: path, now: time.Now, poke: make(chan struct{}, 1), holds: map[string]session.WaitReason{}, due: map[string]time.Time{}, looks: map[any]string{}, leftAt: map[string]time.Time{}, readOf: map[string]time.Time{}}
 	if e.src.After <= 0 {
 		e.src.After = After
 	}
@@ -210,7 +212,11 @@ func (e *Ends) Run(ctx context.Context, views <-chan feed.View) {
 func (e *Ends) look(projects []project.Detail) time.Duration {
 	steps, wait := e.steps(projects)
 	for _, s := range steps {
-		if s.sleeps {
+		switch s.does {
+		case reads:
+			e.src.Read(s.dir)
+			continue
+		case sleeps:
 			if err := e.src.Rest(s.id); err != nil {
 				wait = min(wait, tryAgain)
 			}
@@ -233,10 +239,19 @@ func (e *Ends) look(projects []project.Detail) time.Duration {
 }
 
 type step struct {
-	id     string
-	why    session.Over
-	sleeps bool
+	id   string
+	does deed
+	why  session.Over // of an end
+	dir  string       // of a read: the folder whose Tasks are read
 }
+
+type deed string
+
+const (
+	ends   deed = "ends"
+	sleeps deed = "sleeps"
+	reads  deed = "reads"
+)
 
 func (e *Ends) steps(projects []project.Detail) (steps []step, wait time.Duration) {
 	e.looking.Lock()
@@ -293,18 +308,20 @@ func (e *Ends) stepsOf(v view, now time.Time) (steps []step, wait time.Duration)
 		case isDue && isShown && stateSince(s).After(e.due[id]):
 		case isDue && v.isStale(m, s, now):
 			wait = min(wait, askAgain)
+			if turn := stateSince(s); !e.readOf[id].Equal(turn) {
+				e.readOf[id] = turn
+				steps = append(steps, step{id: id, does: reads, dir: s.Dir})
+			}
 		case isDue:
-			steps = append(steps, step{id: id, why: m.Over})
+			steps = append(steps, step{id: id, does: ends, why: m.Over})
 		case isRested && !s.IsAsleep():
-			steps = append(steps, step{id: id, sleeps: true})
+			steps = append(steps, step{id: id, does: sleeps})
 		case isAtRest && !isShown && !s.IsAsleep():
 			wait = min(wait, max(e.src.After-rest, 0)+time.Millisecond)
 		}
 	}
-	for id := range e.leftAt {
-		if _, lives := v.live[id]; !lives {
-			delete(e.leftAt, id)
-		}
+	for _, times := range []map[string]time.Time{e.leftAt, e.readOf} {
+		maps.DeleteFunc(times, func(id string, _ time.Time) bool { _, lives := v.live[id]; return !lives })
 	}
 	return steps, wait
 }

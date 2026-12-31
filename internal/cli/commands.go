@@ -337,6 +337,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Reports:  told.Reports,
 		End:      func(id string, why session.Over) (session.WaitReason, error) { return host.End(id, why) },
 		Rest:     func(id string) error { return host.Rest(id) },
+		Read:     tasks.ChangedIn,
 		OnChange: func() { feeds.Changed() },
 		After:    *restAfter,
 	})

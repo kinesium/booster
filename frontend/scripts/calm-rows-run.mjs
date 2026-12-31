@@ -171,7 +171,8 @@ async function requests(main) {
   const asker = await onThread("harbor");
   kalfaAs(asker, ["agents", "request", "done", thread], "The list has all 40 berths.");
   await until("the end of the request is a report", `!!${report("The price of a berth")}`, slow);
-  for (const s of [receiver, asker]) await eventually("the work of both request sessions is over", async () => (await now(s))?.over?.thread === thread, slow);
+  const endedByKalfa = (s) => wordsOfKalfa().includes(`close -idle ${s.id}`);
+  for (const s of [receiver, asker]) await eventually("the work of both request sessions is over", async () => ((await now(s)) ?? s).over?.thread === thread || endedByKalfa(s), slow);
   await hasNone("the request session has no row", asker);
   await seen("The price of a berth");
   await isInPast("the request session of the one that asked ends with the report", asker);

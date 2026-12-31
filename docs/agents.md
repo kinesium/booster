@@ -491,7 +491,8 @@ Its row is there again while its agent works, has a task in the background or as
 and while an unsent text, an open menu or a prompt that waits keeps it from its end, since
 that needs the Operator. Such a text is never lost: the session ends once it is sent or
 cleared. When kalfa says that the Task is open again, or that the session has a newer one,
-nothing ends and the row is back.
+nothing ends and the row is back. The agent can do that in any turn, so after one booster reads
+the Tasks again before it ends the session.
 
 | When it ends | Which session |
 |---|---|
@@ -524,7 +525,7 @@ same as the first.
 
 With no such word booster takes the end from the result that kalfa leaves, else from kalfa's
 list of the Tasks and the requests. So the rules hold beside an older kalfa too, though a row
-can go some seconds later there.
+can go some seconds later there, and that kalfa ends the sessions of a request itself.
 
 `over.json` in the core's state folder holds which sessions these are, so all of it goes on
 after a restart of the core and after an update. `GET /api/sessions` gives such a session an
