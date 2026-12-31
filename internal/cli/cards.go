@@ -74,9 +74,9 @@ that was asked says so on it with booster card refused.
 Nobody moves a card to work or you: it stands there by its kalfa Task and that
 Task's session ("work" in -json). So tie a card to its Task as soon as you start
 that: booster card link -task <Task> <id>. A card with a "mode" keeps its Task until
-that has a result. A card that was sent back has the Operator's words: start a new
-Task for them and tie the card to it. A card whose id begins with task: is an open
-Task that no card is tied to; it takes no change and goes away with its session.
+the Operator has answered its result. A card that was sent back has their words: start
+a new Task for them and tie the card to it. A card whose id begins with task: is an
+open Task that no card is tied to; it takes no change and goes away with its session.
 
 The Operator's own words, under "notes" in -json, never change. What else they
 gave a card is in its "yours" (title, goal, doneWhen, kind, place, mark), and a change
