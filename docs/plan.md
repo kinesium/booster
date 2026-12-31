@@ -430,7 +430,7 @@ five real cards of booster went that way; and the Operator says the part is done
     - Undo: an agent takes the merge back, and the card is in Inbox again, guided.
 12. The Operator can make a card guided at any time, also in work.
 13. In booster a merge of an autonomous card makes no release, as no merge does. It goes out with the next release that the Operator says yes to. An urgent repair, of a booster that does not work or loses data, is proposed for a release at once.
-14. The pause holds each start on this machine, of guided cards too. Work that runs goes on to its end.
+14. The pause holds each start on this machine, of guided cards too. Work that runs goes on to its end. The pause of [part 20](#20-a-pause-of-all-work) stops that too.
 
 The form in the window, the border with kalfa and the reasons are in
 [design.md](design.md#autonomous-cards). The Operator said yes to the statements and to the
@@ -621,6 +621,38 @@ step needs a yes; they change with the Operator's word, before step (b).
 - [ ] (d) Both: an idea on a report and in a session, with Now, Later and Not. Seen with one of each.
 - [ ] (e) Both: the short form. kalfa refuses a longer card, the sort writes it too, and the open card folds the rest. Seen with a refused card and with a find of real work.
 - [ ] (f) The cards that are there: an agent shortens them once with the old text in the fold, and those that are continuations join the card of their work. Seen on the Operator's Board, after their yes.
+
+## 20. A pause of all work
+
+**Done when:** with real agents at work the Operator pauses all of it from any screen, nothing
+starts by itself until they say Go on, also over a restart of booster, and each agent that was
+stopped then goes on where it was; and they say the part is done.
+
+`the Operator pauses → each agent stops at a safe point → nothing starts by itself → the Operator says Go on → each stopped agent goes on where it was`
+
+1. A pause has an extent, one of `[starts, all]`.
+   - Starts: no card starts, and running work goes on ([part 15](#15-autonomous-cards), statement 14).
+   - All: no card starts, and running work stops too.
+2. Only the Operator pauses and goes on. No agent can. The pause stays after a restart or an update of booster, and it is for one machine.
+3. In a pause of all a session is one of `[stops, paused]`.
+   - Stops: a command of its agent still runs. The agent stops when that command ends. Cut off now ends the command at once.
+   - Paused: no turn runs.
+4. An agent that thinks or writes stops at once. An agent that asks the Operator keeps its question open.
+5. Background tasks, such as a server or a test run, go on to their end. When one ends, it wakes its agent, and booster stops that turn too. How a background subagent is stopped must still be found.
+6. What programs send to a session waits in its line: results, requests, woken cards. A worker that an agent starts waits with its first prompt.
+7. The Operator's own word passes the pause. The agent does that one prompt, then stands still again.
+8. Go on ends the pause. Each session that was stopped is told to go on, and the lines move again.
+
+The reasons and what was rejected are in [design.md](design.md#a-pause-of-all-work), and the
+form is A in `design/mockup/pause.html`: in the island, on every screen. The Operator said yes
+to the statements and picked the form on 2026-12-31, with form C, the same list beside the talk
+of the global session, for when that session is built.
+
+- [ ] (a) The thinnest way through, in the island: Pause all and Go on, for an agent that thinks and one that runs a command, kept over a restart. Seen with three real Claude Code sessions in an instance of its own.
+- [ ] (b) Nothing starts by itself: the end of a background task, a planned wakeup, a background subagent, a prompt that a program sends, and a worker that an agent starts. Seen with one case of each.
+- [ ] (c) The list in the pause: what still ends a command with Cut off now, what is paused, what asks and what waits, and the two bars on the rows of the tree. Seen with six sessions.
+- [ ] (d) pi and castro stop and go on in the same way. Seen with one session of each.
+- [ ] (e) Form C, once the global session is built: the list beside its talk. Seen when the Operator asks for a pause there and clicks it.
 
 ## Later parts
 
