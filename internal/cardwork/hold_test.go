@@ -568,10 +568,10 @@ func TestAnAnswerThatNothingHoldsGoesBeforeAGuidedCard(t *testing.T) {
 	}
 }
 
-func (d *ownerDesk) working() (ids []string) {
+func (d *ownerDesk) working(isMeant func(Card) bool) (ids []string) {
 	d.t.Helper()
 	for _, id := range d.atWork() {
-		if c := d.get(id); c.Mode != nil && (c.Work.Waits == nil || c.Work.Waits.Over) {
+		if c := d.get(id); isMeant(c) && (c.Work.Waits == nil || c.Work.Waits.Over) {
 			ids = append(ids, id)
 		}
 	}
@@ -580,7 +580,16 @@ func (d *ownerDesk) working() (ids []string) {
 
 func (d *ownerDesk) work(when string, want ...string) {
 	d.t.Helper()
-	got := d.working()
+	d.areAtWork(when, d.working(func(c Card) bool { return c.Mode != nil }), want)
+}
+
+func (d *ownerDesk) workWithGuided(when string, want ...string) {
+	d.t.Helper()
+	d.areAtWork(when, d.working(func(Card) bool { return true }), want)
+}
+
+func (d *ownerDesk) areAtWork(when string, got, want []string) {
+	d.t.Helper()
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -894,6 +903,108 @@ func TestACardThatWasSentBackTakesOnlyItsNextTask(t *testing.T) {
 		t.Errorf("tied to its next Task: %+v, %v", c, err)
 	}
 	d.keepsItsTask("with its next Task", ids[0], cards.Task{})
+}
+
+func (d *ownerDesk) guidedByAnAgent(id string) {
+	d.t.Helper()
+	if c, err := d.Shape(id, cards.Shape{Mode: new("guided")}); err != nil || c.Mode != nil || c.Task == nil || c.Column != InWork {
+		d.t.Fatalf("made guided by an agent: %+v, %v", c, err)
+	}
+}
+
+func (d *ownerDesk) sentBack(id string) {
+	d.t.Helper()
+	d.home.clock = d.home.clock.Add(time.Minute)
+	if _, err := d.SendBack(id, "it squeaks", func(Card, string) (cards.Session, error) { return cards.Session{ID: "w1"}, nil }); err != nil {
+		d.t.Fatal(err)
+	}
+	d.home.clock = d.home.clock.Add(time.Minute)
+}
+
+func TestACardThatAnAgentMakesGuidedInWorkKeepsItsPlace(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	d.workWithGuided("before", ids[0], ids[1])
+	d.Store.OnTell(d.g.Tell)
+	d.guidedByAnAgent(ids[0])
+	if told := d.lines["w1"]; len(told) != 1 || !strings.Contains(told[0].Text, "made this work guided") {
+		t.Errorf("its owner is told %+v", told)
+	}
+	task := d.get(ids[0]).Task.ID
+	isKept := func(when string) {
+		t.Helper()
+		d.looks()
+		d.called(when, 2)
+		d.held(when, ids[2], HoldWork, heldByWork)
+		if _, err := d.Link(ids[0], cards.Links{Task: &cards.Task{}}); !errors.Is(err, ErrBegun) || !strings.Contains(err.Error(), task) {
+			t.Errorf("%s, untied: %v", when, err)
+		}
+	}
+	isKept("made guided")
+	d.core()
+	isKept("after a restart")
+	d.finish(ids[0], nil)
+	d.looks()
+	d.called("once it has a result", 3)
+	d.workWithGuided("once it has a result", ids[1], ids[2])
+}
+
+func TestACardMadeGuidedAfterItWasSentBackKeepsItsPlace(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	d.finish(ids[0], nil)
+	d.sentBack(ids[0])
+	d.guidedByAnAgent(ids[0])
+	d.looks()
+	d.held("with its closed Task", ids[2], HoldWork, heldByWork)
+	d.kalfa.tasks = append(d.kalfa.tasks, kalfa.Task{ID: "feat-again", Status: kalfa.StatusOpen, StartedAt: at(9)})
+	d.reread()
+	d.link(ids[0], "feat-again")
+	d.looks()
+	d.held("with its next Task", ids[2], HoldWork, heldByWork)
+	d.finish(ids[0], nil)
+	d.looks()
+	d.workWithGuided("once that has a result", ids[1], ids[2])
+}
+
+func TestAWaitOfACardMadeGuidedIsNotTakenBackWhileItsPlaceIsTaken(t *testing.T) {
+	d := newOwnerDesk(t)
+	a, b, x := d.placeGiven()
+	d.guidedByAnAgent(a)
+	_, err := d.Unwait(a)
+	d.isRefused("made guided", err, x, b, x)
+	d.looks()
+	d.workWithGuided("after the refusal", b, x)
+}
+
+func TestAGuidedCardThatTheOperatorSendsBackTakesNoPlace(t *testing.T) {
+	for who, guide := range map[string]func(d *ownerDesk, id string){
+		"the Operator, with its result": func(d *ownerDesk, id string) {
+			d.finish(id, stopped)
+			if c, err := d.Guide(id); err != nil || c.Mode != nil || c.Column != ForYou {
+				t.Fatalf("made guided in the window: %+v, %v", c, err)
+			}
+		},
+		"an agent, in work": func(d *ownerDesk, id string) {
+			d.guidedByAnAgent(id)
+			d.finish(id, nil)
+		},
+	} {
+		d := newOwnerDesk(t)
+		ids := d.several(4, "a berth")
+		d.due()
+		guide(d, ids[0])
+		d.looks()
+		d.sentBack(ids[0])
+		d.looks()
+		d.workWithGuided("made guided by "+who, slices.Clone(ids[:3])...)
+		d.held("made guided by "+who, ids[3], HoldWork, heldByWork)
+		d.finish(ids[1], nil)
+		d.looks()
+		d.workWithGuided("made guided by "+who+", with one place free", ids[0], ids[2], ids[3])
+	}
 }
 
 func TestAnUnreadTaskIsNotTakenAway(t *testing.T) {
