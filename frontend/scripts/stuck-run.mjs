@@ -7,12 +7,12 @@ const rows = (part) => `[...document.querySelectorAll('.for-you .${part} .wait')
 const now = async (s) => (await sessions()).find((o) => o.id === s.id);
 const prompt = (s, text) => run("booster", ["prompt", s.id, text]);
 const told = (s, what, part) => promptsOf(s.id).filter((p) => p.startsWith(`booster part ${part.id} ${what}: `));
-const opens = async () => {
-  if (await evaluate(`!!document.querySelector(".for-you")`)) return;
-  await until("the bead counts it", `!!document.querySelector(".island .bead, .island [class*=waiting]")`, slow);
-  await evaluate(`document.querySelector(".island .bead, .island [class*=waiting]").closest("button").click()`);
-  await until("For you is open", `!!document.querySelector(".for-you")`);
-};
+const opens = () =>
+  until("the bead opens For you, once the island's own question is put away", `(() => {
+    if (document.querySelector(".for-you")) return true;
+    ([...document.querySelectorAll(".island-place button")].find((b) => b.innerText === "Later") ?? document.querySelector(".island-place .bead"))?.click();
+    return false;
+  })()`, slow);
 
 await steps(async () => {
   for (const name of ["harbor", "ledger"]) run("booster", ["project", "add", "-name", name, `${harbor}/../${name}`]);
@@ -38,10 +38,11 @@ await steps(async () => {
   await click("Leave it", { within: ".for-you" });
   await until("Leave it takes the row away", `(${rows("stuck")}) === ""`);
 
-  prompt(part, "says: I looked at both.\\n\\nShall the lamps be brass or iron?");
+  prompt(part, "says: I looked at both.\n\nShall the lamps be brass or iron?");
   await eventually("the owner gets the question of its part", async () => told(lead, "asks", part)[0]?.includes("Shall the lamps be brass or iron?"), slow);
   isTrue("the Operator does not see it", !(await evaluate(rows("questions"))).includes("brass or iron") && (await now(part)).shown.state !== "waiting");
   isTrue("the list says whom the part asks", (await now(part)).owner?.session === lead.id && (await now(part)).owner.question === "Shall the lamps be brass or iron?");
+  await until("the row of the part says whom it asks", `document.querySelector('.atree [data-session="${part.id}"]')?.innerText.includes("asks ${(await now(lead)).shortId}")`, slow);
   await until("an owner that gives no answer is stuck, once", `(${rows("stuck")}).split(" | ").length === 1 && (${rows("stuck")}).includes("It gave no answer to its part")`, slow);
 
   prompt(lead, "says: Brass costs twice as much. Do you want brass?");
