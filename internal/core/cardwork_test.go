@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
-	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/feed"
@@ -310,12 +309,9 @@ func TestAMadeCardOverHTTP(t *testing.T) {
 // TestTheSignsOfAChangedTask: what has the core read kalfa again, and what does
 // not.
 func TestTheSignsOfAChangedTask(t *testing.T) {
-	agent := func(id, project string, state agentstate.State, command string) feed.Session {
+	agent := func(id, project string, state agentstate.State) feed.Session {
 		s := feed.Session{Project: project}
 		s.ID, s.Status = id, &agentstate.Status{State: state}
-		if command != "" {
-			s.Tool = &agentwork.Tool{Name: "Bash", Detail: command}
-		}
 		return s
 	}
 	card := func(task, project string) cardwork.Card {
@@ -326,6 +322,11 @@ func TestTheSignsOfAChangedTask(t *testing.T) {
 		return feed.View{Cards: []cardwork.Card{{Start: &cardwork.Start{State: cardwork.StartWaits, For: id}}}}
 	}
 	const idle, working, waiting = agentstate.Idle, agentstate.Working, agentstate.Waiting
+	onThread := func(project string, state agentstate.State) feed.Session {
+		s := agent("r", project, state)
+		s.KalfaRole = kalfa.RoleRequest
+		return s
+	}
 	shell := feed.Session{Project: "app"}
 	closed, made := card("a", "app"), card("a", "app")
 	closed.Closed, made.Made = &cards.Closed{}, true
@@ -333,17 +334,17 @@ func TestTheSignsOfAChangedTask(t *testing.T) {
 		before, after feed.View
 		want          string
 	}{
-		"nothing":             {sessions(agent("a", "app", idle, "")), sessions(agent("a", "app", idle, "")), ""},
-		"a start":             {sessions(), sessions(agent("a", "app", agentstate.Starting, "")), "app"},
-		"an end":              {sessions(agent("a", "app", idle, ""), agent("b", "lib", idle, "")), sessions(agent("a", "app", idle, "")), "lib"},
-		"a turn that ends":    {sessions(agent("a", "app", working, "")), sessions(agent("a", "app", idle, "")), "app"},
-		"a question":          {sessions(agent("a", "app", working, "")), sessions(agent("a", "app", waiting, "")), "app"},
-		"an answer":           {sessions(agent("a", "app", waiting, "")), sessions(agent("a", "app", working, "")), ""},
-		"a turn that begins":  {sessions(agent("a", "app", idle, "")), sessions(agent("a", "app", working, "")), ""},
-		"a command of kalfa":  {sessions(agent("a", "app", working, "cd x && kalfa task start \"g\"")), sessions(agent("a", "app", working, "")), "app"},
-		"that still runs":     {sessions(agent("a", "app", working, "")), sessions(agent("a", "app", working, "kalfa task close")), ""},
-		"another command":     {sessions(agent("a", "app", working, "kalfa memory search x")), sessions(agent("a", "app", working, "")), ""},
-		"in no Project":       {sessions(), sessions(agent("a", "", idle, "")), ""},
+		"nothing":             {sessions(agent("a", "app", idle)), sessions(agent("a", "app", idle)), ""},
+		"a start":             {sessions(), sessions(agent("a", "app", agentstate.Starting)), "app"},
+		"an end":              {sessions(agent("a", "app", idle), agent("b", "lib", idle)), sessions(agent("a", "app", idle)), "lib"},
+		"a turn that ends":    {sessions(agent("a", "app", working)), sessions(agent("a", "app", idle)), "app"},
+		"a question":          {sessions(agent("a", "app", working)), sessions(agent("a", "app", waiting)), "app"},
+		"an answer":           {sessions(agent("a", "app", waiting)), sessions(agent("a", "app", working)), ""},
+		"a turn that begins":  {sessions(agent("a", "app", idle)), sessions(agent("a", "app", working)), ""},
+		"a request session":   {sessions(), sessions(onThread("app", idle)), "app threads"},
+		"its turn's end":      {sessions(onThread("app", working)), sessions(onThread("app", idle)), "app threads"},
+		"its end, no Project": {sessions(onThread("", idle)), sessions(), "threads"},
+		"in no Project":       {sessions(), sessions(agent("a", "", idle)), ""},
 		"a shell":             {sessions(), sessions(shell), ""},
 		"a link":              {feed.View{}, feed.View{Cards: []cardwork.Card{card("a", "app"), closed, made}}, "app"},
 		"the same link":       {feed.View{Cards: []cardwork.Card{card("a", "app")}}, feed.View{Cards: []cardwork.Card{card("a", "app")}}, ""},
@@ -352,7 +353,11 @@ func TestTheSignsOfAChangedTask(t *testing.T) {
 		"a closed card":       {feed.View{}, feed.View{Cards: []cardwork.Card{closed}}, ""},
 		"a card that is made": {feed.View{}, feed.View{Cards: []cardwork.Card{made}}, ""},
 	} {
-		got := slices.Sorted(maps.Keys(signsOf(c.after).changedSince(signsOf(c.before))))
+		projects, threads := signsOf(c.after).changedSince(signsOf(c.before))
+		got := slices.Sorted(maps.Keys(projects))
+		if threads {
+			got = append(got, "threads")
+		}
 		if s := strings.Join(got, " "); s != c.want {
 			t.Errorf("%s: %q, want %q", name, s, c.want)
 		}

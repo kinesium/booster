@@ -25,7 +25,7 @@ export interface AgentsTreeState {
  * another machine or comes from it (works names what is there), and every minute
  * while an agent works or after one did, since only that changes what kalfa
  * says; a read runs kalfa a few times per Project, which takes seconds, so a window that starts first shows what the core
- * knows from its last one. An answer that says the same as the last one changes nothing, so a window
+ * knows from its last one, and so does one that hears that kalfa said something new (kalfaSaid). An answer that says the same as the last one changes nothing, so a window
  * at rest draws nothing. past asks for the Agents' last past sessions too, and asked for one read at once,
  * by what needs the tree without a view of it.
  */
@@ -48,12 +48,12 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     if (moves !== times.current.moves) times.current = { ...times.current, moves, movedAt: Date.now() };
   }, [feed]);
 
-  const read = useCallback(
-    (refresh: boolean) => {
+  const take = useCallback(
+    (answer: Promise<AgentsTree | null>) => {
       const turn = ++turns.current.last;
-      core.agents(refresh, past).then(
+      answer.then(
         (tree) => {
-          if (wanted.current !== past || turn < turns.current.from || sending.current.open > 0) return;
+          if (!tree || wanted.current !== past || turn < turns.current.from || sending.current.open > 0) return;
           times.current.readAt = Date.parse(tree.readAt);
           const says = JSON.stringify({ ...tree, readAt: "" });
           if (says === last.current) return;
@@ -67,8 +67,9 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
         },
       );
     },
-    [core, past],
+    [past],
   );
+  const read = useCallback((refresh: boolean) => take(core.agents(refresh, past)), [core, past, take]);
 
   /** No read that runs now may bring back what the change took away. */
   const change = useCallback((edit: (tree: AgentsTree) => AgentsTree) => {
@@ -130,6 +131,10 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
   useEffect(() => {
     if (readsOnce) read(false);
   }, [readsOnce, read]);
+  const said = feed?.kalfaSaid;
+  useEffect(() => {
+    if (reads && said) take(core.knownAgents(past));
+  }, [reads, said, core, past, take]);
   useEffect(() => {
     if (!reads) return;
     const t = setInterval(() => readDue(sessions.current, times.current, Date.now()) && read(false), lookEvery);

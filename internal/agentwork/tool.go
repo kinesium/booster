@@ -29,7 +29,7 @@ type ToolReport struct {
 	Event  Event  `json:"event"` // Started or Ended
 	ID     string `json:"id,omitempty"`
 	Name   string `json:"name,omitempty"`
-	Detail string `json:"detail,omitempty"`
+	Detail string `json:"detail,omitempty"` // also of an end, where the agent says it again
 	// By is the subagent whose tool it is; none for the agent's own.
 	By string `json:"by,omitempty"`
 }

@@ -239,7 +239,7 @@ func (h ClaudeHook) toolNow() *agentwork.ToolReport {
 		if h.ToolUse == "" {
 			return nil // an end with no id would end the others too
 		}
-		return &agentwork.ToolReport{Event: agentwork.Ended, ID: h.ToolUse, By: h.Subagent}
+		return &agentwork.ToolReport{Event: agentwork.Ended, ID: h.ToolUse, Detail: h.toolDetail(), By: h.Subagent}
 	case "UserPromptSubmit", "Stop", "StopFailure": // the turn before may have ended with an Esc
 		if h.Subagent != "" {
 			return nil

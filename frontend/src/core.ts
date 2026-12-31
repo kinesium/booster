@@ -610,6 +610,8 @@ export interface Stuck {
 export interface Feed {
   projects: Project[];
   sessions: Session[];
+  /** Another number once kalfa said something new for the Agents tree. None from a core older than it. */
+  kalfaSaid?: number;
   /** None from a core older than the results. */
   results?: WaitingResult[];
   /** What the Operator has not put away, the oldest first. None from a core older than the reports. */

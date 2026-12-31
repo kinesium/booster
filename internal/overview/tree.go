@@ -107,15 +107,17 @@ func (o *Overview) Tree(ctx context.Context, force, recent bool) (Tree, error) {
 
 // KnownTree is the Agents tree with the sessions as they are now and all else as
 // kalfa said it last, however long ago. It waits for no kalfa, so a window that
-// starts has a tree at once; there is none before the first answer.
+// starts, or that hears of news (see Said), has a tree at once; there is none before
+// the first answer.
 func (o *Overview) KnownTree(recent bool) *Tree {
 	o.mu.Lock()
-	k := o.last
-	o.mu.Unlock()
-	if k == nil {
+	if o.last == nil {
+		o.mu.Unlock()
 		return nil
 	}
-	t := o.treeOf(*k, recent)
+	k := o.newest(*o.last)
+	o.mu.Unlock()
+	t := o.treeOf(k, recent)
 	return &t
 }
 

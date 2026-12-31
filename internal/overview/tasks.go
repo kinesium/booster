@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -366,6 +367,9 @@ func (o *Overview) keep(p project.Detail, r *projectReads, t taskList) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if r.last.list == nil || !t.ReadAt.Before(r.last.list.ReadAt) { // else a later read was faster
+		if next.fault == "" && (r.last.list == nil || !reflect.DeepEqual(r.last.list.shown, t.shown)) {
+			o.said++
+		}
 		r.last = next
 	}
 }

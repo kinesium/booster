@@ -74,11 +74,11 @@ func TestClaudeToolNow(t *testing.T) {
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"t1","agent_id":"a1"}`:                                                                      {Event: agentwork.Ended, ID: "t1", By: "a1"},
 		`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`:                                                                            nil, // no id to end it by
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"t1","tool_response":{"stdout":""}}`:                                                        ended,
-		`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_use_id":"t1","tool_input":{"file_path":"/src/a.go"}}`:                                              ended,
-		`{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_use_id":"t1","error":"exit 1"}`:                                                              ended,
+		`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_use_id":"t1","tool_input":{"file_path":"/src/a.go"}}`:                                              {Event: agentwork.Ended, ID: "t1", Detail: "/src/a.go"},
+		`{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"make"},"error":"exit 1"}`:                              {Event: agentwork.Ended, ID: "t1", Detail: "make"},
 		`{"hook_event_name":"PermissionDenied","tool_name":"Bash","tool_use_id":"t1"}`:                                                                                 ended,
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash"}`:                                                                                                         nil,
-		`{"hook_event_name":"Stop","agent_id":"a1"}`:                                                                                                                   nil,
+		`{"hook_event_name":"Stop","agent_id":"a1"}`: nil,
 	} {
 		h, err := ReadClaudeHook(strings.NewReader(input))
 		if err != nil {

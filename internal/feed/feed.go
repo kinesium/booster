@@ -61,6 +61,9 @@ type View struct {
 	// TemporaryAfter is how many seconds a temporary shell stays with no command
 	// that runs; none where the Operator's shell cannot be temporary.
 	TemporaryAfter int `json:"temporaryAfter,omitempty"`
+	// KalfaSaid is another number once kalfa said something new for the Agents tree,
+	// which is no part of the feed.
+	KalfaSaid int `json:"kalfaSaid,omitempty"`
 	// Error says why the Projects cannot be read; the list is then the last
 	// one that could.
 	Error string `json:"error,omitempty"`
@@ -126,6 +129,7 @@ type Sources struct {
 	NotRestored    func() string            // "" without it
 	Conversations  func() string            // see View.Conversations; "" without it
 	TemporaryAfter time.Duration            // see View.TemporaryAfter
+	KalfaSaid      func() int               // see View.KalfaSaid; 0 without it
 }
 
 const (
@@ -225,7 +229,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), StartsPaused: f.startsPaused(), Pause: f.pause(), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Stuck: listOf(f.src.Stuck), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), StartsPaused: f.startsPaused(), Pause: f.pause(), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Stuck: listOf(f.src.Stuck), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), KalfaSaid: f.kalfaSaid(), Error: fault}))
 		}
 
 		var tick <-chan time.Time
@@ -413,6 +417,13 @@ func (f *Feed) conversations() string {
 		return ""
 	}
 	return f.src.Conversations()
+}
+
+func (f *Feed) kalfaSaid() int {
+	if f.src.KalfaSaid == nil {
+		return 0
+	}
+	return f.src.KalfaSaid()
 }
 
 // publish hands v to the subscribers when it differs from the last view.

@@ -574,7 +574,12 @@ func (s *Server) handleDraft(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleWork(w http.ResponseWriter, r *http.Request) {
 	var rep agentwork.Report
 	if decode(w, r, &rep) {
-		s.reply(w, s.backend.ReportWork(r.PathValue("id"), rep), nil)
+		id := r.PathValue("id")
+		err := s.backend.ReportWork(id, rep)
+		if err == nil {
+			s.afterCommand(id, rep.Tool)
+		}
+		s.reply(w, err, nil)
 	}
 }
 
