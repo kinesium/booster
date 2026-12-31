@@ -1210,6 +1210,10 @@ says it. The chosen row of Recent had a lit dot in the place of its state. That 
 row is, so the mark stays and gets a lit ring. A session that the tree does not have shows its
 state alone.
 
+The map has **the same second line** too. It had words of its own, the tool and the file of an agent
+at work, so an orchestrator at rest said "idle" beside a mark that says it waits. A request on
+which nobody works has no row in the tree, and its box says what happened last and how long ago.
+
 For you had the mark of the Project in that place. The mark of the session says for whom the work
 is and not where it is done, so the Project stands beside the name, as it does in Recent. A request
 that waits for the release, or on which nobody works, has its arrow. A report has the mark of the
@@ -1227,7 +1231,8 @@ no second row, since a session is in one place only.
 
 `node frontend/scripts/row-marks-run.mjs <empty folder>` shows both in headless Chrome after
 `make build`, with each type of session, a request that is released, and its sender.
-`same-marks-run.mjs` beside it compares the marks of the same sessions in each place.
+`same-marks-run.mjs` beside it compares the marks of the same sessions in each place, and their
+second lines on the map.
 
 **Agents at rest** are marks on one line at the foot, with the name on hover. A click opens
 the Agent as before. An Agent is at rest when it has no row and its main session asks nothing
@@ -3302,7 +3307,7 @@ while it has one.
 
 A box is clear glass in the light of its session's state, which falls from the
 [mark](#the-calm-tree) that its row in the tree has; the one that waits for the Operator is amber as a whole. Under its name
-stands what the session does now. The box under the pointer keeps its light, with
+stands the [second line](#the-calm-tree) of that row. The box under the pointer keeps its light, with
 its branch and the other ends of its threads, while the rest steps back; a moment
 later its card opens, as in the tree. The glass near the pointer shines.
 

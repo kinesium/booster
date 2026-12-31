@@ -4,12 +4,10 @@
  * Agent received; and the threads between the trees. No DOM, no React.
  */
 
-import { askedIn } from "./activity";
 import type { Project, Session, TreeThread } from "./core";
-import { isEnded } from "./ended";
-import { plural } from "./overview";
-import { sessionState, shownOf } from "./model";
-import { ageOf, headerState, isHeld, lastMove, nowOf, requestState, rowState, type StateOf, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView, type WorkFor } from "./tree";
+import { goesOn, releaseWaits, type Around, type GoesOn } from "./goesOn";
+import { sessionState } from "./model";
+import { ageOf, branchLedBy, headerState, isHeld, lastMove, requestState, rowOfSession, rowState, type StateOf, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView, type WorkFor } from "./tree";
 
 interface Stands {
   id: string;
@@ -32,8 +30,8 @@ export interface HeadNode extends Stands {
 export interface SessionNode extends Stands {
   kind: "session";
   row: TreeRow;
-  /** An orchestrator, with the workers that it started. */
-  leads: boolean;
+  /** The branch of an orchestrator, with the workers that it started. */
+  heads?: TreeBranch;
 }
 
 /** A request thread that its Agent received, which stands for the session on it. */
@@ -70,7 +68,7 @@ const threadOf = (id: string) => `t:${id}`;
 /** The map of a tree. A Project that no Agent owns stands on it only with a session. */
 export function mapScene({ groups, projects }: TreeView, stateOf: StateOf = sessionState): MapScene {
   const sessionNode = (row: TreeRow, heads?: TreeBranch): SessionNode => ({
-    kind: "session", id: boxOf(row.session), state: rowState(row, heads, stateOf), row, leads: !!heads, kids: heads?.rows.map((r) => sessionNode(r)) ?? [],
+    kind: "session", id: boxOf(row.session), state: rowState(row, heads, stateOf), row, heads, kids: heads?.rows.map((r) => sessionNode(r)) ?? [],
   });
   /** The orchestrators that sent a thread, which is then no line of their Agent's main session. */
   const sentBy = new Map(groups.flatMap((g) => g.branches.flatMap((b) => b.sent.map((id): [string, string] => [id, boxOf(b.lead!.session)]))));
@@ -140,42 +138,17 @@ export function kinOf({ nodes, over, threads }: MapScene, id: string): ReadonlyS
   return kin;
 }
 
-/** What a box says under its name: that it asks, in the light of what waits, then words, then what it works on as code. */
-export interface MapWords {
-  asks?: string;
-  text?: string;
-  code?: string;
+export interface MapWords extends GoesOn {
   /** For how long, once it is a minute: "12 min". */
   age?: string;
 }
 
-/** The words of a session or a thread. An agent that thinks between two tools says nothing new: null. */
-export function wordsOf(n: SessionNode | ThreadNode, home: string, now: Date): MapWords | null {
-  if (n.kind === "session") return wordsOfSession(n.row.session, home, now);
+/** The second line of a box: that of its row in the tree. A thread that nobody works on has no row there, and says what happened last. */
+export function wordsOf(n: SessionNode | ThreadNode, around: Around): MapWords {
+  if (n.kind === "session") return goesOn(n.row, n.heads, around);
   const { thread, session } = n.line;
-  if (isHeld(thread)) return { asks: "waits for your release" };
-  if (session) return wordsOfSession(session, home, now);
-  return { text: lastMove(thread), ...agedBy(thread.last.at, now) };
-}
-
-function wordsOfSession(s: Session, home: string, now: Date): MapWords | null {
-  if (isEnded(s)) return { asks: "its program ended" };
-  const state = sessionState(s);
-  if (state === "waiting") {
-    const { words, what, code } = askedIn(s, home);
-    return { asks: words.replace(/:$/, ""), text: what, code };
-  }
-  if (state === "background") return { text: `${plural(shownOf(s)!.background!, "task", "tasks")} in the background` };
-  if (state === "working") {
-    if (!s.tool) return null;
-    const { words, code, text } = nowOf(s, home, now);
-    return { text: [words, text].filter(Boolean).join(" "), code };
-  }
-  const since = shownOf(s)?.since;
-  return since === undefined ? { text: "nothing reported yet" } : { text: state, ...agedBy(since, now) };
-}
-
-function agedBy(since: string, now: Date): Pick<MapWords, "age"> {
-  const age = ageOf(since, now);
-  return age && age !== "now" ? { age } : {};
+  if (isHeld(thread)) return releaseWaits;
+  if (session) return goesOn(rowOfSession(around.view, session.id) ?? { session }, branchLedBy(around.view, session.id), around);
+  const age = ageOf(thread.last.at, around.now);
+  return { kind: "rests", says: lastMove(thread), ...(age && age !== "now" && { age }) };
 }

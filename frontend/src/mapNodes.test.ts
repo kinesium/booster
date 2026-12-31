@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import type { Session, ToolNow } from "./core";
+import type { Card, Session } from "./core";
 import { agent, node, orchestrator, over, project, session, thread, tree } from "./fixtures";
+import { goesOn, type Around } from "./goesOn";
 import { sessionState } from "./model";
 import { boxesOf, kinOf, mapScene, sessionOf, shapeOf, wordsOf, type MapNode, type MapScene, type SessionNode, type ThreadNode } from "./mapNodes";
 import { marksOfSessions, treeView } from "./tree";
@@ -29,6 +30,9 @@ describe("what stands on the map", () => {
   test("a session is found where it stands, also the main one and the one on a thread", () => {
     const of = boxesOf(sceneOf());
     expect([of.get("q"), of.get("r"), of.get("ink"), of.get("nobody")]).toEqual(["a:quay", "t:r1", "s:ink", undefined]);
+  });
+  test("a session whose work is over has no box", () => {
+    expect([...sceneOf([...live.filter((s) => s.id !== "crates"), over("crates@quay:idle")]).nodes.keys()]).not.toContain("s:crates");
   });
   test("a thread that waits for the release has the state of what waits", () => {
     const held = mapScene(treeView(tree([agent("infra", { threads: [thread("r1", { waits: "operator" })] })]), []));
@@ -59,35 +63,38 @@ test("to a box belong its own branch, the way to its Agent, and the other ends o
   expect(kin("s:alone")).toEqual(["g:orchard", "s:alone"]);
 });
 
-describe("the words under a name", () => {
-  const tool = (name: string, detail?: string): { tool: ToolNow } => ({ tool: { name, detail, since: "2026-12-12T10:20:00Z" } });
-  const says = (s: Session) => {
-    const n = [...mapScene(treeView(tree([agent("quay", { workers: [node(s.id)] })]), [s])).nodes.values()].find((n) => n.id === `s:${s.id}`)!;
-    return wordsOf(n as SessionNode, "/home/me", now);
-  };
-  test("of one that works: its tool and what it works on, and nothing new while it thinks", () => {
-    expect(says({ ...session("a@quay:working"), ...tool("Edit", "/p/quay/src/crane.ts") })).toEqual({ text: "Edit", code: "src/crane.ts" });
-    expect(says(session("a@quay:working"))).toBeNull();
-    expect(says(session("a@quay:background"))).toEqual({ text: "1 task in the background" });
+describe("the second line of a box", () => {
+  const tide = agent("tide", { workers: [node("w")], orchestrators: [orchestrator("o", { started: [node("p")] })], threads: [thread("r1", { session: "r", workers: [node("rw")] }), thread("r2", { session: "o" }), thread("r3"), thread("r4", { waits: "operator" })] });
+  const sessions = ["o@tide:idle", "p@tide:working", "r@tide:idle", "rw@tide:working", "alone@orchard:asks"].map((s) => ({ ...session(s), shortId: `${session(s).id}4` }));
+  const works = { ...session("w@tide:working"), tool: { name: "Edit", detail: "/p/tide/src/crane.ts", since: "2026-12-12T10:20:00Z" } };
+  const live = [...sessions, works];
+  const view = treeView(tree([tide], [node("alone")]), live, [project("orchard")]);
+  const around: Around = { view, live, cards: [], home: "/home/me", now };
+  const { nodes } = mapScene(view);
+  const says = (id: string, more: Partial<Around> = {}) => wordsOf(nodes.get(id) as SessionNode | ThreadNode, { ...around, ...more });
+
+  test("is that of its row in the tree", () => {
+    const [{ line, branches }] = view.groups;
+    const lines = new Map([...line, ...branches.flatMap((b) => b.rows), ...view.projects[0].rows].map((r) => [r.session.id, goesOn(r, undefined, around)]));
+    for (const b of branches) if (b.lead) lines.set(b.lead.session.id, goesOn(b.lead, b, around));
+    const boxes = { o: "s:o", p: "s:p", r: "t:r1", rw: "s:rw", alone: "s:alone", w: "s:w" };
+    expect(Object.entries(boxes).map(([id, box]) => [id, says(box)])).toEqual(live.map((s) => [s.id, lines.get(s.id)]));
   });
-  test("of one that waits: that it asks, and what", () => {
-    expect(says(session("a@quay:asks"))).toEqual({ asks: "asks", text: "Merge it?", code: undefined });
-    const wants: Session = { ...session("a@quay"), status: { state: "waiting", since: "", detail: "Bash" }, ...tool("Bash", "npm install") };
-    expect(says(wants)).toEqual({ asks: "asks to run", text: undefined, code: "npm install" });
-    expect(says({ ...session("a@quay:idle"), stopped: { why: "" } } as unknown as Session)).not.toBeNull();
+  test("of an orchestrator at rest whose worker goes on: that it waits for its part", () => {
+    expect(says("s:o")).toEqual({ kind: "waits", says: "waits for its part p4" });
+    expect(says("t:r1")).toEqual({ kind: "waits", says: "waits for its part rw4" });
   });
-  test("of one at rest: since when", () => {
-    const rests: Session = { ...session("a@quay"), status: { state: "idle", since: "2026-12-12T10:14:00Z" } };
-    expect(says(rests)).toEqual({ text: "idle", age: "12 min" });
-    expect(says(session("a@quay"))).toEqual({ text: "nothing reported yet" });
+  test("of one that waits for another card: which one", () => {
+    const cards = [{ id: "a", work: { session: "p", waits: { for: "b", reason: "", since: "" } } }, { id: "b", work: { session: "r" } }] as unknown as Card[];
+    const rests = mapScene(treeView(tree([tide]), live.map((s) => (s.id === "p" ? session("p@tide:idle") : s)))).nodes.get("s:p") as SessionNode;
+    expect(wordsOf(rests, { ...around, cards }).says).toBe("waits for r4");
   });
-  test("none for a session whose work is over: it has no box", () => {
-    expect([...sceneOf([...live.filter((s) => s.id !== "crates"), over("crates@quay:idle")]).nodes.keys()]).not.toContain("s:crates");
+  test("of a request that an orchestrator took itself: what the orchestrator says", () => {
+    expect(says("t:r2")).toEqual(says("s:o"));
   });
-  test("of a thread: what its session does, else what happened last, or that it waits for the release", () => {
-    const of = (more: Parameters<typeof thread>[1], sessions: Session[] = []) => wordsOf(mapScene(treeView(tree([agent("infra", { threads: [thread("r1", more)] })]), sessions)).nodes.get("t:r1") as ThreadNode, "/home/me", now);
-    expect(of({ session: "r" }, [{ ...session("r@infra:working"), ...tool("Bash", "make plan") }])).toEqual({ text: "Bash", code: "make plan" });
-    expect(of({})).toEqual({ text: "infra took it", age: "6 min" });
-    expect(of({ waits: "operator" })).toEqual({ asks: "waits for your release" });
+  test("of a request that nobody works on: what happened last, or that it waits for the release", () => {
+    expect(says("t:r3")).toEqual({ kind: "rests", says: "infra took it", age: "6 min" });
+    expect(says("t:r3", { now: new Date("2026-12-12T10:20:10Z") })).toEqual({ kind: "rests", says: "infra took it" });
+    expect(says("t:r4")).toEqual({ kind: "asks", says: "waits for your release" });
   });
 });

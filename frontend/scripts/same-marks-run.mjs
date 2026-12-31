@@ -15,6 +15,8 @@ const drawn = (row) => `(() => {
   const [sign, dot] = [mark.firstElementChild, mark.querySelector(".state")];
   return [mark.matches(".tile") ? sign.innerText : mark.classList[1] + " " + sign.querySelector("svg").getAttribute("class").split(" ").at(-1), sign.title, getComputedStyle(sign).backgroundColor, dot?.classList[1] ?? "no state"].join(" | ");
 })()`;
+const lineOf = (row) => `${row}?.querySelector(".now")?.lastChild.textContent ?? "no line"`;
+const lineOnMap = (s) => `document.querySelector('.map.open .map-now[data-id="${s.box ?? `s:${s.id}`}"]')?.innerText ?? "no line"`;
 const recentKey = () => (process.platform === "darwin" ? key("e", 4 | shift) : key("e", 2 | shift));
 
 await run(async () => {
@@ -26,7 +28,7 @@ await run(async () => {
   const asked = { ...(await starts("The tides by hand", "wait", "idle", { role: "request" })), box: "t:tides" };
   const lamp = { ...(await starts("A lamp at the pier", "ask: Is the lamp red or white?", "waiting", { role: "request" })), box: "t:lamp" };
   const others = await Promise.all([
-    starts("A calm board", "work", "working", { role: "worker", by: harbor }),
+    starts("A calm board", "run: make charts -j 2 && make lamps", "working", { role: "worker", by: harbor }),
     starts("What holds a berth", "work", "working", { role: "worker", by: plan.id }),
     starts("The new pier", "ask: May it be longer?", "waiting", { role: "worker", by: harbor }),
     starts("The harbour plan", "ask: Which part comes first?", "waiting", { role: "orchestrator", by: harbor }),
@@ -54,11 +56,18 @@ await run(async () => {
   const areThere = async (place, rowOf, which) => {
     for (const [i, s] of sessions.entries()) if (which(s)) await isSeen(`${place}: ${s.title}`, `${drawn(rowOf(s))} === ${JSON.stringify(marks[i])}`);
   };
+  const under = sessions.filter((s) => !s.main);
+  const lines = await Promise.all(under.map((s) => evaluate(lineOf(inTree(s)))));
+  console.log(lines.map((l, i) => `       ${l} | ${under[i].title}`).join("\n"));
+  isTrue("in the tree an orchestrator and a request at rest wait for their part", [plan, asked].every((s) => lines[under.indexOf(s)] === "waits for its part"));
+  isTrue("one that works says what it runs", lines[under.indexOf(others[0])] === "runs make charts -j 2");
   await shot("1-the-tree");
 
   await clicks(`document.querySelector(".agents-tool .map-key")`);
   await until("the map is there", `!!document.querySelector(".map.open:not(.opens)")`);
   await areThere("the map has the same mark", onMap, () => true);
+  for (const [i, s] of under.entries()) await isSeen(`the map has the same line: ${s.title}`, `(${lineOnMap(s)}) === ${JSON.stringify(lines[i])}`);
+  isTrue("a request that nobody works on says what happened last", (await evaluate(lineOnMap({ box: "t:buoy" }))).startsWith("ledger asked"));
   isTrue("a request that nobody works on has its sign and no state", (await evaluate(drawn(onMap({ box: "t:buoy" })))).endsWith("| no state"));
   await shot("2-the-map");
   await key("Escape");

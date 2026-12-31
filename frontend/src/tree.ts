@@ -253,6 +253,9 @@ export function rowOfSession(view: TreeView | null, id: string): TreeRow | undef
   return rows.find((r) => r.session.id === id);
 }
 
+/** The branch that a session is the head of. */
+export const branchLedBy = (view: TreeView | null, id: string): TreeBranch | undefined => view?.groups.flatMap((g) => g.branches).find((b) => b.lead?.session.id === id);
+
 /** The state of an Agent's header: one thread that asks comes before one that works, and both before the thread that it names. */
 export function headerState({ main, threads }: TreeGroup, stateOf: StateOf = sessionState): string | undefined {
   const states: string[] = threads.map((r) => sessionState(r.session));
