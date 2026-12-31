@@ -16,6 +16,7 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -49,7 +50,7 @@ func newDesk(t *testing.T) *desk {
 
 func (d *desk) giver() {
 	d.g = NewGiver(d.Deck, GiverSources{
-		Owner: func(_ context.Context, project string) (string, error) {
+		Owner: func(_ context.Context, _ []project.Detail, project string) (string, error) {
 			d.asked++
 			d.isUnread = false
 			if a, ok := d.owners[project]; ok {
@@ -57,7 +58,10 @@ func (d *desk) giver() {
 			}
 			return "", fmt.Errorf("no Agent of kalfa's registry owns the Project %s", project)
 		},
-		KnownOwner: func(project string) (string, bool) { a, ok := d.owners[project]; return a, ok && !d.isUnread },
+		KnownOwner: func(_ []project.Detail, project string) (string, bool) {
+			a, ok := d.owners[project]
+			return a, ok && !d.isUnread
+		},
 		Open: func(_ context.Context, agent string) (session.Info, error) {
 			if s, ok := mainOf(agent, d.sessions); ok {
 				return s, nil

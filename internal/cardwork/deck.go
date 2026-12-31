@@ -26,10 +26,12 @@ var (
 	ErrPlaceTaken = errors.New("the place is taken")
 )
 
+type ProjectsRead = func() (project.Overview, error)
+
 // Sources are what the cards' work is made from.
 type Sources struct {
 	Sessions func() []session.Info
-	Projects func() (project.Overview, error)
+	Projects ProjectsRead
 	// Tasks joins what was read of kalfa's Tasks with the sessions and the
 	// Projects (see overview.Board.Tasks).
 	Tasks func([]session.Info, []project.Detail) overview.Tasks
@@ -102,14 +104,17 @@ func (d *Deck) Archive() []Card {
 
 // Get gives one card, also from the archive, one that booster made, and one that
 // is a part of another card.
-func (d *Deck) Get(id string) (Card, error) {
+func (d *Deck) Get(id string) (Card, error) { return d.getIn(d.src.Projects, id) }
+
+func (d *Deck) getIn(projects ProjectsRead, id string) (Card, error) {
 	if !isMade(id) {
 		if part, holder, ok := d.Store.Part(id); ok {
 			return Card{Card: part, Column: part.Column, In: holder}, nil
 		}
-		return d.shown(d.Store.Get(id))
+		c, err := d.Store.Get(id)
+		return d.shownIn(projects, c, err)
 	}
-	n, err := d.now()
+	n, err := d.nowIn(projects)
 	if err != nil {
 		return Card{}, err
 	}
@@ -132,8 +137,10 @@ func (d *Deck) Finder(sessions []session.Info, projects []project.Detail) func(i
 	}
 }
 
-func (d *Deck) now() (now, error) {
-	overview, err := d.src.Projects()
+func (d *Deck) now() (now, error) { return d.nowIn(d.src.Projects) }
+
+func (d *Deck) nowIn(projects ProjectsRead) (now, error) {
+	overview, err := projects()
 	if err != nil {
 		return now{}, err
 	}
@@ -141,14 +148,16 @@ func (d *Deck) now() (now, error) {
 }
 
 // shown gives the card that a call of the store answers, with its work.
-func (d *Deck) shown(c cards.Card, err error) (Card, error) {
+func (d *Deck) shown(c cards.Card, err error) (Card, error) { return d.shownIn(d.src.Projects, c, err) }
+
+func (d *Deck) shownIn(projects ProjectsRead, c cards.Card, err error) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
 	if c.Task == nil || c.Closed != nil { // it needs no Project
 		return d.started(d.src.Sessions()).show(c), nil
 	}
-	n, err := d.now()
+	n, err := d.nowIn(projects)
 	if err != nil {
 		return Card{}, err
 	}
@@ -372,6 +381,11 @@ func (d *Deck) Shape(id string, sh cards.Shape) (Card, error) {
 func (d *Deck) Link(id string, l cards.Links) (Card, error) {
 	if err := d.own(id); err != nil {
 		return Card{}, err
+	}
+	if l.Task != nil {
+		if err := d.checkTie(id, *l.Task); err != nil {
+			return Card{}, err
+		}
 	}
 	return d.shown(d.Store.Link(id, l))
 }

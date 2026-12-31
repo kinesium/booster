@@ -121,6 +121,12 @@ export function askedIn(s: Session, home: string): Question {
   return status.detail ? { words: "waits for you:", what: status.detail } : { words: "waits for you" };
 }
 
+/** The same on one line: a question by itself, and what else it waits for in words. */
+export function askedText(s: Session, home: string): string {
+  const { words, what, code } = askedIn(s, home);
+  return words === "asks:" && what ? what : [words, what, code].filter(Boolean).join(" ");
+}
+
 function questionOf(agent: string | undefined, s: Session, home: string, now: Date): Line {
   const { words, what, code } = askedIn(s, home);
   const said = [words, what].filter(Boolean).join(" ");

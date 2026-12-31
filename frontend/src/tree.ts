@@ -1,9 +1,8 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
 import { inTabOrder, isThreadOf } from "./desk";
-import { plural } from "./overview";
 import type { AgentsTree, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
-import { baseName, isOver, questionIn, sessionState, shortDir, shownOf, stateCounts } from "./model";
+import { baseName, isOver, questionIn, sessionState, shortDir, shownOf } from "./model";
 
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
@@ -43,12 +42,6 @@ export const rowsOf = (b: TreeBranch): TreeRow[] => (b.lead ? [b.lead, ...b.rows
 
 export const sessionsIn = (rows: readonly TreeRow[]): Session[] => rows.map((r) => r.session);
 
-/** What the end of a header says: the sessions that wait, else those that work, else how many are idle. */
-export interface Count {
-  kind: "waits" | "working" | "idle";
-  text: string;
-}
-
 export interface TreeGroup {
   agent: TreeAgent;
   /** The thread that the header names and opens: the last one on the screen, else the first one. */
@@ -60,14 +53,12 @@ export interface TreeGroup {
   branches: TreeBranch[];
   /** The past sessions that stand under nothing that is still there, and how many the Agent has in all; none while the tree does not show them. */
   past: { rows: PastSession[]; all: number } | null;
-  count: Count | null;
 }
 
 /** A Project that no Agent owns, with its sessions. */
 export interface ProjectGroup {
   project: Project;
   rows: TreeRow[];
-  count: Count | null;
 }
 
 /** A session whose work is over: it lives, and has no row. */
@@ -87,7 +78,7 @@ export interface TreeView {
   faults: string[];
 }
 
-/** The key of a Project's group among the folded ones; an Agent has its name, which has no space. */
+/** The key of a Project's group; an Agent's is its name, which has no space. */
 export const projectGroup = (project: string): string => `project ${project}`;
 
 /** What the agents have done, as their programs' states with their starts: it stays the same while all rest. A background task writes nothing of kalfa's. */
@@ -151,24 +142,16 @@ export function treeView(tree: AgentsTree, live: readonly Session[], projects: r
     const threads = agent.threads.map((t): TreeBranch => ({ ...threadLines.get(t.id)!, rows: rows(t.workers), past: [], sent: [] }));
     const yours = rows(agent.yours);
     const branches = [...led, ...threads, ...(yours.length > 0 ? [{ key: "yours", rows: yours, past: [], sent: [] }] : [])];
-    // The sessions on the threads have no row: the heading stands for them, and a sent thread's is of its own Agent.
-    const heads = threads.flatMap((b) => (b.session && !isOver(b.session) ? b.session : []));
-    const listed = sessionsIn([...line, ...branches.flatMap(rowsOf)]);
-    const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
-    for (const { session } of threadRows) others.delete(session.id);
     // One that runs again is not past here.
     const past = (agent.past?.sessions ?? []).filter((s) => !byId.has(s.id));
     const under = (b: TreeBranch) => past.filter((s) => s.under && (s.under === b.thread?.id || rowsOf(b).some((r) => r.session.id === s.under)));
     for (const b of branches) b.past = under(b);
     const alone = past.filter((s) => !branches.some((b) => b.past.includes(s)));
-    return { agent, main, threads: threadRows, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null, count: countOf(sessionsIn(threadRows), [...others.values()]) };
+    return { agent, main, threads: threadRows, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null };
   });
   const unowned = tree.folders.flatMap((n) => rowOf(n, undefined));
   const lone = projects.filter((p) => !isOwned(tree, p));
-  const ofProjects = lone.map((project): ProjectGroup => {
-    const rows = unowned.filter((r) => r.session.project === project.name).map((r) => (r.moved ? r : { ...r, end: "" }));
-    return { project, rows, count: countOf([], sessionsIn(rows)) };
-  });
+  const ofProjects = lone.map((project): ProjectGroup => ({ project, rows: unowned.filter((r) => r.session.project === project.name).map((r) => (r.moved ? r : { ...r, end: "" })) }));
   const loose = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
   return { groups, over, projects: ofProjects, loose, faults: [...tree.errors, ...tree.problems] };
 }
@@ -178,16 +161,6 @@ const isOwned = (tree: AgentsTree, project: Project): boolean => ownerOf(tree, p
 export function ownerOf(tree: AgentsTree, project: Project): TreeAgent | undefined {
   const key = project.worktrees?.[0]?.key;
   return tree.agents.find((a) => a.repositories.some((r) => r.project === project.name || (key !== undefined && r.key === key)));
-}
-
-const quietShown = 5;
-
-/** The Projects that the tree lists: beside Agents only the first ones with no session, the one on the screen, and never all but one. */
-export function listedProjects({ groups, projects }: TreeView, onScreen: string | null, all: boolean): { shown: ProjectGroup[]; more: number } {
-  const quiet = projects.filter((p) => p.rows.length === 0 && p.project.name !== onScreen);
-  if (all || groups.length === 0 || quiet.length <= quietShown + 1) return { shown: projects, more: 0 };
-  const left = new Set(quiet.slice(quietShown));
-  return { shown: projects.filter((p) => !left.has(p)), more: left.size };
 }
 
 /** The Project of an Agent: its store, when booster has it. */
@@ -220,14 +193,6 @@ export function rowOfSession(view: TreeView | null, id: string): TreeRow | undef
 export function headerState({ main, threads }: TreeGroup): string | undefined {
   const states: string[] = threads.map((r) => sessionState(r.session));
   return ["waiting", "working"].find((s) => states.includes(s)) ?? (main && sessionState(main.session));
-}
-
-/** The threads show their own state in the header, so they count where they wait or work, and not among the idle ones. */
-function countOf(threads: Session[], others: Session[]): Count | null {
-  const counts = stateCounts([...threads, ...others]);
-  if (counts.waiting > 0) return { kind: "waits", text: plural(counts.waiting, "waits", "wait") };
-  if (counts.working > 0) return { kind: "working", text: `${counts.working} working` };
-  return others.length > 0 ? { kind: "idle", text: `${others.length} idle` } : null;
 }
 
 /** What an Agent says in the place of the main session that it has not. */

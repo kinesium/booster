@@ -1146,7 +1146,9 @@ func TestTheSortSeesOneKind(t *testing.T) {
 		t.Fatalf("%d and %d new cards, topics %v and %v", len(shared.Fresh), len(rest.Fresh), shared.Topics, rest.Topics)
 	}
 	all := s.News().Own
-	if refused := sorted(t, s, Sorting{At: shared.At, Kind: shared.Kind, Cards: []Found{{Card: rest.Fresh[0].ID, Title: "x"}}}); len(refused) != 1 {
+	run := shared.Sorting()
+	run.Cards = []Found{{Card: rest.Fresh[0].ID, Title: "x"}}
+	if refused := sorted(t, s, run); len(refused) != 1 {
 		t.Errorf("a run wrote on a card of the other kind: %v", refused)
 	}
 	if n := s.News().Own; n != all-len(shared.Fresh) {
@@ -1156,7 +1158,7 @@ func TestTheSortSeesOneKind(t *testing.T) {
 	if r := again.Read(Kind{}); len(r.Fresh) != len(rest.Fresh) {
 		t.Errorf("the other run reads %d new cards, want %d", len(r.Fresh), len(rest.Fresh))
 	}
-	sorted(t, again, Sorting{At: again.Read(Kind{}).At})
+	sorted(t, again, again.Read(Kind{}).Sorting())
 	if n := again.News(); n.Own != 0 {
 		t.Errorf("after both runs: %+v", n)
 	}
@@ -1314,8 +1316,7 @@ func anyOrderOfChanges(t *testing.T, seed uint64) {
 			return s.Delete(pick().ID)
 		},
 		"sort": func() error {
-			read := s.Read(Kind{Shared: r.IntN(2) == 0, ByHand: r.IntN(2) == 0})
-			_, err := s.Sort(Sorting{At: read.At, Kind: read.Kind})
+			_, err := s.Sort(s.Read(Kind{Shared: r.IntN(2) == 0, ByHand: r.IntN(2) == 0}).Sorting())
 			return err
 		},
 		"share": func() error {

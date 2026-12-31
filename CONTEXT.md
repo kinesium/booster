@@ -62,6 +62,10 @@ _Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agen
 A kalfa Agent that the Operator put at the foot of the Agents tree, where it is a mark with its state. Its sessions work and ask as before, and only the Operator brings it back.
 _Avoid_: at rest (nothing goes on in it), folded (its rows are shut, and its header stays in its place)
 
+**At rest**:
+Said of a kalfa Agent, or of a Project that no Agent owns, that has no row in the Agents tree, asks nothing and did nothing for an hour. It is a mark at the foot of the tree until something goes on in it, and the one that was on the screen last never is.
+_Avoid_: hidden (the Operator's choice), idle (a session between two turns), asleep (a session whose program ended to give back its memory)
+
 **Map**:
 Every kalfa Agent with its sessions and the request threads between them, all at once over the whole window. The Agents tree unfolds into it and folds back.
 _Avoid_: graph, flow, Overview (which is of the work, not of the sessions)
@@ -85,6 +89,18 @@ _Avoid_: chat, tab (only its form), Conversation (belongs to no Agent), Request 
 **Owner**:
 The one session that holds a kalfa Task from its start to its Report: a worker, or an orchestrator when the Task has several parts. For work that is wholly another kalfa Agent's, that Agent. It alone asks the Operator about the Task, and gets what the Operator says of it.
 _Avoid_: Operator (the person), kalfa Agent (which owns a repository), assignee
+
+**Global session**:
+The one Agent session of no kalfa Agent in which the Operator gives words for all of them. It answers from the records, gives everything else to its Owner, and has what comes back beside it. It holds no subject and changes no repository.
+_Avoid_: main session (that of a kalfa Agent), Conversation (a talk about one thing, on the Desk), orchestrator (holds one piece of work)
+
+**Typed answer**:
+What the Operator types under a question in the window, which the Core gives to its Owner unchanged. It alone allows a step that is hard to take back. A carried answer is one that an agent passes on, and it settles a choice only.
+_Avoid_: approval, prompt (what an agent sends is one too)
+
+**Payment question**:
+A question that names what is bought, from whom, the amount, whether it repeats, and the exact step. The Typed answer to it allows this step once, and no other yes does.
+_Avoid_: confirmation, budget
 
 **Report**:
 What an Owner gives back at the end of a Task: whether it is done, the proof, what nobody checked, what is left, and the next step as a Card. It lies beside the Thread that started the Task and starts no turn there.

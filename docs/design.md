@@ -623,6 +623,12 @@ turn while the session stood still. That turn is stopped like any other. What th
 in the conversation by then, so the agent has it after Go on. Rejected: a hook that refuses the
 turn, because what the task said would be lost.
 
+Whose word began a turn decides whether it is stopped. The title of Claude Code says that it works
+a moment before its hook says whose prompt it was, so the pause gives a turn of which it has heard
+nothing ten seconds. Without them it cut off what the Operator had typed.
+`node frontend/scripts/pause-run.mjs <empty folder>`, after `make build`, shows the pause with
+four real sessions, on the login of the person who runs it.
+
 **Rejected: to freeze the programs.** Stopping the processes of a session for twenty seconds lost
 nothing, not even the command that ran, and it would free the processor at once. But a frozen
 agent cannot be asked anything, its terminal looks broken, and a frozen git or kalfa keeps its
@@ -639,6 +645,78 @@ once and which first end a command. In the pause the island says so, with Go on 
 the head of the Agents tree, which is not seen when the left side is shut or shows another view.
 The global session gets the same list beside its talk once it is built. A pause that is asked for
 in words there needs a click too, since no agent can pause the work.
+
+## The global session
+
+The [threads](#threads-owners-and-reports) made each piece of work ask in the session of its
+owner. With several pieces of work at once the Operator then went from one session to the
+next to type a yes in each, and main sessions told them to. In practice they had stopped doing
+so: they typed into one main session, which passed the words on, also to sessions of other
+Projects. The global session, designed on 2026-12-31, makes a place of that habit. Its
+statements and steps are in [plan.md](plan.md#21-the-global-session).
+
+**One place** needs a session that belongs to nobody. The main session of one Agent, as the
+habit had it, brings the memory and the rules of its own repository into the work of all
+others. An Agent of its own for this would need a repository and would own nothing in it. The
+base is the talk with the role `conversation`, which has no Agent and already sends requests
+and gets their reports. One session for all subjects was rejected twice, for the threads and
+for the [Desk](#the-desk), because its context mixes them. Here it holds no subject: it gives
+words to owners, and all that lasts is in the records, so it can begin anew at any time. A long
+talk about one Project stays in a thread for the same reason.
+
+Rejected: fields for an answer in For you with no global session. They end the walk for a yes,
+and are the first step for that reason, but a remark and new work would still need the Operator
+to find the right session.
+
+**Who said it** decides what an owner may do. Claude Code's own check in auto mode judges a
+step by what the user wrote in that session, by its documents, and wants the step and its target
+named. A yes that another agent passed on was refused in three cases of three. So an answer that
+allows something goes from the window through the core to the owner, and no agent has a part in
+it. The core adds nothing to the words. A frame with the agent's question round them was
+rejected: the text of an agent would then stand where the check reads the user.
+
+This was tried on 2026-12-31 with Claude Code 2.1.354 in auto mode, in an instance of its own.
+The check refused a force push to `main` of a scratch repository, the agent asked, and the
+Operator typed "yes" under the question in the window. The core gave that one word to the
+session, and the check let the same command through. It is one case, of one kind of step.
+
+The other half is that a text from an agent says so. Until now the core typed the prompt of
+`booster prompt` just as it types the Operator's, and Claude Code (2.1.354) records both as typed
+by a human, so nothing but the words themselves can tell them apart. The way in for agents also
+took the keys of a terminal, which no command of booster uses. The terminal is no proof of the
+Operator's words for one more reason: Claude Code proposes a next prompt there, a yes among
+them, that one key accepts. The field under a question proposes nothing.
+
+**A payment** has a question of its own because a yes in general is how one slips through. The
+question holds the exact step, and the guard lets that step run once. It takes the yes from the
+core, which has it from the field, and never from a line of the talk. The guard is a hook of
+kalfa before a tool runs, and it asks the core at that moment. With no core to ask, it refuses. It refuses, and does not ask: a dialog in the owner's session can be
+closed with one Enter and shows a command, not an amount. It gives no permission either, so
+Claude Code's check still judges the step after it. That check has a rule against purchases
+too, which a model applies and which the words of the user can lift, so it is a second look and
+no guarantee.
+
+What the guard does not catch, in plain words:
+
+- A way to pay that is not on its list: a script, a web request, a new tool, or a click in a
+  page of the browser, where the hook sees a click and no price.
+- A cost that comes later: a price by use, a size that grows by itself, a merge whose deploy
+  buys.
+- A program outside an agent's session: CI, a timer, an automation, and a harness with no hook
+  before a tool.
+- An amount that the agent read wrongly. The guard compares the step and not the bill.
+- An agent that means to get round it. It runs as the same user as booster, so it can read the
+  key of the window and change the hook. The guard stops a mistake and no attack.
+
+What holds in these cases is outside of both programs: no agent has a key that can buy, and the
+Operator unlocks one for each purchase. An agent can then create no server without them, which
+is the price that they chose. A price by use needs a limit at the provider beside it.
+
+**What it changes.** Of decision 37 the way in goes from the Agent's main session to the global
+one; the tree, the room and the threads stay. Of [part 17](plan.md#17-threads-owners-and-reports)
+statement 5 keeps that the owner alone holds the talk of its Task and asks, and loses that the
+Operator has to be in its session for it. By statement 6 the answer to a remark came in the
+owner's session; it now comes back to where the remark was made, also beside a thread.
 
 ## castro and its handoffs
 
@@ -685,21 +763,22 @@ Code, because kalfa names it when it starts one.
 ## The Agents tree
 
 A calmer form of the tree has the Operator's yes (2026-12-30) and is built in
-steps: [The calm tree](#the-calm-tree). Its first step is there: the row of a
-session goes with its work. What follows here is the tree as it is until the next ones.
+steps: [The calm tree](#the-calm-tree). Three are there: the row of a session goes with
+its work, one Agent is open while the others are headers or marks at the foot, and the
+Agents stand in the Operator's own order. What follows here is the tree as it is until the next ones.
 
 The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
-the Agent's name, then under it what the main session does now. A click on the
+the Agent's name, then under it the name of the main session or, in amber, what that asks. A click on the
 header goes to the main session, so an Agent has one entry and no separate row
-for it. A folded group ends its header with the count of the sessions that work
-or, in amber, of those that wait; in an open one their rows say it. An inbox mark
+for it. A shut group ends its header with how many of its rows ask and how many
+work; in an open one the rows say it. An inbox mark
 stands there while a result waits that the Operator has not seen, with the number
 of more than one.
 
 An Agent has a main session from when the Operator opens the Agent until they
-close it. Before that the Agent is one line, its name in the grey of things that
-are off, and a click starts the session and shows it; so does the mark of its
+close it. Before that the Agent is a mark at the foot, and in the first hour one line, its name in the grey of things that
+are off. A click on either starts the session and shows it; so does the mark of its
 Project in Switch Project. The card beside that line says what the Agent keeps,
 that no main session runs, and what a click does about it.
 A word at the line's end names only what is out of the ordinary: that the
@@ -829,13 +908,12 @@ session. The header ends with Make it an Agent, New session and the way into the
 room, and Right goes from one to the next. An action on the Project gets its place there.
 The group has no lines, since no main session holds it together.
 
-Many such Projects must not hide the rest. They come after the Agents, and one
-with no session is one line. Beside Agents only the first five of those are
-listed, and "4 more Projects" opens the others. A Project with a session and the
-one on the screen are always listed. With no Agents there is nothing to make room
-for, and all are listed. Rejected: one fold over all of them, which hides a
-session at work or a Project just added; and all of them folded at first, for the
-same reason.
+Many such Projects must not hide the rest. They come after the Agents, and one where
+nothing went on for an hour is a mark at the foot, as an Agent is
+([The calm tree](#the-calm-tree)). A Project just added stands with its name for its first
+hour. With no Agents there is nothing to make room for, and all are listed. Before the
+marks, the first five with no session were listed and a line opened the others, which said
+the same with more lines. Rejected: one fold over all of them, which hides a session at work.
 
 The tree is dense, so that ten Agents need little scrolling. A header with a
 main session is 42 px high, one line for the name and one for what the session
@@ -860,7 +938,7 @@ has a place of its own under the count, so that no click on the count meets it.
 
 The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
-gives the keys back. On a header Left folds the group and Right opens it, and
+gives the keys back. On a header Left shuts the group and Right opens it, and
 Right once more goes to the mark of the repository, so a quiet Agent is one stop
 on the way down. A click does not take the keys, so the Operator types on in the
 session a click opened. The Projects view has no key of its own.
@@ -889,7 +967,7 @@ waits for its turn. In the Operator's session nothing moves, and it must be said
 elsewhere. Two things say it, for two moments. The mark in the tree and the
 notification are for an Operator who looks somewhere else, and go once they open
 the session. The mark is on the Agent's header, which shows also when its group
-is folded or no main session runs, and on the session's row when the result is
+is shut or no main session runs, and on the session's row when the result is
 not for the main one. The [report](#threads-owners-and-reports) beside the
 session says "Your next prompt tells the agent of it" until that prompt, also
 when the Operator was there when the result came. Neither is amber: the mark has
@@ -932,7 +1010,13 @@ The tree shows **work that goes on or needs the Operator**, and no longer each s
 lives. The Agent on the screen is open, and each other one is its header, with the question
 of its main session and with how many of its rows ask and work. So the eye has one Agent
 to read, as the talk is with one at a time, and the questions of all of them are in
-[For you](#threads-owners-and-reports). On that evening 34 rows and 1084 px became 10 rows
+[For you](#threads-owners-and-reports). The open one is the Agent that was on the screen
+last, so a look at the Board or the Overview shuts nothing. An arrow opens one more, for a
+look at another Agent beside the talk, until the next one comes on the screen. The window
+keeps none of this for its next start, since a tree that remembers what was once opened
+grows long again by itself. A row counts as asking for whatever it says in amber, also a prompt that waits
+and a program that ended, and a row that is idle is in no count. The question takes the place of the session's
+name, since the mark and the Agent's name already say whose it is. On that evening 34 rows and 1084 px became 10 rows
 and 563 px, which a window of 900 px shows without scrolling. Two other forms were drawn
 with the same evening. All Agents open, with only their live work, shows each worker without
 a click, but was 893 px high. A list by state, with the work on top, was 676 px high, had
@@ -1000,7 +1084,18 @@ the Agent as before. An Agent is at rest when it has no row and its main session
 and has done nothing for an hour, so none jumps to the foot at the end of a turn, and the one on the
 screen never does. The Projects that no Agent owns follow the same rule. Rows stand in the
 order in which their work began, and Agents in [the Operator's
-own](#the-order-of-the-agents-and-the-hidden-ones), so a change of state moves neither.
+own](#the-order-of-the-agents-and-the-hidden-ones), so a change of state moves neither. An Agent
+moves for two reasons only: an hour with nothing, and the first thing that goes on in it after that.
+
+The hour counts from the last thing known of the Agent: a turn or a start of its main session, the
+end of a session's work, and what [Activity](#the-activity-feed) has of it. A session that was
+closed by hand leaves no such trace, and neither does a Project that was just added, so the
+window also remembers when it last saw a row there. The hidden Agents and
+those at rest share the line and the order, and the tip of a mark says which of the two it is. When the hour ends while
+the keys are on a header, they go to the mark with it. A result that was not seen keeps no
+Agent from its rest, since For you has it.
+`node frontend/scripts/one-open-run.mjs <empty folder>` shows this step in headless Chrome after
+`make build`, with twelve invented Agents, two Projects and a clock that the run moves.
 
 ### The order of the Agents, and the hidden ones
 
@@ -1038,7 +1133,7 @@ does not fill the tree again. Rejected: an end of the hiding with the first visi
 session on the screen that the tree does not show.
 
 The map keeps all Agents, since it is the place that shows everything at once. Projects with
-no Agent have an order of their own and a line that folds those with no session, so they
+no Agent have an order of their own and go to the foot once nothing goes on in them, so they
 cannot be hidden.
 
 The core keeps both in `agents-tree.json` in its state folder, by the Agents' names, so they
@@ -1051,9 +1146,10 @@ is not replaced: the Agents then stand in the registry's order, none is hidden, 
 of the tree says why. An Agent that the registry leaves out for a while keeps its place, and
 one that was removed in the window comes again as a new one.
 
-The step of the calm tree that shuts all Agents but one stands on this: the foot, its marks
-and the rule for the Agent on the screen are there, and an Agent at rest only needs to join
-the hidden ones ([`?foot=later`](../design/mockup/tree-calm.html?foot=later)).
+The Agents at rest join the hidden ones on this line
+([`?foot=later`](../design/mockup/tree-calm.html?foot=later)). A hidden Agent goes back to the
+foot as soon as the Operator leaves it, also for the Board, and one at rest only when another
+Agent comes on the screen: the one was sent away, and the other was not.
 `node frontend/scripts/arrange-run.mjs <empty folder>` shows all of it in headless Chrome
 after `make build`, with twelve invented Agents and a restart of the core.
 
@@ -1169,9 +1265,8 @@ Two ways lead to one. A button in the tree's header, or P with the keys in the
 tree, shows the **recent** ones where they belong; **All past sessions**, a row
 that comes with them under the Overview, opens the list of every one. Both are
 also in Search Everywhere. The tree does not show them at first and is then as
-high as before. The window remembers the switch beside which groups are folded,
-and not in the settings file, which an older booster would refuse for a key that
-it does not know.
+high as before. The window remembers the switch itself, and not in the settings
+file, which an older booster would refuse for a key that it does not know.
 
 In the tree a past session stands under the orchestrator, the thread or the
 session of the Operator's own that started it, while that has a place there.
@@ -1416,6 +1511,17 @@ something else than the work does. With the link taken away it stands in its sto
 that kalfa does not know holds no card; the card stands in its stored column and
 says so. While kalfa fails, a card stays as the last good read had it.
 
+A tie does not always say that the card is the Task's work. A worker writes what else it
+finds as a Note, and can name its own Task there as the place of the find; the find then stood
+in For you as a second result, and an Accept closed it unread. So a card is taken for a find
+when an agent wrote it after its Task had begun, and the Task is autonomous or has a card from
+before. An autonomous Task starts from its card, so what is written later is never that card.
+What the Operator wrote keeps its tie, and so does the only card of a guided Task, which an
+agent may write for work that goes on already. A find shows in Inbox at once, and the machine
+that it was written on then takes the tie off its Note, since kalfa starts no Note that has a
+Task. Rejected: the first tied card alone as the work, since that one gets a new Task with an
+answer, and the find would come back as a result.
+
 kalfa archives the record of a closed Task after a few days in which the
 repository was worked on, and names that Task no more, while a result may wait for
 weeks. So the core keeps the Task and how it was closed as soon as it has read
@@ -1638,8 +1744,11 @@ line and writes the proof itself, as the pull request and its day, so a branch
 that is still open or an invented commit proves nothing. What is refused leaves
 its card as it was and does not stop the rest.
 
-The time of the last sort is the moment the run read the cards, and each machine
-keeps its own: a note written during a run is new for the next one, and a restart
+A card is new until a sort has read it, and each machine keeps which cards its sorts
+read, with the newest note that each had then. So a note that was not there when the
+run read the cards is new for the next one, also when its own time is before that
+moment: kalfa gives a Note its time first, and the core sees it later. The time of the
+last sort alone would call such a note read, and no sort would ever get it. A restart
 of the core neither forgets a wait nor sorts twice. By itself a core sorts only the
 cards that were written on its machine, else two would shape one card at the same
 time; Sort now takes the new cards of every machine. A run that fails (no login, the
@@ -1839,7 +1948,11 @@ starts in the place of the one that waits, while fewer than two others work. Nev
 two work at once, but In work can then show a third and a fourth card, which say what they
 wait for. So an autonomous card whose place is taken cannot take its wait back or aim it at
 another card where three could then work: booster names the cards that have the places, and
-the owner leaves its Task open until it is woken. The rule looks at one Project. Owners of two Projects that wait for held cards of each other still stand, and Start
+the owner leaves its Task open until it is woken. For the same reason no agent unties an
+autonomous card from its Task, or ties it to another one, before that Task has a result: the
+place would be free while the owner still works. A Task that kalfa does not know is a wrong
+link and can be taken back, and so can any link of a guided card. The rule of the wait looks
+at one Project. Owners of two Projects that wait for held cards of each other still stand, and Start
 now is the way out.
 
 Who writes down that a card depends on another one is the sort, for a marked card alone and
@@ -2194,7 +2307,11 @@ it cannot keep the real laptop awake.
 - `block` is what a person has to repair, with its `kind`, `reason`, `wayOut`, `since`,
   `files` and `shown`. A kind that this booster does not know is `other`.
 - `machines` are the names of the others, which kalfa is asked for at the first run and
-  again when a sync brought something.
+  again when a sync brought something. The state folder keeps them (`sync-machines.json`),
+  so a new core has them, and the window its sign, also while the stand is `asking`; each
+  answer of kalfa's replaces them, one with none too. That call may take thirty seconds: it
+  took up to 24 s on a Mac with a load of 216, and a limit of ten let none through for more
+  than half an hour (2026-12-31).
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
 - `updating` says that kalfa is updated at the Operator's click, up to the end of the first
   run with the new one, since only that shows what the update repaired.
@@ -3121,7 +3238,7 @@ Each movement waits for the one that it follows from. The row of a new worker
 opens, then the light comes down to it, and only when it is there does the
 worker's mark spring in, with a ring that goes out from it. When a worker is
 done, its check springs in, a green light goes up to the session that got the
-result and ends there as a ring, and then the island says it. A start in a folded
+result and ends there as a ring, and then the island says it. A start in a shut
 group has no light, and no light runs for what the tree shows at first.
 
 The plate is one piece on one curve, with a soft start and a soft end, and it

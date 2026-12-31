@@ -32,7 +32,11 @@ func (d *Deck) WorkNames(sessions []session.Info, projects []project.Detail) map
 }
 
 func (d *Deck) SessionOn(task string, projects ...string) (session.Info, error) {
-	n, err := d.now()
+	return d.sessionOn(d.src.Projects, task, projects...)
+}
+
+func (d *Deck) sessionOn(read ProjectsRead, task string, projects ...string) (session.Info, error) {
+	n, err := d.nowIn(read)
 	if err != nil {
 		return session.Info{}, err
 	}

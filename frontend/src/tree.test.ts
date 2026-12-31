@@ -71,36 +71,7 @@ describe("treeView", () => {
       expect(ids(g.line)).toEqual(["w", "c"]);
       expect(g.branches.map((b) => b.key)).toEqual(["o2", "in"]);
     });
-
-    test("counts in the header as each other session, and the session on a thread it sent only under its own Agent", () => {
-      const counts = (states: Record<string, string>) => of(live.map((s) => (states[s.id] ? session(`${s.id}@${s.project}:${states[s.id]}`) : s))).map((g) => g.count?.text);
-      expect(counts({})).toEqual(["5 idle", "1 idle"]);
-      expect(counts({ o: "waiting" })).toEqual(["1 waits", "1 idle"]);
-      expect(counts({ o: "working", w: "working" })).toEqual(["2 working", "1 idle"]);
-      expect(counts({ q: "waiting" })).toEqual(["5 idle", "1 waits"]);
-    });
-
   });
-
-  test("the header counts the sessions that wait, else those that work, else the idle ones beside main", () => {
-    const count = (states: string[], more: Partial<TreeAgent> = {}) => {
-      const live = states.map((s, i) => session(`s${i}@infra:${s}`));
-      const a = agent("infra", { main: "s0", workers: states.slice(1).map((_, i) => node(`s${i + 1}`)), ...more });
-      return treeView(tree([a]), live).groups[0].count?.text;
-    };
-    expect(count(["working", "waiting", "working"])).toBe("1 waits");
-    expect(count(["waiting", "waiting"])).toBe("2 wait");
-    expect(count(["working", "working", "idle"])).toBe("2 working");
-    expect(count(["working", "asks", "idle"])).toBe("1 waits");
-    expect(count(["working", "background", "idle"])).toBe("2 working"); // the line of each says whether it is the agent
-    expect(count(["idle", "background", "idle"])).toBe("1 working");
-    expect(count(["idle", "idle", "idle"])).toBe("2 idle");
-    expect(count(["idle"])).toBeUndefined();
-    // The session on a thread counts too, once, also when it is the main one.
-    expect(count(["idle", "waiting"], { workers: [], threads: [thread("r", { session: "s1" })] })).toBe("1 waits");
-    expect(count(["waiting"], { threads: [thread("r", { session: "s0" })] })).toBe("1 waits");
-  });
-
 });
 
 describe("the header of an Agent with several threads", () => {
@@ -118,7 +89,6 @@ describe("the header of an Agent with several threads", () => {
 
   test("says that one of them asks or works, whichever it names", () => {
     expect([of(), of({ b: "working" }), of({ a: "working", b: "waiting" })].map(headerState)).toEqual(["idle", "working", "waiting"]);
-    expect([of(), of({ b: "waiting" })].map((g) => g.count?.text)).toEqual(["1 idle", "1 waits"]);
   });
 
   test("has a thread that just began before the core's answer has it", () => {
@@ -170,10 +140,9 @@ describe("the recent past sessions", () => {
   test("never have one that lives", () => {
     expect(places(infra(["w", "o"], ["a"]))).toEqual(["o: ", "r1: ", "yours: ", "alone: a"]);
   });
-  test("are in no count, and none are there until they are asked for", () => {
+  test("are not there until they are asked for", () => {
     const [on] = treeView(tree([infra(["a"])]), live).groups;
     const [off] = treeView(tree([{ ...infra(), past: undefined }]), live).groups;
-    expect(on.count).toEqual(off.count);
     expect(on.past?.all).toBe(40);
     expect(off.past).toBeNull();
   });
@@ -184,10 +153,9 @@ describe("a session whose work is over", () => {
   const line = tree([agent("infra", { main: "m", workers: [node("a"), node("w", { started: [node("c")] })] })]);
   const of = (w: Session) => treeView(line, [...live, w]);
 
-  test("has no row and is in no count, and what it started stays", () => {
+  test("has no row, and what it started stays", () => {
     const [before, after] = [of(session("w@infra:working")).groups[0], of(over("w@infra:idle")).groups[0]];
     expect([ids(before.line), ids(after.line)]).toEqual([["a", "w", "c"], ["a", "c"]]);
-    expect([before.count?.text, after.count?.text]).toEqual(["1 working", "2 idle"]);
     expect(rowOfSession(of(over("w@infra:idle")), "w")).toBeUndefined();
   });
 
@@ -220,7 +188,6 @@ describe("a Project that no Agent owns", () => {
 
   test("takes each session in it, whoever started it", () => {
     expect(ids(split([]))).toEqual([["quay: b", "pier: a"], ["f", "g"]]);
-    expect(split([]).projects.map((g) => g.count?.text)).toEqual(["1 working", "1 idle"]);
   });
 
   test("is known by its repository's key before the core reads kalfa again", () => {

@@ -68,7 +68,9 @@ depends on, where the words of the note or the work itself need it, and an agent
 place among the two in work, and the next free place is its own before that of any new
 autonomous card. A guided card goes behind it only while nothing holds the answer. A new card
 that one in work waits for starts in the place of the one that waits, so In work can show
-more than two while two work; until a place is free again, that wait is not taken back.
+more than two while two work; until a place is free again, that wait is not taken back. An
+autonomous card also keeps its Task until that has a result, so `booster card link` cannot
+free its place while its owner works.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the
@@ -86,8 +88,8 @@ the design has beyond it, such as the switch on an open card, is not built yet
 ([docs/design.md](design.md#what-is-there-of-the-autonomous-cards)). `node
 frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the way from the
 mark to the brief in headless Chrome after a `make build`, `autonomous-answers-run.mjs`
-beside it the three answers, and `holds-run.mjs` what holds a card, in three parts side by
-side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
+beside it the three answers, `finds-run.mjs` where the finds of a worker stand, and
+`holds-run.mjs` what holds a card, in three parts side by side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
 Claude Code. The folder needs a short path, since a socket lies in it.
 
 ## The keys on a card
@@ -116,7 +118,8 @@ A card that an agent wrote by itself, such as a fault that it found, stands in t
 agents under New and not among your own. The number of Inbox does not count it, and its topic
 does not show it. The open row has the cards by Project, the newest first, each with its name
 and one sentence, and at its foot what agents put off. A dot marks the cards that came since
-you last closed the row.
+you last closed the row. What a worker finds on its way stands here too, also when it names its
+own Task on the find: For you has only the card that the Task works on.
 
 Nothing starts such a card but you. Under the pointer, on the open card and in its menu stand
 three ways: Start moves it to Ready, Take makes it yours, so that it stands in its topic, on
@@ -267,7 +270,7 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | File | What it holds |
 |---|---|
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
-| `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
+| `cards-here.json` | The name of this machine, when Inbox was sorted last, which cards the sorts have read, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
 | `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, from which report one was started, since when the starts are paused, and which held card the Operator had start now; no word of a card but the reason of a wait or of a refused start |
 | `card-results.json` | How the Tasks of the cards were closed, so that a card in For you keeps its result after kalfa has archived the Task |

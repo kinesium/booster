@@ -74,10 +74,11 @@ type (
 	hereFile struct {
 		// Machine is the name of this machine, as it was when a card was first kept.
 		Machine string `json:"machine"`
-		// Sorted is when the last sort read the cards, and Missed the older ones
-		// that it did not get.
-		Sorted time.Time `json:"sorted,omitzero"`
-		Missed []string  `json:"missed,omitempty"`
+		// Sorted is when the last sort read the cards, and Read what the sorts read (see
+		// state). Missed is of a booster that kept no Read.
+		Sorted time.Time            `json:"sorted,omitzero"`
+		Read   map[string]time.Time `json:"read,omitzero"`
+		Missed []string             `json:"missed,omitempty"`
 		// Taken are the ids of what came in from the files of an older booster.
 		Taken  []string         `json:"taken,omitempty"`
 		Asides map[string]aside `json:"asides,omitempty"`
@@ -361,7 +362,7 @@ func (d *disk) mend(w where) (changed bool) {
 func (d *disk) state(w where, now time.Time) state {
 	s := state{
 		where: w, at: map[string]Folder{}, machine: d.here.Machine, sorted: d.here.Sorted,
-		missed: setOf(d.here.Missed), taken: setOf(d.here.Taken), starts: d.starts.clone(), waits: map[string]bool{},
+		read: maps.Clone(d.here.Read), missed: setOf(d.here.Missed), taken: setOf(d.here.Taken), starts: d.starts.clone(), waits: map[string]bool{},
 	}
 	var list []Card
 	parts := map[string]bool{}
@@ -493,7 +494,7 @@ func (d *disk) save(base, next *state, how saving) error {
 			left[id] = a
 		}
 	}
-	return d.saveHere(hereFile{Machine: next.machine, Sorted: next.sorted, Missed: idsOf(next.missed), Taken: idsOf(next.taken), Asides: left, Layout: &next.where.Layout})
+	return d.saveHere(hereFile{Machine: next.machine, Sorted: next.sorted, Read: next.read, Missed: idsOf(next.missed), Taken: idsOf(next.taken), Asides: left, Layout: &next.where.Layout})
 }
 
 func idsOf(set map[string]bool) []string { return slices.Sorted(maps.Keys(set)) }

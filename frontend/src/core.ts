@@ -678,7 +678,7 @@ export interface SyncView {
   sync?: MemorySync;
   /** What the Operator has to repair; a later run repairs all else by itself. */
   block?: SyncBlock;
-  /** The names of the other machines. */
+  /** The names of the other machines; with "asking" those from before. */
   machines: string[];
   /** Why the last run gave no answer; sync is then the one before it. */
   fault?: string;
