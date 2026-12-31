@@ -47,10 +47,17 @@ the Operator asks it to go on from another one, `booster transcript <id>` gives 
 of that talk as plain text: the last 20 turns that say something, at most 20,000
 characters, without the tools that ran.
 
+A thread that is down stands among the past sessions meanwhile. That matters for a core from
+before 0.6, which knows one main session: when it takes over while two threads of an Agent
+are down, it starts a new session for one of them and drops the other from its list. Both are
+then in Past, and Bring it back starts each in its talk. Such a core wants the Agent's live
+main session closed first.
+
 `node frontend/scripts/threads-run.mjs <empty folder> <kalfa.mjs>`, after `make build`, runs
 it with a real core, the real kalfa and a stand-in for Claude Code: two threads that each
 start a worker, the report of a card and of a closed thread, one that comes back, and a
-restart of the core.
+restart of the core. `older` behind a kalfa from before it knew several threads leaves out
+what its session start says of them.
 
 ## A new Agent
 
