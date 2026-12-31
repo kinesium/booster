@@ -191,7 +191,13 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
       }),
     );
   }
-  return out;
+  const holdsTypedCommand = (section: Section) => section.scope === "actions" && sameName(section.rows[0].label, query);
+  return [...out.filter(holdsTypedCommand), ...out.filter((section) => !holdsTypedCommand(section))];
+}
+
+function sameName(a: string, b: string): boolean {
+  const plain = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  return plain(a) === plain(b);
 }
 
 /** What a key does with the list: it opens the selected row, or goes to another scope. */

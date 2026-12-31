@@ -50,6 +50,7 @@ func (s *Store) Guide(id string) (Card, error) {
 		c, err := st.open(id)
 		if err == nil {
 			c.unmark()
+			delete(st.starts.GuidedInWork, id)
 		}
 		return err
 	})

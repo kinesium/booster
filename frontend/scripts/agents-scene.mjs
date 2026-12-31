@@ -15,6 +15,8 @@ export async function agentsScene(folder, instance, { lone = [] } = {}) {
 [ "$1" = -p ] && exit 1
 exec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${at("bin/claude")}"); await import("${harness}")' -- "$@"
 `);
+  const writesRequests = (requests) => writeFileSync(at("home/requests.json"), JSON.stringify({ schema: 1, requests, problems: [] }));
+  writesRequests([]);
   const registry = { schema: 1, agents: agents.map((name) => ({ name, store: `local/${name}`, repositories: [`local/${name}`], systems: [] })), problems: [] };
   writeFileSync(at("bin/kalfa"), `#!/bin/sh
 case "$1" in planner | agents) echo "kalfa: unknown command '$1'" >&2; exit 2 ;; esac
@@ -23,7 +25,7 @@ task) echo '{"schema":1,"tasks":[]}' ;;
 plan) echo '{"schema":1,"plans":[],"problems":[]}' ;;
 defer) echo '{"schema":1,"items":[],"problems":[]}' ;;
 agent) echo '${JSON.stringify(registry)}' ;;
-request) echo '{"schema":1,"requests":[],"problems":[]}' ;;
+request) cat "${at("home/requests.json")}" ;;
 esac
 `);
   for (const program of ["claude", "kalfa"]) chmodSync(at("bin", program), 0o755);
@@ -36,10 +38,12 @@ esac
 
   const page = await openPage({ at, env });
   const { base, send, evaluate, shot, until, isTrue } = page;
-  const booster = (...args) => {
-    const { status, stderr } = spawnSync(join(root, "bin/booster"), args, { cwd: at("home"), env, encoding: "utf8" });
+  const boosterIn = (session, ...args) => {
+    const { status, stdout, stderr } = spawnSync(join(root, "bin/booster"), args, { cwd: at("home"), env: { ...env, ...(session && { BOOSTER_SESSION_ID: session, BOOSTER_SOCKET: at(`run/booster-${instance}/core.sock`) }) }, encoding: "utf8" });
     if (status !== 0) throw new Error(`booster ${args.join(" ")}: ${stderr}`);
+    return stdout.trim();
   };
+  const booster = (...args) => boosterIn("", ...args);
   const get = async (path) => (await fetch(`${base}${path}`)).json();
   const post = async (path, body) => (await fetch(`${base}${path}`, { method: "POST", body: JSON.stringify(body) })).status;
   const drawn = `[...document.querySelectorAll(".atree .ag-group[data-stands] .gname")].map((n) => n.innerText).join(" ")`;
@@ -102,5 +106,5 @@ esac
     await openingEnds();
   }
   const startsMain = (name) => post(`/api/agents/${name}/main`, { cols: 80, rows: 24 });
-  return { ...page, at, env, booster, get, post, drawn, marks, mark, header, isSeen, stands, focused, key, alt, shift, focuses, middleOf, mouse, drags, rightClicks, clicks, mainOf, openingEnds, opens, bead, comesUp, startsMain };
+  return { ...page, at, env, booster, boosterIn, writesRequests, get, post, drawn, marks, mark, header, isSeen, stands, focused, key, alt, shift, focuses, middleOf, mouse, drags, rightClicks, clicks, mainOf, openingEnds, opens, bead, comesUp, startsMain };
 }

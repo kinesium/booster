@@ -4,7 +4,7 @@ import type { AgentsTree, Session } from "./core";
 import { sessionsOf } from "./crew";
 import { isEnded } from "./ended";
 import { isOver, sessionState, shownOf, strongest } from "./model";
-import { isHeld, projectGroup, rowsOf, sessionsIn, type ProjectGroup, type TreeGroup, type TreeView } from "./tree";
+import { hangsFrom, isHeldIn, projectGroup, rowsOf, sessionsIn, type ProjectGroup, type TreeGroup, type TreeView } from "./tree";
 import { heldOf } from "./waiting";
 
 /** A group goes by its key: an Agent's name, or projectGroup of a Project that no Agent owns. */
@@ -46,7 +46,7 @@ export function restsFrom(tree: AgentsTree, { groups, projects, over }: TreeView
   const ofAgent = ({ agent: { name, activity }, threads }: TreeGroup) =>
     hourAfter([...sessionsIn(threads).flatMap(timesOf), ...timesOfOver((s) => s.kalfaAgent === name), ...activity.map((e) => e.at)]);
   const ofProject = (name: string) => hourAfter([...timesOfOver((s) => !s.kalfaAgent && s.project === name), ...tree.activity.filter((e) => e.project === name).map((e) => e.at)]);
-  const quietAgents = groups.filter((g) => g.line.length + g.branches.length === 0 && !opening.has(g.agent.name) && !sessionsIn(g.threads).some((s) => wantsYou(s) || isBusy(s)));
+  const quietAgents = groups.filter((g) => hangsFrom(g).length === 0 && !opening.has(g.agent.name) && !sessionsIn(g.threads).some((s) => wantsYou(s) || isBusy(s)));
   const quietProjects = projects.filter((p) => p.rows.length === 0).map((p) => p.project.name);
   return new Map([...quietAgents.map((g): [string, number] => [g.agent.name, ofAgent(g)]), ...quietProjects.map((name): [string, number] => [projectGroup(name), ofProject(name)])]);
 }
@@ -94,12 +94,8 @@ function countsOf(sessions: readonly Session[], heldThreads = 0): Counts {
   return { asks: heldThreads + asking.length, works: sessions.filter((s) => !asking.includes(s) && isBusy(s)).length };
 }
 
-export function rowCounts({ threads, line, branches }: TreeGroup): Counts {
-  const requests = branches.filter((b) => b.thread);
-  const held = requests.filter((b) => isHeld(b.thread!));
-  const inHeader = new Set(threads.map((r) => r.session.id));
-  const onRequests = requests.flatMap((b) => (b.session && !isOver(b.session) && !inHeader.has(b.session.id) && !held.includes(b) ? [b.session] : []));
-  return countsOf([...sessionsIn(line), ...onRequests, ...sessionsIn(branches.flatMap(rowsOf))], held.length);
+export function rowCounts({ line, branches }: TreeGroup): Counts {
+  return countsOf(sessionsIn([...line, ...branches.flatMap((b) => (isHeldIn(b) ? b.rows : rowsOf(b)))]), branches.filter(isHeldIn).length);
 }
 
 export const projectCounts = ({ rows }: ProjectGroup): Counts => countsOf(sessionsIn(rows));

@@ -76,7 +76,7 @@ function openIsland(play: Play): void {
 function growTree(play: Play, view: HTMLElement, comes: (el: HTMLElement | null, delay: number, duration: number, from: string) => void): void {
   play.run(view, [{ opacity: 0 }, { opacity: 1 }], { delay: 425, duration: 1 }); // its scroll bar waits for the rows
   comes(view.querySelector("header"), 430, 300, "none");
-  const rows = [...view.querySelectorAll<HTMLElement>(".atree :is(.row, .gh, .gr, .gsub, .gsent)")].filter((row) => row.getBoundingClientRect().top < innerHeight);
+  const rows = [...view.querySelectorAll<HTMLElement>(".atree :is(.row, .gh, .gr, .gsub)")].filter((row) => row.getBoundingClientRect().top < innerHeight);
   const lit = tiles().slice(0, 2);
   const first = lit.map((tile) => rows.indexOf(tile.closest(".gh")!));
   rows.forEach((row, i) => {

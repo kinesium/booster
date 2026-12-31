@@ -1,7 +1,9 @@
 package cards
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -83,10 +85,13 @@ func (s *state) mark(c *Card, now time.Time) error {
 	return nil
 }
 
-func (c *Card) shapeMode(to *string) error {
+func (s *state) shapeMode(c *Card, to *string) error {
 	switch {
 	case to == nil:
 	case *to == modeGuided:
+		if c.Mode != nil && c.HasWork() {
+			s.starts.keepsPlace(c.ID)
+		}
 		c.unmark()
 	case *to == kalfa.ModeAutonomous:
 		return ErrMode
@@ -94,6 +99,23 @@ func (c *Card) shapeMode(to *string) error {
 		return fmt.Errorf("%w: a mode is %q or %q", ErrInvalid, modeGuided, kalfa.ModeAutonomous)
 	}
 	return nil
+}
+
+func (s *Starts) keepsPlace(id string) {
+	if s.GuidedInWork == nil {
+		s.GuidedInWork = map[string]bool{}
+	}
+	s.GuidedInWork[id] = true
+}
+
+func (s *state) dropGuidedInWork() {
+	maps.DeleteFunc(s.starts.GuidedInWork, func(id string, _ bool) bool {
+		c, err := s.open(id)
+		if err != nil {
+			return !(s.unsure && errors.Is(err, ErrNotFound))
+		}
+		return c.Mode != nil || !c.HasWork()
+	})
 }
 
 func (c *Card) shapeKind(kind *string) error {
