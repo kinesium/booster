@@ -25,12 +25,12 @@ import (
 
 // workCore is a core whose Project app, of the Agent harbour, has a checkout of
 // feat/gate beside main.
-func workCore(t *testing.T) (p Paths, app, gate string) {
+func workCore(t *testing.T, set ...func(*Config)) (p Paths, app, gate string) {
 	t.Helper()
 	gittest.Isolate(t)
 	app = gittest.Repo(t, filepath.Join(gittest.Dir(t), "app"))
 	gate = gittest.Worktree(t, app, app+"-gate", "feat/gate")
-	p, _, _ = startCoreAt(t, coreDir(t), func(any, string) {}, func(cfg *Config) {
+	p, _, _ = startCoreAt(t, coreDir(t), func(any, string) {}, append(set, func(cfg *Config) {
 		cfg.Keeper = keeper.New(keeper.Sources{
 			Agents: func(context.Context) ([]kalfa.Agent, error) {
 				o, err := cfg.Projects.Overview()
@@ -38,7 +38,7 @@ func workCore(t *testing.T) (p Paths, app, gate string) {
 			},
 			Projects: cfg.Projects.Overview, Sessions: cfg.Backend.List, Start: cfg.Backend.Create, Due: func() []session.Info { return nil },
 		}, keeper.Options{})
-	})
+	})...)
 	if _, err := NewClient(p).AddProject(app, ""); err != nil {
 		t.Fatal(err)
 	}

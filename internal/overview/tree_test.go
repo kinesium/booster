@@ -212,6 +212,13 @@ func TestTheTreeShowsWhoStartedWhat(t *testing.T) {
 			want:     map[string]string{"main": "m", "workers": "w2", "o": "w(deep) →", "o2": "→", "o3": "→", "o4": "→"},
 		},
 		{
+			name:     "a worker whose Task has parts leads them as an orchestrator does",
+			sessions: []session.Info{of("m", main, ""), in(of("lead", worker, "m"), "/src/booster-feat"), of("w", worker, "lead"), of("w2", worker, "m"), of("q", request, "")},
+			threads:  []kalfa.Request{by(booster("lead"), thread("r-1", "kalfa", "kalfa", nil, nil, booster("q")))},
+			tasks:    []kalfa.Task{{ID: "t", Branch: "feat", Status: kalfa.StatusOpen, Starter: booster("m"), Parts: []kalfa.WorkPart{{Kind: "task", ID: "w"}}}},
+			want:     map[string]string{"main": "m", "workers": "w2", "lead": "w → r-1", "r-1": "q:"},
+		},
+		{
 			name:     "a worker whose orchestrator ended stays a worker",
 			sessions: []session.Info{of("m", main, ""), of("w", worker, "o")},
 			want:     map[string]string{"main": "m", "workers": "w"},

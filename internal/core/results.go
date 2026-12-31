@@ -1,7 +1,9 @@
 package core
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 
@@ -66,6 +68,18 @@ func (s *Server) handleStartNext(w http.ResponseWriter, r *http.Request) {
 		}
 		return s.cards.Place(req.Card, cards.Place{Column: new(cards.Ready), Share: req.Share, From: &cards.StartedFrom{Report: report.ID, Session: report.Starter()}})
 	})
+}
+
+func (s *Server) putAwayReportsOn(task cards.Task) {
+	all, err := s.projects.Overview()
+	if err == nil {
+		for _, report := range s.reports.On(task, s.backend.List(), all.Projects) {
+			err = errors.Join(err, s.results.PutAway(report.ID))
+		}
+	}
+	if err != nil {
+		log.Printf("reports: the one on work that is taken back stays: %v", err)
+	}
 }
 
 func (s *Server) knowsConversation(id string) bool {

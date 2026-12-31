@@ -292,6 +292,22 @@ func TestThePartsEndWithTheWhole(t *testing.T) {
 	w.at("open")
 }
 
+func TestThePartOfALeadingWorkerEndsWithIt(t *testing.T) {
+	w := newWorld(t, worker("lead", "m"), worker("part", "lead"))
+	w.kalfaSays("lead", "shop-window", true)
+	w.says("part", "cart")
+	w.after(time.Second)
+	w.over("part")
+	w.after(2*After, "sleep part")
+	w.over("part")
+	w.kalfaSays("lead", "shop-window", false)
+	w.reportOn("shop-window")
+	w.after(time.Second)
+	w.reports = nil
+	w.after(time.Second, "end lead")
+	w.after(time.Second, "end part")
+}
+
 func TestAPartOfAWholeThatWasOverBefore(t *testing.T) {
 	whole := worker("o", "m")
 	whole.KalfaRole = kalfa.RoleOrchestrator

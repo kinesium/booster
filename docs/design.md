@@ -174,7 +174,8 @@ inside the list of steps, which leaves no place for the repository's name.
 
 What the Agent is for goes to its main session as the first prompt, with a request to
 read the repository first or, in a new one, to propose the stack and the first docs
-and settle them with the Operator. booster has no templates: the Agent that has to
+and settle them with the Operator, and then to have a worker write them, since a main session
+[changes no file](#threads-owners-and-reports). booster has no templates: the Agent that has to
 live with a stack chooses it together with the person who wants it.
 
 The steps are a list in the core ([`internal/newagent`](../internal/newagent/steps.go)),
@@ -555,12 +556,15 @@ is left to start, since nothing in it waits for the Operator then. A card that w
 from the Board alone leaves the report where it is, because that says nothing of whether the
 Operator has read it.
 
-A report goes when the Operator has seen it and not when the agent has read it. The two are
-apart: the next prompt can be about something else, and then the agent knows of the end
-while the Operator still does not. "Seen" is no yes to the result. That one is on the Board,
-and it takes the report away because it says more. The session of the work lives until the
-same look and ends with it ([The calm tree](#the-calm-tree)). It has no row by then, so the
-report has the one quiet way to it, for a question before "Seen".
+A report goes when the Operator has seen it and not when the agent has read it. The two
+are apart: the next prompt can be about something else, and then the agent knows of the
+end while the Operator still does not. "Seen" is no yes to the result. That one is on the
+Board, and it takes the report away because it says more. So does Undo the work: who takes
+a work back has read what came of it, and a report that still calls it done would be
+wrong. Rejected: to keep that report until the work is taken back, since the card says how
+far that is, and its session has no part in it. The session of the work lives until the
+same look and ends with it ([The calm tree](#the-calm-tree)). It has no row by then, so
+the report has the one quiet way to it, for a question before "Seen".
 
 **For you** is the one list of what waits, for all Agents and the Desk: questions, stuck Tasks and
 reports. Before it the amber bead only counted and led to the next one, the column For you of
@@ -597,10 +601,18 @@ the Operator writes.
 the threads, their sleep and the list. Neither asks more of a harness than to start, to
 resume and to take a prompt, so the design holds for Claude Code, for pi and for one that
 comes later. A harness with no hook for prompts brings no report with the next prompt; there
-the agent reads it through kalfa when the talk turns to it. The guard that keeps a thread
-from changing a repository comes last, since the main sessions changed no file of one in
-those two weeks. It holds only where an owner can be started: with no booster, the session
-that the Operator opened does the work itself.
+the agent reads it through kalfa when the talk turns to it.
+
+**The guard** keeps a thread from work. kalfa refuses there, before it runs, a change of a file
+in a checkout, a commit, a merge and a push, and the refusal names the way to a worker. Cards,
+Memory, Tasks, requests, plan drafts and all that only reads stay free. It holds for the
+subagents of a thread too, which would be the way round it. It holds only where an owner can be
+started: with no booster, the session that the Operator opened does the work itself. A session
+that they opened with no role is free as well, since they can want to work by hand there. A
+shell command that writes a file by itself, such as `sed -i`, gets through, because no reader of
+a command line can tell each one for certain, and a guess would refuse a card or a question.
+Rejected: the rule as text alone. The main sessions kept to it in the two weeks that were
+measured, but the Operator wants to rely on it, and an agent can forget a text.
 
 ## A pause of all work
 
@@ -823,6 +835,14 @@ its place in the count only there. A thread that any other session sent gets no
 second line. Rejected: the sent threads in the orchestrator's card, which takes
 no click, and one line that names all the asked Agents, which leads to none of
 them.
+
+A worker that found a second part and started it [leads its
+Task](#threads-owners-and-reports) and has the same heading, with its parts below it. The
+parts that kalfa lists for its Task say so. The role that booster gave the session at its
+start stays `worker`, since the environment of a program that runs cannot change. Its row goes
+once from its place among the workers to the orchestrators, at the moment when it starts its
+first part. Rejected: a command with which kalfa gives a session another role, which would
+tell booster a second time what the Task says already.
 
 A session's Task is the one that names the session in kalfa's answer, else the
 one of its checkout's branch. kalfa names the session where the branch says
@@ -1765,9 +1785,9 @@ its read-only tools.
 
 ### Autonomous cards
 
-This is a design with the Operator's yes (2026-12-29), and the first two of its steps are
-built: the switch in the note box, the fifteen minutes, the start and the brief, and then
-the answers to a card that came back ([what is
+This is a design with the Operator's yes (2026-12-29), and the first three of its steps
+are built: the switch in the note box, the fifteen minutes, the start and the brief, then
+the answers to a card that came back, and then what holds a card ([what is
 there](#what-is-there-of-the-autonomous-cards)). The rest of this section says how it is
 to be. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
 here are the form in the window and the reasons.
@@ -1827,7 +1847,10 @@ its other states under `?sheet=a`, and what was built of the holds beside it und
 risk for the sessions at work. With agents that merge alone a release after each merge
 would be many a day. So each release needs the Operator's yes, and a merge of an
 autonomous card waits for the next one. A repair of a booster that does not work or that
-loses data cannot wait, so a release with it is proposed at once.
+loses data cannot wait, so a release with it is proposed at once. A machine that [follows
+develop](command-line.md#the-builds-of-develop) has no such gate: each merge is built
+there, and takes over at a click or in five quiet minutes, with its minute on trial and the
+way back. The yes to a release guards every other machine.
 
 **What kalfa holds**, by its answer of the same day: the mode on the Note, with the time
 and the machine, set only for the Operator; the mode and the end on the Task; the parts
@@ -1968,6 +1991,10 @@ gives it, and the pause too: the socket refuses both, so no agent gets its work 
 turn. On a guided card that waits for another one Give again does the same, as before.
 
 Not there yet are the switch on an open card and a way to open a Project from the window.
+Until then the Operator does both with kalfa, in a terminal that is no agent's: `kalfa agents
+change <name> --autonomous open`, and `kalfa planner note change <card> --mode autonomous
+--operator` for a card that is there already. booster takes such a mark as one of the window,
+and the order of the marks is the order of the starts.
 
 ### The cards on more than one machine
 

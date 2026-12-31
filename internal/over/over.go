@@ -27,7 +27,6 @@ import (
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/jsonfile"
-	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/reports"
@@ -467,14 +466,14 @@ func (v view) reportOf(m mark, s session.Info) *reports.Report {
 }
 
 // wholeOf is the live session that got the result of s as a prompt: kalfa types it into
-// an orchestrator and a request session, while their own work goes on.
+// one that has work of its own, while that goes on.
 func (v view) wholeOf(m mark, s session.Info) string {
 	starter := s.StartedBy
 	if w, ok := v.work[s.ID]; ok {
 		starter = w.Starter
 	}
 	of, lives := v.live[starter]
-	if !lives || of.KalfaRole != kalfa.RoleOrchestrator && of.KalfaRole != kalfa.RoleRequest {
+	if !lives || !of.HasOwnWork() {
 		return ""
 	}
 	if its, isOver := v.marks[starter]; isOver && its.At.Before(m.At) {

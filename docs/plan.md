@@ -440,7 +440,7 @@ pictures on 2026-12-29; statement 13 follows their decision of 2026-12-30 on rel
 - [x] (a) The thinnest way through, with kalfa's part in one request: the switch in the note box, the fifteen minutes, the start, and the brief in the card. Seen in an instance of its own with the real kalfa.
 - [x] (b) The answers: a decision refused, an undo, and a stopped card with its reason and its question; each goes on before new work. Seen with one card of each in that instance.
 - [x] (c) What holds a card, and says so: two in work, five ends, a card that it depends on, the pause, the plan's limit; and Start now. Seen with six cards marked at once, a stand-in agent and the real kalfa (`holds-run.mjs`); the five ends and the limit were made for it.
-- [ ] (d) The first real cards: the new kalfa on both machines, the changed words of the rules with the Operator's yes, booster opened. Seen when five small cards of the Board reach For you.
+- [x] (d) The first real cards: the new kalfa on both machines, the changed words of the rules with the Operator's yes, booster opened. Seen with five small cards of the Board, marked by the Operator on 2026-12-31, which all reached For you as done, two at a time (pull requests 244, 246, 247, 252, 253 and 256).
 - [ ] (e) Cards that are there already: the switch on the open card, what the sort writes for a marked one, what it asks, and a closed Project opened from the note box. Seen with a raw card of last week.
 - [ ] (f) Screen and structure work: the end Design, its brief with the pictures, and the same card that goes on after the yes. Seen with one real card of the kind screen.
 - [ ] (g) Releases: a merge of an autonomous card waits for the next release that the Operator says yes to, and an urgent repair is proposed at once. Seen in two releases on GitHub, one of each sort.
@@ -540,9 +540,10 @@ in a request when its step begins.
 - [x] (b) booster: the report beside the main session, in the column that folds and as the plate, and For you behind the bead. Seen with a question, a report and a session of no Task that asks. (PR #201)
 - [x] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each. (PR #208)
 - [x] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker. (kalfa PR #191, PR #232 and #234; `frontend/scripts/threads-run.mjs`)
-- [ ] (e) Both: a remark reaches the owner, a worker grows into an orchestrator, only the owner asks, and a stuck Task stands in For you. Seen with one case of each.
+- [ ] (e) Both: only the owner asks, and a stuck Task stands in For you. Seen with one case of each. That a remark reaches the owner is step (d) of [part 21](#21-the-global-session), and that a worker leads its Task is step (h).
 - [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
-- [ ] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written.
+- [x] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written. (kalfa PR #198; `frontend/scripts/leads-run.mjs`)
+- [ ] (h) Both: a worker that finds a second part starts it and leads its Task. It gets the result as a prompt, booster shows its parts below it, and they end with it. Seen with a worker that leads a part and a request. (`frontend/scripts/leads-run.mjs`)
 
 ## 18. The calm Agents tree
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
@@ -296,5 +297,27 @@ func TestAReportOfTheAgentHasNoStarter(t *testing.T) {
 	}
 	if r := ofAgent(false); r.OfAgent || r.Starter() != "m" {
 		t.Errorf("one of a session: %+v, its starter %q", r, r.Starter())
+	}
+}
+
+func TestTheReportsOnATask(t *testing.T) {
+	undone, how := closed("feat-map", kalfa.PartDoneWhen, "holds — seen")
+	other, _ := closed("feat-search")
+	w := world{
+		kalfa: oneKalfa{tasks: []kalfa.Task{undone, other}, closes: map[string]kalfa.Close{"feat-map": how, "feat-search": how}},
+		lines: [][2]string{{"shop", "Task feat-map closed, Done when holds: the map"}, {"shop", "Task feat-search closed, Done when holds: the search"}, {"shop", "Task feat-gone closed"}, {"shop", "Request feat-map to Agent post is done"}},
+	}
+	for _, c := range []struct {
+		task cards.Task
+		want []string
+	}{
+		{cards.Task{Project: "Shop", ID: "feat-map"}, []string{w.lines[0][1]}},
+		{cards.Task{Project: "yard", ID: "feat-map"}, nil},
+		{cards.Task{Project: "shop", ID: "feat-gone"}, nil},
+	} {
+		got := w.sources(t).On(c.task, nil, projects)
+		if len(got) != len(c.want) || len(got) == 1 && got[0].ID != c.want[0] {
+			t.Errorf("%+v: %+v, want %q", c.task, got, c.want)
+		}
 	}
 }
