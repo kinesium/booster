@@ -2726,9 +2726,11 @@ cards again, since kalfa's sync in the click may have brought more than this wor
 kalfa's reasons grow with it, so booster knows only the few that it treats in a way of
 their own (`asks`, `sync-blocked`, `old-kalfa`, `both-went-on`) and shows any other one by
 its message. In each message a line that begins with `git` or `kalfa`, after one that ends
-with a colon, is a command to copy. The reason of a refused click stands beside the work
-for ten minutes and leaves the button on, also where the list has the same reason by then:
-only the click can say that it is over.
+with a colon, is a command to copy. A session of this machine stands in a message by its id,
+as in `booster session <id>`, which the Operator never sees: the window puts the name and
+the short id of the Agents tree in its place, or "a session" where it does not have that one.
+The reason of a refused click stands beside the work for ten minutes and leaves the button
+on, also where the list has the same reason by then: only the click can say that it is over.
 That two branches are to join is the exception, as the list says when it is over: the
 reason of the click follows the list then. When the other machine sends more, git's command
 is an old one and the list has kalfa's again, so the button is on again; and once the list

@@ -2183,6 +2183,7 @@ function WindowPage() {
       <ClickFace
         click={click}
         works={away.state.works}
+        sessions={sessions}
         home={params.home}
         onOpen={() => {
           away.leave();
