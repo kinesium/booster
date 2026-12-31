@@ -87,7 +87,8 @@ func TestATakeoverLeavesTheUpdateOfKalfaToItsEnd(t *testing.T) {
 if [ -e building ]; then echo '`+strings.Replace(oldBuild, `"state"`, `"busy":true,"state"`, 1)+`'; exit; fi
 touch building; cp state before
 sed 's/"state"/"busy":true,"state"/' before > state
-while [ ! -e go ]; do sleep 0.05; done
+while [ ! -e go ] && [ $((waits += 1)) -lt 1200 ]; do sleep 0.05; done
+[ -e go ] || exit 1
 echo '`+newBuild+`' > state; rm building; echo switched >> ran; cat state`)
 	client := c.run("-syncs", "-kalfa-first", "1m")
 	eventually(t, "the update goes on", func() bool { return len(c.ranOf("setup update --json")) == 1 })

@@ -184,7 +184,7 @@ func TestAnUpdateThatFailsGoesOn(t *testing.T) {
 
 func TestTwoClicksUpdateOnce(t *testing.T) {
 	c := newCheckout(t)
-	write(t, filepath.Join(filepath.Dir(c.dir), "bin", "npm"), "#!/bin/sh\necho \"$*\" >> ran\nwhile [ ! -e ../go ]; do sleep 0.01; done\n")
+	write(t, filepath.Join(filepath.Dir(c.dir), "bin", "npm"), "#!/bin/sh\necho \"$*\" >> ran\nwhile [ ! -e ../go ] && [ $((waits += 1)) -lt 6000 ]; do sleep 0.01; done\n")
 	first := make(chan error)
 	go func() { _, err := c.Update(t.Context()); first <- err }()
 	for end := time.Now().Add(10 * time.Second); len(c.ran()) == 0; time.Sleep(5 * time.Millisecond) {
