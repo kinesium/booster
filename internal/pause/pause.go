@@ -29,6 +29,8 @@ const (
 	GoOnText = "The Operator paused all work, and the pause is over. Go on with your work where it was cut off. A command that was cut off did not end, so look at what it left before you run it again. Subagents in the background that were stopped were stopped by the pause, not because their work is not wanted: start each one again for what it had left."
 )
 
+var ErrNotPaused = errors.New("no pause of all work holds now")
+
 type State struct {
 	Since   time.Time `json:"since"`
 	Stopped []string  `json:"stopped"`
@@ -119,6 +121,7 @@ type Pause struct {
 	turns     map[string]turn
 	stoppedAt map[string]time.Time
 	keysTo    map[string]keys
+	cuts      map[string]bool
 
 	stop    context.CancelFunc
 	ctx     context.Context
@@ -126,7 +129,7 @@ type Pause struct {
 }
 
 func Open(file string, src Sources) (*Pause, error) {
-	p := &Pause{file: file, src: src, clock: time.Now, wake: make(chan struct{}, 1), turns: map[string]turn{}, stoppedAt: map[string]time.Time{}, keysTo: map[string]keys{}}
+	p := &Pause{file: file, src: src, clock: time.Now, wake: make(chan struct{}, 1), turns: map[string]turn{}, stoppedAt: map[string]time.Time{}, keysTo: map[string]keys{}, cuts: map[string]bool{}}
 	if _, err := jsonfile.Read(file, &p.now); err != nil {
 		return nil, fmt.Errorf("the pause: %w", err)
 	}
@@ -201,6 +204,7 @@ func (p *Pause) Heard(id string, r agentstate.Report) {
 			by = operator
 		}
 		p.turns[id] = turn{by: by}
+		delete(p.cuts, id)
 		p.keepOwn()
 		p.keysTo[id] = keys{at: p.keysTo[id].at}
 		if _, wasStopped := p.stoppedAt[id]; wasStopped {
@@ -248,8 +252,23 @@ func (p *Pause) All() error {
 	}
 	clear(p.stoppedAt)
 	clear(p.keysTo)
+	clear(p.cuts)
 	p.Wake()
 	p.src.OnChange()
+	return nil
+}
+
+func (p *Pause) Cut(id string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.now.Since == nil {
+		return ErrNotPaused
+	}
+	if !slices.ContainsFunc(p.src.Sessions(), func(s session.Info) bool { return s.ID == id }) {
+		return fmt.Errorf("%w: %q", session.ErrNoSession, id)
+	}
+	p.cuts[id] = true
+	p.Wake()
 	return nil
 }
 
@@ -276,6 +295,7 @@ func (p *Pause) GoOn() error {
 	clear(p.turns)
 	clear(p.stoppedAt)
 	clear(p.keysTo)
+	clear(p.cuts)
 	faults = append(faults, p.src.PauseStarts(false))
 	p.src.OnChange()
 	return errors.Join(faults...)
@@ -366,7 +386,7 @@ func (p *Pause) mayStop(s session.Info) bool {
 	t.seen = true
 	p.turns[s.ID] = t
 	waitsForWord := t.by == unheard && p.clock().Sub(t.since) < hearsWithin
-	return !p.endsCommand(s) && t.by != operator && !waitsForWord
+	return p.cuts[s.ID] || !p.endsCommand(s) && t.by != operator && !waitsForWord
 }
 
 func (p *Pause) save() {
@@ -380,6 +400,9 @@ func works(s session.Info) bool {
 }
 
 func (p *Pause) endsCommand(s session.Info) bool {
+	if p.cuts[s.ID] {
+		return false
+	}
 	isFromBefore := func(t *agentwork.Tool) bool {
 		return t != nil && t.Name != startsSubagent && !t.Began().After(*p.now.Since)
 	}
