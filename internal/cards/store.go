@@ -198,9 +198,10 @@ func (s *Store) Archive() []Card {
 	return out
 }
 
-// Tied gives the title of the card that is tied to a Task, an open one first,
-// and whether the Operator closed it; "" for none, also in the archive.
-func (s *Store) Tied(project, task string) (title string, closed bool) {
+// Tied gives the title of the card that is tied to a Task, also in the archive, and
+// when it was closed, the zero time for an open one. Of several it is an open one, else
+// the last closed; "" for none.
+func (s *Store) Tied(project, task string) (title string, closed time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, list := range [][]Card{s.state.board, s.state.archive} {
@@ -209,9 +210,11 @@ func (s *Store) Tied(project, task string) (title string, closed bool) {
 				continue
 			}
 			if c.Closed == nil {
-				return c.Title, false
+				return c.Title, time.Time{}
 			}
-			title, closed = c.Title, true
+			if !c.Closed.At.Before(closed) {
+				title, closed = c.Title, c.Closed.At
+			}
 		}
 	}
 	return title, closed

@@ -48,9 +48,9 @@ func (oneKalfa) Nudge(context.Context, string) (string, error)            { retu
 
 type world struct {
 	kalfa    oneKalfa
-	named    string      // the repository that kalfa names with each line
-	lines    [][2]string // the Agent, and the line that kalfa left
-	cards    map[string]bool
+	named    string               // the repository that kalfa names with each line
+	lines    [][2]string          // the Agent, and the line that kalfa left
+	cards    map[string]time.Time // when the card of a Task was closed; the zero time for an open one
 	sessions []session.Info
 }
 
@@ -94,12 +94,12 @@ func (w world) sources(t *testing.T) Sources {
 			t.Fatal("kalfa was not read")
 		}
 	}
-	card := func(_, task string) (string, bool) {
-		accepted, ok := w.cards[task]
+	card := func(_, task string) (string, time.Time) {
+		closed, ok := w.cards[task]
 		if !ok {
-			return "", false
+			return "", time.Time{}
 		}
-		return "The card of " + task, accepted
+		return "The card of " + task, closed
 	}
 	return Sources{Results: left, Tasks: o.Tasks, Agents: o.KnownAgents, Card: card}
 }
@@ -135,14 +135,14 @@ func TestAReportOfATask(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		parts []string
-		cards map[string]bool
+		cards map[string]time.Time
 		want  Report
 	}{
 		{"done", []string{"Done when", "holds — PR #12 is merged", "Done", "The cart adds up.", "Next", "The label in German"}, nil,
 			Report{End: Done, Name: "Cart", Says: "The cart adds up.", Proof: "PR #12 is merged", Next: "The label in German"}},
 		{"not done, with no next step", []string{"Done when", "not met — the shop is closed", "Next", "None."}, nil,
 			Report{End: NotDone, Name: "Cart", Proof: "the shop is closed"}},
-		{"of a card that is open", []string{"Done when", "holds — yes"}, map[string]bool{"fix-cart": false},
+		{"of a card that is open", []string{"Done when", "holds — yes"}, map[string]time.Time{"fix-cart": {}},
 			Report{End: Done, Name: "The card of fix-cart", Proof: "yes"}},
 		{"with no answer to its finish line", []string{"Done", "Something."}, nil, Report{Name: "Cart", Says: "Something."}},
 	} {
@@ -162,12 +162,17 @@ func TestAnAutonomousTaskThatStoppedIsNotDone(t *testing.T) {
 	expect(t, got, Report{Agent: "shop", Task: "fix-cart", Project: "shop", ShortID: "r5t8", End: NotDone, Name: "Cart", Says: "Nothing yet.", Proof: "The label costs money."})
 }
 
-func TestAResultThatWasAcceptedOnTheBoardHasNoReport(t *testing.T) {
-	task, how := closed("fix-cart", "Done when", "holds — yes")
-	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}, cards: map[string]bool{"fix-cart": true}}
-	if got := w.reports(t); len(got) != 0 {
-		t.Errorf("got %+v, want none", got)
+func TestOnlyAResultThatCameAfterItsCardWasClosedHasAReport(t *testing.T) {
+	task, how := closed("fix-cart", "Done when", "not met — the label is missing")
+	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}}
+	for _, since := range []time.Duration{0, time.Second, 48 * time.Hour} {
+		w.cards = map[string]time.Time{"fix-cart": at.Add(since)}
+		if got := w.reports(t); len(got) != 0 {
+			t.Errorf("the card was closed %v after the result: got %+v, want none", since, got)
+		}
 	}
+	w.cards = map[string]time.Time{"fix-cart": at.Add(-time.Second)}
+	expect(t, one(t, w), Report{Agent: "shop", Task: "fix-cart", Project: "shop", ShortID: "r5t8", End: NotDone, Name: "The card of fix-cart", Proof: "the label is missing"})
 }
 
 func yard(key string) project.Detail {
@@ -205,7 +210,7 @@ func TestAResultOfTwoTasksWithTheSameIDHasItsLine(t *testing.T) {
 	defer func() { projects = before }()
 	task, end := closed("fix-cart", kalfa.PartDoneWhen, "holds — PR #4", kalfa.PartDone, "The cart counts.")
 	task.NextCards = []string{"c1"}
-	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": end}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}, cards: map[string]bool{"fix-cart": true}}
+	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": end}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}, cards: map[string]time.Time{"fix-cart": at.Add(time.Minute)}}
 	for _, order := range [][]project.Detail{{before[0], yard("o/yard-of-shop")}, {yard("o/yard-of-shop"), before[0]}} {
 		projects = order
 		if r := one(t, w); r.Task != "" || r.Name != "Task fix-cart closed" || len(r.NextCards) != 0 {

@@ -622,9 +622,9 @@ Agent's.
 A later result of the same Task or request takes the place of the report before it. With
 the repository in the result, a Task of the same id in another one is another Task, and its
 report stays. Without it, a report whose id two repositories of the Agent have is the line
-alone. A
-Task whose card was accepted on the Board has none, and after 30 days one goes in any
-case. It lies beside none while its Agent has no thread.
+alone. A result whose card was closed on the Board after it came has none. One that comes
+later, of a Task that was opened again, has its report, since the close said nothing of it.
+After 30 days a report goes in any case. It lies beside none while its Agent has no thread.
 
 The reports are in `results.json` too. The feed has them as `reports`, the oldest first:
 `id`, `at`, `name`, `by` (the session that did the work, while it lives), `end` (`done`, `not-done`, or `asks` for a question on a request), and
