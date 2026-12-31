@@ -558,7 +558,7 @@ in a request when its step begins.
 - [x] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each. (PR #208)
 - [x] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker. (kalfa PR #191, PR #232 and #234; `frontend/scripts/threads-run.mjs`)
 - [x] (e) Both: only the owner asks, and a stuck Task stands in For you. Seen with one case of each. That a remark reaches the owner is step (d) of [part 21](#21-the-global-session), and that a worker leads its Task is step (h). (kalfa PR #202, PR #274; `frontend/scripts/stuck-run.mjs`)
-- [x] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects. (PR #275; `frontend/scripts/thread-sleeps-run.mjs`, and with the real Claude Code and a rest of 25 s)
+- [x] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects. (PR #276; `frontend/scripts/thread-sleeps-run.mjs`, and with the real Claude Code and a rest of 25 s)
 - [x] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written. (kalfa PR #198; `frontend/scripts/leads-run.mjs`)
 - [x] (h) Both: a worker that finds a second part starts it and leads its Task. It gets the result as a prompt, booster shows its parts below it, and they end with it. Seen with a worker that leads a part and a request. (kalfa PR #199, PR #255; `frontend/scripts/leads-run.mjs`)
 
