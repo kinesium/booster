@@ -60,6 +60,13 @@ While a window is open booster asks kalfa each minute too, and no sync waits for
 **Update kalfa** has such a kalfa look at once, since there is no checkout to bring to main.
 On a machine whose kalfa follows its releases, or is too old for this, nothing changes.
 
+The island says three things of it, once each: what keeps kalfa from its update, with the way
+out; a new kalfa that did not hold, with the reason; and what a new kalfa changed in the
+settings of your coding agents. **Settings, Updates** has the kalfa that runs, a look at once,
+and **Go back to …**, which works also when the kalfa that runs gives no answer. The commit
+that you left does not come again by itself. For a try of a branch of kalfa the button is
+**End the try**.
+
 ## Continue here
 
 Work that a session on your other machine holds goes on here with one click. The list

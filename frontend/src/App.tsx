@@ -31,7 +31,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type DeskFolder, type HeldCode, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type DeskFolder, type HeldCode, type KalfaBuildsView, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -47,6 +47,8 @@ import { keepFocus, takeKey, textHasKeys } from "./input";
 import { Island } from "./Island";
 import { AskFace, DoneFace } from "./IslandFaces";
 import { askKey, type Word } from "./islandNews";
+import { KalfaBuildFace } from "./KalfaBuildFace";
+import { kalfaNewsWords, kalfaRows } from "./kalfaBuilds";
 import { Kept, keptElement } from "./Kept";
 import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, withShellsAlone, type Layout, type Sizes } from "./layout";
@@ -101,7 +103,7 @@ import { otherEnd, signOf, signTip, syncWords, type SyncClick } from "./sync";
 import { SyncFace, type HeldAt } from "./SyncFace";
 import { fellWords, signOfUpdate, updatedWord, updateWords } from "./update";
 import { UpdatedFace, UpdateFace } from "./UpdateFace";
-import { UpdateRows } from "./UpdateRows";
+import { KalfaRows, UpdateRows } from "./UpdateRows";
 import { AddProject } from "./AddProject";
 import { MakeAgent, RemoveAgent } from "./AgentDialogs";
 import { IconDialog } from "./IconDialog";
@@ -135,6 +137,7 @@ import { useConfigRoom } from "./useConfigRoom";
 import { GlassOfWindow } from "./useGlass";
 import { useElsewhere } from "./useElsewhere";
 import { useIslandNews } from "./useIslandNews";
+import { useKalfaBuilds } from "./useKalfaBuilds";
 import { useKalfaUpdate } from "./useKalfaUpdate";
 import { MapView } from "./MapView";
 import { MovedStrip } from "./MovedStrip";
@@ -263,6 +266,7 @@ function WindowPage() {
   const [sync, setSync] = useState<SyncView | null>(null);
   const [versions, setVersions] = useState<UpdateView | null>(null);
   const update = useUpdate(core, versions, connected);
+  const kalfaHere = useKalfaBuilds(core);
   /** The core does not answer, and that is no moment of an update. */
   const lost = !connected && !update.asked;
   const theme = useMemo(() => chosenTheme(themes?.themes ?? [], page.theme), [themes, page.theme]);
@@ -488,6 +492,7 @@ function WindowPage() {
       elsewhere: away.take,
       sync: setSync,
       update: setVersions,
+      builds: kalfaHere.take,
     });
     events.current = e;
     return () => e.close();
@@ -1805,6 +1810,20 @@ function WindowPage() {
     return { key: "updated", action: "done", face: <UpdatedFace word={updatedWord(view, news, everySession.length)} onPage={openPage} />, leaves: { after: stays.end, onLeave: told } };
   };
 
+  const updateRows = (
+    <>
+      {update.view && <UpdateRows view={update.view} now={now} onDo={(what) => (what === "look" ? attempt(core.lookForUpdate()) : update.start(what))} onPage={openPage} />}
+      {kalfaHere.view && <KalfaRows rows={kalfaRows(kalfaHere.view, kalfa.update, kalfaHere.back, now, params.home)} onDo={(what) => (what === "look" ? kalfa.start() : kalfaHere.goBack())} />}
+    </>
+  );
+  const kalfaNews = (view: KalfaBuildsView): Open | null => {
+    const [news] = view.news;
+    const words = news && kalfaNewsWords(view, news, params.home);
+    if (!words) return null;
+    const told = () => kalfaHere.told(news);
+    return { key: `kalfa ${news.is} ${news.key}`, action: news.is === "installed" ? "done" : "update", face: <KalfaBuildFace words={words} onLeave={told} />, ...(words.passes && { leaves: { after: stays.end, onLeave: told } }) };
+  };
+
   /** What the Operator opened in the island: it has the keys until they dismiss it. */
   const own = (action: IslandAction, face: ReactNode): Open => ({ key: dialog!.kind, action, face, modal: { onDismiss: dismiss } });
   const inIsland = (): Open | null => {
@@ -2151,7 +2170,8 @@ function WindowPage() {
     sessions,
   };
   const newsOfVersion = !dialog && update.view?.news ? versionNews(update.view, update.view.news) : null;
-  /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version that fell, else a word: that work ended or came here, or that another version runs. */
+  const newsOfKalfa = !dialog && kalfaHere.view ? kalfaNews(kalfaHere.view) : null;
+  /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version of booster that fell, else what became of kalfa, else a word: that work ended or came here, or that another version runs. */
   const open: Open | null =
     inIsland() ??
     (asking
@@ -2166,7 +2186,7 @@ function WindowPage() {
               ? doneOpen(news.word)
               : !dialog && away.word
                 ? wordOf(away.word)
-                : newsOfVersion);
+                : (newsOfVersion ?? newsOfKalfa));
 
   return (
     <ProjectMarks.Provider value={projectMarks}>
@@ -2324,7 +2344,7 @@ function WindowPage() {
                   themes={themes}
                   theme={theme}
                   layout={layout}
-                  rows={update.view ? { Updates: <UpdateRows view={update.view} now={now} onDo={(what) => (what === "look" ? attempt(core.lookForUpdate()) : update.start(what))} onPage={openPage} /> } : undefined}
+                  rows={{ Updates: updateRows }}
                   at={ui.setting}
                   onSet={(key, value) => writeSetting(settings.set(key, value))}
                   onDefault={(key) => writeSetting(settings.remove(key))}

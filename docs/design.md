@@ -2028,6 +2028,22 @@ While a window is open kalfa is asked each minute, and no sync waits for that ru
 that follows its releases, or that has no such command, builds nothing, so it is asked each
 ten minutes.
 
+**The window tells three things of it:** a block, a fall, and what the new kalfa changed in
+the settings of the coding agents (`live.installed`), which nobody was asked about. Each has a
+key: the kind and `since` of a block, the time of a fall, the time of the switch. The state
+folder keeps the key of the last one that was told (`kalfa-builds.json`), so neither the next
+look nor a restart of the core tells it again. A block and a fall stay in the island until they
+are closed; what was changed passes, once the window has had the focus for long enough. A fall
+that is the Operator's own way back is no news. The desktop says nothing of any of them, since
+the kalfa of before runs on.
+
+`GET /api/kalfa/builds` and the event `builds` have kalfa's document as `builds`, `runs` while
+an update goes on, `fault` when kalfa gave no answer, and `news`, what is still to tell.
+`builds` is there only where kalfa follows its `develop`. `POST /api/kalfa/builds/back` brings
+the kalfa before: it asks the one that is live, and where that one gives no answer the one
+before itself, by its path. `POST /api/kalfa/builds/shown` takes one of the `news`. An agent
+gets a 403 from both.
+
 A build of kalfa takes minutes, and booster itself can take over in between. The run is in a
 process group of its own with its output in files, so it goes on. The next version sees in
 kalfa's document that a run is `busy`, asks `kalfa setup update state` every three seconds

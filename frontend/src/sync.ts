@@ -199,7 +199,7 @@ export function syncLine(view: SyncView, update: KalfaUpdate | null, now: Date, 
 export const heldTitle = (held: readonly HeldCode[]): string => `Code in ${held.length === 1 ? "one checkout" : `${held.length} checkouts`} stays here`;
 
 /** A line of kalfa's as a sentence of its own, with the home folder as ~. A path, an address or a program's name at its start stays as it is. */
-function sentence(line = "", home: string): string {
+export function sentence(line = "", home: string): string {
   const words = line.trim().split(`${home}/`).join("~/").replace(/^(?!kalfa\b|booster\b)[a-z]+(?=[\s,])/, (word) => word[0].toUpperCase() + word.slice(1));
   return words && (/[.!?]$/.test(words) ? words : `${words}.`);
 }

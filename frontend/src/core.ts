@@ -715,6 +715,39 @@ export interface SyncBlock {
   shown: boolean;
 }
 
+export interface KalfaBuild {
+  kind: "release" | "dev" | "try";
+  version: string;
+  commit?: string;
+  branch?: string;
+  since: string;
+  program: string;
+}
+
+export interface KalfaBuilds {
+  follows: "dev";
+  state: "newest" | "held" | "trying" | "waiting" | "offline" | "blocked";
+  reason?: string;
+  block?: { kind: string; reason: string; wayOut?: string; since: string };
+  live?: KalfaBuild & { installed?: { name: string; changes: string[] }[] };
+  before?: KalfaBuild;
+  newest?: string;
+  looked?: string;
+  fell?: { commit: string; branch?: string; at: string; step: string; reason: string };
+}
+
+export interface KalfaBuildNews {
+  is: "blocked" | "fell" | "installed";
+  key: string;
+}
+
+export interface KalfaBuildsView {
+  builds?: KalfaBuilds;
+  runs: boolean;
+  fault?: string;
+  news: KalfaBuildNews[];
+}
+
 /** The versions of booster: the one that runs, a newer one, and the one before. */
 export interface UpdateView {
   /** The number of the one that runs; none for a build that is no release. */
@@ -2145,6 +2178,14 @@ export class Core {
   /** Gets the newest kalfa and builds it, in some seconds to minutes, and a sync starts after it; a CoreError says why that is refused. */
   updateKalfa(): Promise<KalfaState> {
     return this.call("POST", "/api/kalfa/update");
+  }
+
+  kalfaBack(): Promise<void> {
+    return this.call("POST", "/api/kalfa/builds/back");
+  }
+
+  kalfaBuildShown({ is, key }: KalfaBuildNews): Promise<void> {
+    return this.call("POST", "/api/kalfa/builds/shown", { is, key });
   }
 
   /** Lets the new version, or the version before, take over now. The answer comes at once, and the events say the rest. */
