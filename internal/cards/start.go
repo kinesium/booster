@@ -207,6 +207,24 @@ func (s *Store) Board() ([]Card, Starts) {
 	return list, starts
 }
 
+func (s *Store) WaitsForCard(project, task string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.state.listed() {
+		w, waits := s.state.starts.Waits[c.ID]
+		if waits && !w.Over && c.Task != nil && c.Task.ID == task && w.Task == task && strings.EqualFold(c.Task.Project, project) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) Machine() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state.machine
+}
+
 // Give writes down that a session is to get a card, before it does. It is refused
 // once the card has another yes than the caller read, or none.
 func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {

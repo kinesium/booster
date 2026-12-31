@@ -1408,7 +1408,7 @@ function WindowPage() {
 
   const all = groups(ui);
   const counts = stateCounts(sessions);
-  const waits = forYouList(sessions, agents.tree, atLastThread(reports, ui.lastThreads, sessions), params.home);
+  const waits = forYouList(sessions, agents.tree, atLastThread(reports, ui.lastThreads, sessions), params.home, ui.feed?.stuck);
   const place = group && room ? placeIn(ui, group) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
@@ -2043,6 +2043,7 @@ function WindowPage() {
             sessions={sessions}
             onSeen={reportSeen}
             onStart={startNext}
+            onLeave={(key) => attempt(core.leaveStuck(key))}
             onDismiss={dismiss}
           />,
         );

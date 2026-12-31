@@ -353,6 +353,32 @@ func TestViewsFollowTheResults(t *testing.T) {
 	until(t, views, "its session", func(v View) bool { return len(v.Results) == 1 && v.Results[0].Session == "m" })
 }
 
+func TestViewsAndTheListSayWhomAPartAsksAndWhatIsStuck(t *testing.T) {
+	owned := func(sessions []session.Info) []session.Info {
+		out := slices.Clone(sessions)
+		for i := range out {
+			out[i].Owner = &session.Owner{Session: "o"}
+		}
+		return out
+	}
+	f := New(Sources{
+		Sessions: func() []session.Info { return []session.Info{{ID: "p"}} },
+		Projects: func() (project.Overview, error) { return project.Overview{}, nil },
+		Owned:    owned,
+		Stuck:    func() []Stuck { return []Stuck{{Key: "o", Session: "o", Says: "It stopped."}} },
+	})
+	views, stop := f.Subscribe()
+	defer stop()
+	go f.Run(t.Context())
+	v := <-views
+	if len(v.Sessions) != 1 || v.Sessions[0].Owner == nil || v.Sessions[0].Owner.Session != "o" || len(v.Stuck) != 1 || v.Stuck[0].Key != "o" {
+		t.Fatalf("the view has %+v and %+v", v.Sessions, v.Stuck)
+	}
+	if list := f.Named([]session.Info{{ID: "p"}}); list[0].Owner == nil {
+		t.Fatal("the list does not say whom a part asks")
+	}
+}
+
 func TestViewsAndTheListSayWhoseWorkIsOver(t *testing.T) {
 	w := &world{sessions: []session.Info{agentIn("w", "/p/app", agentstate.Idle), agentIn("m", "/p/app", agentstate.Idle)}}
 	f, views := w.start(t)

@@ -27,12 +27,12 @@ func TestElsewhere(t *testing.T) {
 	want := Elsewhere{Syncs: true, Machine: "desk", Problems: []string{"a record that cannot be read"}, Works: []WorkElsewhere{
 		{
 			ID: "feat-tides", Project: "github.com/pier/harbor", Agent: "harbor", Role: RoleWorker, Goal: "The tide table on a phone", Branch: "feat/tides", Next: "the hour of now", Folder: "/src/harbor", PartOf: "winter",
-			From:    MachineOfWork{Machine: "macbook", Synced: at(22), Said: at(23), InWork: ptr(true), Session: &SessionOfWork{HostSession{HostBooster, "aaaa1111"}, "idle"}},
+			From:    MachineOfWork{Machine: "macbook", Synced: at(22), Said: at(23), InWork: ptr(true), Session: &SessionOfWork{HostSession{Host: HostBooster, ID: "aaaa1111", Machine: "macbook"}, "idle"}},
 			Code:    &CodeElsewhere{State: CodeComes, Commits: 3, Edits: true, Files: ptr(4), Untracked: 2, LeftOut: 1},
-			Session: &SessionOfWork{HostSession{HostBooster, "bbbb2222"}, "asking"},
+			Session: &SessionOfWork{HostSession{Host: HostBooster, ID: "bbbb2222", Machine: "desk"}, "asking"},
 			Refused: &Refusal{Reason: "asks", Message: "it asks you something"},
 		},
-		{ID: "winter", Project: "github.com/pier/harbor", Role: RoleOrchestrator, Goal: "Bookings in winter", From: MachineOfWork{Machine: "macbook", InWork: ptr(true), Session: &SessionOfWork{HostSession: HostSession{HostBooster, "cccc3333"}}}}, // from an older kalfa
+		{ID: "winter", Project: "github.com/pier/harbor", Role: RoleOrchestrator, Goal: "Bookings in winter", From: MachineOfWork{Machine: "macbook", InWork: ptr(true), Session: &SessionOfWork{HostSession: HostSession{Host: HostBooster, ID: "cccc3333", Machine: "macbook"}}}}, // from an older kalfa
 		{ID: "feat-lamp", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The lamp at noon", Branch: "feat/lamp", From: MachineOfWork{Machine: "macbook", InWork: ptr(false)}, Code: &CodeElsewhere{State: CodeHeld, Why: "the secret scan stopped it"}},
 		{ID: "feat-rope", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The rope", Branch: "feat/rope", From: MachineOfWork{Machine: "macbook"}, Code: &CodeElsewhere{State: CodeNone, Same: true}},
 		{ID: "feat-knot", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The knot", Branch: "feat/knot", From: MachineOfWork{Machine: "macbook"}, Code: &CodeElsewhere{State: CodeNone}}, // not known, as from an older kalfa
@@ -56,14 +56,14 @@ func TestContinueHere(t *testing.T) {
 	click := func(c *Client) (Continued, error) { return c.ContinueHere(ctx, "github.com/pier/harbor", "feat-tides") }
 
 	got, err := click(prints(t, args, `{"schema":2,"action":"continue","task":"feat-tides","project":"github.com/pier/harbor","agent":"harbor","role":"worker","from":"macbook","how":"started","session":{"host":"booster","id":"cccc3333","machine":"desk"},"dir":"/src/harbor.worktrees/feat-tides","branch":"feat/tides","code":{"commits":3,"edits":true,"files":4,"untracked":2,"leftOut":0,"kept":"refs/kalfa/kept/feat/tides/1"},"notes":["mine.txt stayed on macbook"]}`))
-	want := Continued{From: "macbook", How: HowStarted, Session: HostSession{HostBooster, "cccc3333"}, Notes: []string{"mine.txt stayed on macbook"}}
+	want := Continued{From: "macbook", How: HowStarted, Session: HostSession{Host: HostBooster, ID: "cccc3333", Machine: "desk"}, Notes: []string{"mine.txt stayed on macbook"}}
 	want.Code = got.Code
 	if c := got.Code; err != nil || !reflect.DeepEqual(got, want) || c == nil || c.Commits != 3 || !c.Edits || *c.Files != 4 || c.Untracked != 2 || c.Kept == "" {
 		t.Errorf("%v\n got %+v\nwant %+v", err, got, want)
 	}
 	// The same click again: it is here, so no machine had it.
 	got, err = click(prints(t, args, `{"schema":2,"action":"continue","task":"feat-tides","how":"here","session":{"host":"booster","id":"cccc3333"},"dir":"/d","notes":[]}`))
-	if want := (Continued{How: HowHere, Session: HostSession{HostBooster, "cccc3333"}, Notes: []string{}}); err != nil || !reflect.DeepEqual(got, want) {
+	if want := (Continued{How: HowHere, Session: HostSession{Host: HostBooster, ID: "cccc3333"}, Notes: []string{}}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("the same click again: %+v, %v", got, err)
 	}
 }
@@ -108,7 +108,7 @@ func TestATaskThatMoved(t *testing.T) {
 	if err != nil || len(got) != 2 {
 		t.Fatalf("%+v, %v", got, err)
 	}
-	if want := (Moved{To: "macbook", Since: ptr(time.Date(2026, 12, 26, 19, 42, 0, 0, time.UTC)), Session: HostSession{HostBooster, "w1"}}); !reflect.DeepEqual(*got[0].Moved, want) {
+	if want := (Moved{To: "macbook", Since: ptr(time.Date(2026, 12, 26, 19, 42, 0, 0, time.UTC)), Session: HostSession{Host: HostBooster, ID: "w1", Machine: "desk"}}); !reflect.DeepEqual(*got[0].Moved, want) {
 		t.Errorf("%+v, want %+v", *got[0].Moved, want)
 	}
 	if m := got[1].Moved; m == nil || m.Since != nil {

@@ -507,8 +507,8 @@ question whether a next step may begin, and none began one. So the chat was a qu
 questions with a yes or a no, between which the talk had to find its way. The design of
 2026-12-30 takes the two apart. Its statements and its steps stand in
 [plan.md](plan.md#17-threads-owners-and-reports). Built are the report that starts no turn, the
-column with its plate, For you, and the threads with their tabs; the sleep of a thread and the
-rest of what an owner does come next. The mockup
+column with its plate, For you with what is stuck, the threads with their tabs, and the owner
+that alone asks; the sleep of a thread comes next. The mockup
 [`design/mockup/threads.html`](../design/mockup/threads.html) has the three forms that were
 drawn, and with `?picked` the one that the Operator chose.
 
@@ -536,6 +536,12 @@ the thread as a request, and a question about it goes to a request session on th
 today. Rejected: an owner on this side that does nothing but wait. When a part of an
 orchestrator has a question, the orchestrator answers it or asks the Operator itself; two
 sessions that both showed as waiting for one answer were seen, and only one could take it.
+
+The core carries that question, and no agent has to think of it: it knows each question at the
+end of a turn already, for the mark in the window. Rejected: a command with which a part asks
+its owner, since a part that forgets it would ask the Operator as before. What the program of a
+part asks by itself, such as a permission, goes to the Operator all the same. An agent that
+answered it for another one would take away the only check that it has.
 
 **A report** is what comes back, and it starts no turn. That was so once before, for a day,
 and was given up because the work then stood still until the Operator wrote. What was missing
@@ -571,8 +577,20 @@ reports. Before it the amber bead only counted and led to the next one, the colu
 the Board has no session without a Task, and a session could wait for days without being seen.
 The bead opens the list in the island. It counts the questions and the stuck Tasks and not
 the reports, since amber is what asks the Operator to act. Stuck is a Task whose owner
-stopped and names nothing that it waits for. A session that is idle looks the same today
-whether it waits for CI or has given up.
+stopped and names nothing that it waits for. Before that a session that was idle looked the
+same whether it waited for CI or had given up. On the day it was built two orchestrators had
+rested for hours and for two days, each with a last text that wanted something of the
+Operator and that no rule over the words had found.
+
+What an owner waits for is read from what is there, and no agent writes it down for this: a
+card, a part, a background task, a planned wakeup. So a sentence such as "I go on when the
+machine is back" counts as nothing named, which is right, since nothing would wake the agent
+then. A part that is stuck goes to its owner first, because an agent can often set it going,
+and a row for the part beside one for the whole would show one matter twice. This costs a
+turn of the owner for each stop. "Leave it" is there for work that waits for something that
+the Operator knows of: amber that stands for days is not seen any more. Rejected: an open
+Task with no session as stuck. To close a session is a choice of the Operator's, and old Tasks
+would fill the list.
 
 **In the window** the threads are tabs over the terminal. At the right of the terminal a
 column shows what runs for this thread and its reports, each with its proof and the button
@@ -1161,8 +1179,7 @@ orchestrator that sent it is gone. The row is that of the request session, with 
 state and its workers. That orchestrator says in its own row that it waits. A
 request on which no session works has no row, but one that waits for the Operator's release has
 one from the start, since only they can let it go on. The map shows each request, and one on
-which nobody works comes under Stuck in
-For you once part 17 finds what is stuck. When the workers of such a request go on, they
+which nobody works stands under Stuck in For you after ten minutes. When the workers of such a request go on, they
 stand on the Agent's line. A request that the main session or an orchestrator took itself has
 no second row, since a session is in one place only.
 
