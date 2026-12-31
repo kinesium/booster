@@ -498,12 +498,26 @@ Below such a prompt stands a line that says who sent it, such as `Sent by an age
 user in booster's window: worker m3e3 of harbor, session 1ab90b92.` Claude Code records what
 booster types as typed by a person, so only the words can tell an agent's prompt from the
 Operator's. The line has no name of a session, since an agent can choose one. A command that
-stands alone, such as `/clear`, has no such line, a shell gets none, and neither does the first
-prompt of a new session. What the Operator types under a question in [For
+stands alone, such as `/clear`, has no such line, and a shell gets none. What the Operator types under a question in [For
 you](window.md#for-you) goes to the agent without one, and only the window can send it. For the
 same reason a program on the core's socket sees the screen of a session and gives it no keys, and
 its prompt with `-now` is refused while a question or a menu is open, which its Enter would
 answer. Control characters are left out of every prompt.
+
+The first prompt of a new session has the line too, by who gave it:
+
+- The window: none. What the Operator typed or clicked there is their own.
+- A program or an agent, with `booster new -prompt` or through kalfa: the line above, which names
+  the session that did it.
+- booster itself, for something that the Operator did. It has kalfa start the session, and the line
+  says what it was: `Sent by booster, for the card 608f1264 that the user moved to Ready.`, the same
+  with `marked as autonomous`, or `Sent by booster: the user chose in its window to go on with this
+  work here.` after [Continue here](machines.md#continue-here).
+
+The core knows a start of its own by a key, not by what the prompt says. Each run of kalfa that it
+makes for a card or a click gets one in its environment (`BOOSTER_START`), `booster new` brings it
+back, and it is void when that run ends. An agent that starts a card itself has no key, so the line
+names the agent, and the Operator's yes stands on the card.
 
 In a [pause of all work](window.md#pausing-all-work) every prompt that a program or an agent sends
 waits, also one with `-now`, and only the Operator's own goes through. A worker that an agent

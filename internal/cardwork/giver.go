@@ -15,6 +15,7 @@ import (
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -33,6 +34,7 @@ type GiverSources struct {
 	Withdraw   func(id, key string) (bool, error)
 	Agents     func() []kalfa.Agent
 	StartOwner func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error)
+	Starts     *ownstart.Starts
 	Changed    func(project string)
 	OnLooked   func(ProjectsRead)
 	// OnChange, when set, runs after what a card of Ready shows may have changed

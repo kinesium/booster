@@ -20,6 +20,7 @@ import (
 	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
@@ -1569,6 +1570,7 @@ func TestATaskThatARealKalfaTakesOffItsCardKeepsItsPlace(t *testing.T) {
 				started = append(started, s.Note)
 				return kalfa.StartedOwner{}, &kalfa.Refusal{Reason: "not-ready", Message: "the test starts nothing"}
 			},
+			Starts:  ownstart.New(),
 			Changed: func(string) {},
 		})
 		g.look(t.Context())
@@ -1690,7 +1692,7 @@ case "$1 $2" in
 "project list") cat '%[1]s/host-projects' ;;
 "list -json") cat '%[1]s/host-sessions' ;;
 "new -kind")
-	echo "$*" >> '%[1]s/host-new'
+	echo "$* with the key $BOOSTER_START" >> '%[1]s/host-new'
 	[ -f '%[1]s/host-fails' ] && { echo "POST /api/sessions: it cannot start now" >&2; exit 1; }
 	cp '%[1]s/host-after' '%[1]s/host-sessions'
 	echo w1 ;;
@@ -1730,7 +1732,7 @@ func TestAnOwnerWithARealKalfa(t *testing.T) {
 	c := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for each month"}))(t)
 	start := func(name string) (kalfa.StartedOwner, *kalfa.Refusal) {
 		t.Helper()
-		out, err := h.client.StartOwner(t.Context(), filepath.Join(h.dir, "core.sock"), kalfa.OwnerStart{Note: c.ID, Role: kalfa.RoleWorker, Name: name, Text: "Look what else changes the same files."})
+		out, err := h.client.StartOwner(t.Context(), filepath.Join(h.dir, "core.sock"), kalfa.OwnerStart{Note: c.ID, Role: kalfa.RoleWorker, Name: name, Text: "Look what else changes the same files.", Key: "k-1"})
 		var refused *kalfa.Refusal
 		if err != nil && !errors.As(err, &refused) {
 			t.Fatal(err)
@@ -1758,7 +1760,7 @@ func TestAnOwnerWithARealKalfa(t *testing.T) {
 		}
 	}
 	b, _ := os.ReadFile(filepath.Join(h.dir, "host-new"))
-	if runs := strings.Count(string(b), "new -kind"); runs != 2 || !strings.Contains(string(b), "Look what else changes the same files.") {
+	if runs := strings.Count(string(b), "new -kind"); runs != 2 || !strings.Contains(string(b), "Look what else changes the same files.") || strings.Count(string(b), "with the key k-1\n") != 2 {
 		t.Errorf("the host was asked %d times: %s", runs, b)
 	}
 }

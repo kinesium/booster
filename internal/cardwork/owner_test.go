@@ -13,6 +13,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -30,6 +31,8 @@ type ownerDesk struct {
 	refuses map[string]string
 	cut     string
 	started int
+	causes  []ownstart.Cause
+	keys    []string
 }
 
 func newOwnerDesk(t *testing.T) *ownerDesk {
@@ -59,6 +62,8 @@ func (d *ownerDesk) sign(id string) {
 }
 
 func (d *ownerDesk) start(_ context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
+	cause, _ := d.starts.Cause(s.Key)
+	d.causes, d.keys, s.Key = append(d.causes, cause), append(d.keys, s.Key), ""
 	d.calls = append(d.calls, s)
 	no := func(reason string) (kalfa.StartedOwner, error) {
 		return kalfa.StartedOwner{}, &kalfa.Refusal{Reason: reason, Message: "kalfa says " + reason}
@@ -186,6 +191,24 @@ func TestAReadyCardGetsAnOwner(t *testing.T) {
 	d.core()
 	d.looks()
 	d.called("after more looks and another core", 1)
+}
+
+func TestTheStartOfAnOwnerSaysWhatTheOperatorDid(t *testing.T) {
+	d := newOwnerDesk(t)
+	readied := d.titled("Name the gate in the mail")
+	d.looks()
+	marked := d.shaped("Paint the gate")
+	d.later(StartAfter)
+	d.looks()
+	d.called("after a move and a mark", 2)
+	if want := []ownstart.Cause{{Act: ownstart.Readied, Card: readied}, {Act: ownstart.Marked, Card: marked}}; !slices.Equal(d.causes, want) {
+		t.Errorf("got  %+v\nwant %+v", d.causes, want)
+	}
+	for _, key := range d.keys {
+		if cause, ok := d.starts.Cause(key); ok || key == "" {
+			t.Errorf("the key %q holds after its run: %+v", key, cause)
+		}
+	}
 }
 
 func (d *ownerDesk) fromReport(id string) cards.StartedFrom {

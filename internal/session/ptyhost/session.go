@@ -50,6 +50,7 @@ type ptySession struct {
 	expiry  *expiry   // nil for a session that is not temporary
 	called  string    // the last title that said something
 	first   string    // record.First
+	signed  string    // record.Signature
 	drawnAt time.Time // when the program last wrote
 	clients map[*attachment]struct{}
 	ended   bool
@@ -109,7 +110,9 @@ func (s *ptySession) record() record {
 	}
 	r.Prompts = s.delivery.prompts()
 	s.mu.Lock()
-	r.First = s.first
+	if r.First = s.first; r.First != "" {
+		r.Signature = s.signed
+	}
 	s.mu.Unlock()
 	if s.agent != nil {
 		r.Question = s.agent.Unanswered()

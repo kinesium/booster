@@ -13,6 +13,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/ownstart"
 )
 
 const (
@@ -124,10 +125,20 @@ func (g *Giver) startNext(turns []turn, starts cards.Starts) {
 	start := kalfa.OwnerStart{Note: id, Role: given.Call.Owner, Branch: given.Call.Branch, Name: given.Call.Name, Starter: given.Call.Starter, Text: text}
 	log.Printf("cards: the owner of the card %s starts", id)
 	g.running.Go(func() {
+		key, end := g.src.Starts.Begin(causeOf(next.card))
+		defer end()
+		start.Key = key
 		started, err := g.src.StartOwner(g.ctx, start)
 		g.outcomes <- outcome{card: next.card, given: given, started: started, err: err}
 		g.Wake()
 	})
+}
+
+func causeOf(c cards.Card) ownstart.Cause {
+	if c.Mode != nil {
+		return ownstart.Cause{Act: ownstart.Marked, Card: c.ID}
+	}
+	return ownstart.Cause{Act: ownstart.Readied, Card: c.ID}
 }
 
 func (g *Giver) isBeingMade(id string, given cards.Given, card *cards.Card) bool {

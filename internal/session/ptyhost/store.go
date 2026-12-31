@@ -47,6 +47,8 @@ type record struct {
 	// First is the first prompt of a tab of the Desk or a thread until its agent takes it. Until
 	// then there is no talk to resume.
 	First string `json:"first,omitempty"`
+	// Signature is the line below First (session.Spec).
+	Signature string `json:"signature,omitempty"`
 	// Asleep is since when a conversation sleeps. A booster from before it starts
 	// the program again.
 	Asleep time.Time `json:"asleep,omitzero"`

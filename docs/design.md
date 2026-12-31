@@ -781,13 +781,27 @@ For the same reason the keys never go from a question that went away to the next
 
 The other half is that a text from an agent [says so](agents.md#prompts-that-wait). Claude Code
 (2.1.354) records the prompt of `booster prompt` as typed by a human, just as the Operator's, so
-nothing but the words themselves can tell them apart. The first prompt of a new session has no
-such line yet: a worker's comes from kalfa also when the Operator moved a card to Ready, and the
-line would deny that yes. The way in for agents takes no keys of a terminal either, which no
+nothing but the words themselves can tell them apart. The way in for agents takes no keys of a terminal either, which no
 command of booster uses. So an agent cannot answer the question whether a folder is trusted for a
 session that it started. The terminal is no proof of the
 Operator's words for one more reason: Claude Code proposes a next prompt there, a yes among
 them, that one key accepts. The field under a question proposes nothing.
+
+The first prompt of a session needed more than that line. A worker's comes from kalfa in both
+cases: when an agent gives work away, and when the Operator moved a card to Ready. "Not by the
+user" would deny the yes of the second. So the line has a third form, for a start that booster makes
+itself, and it says what the Operator did: moved a card to Ready, marked one as autonomous, or chose
+Continue here. The core has that from its own card or click. What it cannot see is which of the
+calls on its socket comes from its own run of kalfa, since each one looks like that of any program.
+A key in the environment of that run says it. kalfa hands its environment on to the booster that it
+runs, so it needs no part in this, and a session never gets the key, because its environment comes
+from the core. A key that fails gives the line of a program, which claims too little and never too
+much.
+
+Rejected: no line for these starts, since nothing would then tell them from the Operator's own
+words. Rejected too: a card's id that kalfa names in its call, which the core looks up. It needs a
+change in kalfa, and any agent could name a card that has a yes. The line names a card by its id
+alone and a Task not at all, because the name of a Task comes from a branch, which an agent chooses.
 
 **A payment** has a question of its own because a yes in general is how one slips through. The
 question holds the exact step, and the guard lets that step run once. It takes the yes from the

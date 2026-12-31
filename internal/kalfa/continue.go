@@ -167,8 +167,8 @@ func (c *Client) Elsewhere(ctx context.Context) (Elsewhere, error) {
 
 // ContinueHere goes on here with the open Task id of the project with a key. A *Refusal
 // says why not; nothing is half done then, and the same call goes on.
-func (c *Client) ContinueHere(ctx context.Context, project, id string) (Continued, error) {
-	stdout, err := c.runFor(ctx, continueTimeout, outside, nil, "agents", "continue", id, "--project", project, "--json")
+func (c *Client) ContinueHere(ctx context.Context, project, id, key string) (Continued, error) {
+	stdout, err := c.forStart(key).runFor(ctx, continueTimeout, outside, nil, "agents", "continue", id, "--project", project, "--json")
 	var ended *exitError
 	if errors.As(err, &ended) && ended.code == 1 {
 		var doc struct {

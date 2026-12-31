@@ -220,17 +220,17 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 		if err := checkTab(spec); err != nil {
 			return session.Info{}, err
 		}
-		r.Desk, r.First = true, spec.Prompt
+		r.Desk, r.First, r.Signature = true, spec.Prompt, spec.Signature
 	case isConversation:
 		dir, err := h.conversationFolder(spec)
 		if err != nil {
 			return session.Info{}, err
 		}
-		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, spec.Prompt
+		r.Dir, r.KalfaPlace, r.First, r.Signature = dir, kalfa.PlaceShared, spec.Prompt, spec.Signature
 	case r.info().IsThread():
-		r.First = spec.Prompt
+		r.First, r.Signature = spec.Prompt, spec.Signature
 	}
-	info, err := h.start(r, launch{prompt: spec.Prompt, words: spec.Words})
+	info, err := h.start(r, launch{prompt: spec.Prompt + spec.Signature, words: spec.Words})
 	switch {
 	case err == nil:
 		h.save()
@@ -312,7 +312,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	// belongs to the worktree behind it.
 	r.Dir = realpath.Or(r.Dir)
 	if r.First != "" {
-		how.resume, how.prompt = false, r.First
+		how.resume, how.prompt = false, r.First+r.Signature
 	}
 	held := how.prompt != "" && r.StartedBy != "" && h.paused()
 	if how.prompt != "" && r.StartedBy == "" {
@@ -320,7 +320,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	}
 	if held || !prog.takesFirst(how.prompt, h.opts.maxArgument) {
 		how.line = append([]waitingPrompt{{text: how.prompt, submit: true, words: how.words}}, how.line...)
-		how.prompt, r.First = "", ""
+		how.prompt, r.First, r.Signature = "", "", ""
 	}
 	argv := prog.command(r.Agent, how.resume, how.prompt)
 	cmd := exec.Command(argv[0], argv[1:]...)
@@ -372,6 +372,7 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 	s := &ptySession{
 		info:     r.info(),
 		first:    r.First,
+		signed:   r.Signature,
 		scr:      newScreen(int(r.Size.Cols), int(r.Size.Rows), h.scrollback()),
 		clients:  map[*attachment]struct{}{},
 		done:     make(chan struct{}),

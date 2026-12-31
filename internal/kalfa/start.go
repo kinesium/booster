@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/shellenv"
 )
 
@@ -22,6 +23,7 @@ type OwnerStart struct {
 	Name    string
 	Starter string
 	Text    string
+	Key     string
 }
 
 type StartedOwner struct {
@@ -54,7 +56,7 @@ func (c *Client) StartOwner(ctx context.Context, socket string, s OwnerStart) (S
 			args = append(args, option[0], option[1])
 		}
 	}
-	stdout, err := c.ofNoSession(socket).runFor(ctx, ownerTimeout, outside, []byte(s.Text), append(args, "--json")...)
+	stdout, err := c.ofNoSession(socket).forStart(s.Key).runFor(ctx, ownerTimeout, outside, []byte(s.Text), append(args, "--json")...)
 	var ended *exitError
 	if errors.As(err, &ended) && ended.code == refusedCode {
 		var doc struct {
@@ -83,4 +85,12 @@ func (c *Client) ofNoSession(socket string) *Client {
 		environ = os.Environ()
 	}
 	return &Client{Command: c.Command, Timeout: c.Timeout, Env: append(shellenv.WithoutIdentity(environ), envSocket+"="+socket)}
+}
+
+func (c *Client) forStart(key string) *Client {
+	environ := c.Env
+	if environ == nil {
+		environ = os.Environ()
+	}
+	return &Client{Command: c.Command, Timeout: c.Timeout, Env: append(slices.Clone(environ), ownstart.EnvKey+"="+key)}
 }

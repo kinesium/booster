@@ -12,6 +12,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/memsync"
+	"github.com/stevetosak/booster/internal/ownstart"
 )
 
 // machine is a stand-in for kalfa, in a bubble of synctest. The test holds mu, but for the
@@ -28,6 +29,7 @@ type machine struct {
 	going  bool
 	synced kalfa.SyncAnswer
 	ended  []string
+	starts *ownstart.Starts
 }
 
 func (m *machine) OtherMachines(context.Context) ([]string, error) { return []string{"macbook"}, nil }
@@ -43,7 +45,7 @@ func (m *machine) Elsewhere(context.Context) (kalfa.Elsewhere, error) {
 	return list, err
 }
 
-func (m *machine) ContinueHere(_ context.Context, project, id string) (kalfa.Continued, error) {
+func (m *machine) ContinueHere(_ context.Context, project, id, key string) (kalfa.Continued, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.going {
@@ -51,6 +53,9 @@ func (m *machine) ContinueHere(_ context.Context, project, id string) (kalfa.Con
 	}
 	m.going = true
 	m.clicks = append(m.clicks, project+" "+id)
+	if cause, ok := m.starts.Cause(key); !ok || cause.Act != ownstart.Continued {
+		panic("kalfa runs without the key of a click")
+	}
 	m.mu.Unlock()
 	time.Sleep(5 * time.Second)
 	m.mu.Lock()
@@ -79,13 +84,14 @@ func inBubble(t *testing.T, test func(t *testing.T, m *machine, e *Elsewhere)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		m := &machine{
+			starts: ownstart.New(),
 			list:   kalfa.Elsewhere{Syncs: true, Machine: "desk", Works: []kalfa.WorkElsewhere{work("feat-tides"), work("feat-lamp")}},
 			came:   kalfa.Continued{From: "macbook", How: kalfa.HowStarted, Session: kalfa.HostSession{Host: kalfa.HostBooster, ID: "s1"}},
 			synced: kalfa.SyncAnswer{Syncs: true, Sync: kalfa.Sync{State: kalfa.SyncInStep}},
 		}
 		m.mu.Lock()
 		defer m.mu.Unlock()
-		test(t, m, New(Options{Kalfa: m, Ended: func(project string) {
+		test(t, m, New(Options{Kalfa: m, Starts: m.starts, Ended: func(project string) {
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			m.ended = append(m.ended, project)
