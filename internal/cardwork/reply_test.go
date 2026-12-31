@@ -269,13 +269,13 @@ func TestWhatTakesNoAnswer(t *testing.T) {
 func TestACardIsPutBack(t *testing.T) {
 	d := newAutonomousDesk(t)
 	id := d.ended("the map", "map-one", stopped)
-	c, err := d.Leave(id)
+	c, _, err := d.Leave(id)
 	if err != nil || c.Column != cards.Inbox || c.Mode != nil || c.Task != nil || c.Goal == "" {
 		t.Fatalf("put back: %+v, %v", c, err)
 	}
 	d.later(time.Hour)
 	d.waiting("nothing starts it", "m1", 0)
-	if _, err := d.Leave(id); !errors.Is(err, ErrNoResult) {
+	if _, _, err := d.Leave(id); !errors.Is(err, ErrNoResult) {
 		t.Errorf("once more: %v", err)
 	}
 }

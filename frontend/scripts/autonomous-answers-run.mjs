@@ -37,6 +37,7 @@ const sessionOf = (task) => lines().find((l) => l.kind === "work" && l.task === 
 const lives = async (task) => (await (await fetch(`${base}/api/sessions`)).json()).some((s) => s.id === sessionOf(task));
 const hasReport = (task) => JSON.parse(readFileSync(at("home/.local/state/booster-self/results.json"), "utf8")).reports.some((r) => r.text.startsWith(`Task ${task} `));
 const isLeft = async (task) => hasReport(task) && (await lives(task));
+const goes = (what, task) => eventually(`${what} takes the report on that work away, and ends its session`, async () => !hasReport(task) && !(await lives(task)), 30_000);
 const shownOf = async (task) => (await (await fetch(`${base}/api/sessions`)).json()).find((s) => s.id === sessionOf(task))?.shown;
 const hasRow = (task) => evaluate(`!!document.querySelector('.atree [data-session="${sessionOf(task)}"]')`);
 const asksInTree = async (task) => (await shownOf(task))?.state === "waiting" && (await hasRow(task));
@@ -56,7 +57,7 @@ await steps(async () => {
   await click("Board");
   await evaluate(`window.said = []; new MutationObserver(() => { const text = document.querySelector(".board-word")?.innerText; if (text && window.said.at(-1) !== text) window.said.push(text); }).observe(document.body, { childList: true, subtree: true, characterData: true })`);
 
-  const words = { change: "the search box finds a berth by its number but not by the name of the boat", stop: "can they pay when they book? half of them never come and i lose the night", undo: "the map starts with the whole country, i have to zoom every time", guide: "the guests ask for the price of a night, and we send it by hand" };
+  const words = { change: "the search box finds a berth by its number but not by the name of the boat", stop: "can they pay when they book? half of them never come and i lose the night", undo: "the map starts with the whole country, i have to zoom every time", guide: "the guests ask for the price of a night, and we send it by hand", leave: "the guests want to book a berth for next year" };
   const change = await add(words.change, true);
   const stop = await add(words.stop, true);
   const undo = await add(words.undo, true);
@@ -106,6 +107,7 @@ await steps(async () => {
   await doubleClick("Send 1 change");
   await isIn("work", change.id);
   await until("it left For you", `!document.querySelector('${column("you")} ${tile(change.id)}')`);
+  await goes("a change", first.change.task.id);
 
   const [answered, unanswered] = [first.stop.task.id, first.guide.task.id];
   await eventually("the sessions of both stopped cards ask, each in its row", async () => (await asksInTree(answered)) && (await asksInTree(unanswered)));
@@ -115,7 +117,8 @@ await steps(async () => {
   await click("Answer", { within: ".board-sheet .board-ways" });
   await isIn("work", stop.id);
   await eventually("the old session of the answered card has no row", async () => !(await hasRow(answered)));
-  isTrue("the old session of an answered card asks nothing and lives with its report, that of the other one asks on", (await shownOf(answered)).state === "idle" && (await isLeft(answered)) && (await asksInTree(unanswered)));
+  await goes("an answer", answered);
+  isTrue("a card that was only made guided keeps its report, and its session asks on", (await isLeft(unanswered)) && (await asksInTree(unanswered)));
   await eventually("the first answer waits for its turn", async () => (await startOf(change.id)).state === inLine);
   isTrue("both wait for their next Task, and no new card has started", [change, stop].every(({ id }) => startsOf(id) === 1) && startsOf(ready.id) === 0 && startsOf(marked.id) === 0);
   isTrue("In work counts no agent for a card that waits in line", (await textOf(`${column("work")} .n`)) === (startsOwners ? "3" : "2") && (await textOf(`${column("work")} .sub`)) === "");
@@ -145,8 +148,8 @@ await steps(async () => {
   await click("Undo the work", { within: ".board-sheet" });
   await eventually("the same Send stores the undo", async () => noteOf(undo.id).words[0].text.startsWith("[undo"));
   await isIn("work", undo.id);
-  await eventually("the undo takes the report on that work away, and ends its session", async () => !hasReport(first.undo.task.id) && !(await lives(first.undo.task.id)), 30_000);
-  isTrue("the report and the session of a card that was not undone stay", await isLeft(first.guide.task.id));
+  await goes("the undo", first.undo.task.id);
+  isTrue("the report and the session of a card that got no answer stay", await isLeft(first.guide.task.id));
   isTrue("the undone card waits too, and still no new card has started", startsOf(undo.id) === 1 && startsOf(ready.id) === 0 && startsOf(marked.id) === 0);
 
   holdsStarts(false);
@@ -161,6 +164,7 @@ await steps(async () => {
     const { end, brief, before } = work.result;
     isTrue(`the card with ${k === "stop" ? "an answer" : "a change"} has a new Task, and a new brief with the Operator's words`, task.id !== first[k].task.id && end.is === "done" && brief.changed.includes(text));
     isTrue("its brief covers the Task before it", before?.[0].id === first[k].task.id && !!before[0].brief.changed);
+    isTrue("the new Task alone has a report and a session, until Seen", (await isLeft(task.id)) && !hasReport(first[k].task.id));
   }
   isTrue("the answer to a stop goes on from its branch", run("git", ["log", "--format=%s", again.stop.work.branch], { cwd: at("home/code/harbor") }).includes(`The work of ${first.stop.task.id}`));
   const undoing = lines().findLast((l) => l.kind === "work" && l.card === undo.id).task;
@@ -192,6 +196,20 @@ await steps(async () => {
   await isIn("you", marked.id);
   await until("its result", says("The search finds a boat by its name", tile(marked.id)));
   isTrue("its Task ends as a guided one, whose result is accepted or sent back", hasClosed() && !(await cardOf(marked.id)).work.result.end && !(await evaluate(`!!document.querySelector('${tile(marked.id)} .on-self')`)) && (await buttons(`${tile(marked.id)} .board-do`)) === "Send back,Accept");
+
+  const leave = await add(words.leave, true);
+  writeFileSync(at(`home/ends-as-${leave.id}`), "stopped");
+  const { task: leftTask } = await inColumn(words.leave, "you");
+  await eventually("a second stopped card has its report and its session", () => isLeft(leftTask.id));
+  await open(leave.id);
+  await click("Put it back", { within: ".board-sheet" });
+  await isIn("inbox", leave.id);
+  await goes("the way back to Inbox", leftTask.id);
+  await key("Escape");
+
+  await asWindow(`/api/cards/${guide.id}/sendback`, { words: "Look for a free one first." });
+  await eventually("a card that is sent back goes on in the session of its Task", async () => lines().some((l) => l.kind === "other" && l.session === sessionOf(unanswered) && l.prompt.includes("Look for a free one first.")));
+  isTrue("so that session lives, and the report stays until Seen", await isLeft(unanswered));
 
   holdsStarts(true);
   const inHand = await toReady("the lamp of the jetty should say when it was last looked at");

@@ -593,12 +593,17 @@ Operator has read it.
 A report goes when the Operator has seen it and not when the agent has read it. The two
 are apart: the next prompt can be about something else, and then the agent knows of the
 end while the Operator still does not. "Seen" is no yes to the result. That one is on the
-Board, and it takes the report away because it says more. So does Undo the work: who takes
-a work back has read what came of it, and a report that still calls it done would be
-wrong. Rejected: to keep that report until the work is taken back, since the card says how
-far that is, and its session has no part in it. The session of the work lives until the
-same look and ends with it ([The calm tree](#the-calm-tree)). It has no row by then, so
-the report has the one quiet way to it, for a question before "Seen".
+Board, and it takes the report away because it says more. So does each other answer that
+ends the matter of the last Task: Change, Answer, Undo the work and Put it back. Who gives one
+has read on the card what came of the work, and the report would soon be wrong beside it: it
+says "stopped: a payment" while the next Task is done, or calls a work done that was taken
+back. Rejected: to keep the report after a Change, since the first work stays merged. That is
+true, but the brief of the next Task covers the one before it, and the old session is in Past
+for a question. Rejected as well: to keep it until the next Task has its result, since the card
+says how far that is, and the old session has no part in it. Make it guided answers nothing,
+and Send back gives the old session more to do, so both leave the report. The session of the
+work lives until the same look and ends with it ([The calm tree](#the-calm-tree)). It has no
+row by then, so the report has the one quiet way to it, for a question before "Seen".
 
 **For you** is the one list of what waits, for all Agents and the Desk: questions, stuck Tasks and
 reports. Before it the amber bead only counted and led to the next one, the column For you of

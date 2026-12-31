@@ -1090,7 +1090,8 @@ func TestAResultThatTheOperatorTakesOutOfTheFiveCountsNoMore(t *testing.T) {
 		},
 		"put back": func(d *ownerDesk, id string) error {
 			d.resultGuidedByAnAgent(id)
-			return second(d.Leave(id))
+			_, _, err := d.Leave(id)
+			return err
 		},
 		"sent back": func(d *ownerDesk, id string) error {
 			d.resultGuidedByAnAgent(id)
