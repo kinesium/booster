@@ -602,6 +602,50 @@ from changing a repository comes last, since the main sessions changed no file o
 those two weeks. It holds only where an owner can be started: with no booster, the session
 that the Operator opened does the work itself.
 
+## A pause of all work
+
+The pause beside Ready holds the starts of cards, and work that runs goes on to its end. With ten
+agents at work that is no pause: the laptop stays busy and the limit of the plan goes on falling.
+The statements of a pause that stops running work too, and its steps, stand in
+[plan.md](plan.md#20-a-pause-of-all-work). The pause of the starts
+stays beside it, since it lets running work finish while nothing new begins.
+
+**An agent stops between two steps.** Four ways to stop a turn were tried on 2026-12-31 with
+Claude Code 2.1.354. Esc ends the turn within a second and with it the command in the
+foreground, and the prompt "Go on" brought the agent back to its work, but it ran the cut command
+again from its start. So a command that runs ends first, and the Operator can cut it off. An agent
+that thinks or writes loses little and stops at once. Esc goes only into a turn: in a session at
+rest it would take back the wakeup that a loop planned for itself, and in a question it would
+answer it.
+
+**A stopped agent can wake itself.** Background tasks run on after Esc, and the end of one began a
+turn while the session stood still. That turn is stopped like any other. What the task said stands
+in the conversation by then, so the agent has it after Go on. Rejected: a hook that refuses the
+turn, because what the task said would be lost.
+
+Whose word began a turn decides whether it is stopped. The title of Claude Code says that it works
+a moment before its hook says whose prompt it was, so the pause gives a turn of which it has heard
+nothing ten seconds. Without them it cut off what the Operator had typed.
+`node frontend/scripts/pause-run.mjs <empty folder>`, after `make build`, shows the pause with
+four real sessions, on the login of the person who runs it.
+
+**Rejected: to freeze the programs.** Stopping the processes of a session for twenty seconds lost
+nothing, not even the command that ran, and it would free the processor at once. But a frozen
+agent cannot be asked anything, its terminal looks broken, and a frozen git or kalfa keeps its
+lock and blocks the Operator's own work.
+
+**Rejected: a hook that holds each tool call.** An agent stood at its next step for twenty
+seconds and went on with nothing lost. It needs a process that every tool call waits for, all day,
+for a pause that is rare. It is also bound to Claude Code, and a hook that runs into its time
+limit lets the call through.
+
+**In the window** the pause is in the island, since it holds for all work and has to be seen on
+every screen. Two bars at the top right open it, and before the yes it says which agents stop at
+once and which first end a command. In the pause the island says so, with Go on in it. Rejected:
+the head of the Agents tree, which is not seen when the left side is shut or shows another view.
+The global session gets the same list beside its talk once it is built. A pause that is asked for
+in words there needs a click too, since no agent can pause the work.
+
 ## The global session
 
 The [threads](#threads-owners-and-reports) made each piece of work ask in the session of its

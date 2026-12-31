@@ -284,6 +284,8 @@ type Backend interface {
 	// program.
 	Write(id string, input []byte) error
 	Resize(id string, size Size) error
+	// Interrupt ends the turn of the session's agent, and does nothing where none runs.
+	Interrupt(id string) error
 	// Prompt delivers an Action prompt to the agent as if the Operator had
 	// pasted it: at once, or as the agent's next turn (see Prompt).
 	Prompt(id string, p Prompt) (Delivery, error)

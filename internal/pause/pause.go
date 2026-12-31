@@ -1,0 +1,259 @@
+package pause
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"maps"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/jsonfile"
+	"github.com/stevetosak/booster/internal/session"
+)
+
+const (
+	lookEvery   = time.Second
+	stopAgain   = 3 * time.Second
+	hearsWithin = 10 * time.Second
+
+	GoOnText = "The Operator paused all work, and the pause is over. Go on with your work where it was cut off. A command that was cut off did not end, so look at what it left before you run it again."
+)
+
+type State struct {
+	Since   time.Time `json:"since"`
+	Stopped []string  `json:"stopped"`
+}
+
+type Sources struct {
+	Sessions    func() []session.Info
+	Interrupt   func(id string) error
+	Prompt      func(id string, p session.Prompt) (session.Delivery, error)
+	PauseStarts func(paused bool) error
+	OnChange    func()
+}
+
+type saved struct {
+	Since *time.Time      `json:"since,omitempty"`
+	Owed  map[string]bool `json:"owed,omitempty"`
+}
+
+type starter int
+
+const (
+	unheard starter = iota
+	operator
+	other
+)
+
+type turn struct {
+	by    starter
+	since time.Time
+	seen  bool
+}
+
+type Pause struct {
+	file  string
+	src   Sources
+	clock func() time.Time
+	wake  chan struct{}
+
+	mu        sync.Mutex
+	now       saved
+	turns     map[string]turn
+	stoppedAt map[string]time.Time
+
+	stop    context.CancelFunc
+	ctx     context.Context
+	running sync.WaitGroup
+}
+
+func Open(file string, src Sources) (*Pause, error) {
+	p := &Pause{file: file, src: src, clock: time.Now, wake: make(chan struct{}, 1), turns: map[string]turn{}, stoppedAt: map[string]time.Time{}}
+	if _, err := jsonfile.Read(file, &p.now); err != nil {
+		return nil, fmt.Errorf("the pause: %w", err)
+	}
+	if p.now.Owed == nil {
+		p.now.Owed = map[string]bool{}
+	}
+	p.ctx, p.stop = context.WithCancel(context.Background())
+	return p, nil
+}
+
+func (p *Pause) Start() {
+	p.running.Go(func() {
+		tick := time.NewTicker(lookEvery)
+		defer tick.Stop()
+		for {
+			p.look()
+			select {
+			case <-p.ctx.Done():
+				return
+			case <-p.wake:
+			case <-tick.C:
+			}
+		}
+	})
+}
+
+func (p *Pause) Stop() {
+	p.stop()
+	p.running.Wait()
+}
+
+func (p *Pause) Wake() {
+	select {
+	case p.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (p *Pause) State() *State {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.now.Since == nil {
+		return nil
+	}
+	stopped := slices.AppendSeq([]string{}, maps.Keys(p.now.Owed))
+	slices.Sort(stopped)
+	return &State{Since: *p.now.Since, Stopped: stopped}
+}
+
+func (p *Pause) Heard(id string, r agentstate.Report, own bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.now.Since == nil {
+		return
+	}
+	switch r.Event {
+	case agentstate.Prompted:
+		by := other
+		if own {
+			by = operator
+		}
+		p.turns[id] = turn{by: by}
+	case agentstate.Finished:
+		delete(p.turns, id)
+		if _, wasStopped := p.stoppedAt[id]; !wasStopped && p.now.Owed[id] {
+			delete(p.now.Owed, id)
+			p.save()
+		}
+	}
+}
+
+func (p *Pause) All() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.now.Since != nil {
+		return nil
+	}
+	if err := p.src.PauseStarts(true); err != nil {
+		return err
+	}
+	since := p.clock()
+	next := saved{Since: &since, Owed: map[string]bool{}}
+	for _, s := range p.src.Sessions() {
+		if works(s) {
+			next.Owed[s.ID] = true
+		}
+	}
+	if err := jsonfile.WriteDurable(p.file, next); err != nil {
+		return err
+	}
+	p.now = next
+	clear(p.turns)
+	for id := range next.Owed {
+		p.turns[id] = turn{by: other}
+	}
+	clear(p.stoppedAt)
+	p.Wake()
+	p.src.OnChange()
+	return nil
+}
+
+func (p *Pause) GoOn() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.now.Since == nil {
+		return p.src.PauseStarts(false)
+	}
+	var faults []error
+	for _, id := range slices.Sorted(maps.Keys(p.now.Owed)) {
+		key := fmt.Sprintf("pause:%d", p.now.Since.UnixNano())
+		_, err := p.src.Prompt(id, session.Prompt{Text: GoOnText, Submit: true, Key: key})
+		if err != nil && !errors.Is(err, session.ErrNoSession) {
+			faults = append(faults, fmt.Errorf("session %s was not told to go on: %w", id, err))
+		}
+	}
+	next := saved{Owed: map[string]bool{}}
+	if err := jsonfile.WriteDurable(p.file, next); err != nil {
+		return errors.Join(append(faults, err)...)
+	}
+	p.now = next
+	clear(p.turns)
+	clear(p.stoppedAt)
+	faults = append(faults, p.src.PauseStarts(false))
+	p.src.OnChange()
+	return errors.Join(faults...)
+}
+
+func (p *Pause) look() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.now.Since == nil {
+		return
+	}
+	changed := false
+	for _, s := range p.src.Sessions() {
+		if !p.mayStop(s) {
+			continue
+		}
+		at, wasStopped := p.stoppedAt[s.ID]
+		if wasStopped && p.clock().Sub(at) < stopAgain {
+			continue
+		}
+		if err := p.src.Interrupt(s.ID); err != nil {
+			log.Printf("session %s: the pause did not stop it: %v", s.ID, err)
+			continue
+		}
+		p.stoppedAt[s.ID] = p.clock()
+		if !p.now.Owed[s.ID] {
+			p.now.Owed[s.ID] = true
+			p.save()
+		}
+		changed = true
+	}
+	if changed {
+		p.src.OnChange()
+	}
+}
+
+func (p *Pause) mayStop(s session.Info) bool {
+	t, known := p.turns[s.ID]
+	if !works(s) {
+		if t.seen && s.Status != nil && s.Status.State == agentstate.Idle {
+			delete(p.turns, s.ID)
+		}
+		return false
+	}
+	if !known {
+		t.since = p.clock()
+	}
+	t.seen = true
+	p.turns[s.ID] = t
+	waitsForWord := t.by == unheard && p.clock().Sub(t.since) < hearsWithin
+	return s.Tool == nil && t.by != operator && !waitsForWord
+}
+
+func (p *Pause) save() {
+	if err := jsonfile.WriteDurable(p.file, p.now); err != nil {
+		log.Printf("the pause could not be saved: %v", err)
+	}
+}
+
+func works(s session.Info) bool {
+	return s.Status != nil && s.Stopped == nil && s.Status.State == agentstate.Working
+}

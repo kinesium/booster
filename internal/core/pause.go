@@ -1,0 +1,28 @@
+package core
+
+import (
+	"fmt"
+	"net/http"
+)
+
+type pauseAllRequest struct {
+	Paused bool `json:"paused"`
+}
+
+func (s *Server) pauseRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/pause", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		var req pauseAllRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		if s.pause == nil {
+			s.reply(w, fmt.Errorf("this core cannot pause the work"), nil)
+			return
+		}
+		if req.Paused {
+			s.reply(w, s.pause.All(), nil)
+			return
+		}
+		s.reply(w, s.pause.GoOn(), nil)
+	}))
+}

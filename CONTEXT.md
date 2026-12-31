@@ -230,6 +230,10 @@ _Avoid_: triage, grooming, cleanup
 The place of the Cards, in columns from Inbox to Done, and the first that the window shows: here the Operator writes, sorts, approves and follows their Notes.
 _Avoid_: Overview (it had this name before), Notes (the place before it), kanban
 
+**Pause**:
+The Operator's stop of the work on one machine, over a restart too. A pause of the starts holds the cards of Ready alone; a pause of all work also stops each agent that works, once a command that runs has ended, and Go on lets them take up their work again.
+_Avoid_: Freeze, suspend; sleep, which is of one session
+
 **Overview**:
 The big picture of the work across every Project, as kalfa holds it: what was done (closed Tasks and finished Plans), what is under way (open Tasks and Plans) and what comes next (next steps, Plans not begun, deferred items). Who works and who waits is in the Agents tree.
 _Avoid_: Board (its old name), dashboard

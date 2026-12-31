@@ -54,6 +54,23 @@ The window opens on the Board (Ctrl+Shift+B), the Operator's notes as cards from
 Inbox to Done ([The Board](board.md)). On a machine with no Projects it opens on
 [the setup](install.md#the-setup) instead.
 
+## Pausing all work
+
+The two bars at the top right, or "Pause all work, or go on" in Search Everywhere, open the
+island with what a pause will do: which agents stop at once, which first end the command that
+runs, and which ask you and keep their question open. **Pause all** (Enter) begins it, and
+**Only the starts of cards** is the [pause of the Board](board.md).
+
+In the pause the island says so on every screen, with how many agents still end a command and
+with **Go on** beside it. A click on the word shows what stands. No card starts, and a turn that an
+agent begins by itself, for example at the end of a background task, is stopped too. What you
+type in a session yourself still gets its answer; after it the agent stands still again.
+Background tasks run on to their end. Go on tells each agent that was stopped to go on where it
+was, and lets the cards start.
+
+The pause is for this machine and stays over a restart of booster. Only the window pauses the
+work, so no agent can do it.
+
 ## The Overview
 
 The Overview (Ctrl+Shift+O) has every Project: a row for each, with what was

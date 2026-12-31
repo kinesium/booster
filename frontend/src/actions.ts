@@ -124,6 +124,7 @@ const entries: Entry[] = [
   { name: "Deliver the waiting prompt now", keys: keyOf("deliver"), command: { do: "deliver" }, when: (p) => p.prompt },
   { name: "The agent's question needs no answer", keys: "", command: { do: "noAnswer" }, when: (p) => p.question },
   { name: "Restart all Agent sessions", keys: "", command: { do: "restart" }, when: (p) => !!p.agents },
+  { name: "Pause all work, or go on", keys: "", command: { do: "pause" }, when: (p) => !!p.agents },
   { name: "The memory sync of your machines", keys: "", command: { do: "sync" }, when: (p) => !!p.sync },
   { name: "Update booster", keys: "", command: { do: "update" }, when: (p) => !!p.update },
   { name: "End the session", keys: keyOf("close"), command: { do: "close" }, when: (p) => p.session },
