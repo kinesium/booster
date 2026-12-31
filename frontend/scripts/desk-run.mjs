@@ -234,7 +234,7 @@ await run(async () => {
   await until("a folder that an Agent owns leads to it", says("The Agent harbour owns this repository", ".talk-bar"));
   await shot("owned");
   await key("Enter");
-  await until("Enter opens its main session", `${way} === "Agents" && ${says("main", ".glass-side.left")}`);
+  await until("Enter opens its main session", `${way} === "Agents" && ${says("harbour stand-in", ".glass-side.left")} && ${inTerminal}`);
   isTrue("and no tab came", (await sessions()).filter((s) => s.kind !== "shell").every((s) => s.id === work.id || s.kalfaAgent === "harbour"));
   await chord("K");
   await until("the words stayed", `document.querySelector(".talk-bar textarea")?.value === "Widen the pier"`);

@@ -2,6 +2,8 @@ import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
 const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, startCore, stopCore, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
+/** The kalfa is from before it knew several threads. */
+const isOlder = process.argv[4] === "older";
 const type = (text) => send("Input.insertText", { text });
 const chord = async (letter) => {
   const modifiers = (process.platform === "darwin" ? 4 : 2) | 8;
@@ -105,8 +107,13 @@ await steps(async () => {
   await tab("The reminder");
   await until("and that of the first one's beside the first", `(${column}) === "Evening reminder is done"`, 15_000);
   await shot("4-its-own-report");
-  const talk = runAs(first, "booster", ["transcript", second.id]);
-  isTrue("the agent of one thread can read the end of the other's talk", talk.includes("How many lamps has the pier?") && talk.includes("The agent, "));
+  const reads = (of, by) => runAs(by, "booster", ["transcript", of.id]);
+  isTrue("the agent of one thread can read the end of the other's talk", ["How many lamps has the pier?", "The agent, "].every((t) => reads(second, first).includes(t)));
+  if (!isOlder) {
+    const start = kalfaAs(second, ["setup", "hook", "claude", "session.start"], JSON.stringify({ hook_event_name: "SessionStart", session_id: "s", cwd: harbor, source: "startup" }));
+    isTrue("the start of the second thread names the first one with the command that reads it, and not itself", start.includes(`The reminder (booster transcript ${first.id})`) && !start.includes(second.id));
+    isTrue("and that command prints its talk", reads(first, second).includes("Good morning"));
+  }
   await isSeen("the report of the first thread", "Evening reminder", ["The reminder"]);
 
   const both = ["The reminder", "The lamps"];
@@ -121,6 +128,8 @@ await steps(async () => {
       const s = now.column === "work" && (await sessions()).find((s) => s.id === now.work.session);
       return s && promptsOf(s.id).length > 0 && { ...s, task: now.task.id };
     }, 40_000);
+    const { starter } = JSON.parse(run("kalfa", ["planner", "task", "list", "--json"], { cwd: harbor })).tasks.find((t) => t.id === owner.task);
+    isTrue("the Task of the card names no thread as its starter", starter?.id === "main");
     closes(owner, verdict, "The gate is green.", "none");
     await liesAtTheAgent("the report of the card", "Paint the gate", both);
     await until("the agent has not heard of it", `(${unread}) !== ""`);
