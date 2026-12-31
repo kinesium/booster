@@ -2028,6 +2028,7 @@ function WindowPage() {
               dispatch({ type: "session", id: w.session! });
             }}
             sessions={sessions}
+            marks={sessionMarks}
             onSeen={reportSeen}
             onStart={startNext}
             onLeave={(key) => attempt(core.leaveStuck(key))}

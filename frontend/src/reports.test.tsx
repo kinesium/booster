@@ -4,12 +4,13 @@ import type { AgentsTree, NextCard, Session, Stuck } from "./core";
 import { agent, node, orchestrator, over, project, report, session, thread } from "./fixtures";
 import { ForYou } from "./ForYou";
 import { asksIn, countsIn, forYouList, rowsIn } from "./forYouList";
+import { ProjectMarks } from "./ProjectMark";
 import { ReportCard } from "./ReportCard";
 import { ReportPlate } from "./ReportPlate";
 import { atLastThread, factsOf, openedIn, reportLine, reportsOf, workerOf } from "./reports";
 import { ThreadColumn } from "./ThreadColumn";
 import { runsOf, type Run } from "./threadRuns";
-import { treeView } from "./tree";
+import { treeView, type MarkOfSession } from "./tree";
 
 const noop = () => {};
 const now = new Date("2026-12-13T15:05:00Z");
@@ -123,13 +124,13 @@ test("For you has every question, also of a session with no Task, then what is s
   const ended: Session = { ...session("e@infra"), title: "Night build", shown: { state: "waiting", since: "2026-12-13T09:00:00Z" }, status: { state: "waiting", since: "2026-12-13T09:00:00Z" }, stopped: { at: "2026-12-13T09:00:00Z" } };
   const sessions = [since({ ...session("a@infra:asks"), title: "Mail" }, "2026-12-13T14:00:00Z"), session("b@infra:working"), since({ ...session("c:asks"), title: "A fan" }, "2026-12-05T14:00:00Z"), ended];
   const tree = treeOf(agent("work", { repositories: [{ key: "o/work", project: "work" }], main: "a" }), agent("infra", { threads: [thread("dns", { waits: "operator", last: { verb: "request", by: "work", at: "2026-12-10T10:00:00Z" } })] }));
-  const list = forYouList(sessions, tree, [report("new", { at: "2026-12-13T15:00:00Z" }), report("old", { at: "2026-12-13T13:00:00Z", session: undefined })], "/home");
+  const list = forYouList(sessions, tree, [report("new", { at: "2026-12-13T15:00:00Z" }), report("old", { at: "2026-12-13T13:00:00Z", session: undefined, by: "b" })], "/home");
   expect(list.questions.map((w) => [w.name, w.says, w.session])).toEqual([["A fan", "Merge it?", "c"], ["work", "May it ask infra: summary dns", "a"], ["Mail", "Merge it?", "a"]]);
   expect(list.stuck.map((w) => w.name)).toEqual(["Night build"]);
   expect(list.reports.map((w) => [w.name, w.session])).toEqual([["Work old", undefined], ["Work new", "m"]]);
   expect(asksIn(list)).toBe(4);
   expect(countsIn(list)).toBe("3 questions, 1 stuck, 2 reports");
-  expect(rowsIn(list)).toHaveLength(6);
+  expect(rowsIn(list).map((w) => w.mark)).toEqual(["c", "request dns", "a", "e", "b", undefined]);
 });
 
 test("For you has a field under what an agent asks in words, and none under a dialog, a request or an ended session", () => {
@@ -139,10 +140,19 @@ test("For you has a field under what an agent asks in words, and none under a di
   const mail = since({ ...session("a@infra:asks"), title: "Mail" }, "2026-12-13T14:00:00Z");
   const list = forYouList([mail, permission, ended], tree, [], "/home");
   expect(rowsIn(list).filter((w) => w.asks).map((w) => [w.name, w.asks])).toEqual([["Mail", { text: "Merge it?", asked: "2026-12-13T14:00:00Z" }]]);
-  const html = renderToStaticMarkup(<ForYou list={list} now={now} sessions={[]} onSession={noop} drafts={new Map([["session gone", { asks: { text: "Go on?", asked: "" }, text: "yes", name: "Rope" }]])} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />);
+  const html = renderToStaticMarkup(<ForYou list={list} now={now} sessions={[]} marks={new Map()} onSession={noop} drafts={new Map([["session gone", { asks: { text: "Go on?", asked: "" }, text: "yes", name: "Rope" }]])} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />);
   expect(html.match(/<textarea[^>]*aria-label="([^"]*)"/g)).toHaveLength(1);
   expect(html).toContain('aria-label="Your answer to Mail"');
   expect(says(html).join(" ")).toContain("Rope does not ask that any more, and did not get “yes”.");
+});
+
+test("a row of For you has the mark of its session, with its Project beside the name, and else the mark of that Project", () => {
+  const marks = new Map<string, MarkOfSession>([["a", { kind: "worker", for: { project: "post", asker: "post" }, state: "waiting" }]]);
+  const list = forYouList([{ ...session("a@infra:asks"), title: "Mail" }, { ...session("d:asks"), title: "A fan" }], null, [report("a", { project: "infra" })], "/home");
+  const html = renderToStaticMarkup(<ProjectMarks.Provider value={new Map([["infra", { letters: "in", colour: 1 }]])}><ForYou list={list} now={now} sessions={[]} marks={marks} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} /></ProjectMarks.Provider>);
+  const rows = html.split('class="wait"').slice(1).map((r) => /<\w+[^>]*? class="([^"]*)"/.exec(r)![1]);
+  expect(rows).toEqual(["kind worker", expect.stringContaining("lucide-bot"), "pmark"]);
+  expect(html.match(/class="where"/g)).toHaveLength(2);
 });
 
 test("For you takes the stuck Tasks that it is given, and reports alone ask nothing", () => {
@@ -154,11 +164,11 @@ test("For you takes the stuck Tasks that it is given, and reports alone ask noth
     { key: "request r", agent: "post", says: "No session works on the request of infra: A label", since: "2026-12-13T11:00:00Z" },
   ];
   const tree = treeOf(agent("post", { repositories: [{ key: "o/post", project: "post" }] }));
-  expect(forYouList(live, tree, [], "/home", stuck).stuck.map((w) => [w.name, w.project, w.session, w.leaves])).toEqual([["post", "post", undefined, "request r"], ["Perf", "infra", "w", "w"]]);
+  expect(forYouList(live, tree, [], "/home", stuck).stuck.map((w) => [w.name, w.project, w.session, w.leaves, w.mark])).toEqual([["post", "post", undefined, "request r", "request r"], ["Perf", "infra", "w", "w", "w"]]);
   const list = forYouList(live, null, [report("a")], "/home", stuck.slice(0, 1));
   expect(asksIn(list)).toBe(1);
   expect(asksIn(forYouList([], null, [report("a")], "/home"))).toBe(0);
-  const html = renderToStaticMarkup(<ForYou list={list} now={now} sessions={[]} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onLeave={noop} onDismiss={noop} />);
-  expect(says(html)).toEqual(["For you ", "1 stuck, 1 report", "Stuck", "Perf", "p3r4", "3 h", "It stopped and does not say what it waits for. ", "Look", "Leave it", "Reports", "Work a", "1 h", "What a changed. ", "Open"]);
-  expect(says(renderToStaticMarkup(<ForYou list={forYouList([], null, [], "/home")} now={now} sessions={[]} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />))).toEqual(["For you ", "Nothing waits."]);
+  const html = renderToStaticMarkup(<ForYou list={list} now={now} sessions={[]} marks={new Map()} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onLeave={noop} onDismiss={noop} />);
+  expect(says(html)).toEqual(["For you ", "1 stuck, 1 report", "Stuck", "Perf", "p3r4", "infra", "3 h", "It stopped and does not say what it waits for. ", "Look", "Leave it", "Reports", "Work a", "1 h", "What a changed. ", "Open"]);
+  expect(says(renderToStaticMarkup(<ForYou list={forYouList([], null, [], "/home")} now={now} sessions={[]} marks={new Map()} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />))).toEqual(["For you ", "Nothing waits."]);
 });

@@ -5,11 +5,13 @@ import { isEnded } from "./ended";
 import { islandQuestion } from "./islandQuestion";
 import { questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { reportLine } from "./reports";
-import { isHeld } from "./tree";
+import { isHeld, requestMark } from "./tree";
 
 export interface Wait {
   key: string;
-  /** The Project whose mark it has; none for a session on the Desk. */
+  /** The session or the request whose mark it has, by its key among the marks (marksOfSessions). */
+  mark?: string;
+  /** Where it is; none for a session on the Desk. */
   project?: string;
   name: string;
   shortId?: string;
@@ -50,18 +52,18 @@ export function forYouList(sessions: readonly Session[], tree: AgentsTree | null
   const waiting = sessions.filter((s) => sessionState(s) === "waiting");
   const of = (s: Session): Wait => {
     const { text, code } = islandQuestion(s, home);
-    return { key: `session ${s.id}`, project: s.project, name: tabTitle(s), shortId: s.shortId, says: text, code, since: isEnded(s) ? s.stopped!.at : shownOf(s)?.since, asks: askedIn(s), session: s.id };
+    return { key: `session ${s.id}`, mark: s.id, project: s.project, name: tabTitle(s), shortId: s.shortId, says: text, code, since: isEnded(s) ? s.stopped!.at : shownOf(s)?.since, asks: askedIn(s), session: s.id };
   };
   const projectOf = (agent: string) => tree?.agents.find((a) => a.name === agent)?.repositories.find((r) => r.project)?.project;
   const still = stuck.flatMap((k): Wait[] => {
     const s = sessions.find((o) => o.id === k.session);
     if (k.session && !s) return [];
-    return [{ key: `stuck ${k.key}`, project: s ? s.project : projectOf(k.agent ?? ""), name: s ? tabTitle(s) : (k.agent ?? ""), shortId: s?.shortId, says: k.says, since: k.since, session: k.session, leaves: k.key }];
+    return [{ key: `stuck ${k.key}`, mark: k.session ?? k.key, project: s ? s.project : projectOf(k.agent ?? ""), name: s ? tabTitle(s) : (k.agent ?? ""), shortId: s?.shortId, says: k.says, since: k.since, session: k.session, leaves: k.key }];
   });
   const held = (tree?.agents ?? []).flatMap((a) =>
     a.threads.filter(isHeld).map(
       (t): Wait => ({
-        key: `thread ${t.id}`, project: projectOf(t.from.agent), name: t.from.agent, says: `May it ask ${t.to}: ${t.summary}`, since: t.last.at,
+        key: `thread ${t.id}`, mark: requestMark(t.id), project: projectOf(t.from.agent), name: t.from.agent, says: `May it ask ${t.to}: ${t.summary}`, since: t.last.at,
         session: [t.session, tree!.agents.find((x) => x.name === t.from.agent)?.main].find((id) => sessions.some((s) => s.id === id)),
       }),
     ),
@@ -70,7 +72,7 @@ export function forYouList(sessions: readonly Session[], tree: AgentsTree | null
     questions: [...waiting.filter((s) => !isEnded(s)).map(of), ...held].sort(oldestFirst),
     stuck: [...waiting.filter(isEnded).map(of), ...still].sort(oldestFirst),
     reports: reports
-      .map((r): Wait => ({ key: `report ${r.id}`, project: r.project ?? projectOf(r.agent ?? ""), name: r.name, shortId: r.shortId, says: reportLine(r), since: r.at, session: r.session, report: r }))
+      .map((r): Wait => ({ key: `report ${r.id}`, mark: r.by, project: r.project ?? projectOf(r.agent ?? ""), name: r.name, shortId: r.shortId, says: reportLine(r), since: r.at, session: r.session, report: r }))
       .sort(oldestFirst),
   };
 }

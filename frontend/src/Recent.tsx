@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { statusNames } from "./ChangesTool";
 import type { Core, Project, RecentList, Session, TouchedFile } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { commandOf, keyOf } from "./keys";
-import { tabTitle } from "./model";
+import { sessionState, tabTitle } from "./model";
 import { ageText } from "./overview";
 import { KeyBox, moved, useSelectedInView } from "./popup";
-import { ProjectMark } from "./ProjectMark";
 import { changedRows, recentRows, startAt, type Here } from "./recentRows";
 import { SessionMark } from "./SessionMark";
 import { ShortId } from "./ShortId";
+import { StateMark } from "./StateMark";
 import type { MarkOfSession } from "./tree";
+import { Where } from "./Where";
 
 /** A file in a checkout of a Project. */
 export interface FileAt {
@@ -120,7 +121,7 @@ export function Recent({ core, sessions, marks, projects, here, now, onSession, 
               {row.kind === "session" ? (
                 <>
                   <span className="stop">
-                    <SessionMark session={row.session} marks={marks} />
+                    <SessionMark of={marks.get(row.session.id)} none={<StateMark state={sessionState(row.session)} bare />} />
                   </span>
                   <span className="name">{tabTitle(row.session)}</span>
                   <ShortId of={row.session} />
@@ -156,16 +157,6 @@ export function Recent({ core, sessions, marks, projects, here, now, onSession, 
         <kbd>{view === "recent" ? "Enter opens it" : "Enter opens its review"}</kbd>
       </footer>
     </KeyBox>
-  );
-}
-
-/** Where it is: the mark of its Project, and the words. */
-function Where({ project, children }: { project?: string; children: ReactNode }) {
-  return (
-    <span className="where">
-      <ProjectMark project={project} named />
-      {children}
-    </span>
   );
 }
 

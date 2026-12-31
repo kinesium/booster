@@ -2,12 +2,13 @@ import { agentsScene } from "./agents-scene.mjs";
 
 const [folder] = process.argv.slice(2);
 if (!folder) throw new Error("usage, after make build: node frontend/scripts/same-marks-run.mjs <empty folder with a short path>");
-const { base, key, alt, shift, header, isSeen, clicks, mainOf, opens, comesUp, startsMain, startsSession, sentBy, takenBy, readsRequests, evaluate, shot, until, isTrue, run } = await agentsScene(folder, "same-marks");
+const { base, post, booster, key, shift, header, isSeen, clicks, mainOf, opens, comesUp, startsMain, startsSession, sentBy, takenBy, readsRequests, evaluate, shot, until, isTrue, run } = await agentsScene(folder, "same-marks");
 
-const inTree = (s) => (s.main ? header("harbor") : `document.querySelector('.atree .gr[data-session="${s.id}"]')`);
+const inTree = (s) => (s.main ? header(s.main) : `document.querySelector('.atree .gr${s.held ? `[data-card="${s.box}"]` : `[data-session="${s.id}"]`}')`);
 const onMap = (s) => `document.querySelector('.map.open .map-name[data-id="${s.box ?? `s:${s.id}`}"]')`;
-const named = (rows, name, s) => `[...document.querySelectorAll("${rows}")].find((r) => r.querySelector("${name}")?.innerText === ${JSON.stringify(s.title)})`;
-const inRecent = (s) => named(".way-back .row", ".name", s);
+const named = (rows, name, title) => `[...document.querySelectorAll("${rows}")].find((r) => r.querySelector("${name}")?.innerText === ${JSON.stringify(title)})`;
+const inRecent = (s) => named(".way-back .row", ".name", s.title);
+const inForYou = (s) => (s.held ? `[...document.querySelectorAll(".for-you .wait")].find((r) => r.innerText.includes(${JSON.stringify(s.title)}))` : named(".for-you .wait", ".who b", s.title));
 const drawn = (row) => `(() => {
   const mark = ${row}?.querySelector(".kind, .tile");
   if (!mark) return "no mark";
@@ -20,42 +21,64 @@ await run(async () => {
   await comesUp();
   await Promise.all(["harbor", "ledger"].map(startsMain));
   const [harbor, ledger] = [(await mainOf("harbor")).id, (await mainOf("ledger")).id];
-  const starts = async (title, of) => ({ title, id: await startsSession(title, of) });
-  const worker = await starts("A calmer arrivals board", { agent: "harbor", role: "worker", by: harbor, prompt: "work", state: "working" });
-  const plan = await starts("Berths that wait", { agent: "harbor", role: "orchestrator", by: harbor, prompt: "wait", state: "idle" });
-  const part = await starts("What holds a berth", { agent: "harbor", role: "worker", by: plan.id, prompt: "work", state: "working" });
-  const tour = await starts("The guided tour", { agent: "harbor", prompt: "ask: Do you want a list of old tours?", state: "waiting" });
-  const asked = await starts("The tides go by themselves", { agent: "harbor", role: "request", prompt: "wait", state: "idle" });
-  const request = sentBy("ledger", ledger, "harbor")("tides", "Harbor sends the tides by itself", takenBy(asked.id));
-  await readsRequests([request]);
-  const sign = await starts("The tide sign", { agent: "harbor", role: "worker", by: asked.id, prompt: "ask: Is the sign blue or white?", state: "waiting" });
-  await readsRequests([request, sentBy("ledger", ledger, "harbor")("lamp", "A lamp for the pier")]);
+  const starts = async (title, prompt, state, of) => ({ title, id: await startsSession(title, { agent: "harbor", prompt, state, ...of }), asks: state === "waiting" });
+  const plan = await starts("Berths that wait", "wait", "idle", { role: "orchestrator", by: harbor });
+  const asked = { ...(await starts("The tides by hand", "wait", "idle", { role: "request" })), box: "t:tides" };
+  const lamp = { ...(await starts("A lamp at the pier", "ask: Is the lamp red or white?", "waiting", { role: "request" })), box: "t:lamp" };
+  const others = await Promise.all([
+    starts("A calm board", "work", "working", { role: "worker", by: harbor }),
+    starts("What holds a berth", "work", "working", { role: "worker", by: plan.id }),
+    starts("The new pier", "ask: May it be longer?", "waiting", { role: "worker", by: harbor }),
+    starts("The harbour plan", "ask: Which part comes first?", "waiting", { role: "orchestrator", by: harbor }),
+    starts("The guided tour", "ask: Do you want a list of old tours?", "waiting"),
+  ]);
+  const asks = sentBy("ledger", ledger, "harbor");
+  const requests = [asks("tides", "Harbor sends the tides by itself", takenBy(asked.id)), asks("lamp", "A lamp for the pier", takenBy(lamp.id))];
+  await readsRequests(requests);
+  const part = await starts("The tide sign", "work", "working", { role: "worker", by: asked.id });
+  const held = { title: "Harbor takes the new release rules", box: "t:rules", held: true, asks: true };
+  await readsRequests([...requests, asks("rules", held.title, { waits: "operator" }), asks("buoy", "A buoy for the pier")]);
+  booster("prompt", ledger, "ask: Shall the books close today?");
+  await until("the main session of ledger asks", `!!${header("ledger")}.querySelector(".state.waiting")`);
 
-  await opens("harbor");
-  const main = { title: await evaluate(`${header("harbor")}.querySelector(".gtopic .name").innerText`), id: harbor, main: true, box: "a:harbor" };
-  const sessions = [worker, plan, part, { ...asked, box: "t:tides" }, sign, tour, main];
-  for (const s of sessions) {
+  const mains = [{ title: "The books this week", id: ledger, main: "ledger", box: "a:ledger", asks: true }, { title: "The port this week", id: harbor, main: "harbor", box: "a:harbor" }];
+  for (const { id, title } of mains) await post(`/api/sessions/${id}/name`, { name: title });
+  const sessions = [plan, asked, lamp, ...others, part, held, ...mains];
+  for (const s of [...mains, ...sessions.filter((s) => !s.held && !s.main)]) {
     await clicks(inTree(s));
     await until(`${s.title} is on the screen`, `${inTree(s)}.matches('[aria-current="true"]')`);
   }
   const marks = await Promise.all(sessions.map((s) => evaluate(drawn(inTree(s)))));
   console.log(marks.map((m, i) => `       ${m} | ${sessions[i].title}`).join("\n"));
-  isTrue("only the two workers of the same Agent look alike in the tree", new Set(marks).size === 6 && marks[0] === marks[2] && !marks.includes("no mark"));
-  const areThere = async (place, rowOf) => {
-    for (const [i, s] of sessions.entries()) await isSeen(`${place}: ${s.title}`, `${drawn(rowOf(s))} === ${JSON.stringify(marks[i])}`);
+  isTrue("the tree has a mark for each of them, and only what is of one type, for one Agent and in one state looks alike", !marks.includes("no mark") && new Set(marks).size === 10);
+  const areThere = async (place, rowOf, which) => {
+    for (const [i, s] of sessions.entries()) if (which(s)) await isSeen(`${place}: ${s.title}`, `${drawn(rowOf(s))} === ${JSON.stringify(marks[i])}`);
   };
   await shot("1-the-tree");
 
   await clicks(`document.querySelector(".agents-tool .map-key")`);
   await until("the map is there", `!!document.querySelector(".map.open:not(.opens)")`);
-  await areThere("the map has the same mark", onMap);
-  isTrue("a request that nobody works on has its sign and no state", (await evaluate(drawn(onMap({ box: "t:lamp" })))).endsWith("| no state"));
+  await areThere("the map has the same mark", onMap, () => true);
+  isTrue("a request that nobody works on has its sign and no state", (await evaluate(drawn(onMap({ box: "t:buoy" })))).endsWith("| no state"));
   await shot("2-the-map");
   await key("Escape");
   await until("the map is gone", `!document.querySelector(".map")`);
 
   await recentKey();
   await until("Recent is there", `!!document.querySelector(".way-back .row .name")`);
-  await areThere("Recent has the same mark", inRecent);
+  await areThere("Recent has the same mark", inRecent, (s) => !s.held);
   await shot("3-recent");
+  await key("Escape");
+
+  await clicks(`document.querySelector(".window-strip .bead")`);
+  await until("For you is there", `!!document.querySelector(".for-you .wait")`);
+  await areThere("For you has the same mark", inForYou, (s) => s.asks);
+  await shot("4-for-you");
+  await key("Escape");
+
+  await fetch(`${base}/api/settings/theme`, { method: "PUT", body: JSON.stringify("frost") });
+  await until("the light theme is on", `document.documentElement.dataset.ground === "light"`);
+  await clicks(`document.querySelector(".agents-tool .map-key")`);
+  await until("the map is there again", `!!document.querySelector(".map.open:not(.opens)")`);
+  await shot("5-the-map-in-light");
 });

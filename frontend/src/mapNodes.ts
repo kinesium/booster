@@ -9,7 +9,7 @@ import type { Project, Session, TreeThread } from "./core";
 import { isEnded } from "./ended";
 import { plural } from "./overview";
 import { sessionState, shownOf } from "./model";
-import { ageOf, headerState, isHeld, lastMove, nowOf, rowState, type StateOf, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView, type WorkFor } from "./tree";
+import { ageOf, headerState, isHeld, lastMove, nowOf, requestState, rowState, type StateOf, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView, type WorkFor } from "./tree";
 
 interface Stands {
   id: string;
@@ -78,9 +78,7 @@ export function mapScene({ groups, projects }: TreeView, stateOf: StateOf = sess
     const { agent, main, line, branches } = group;
     const ofBranch = (b: TreeBranch): MapNode[] => {
       if (!b.thread) return b.lead ? [sessionNode(b.lead, b)] : b.rows.map((r) => sessionNode(r));
-      const alone = b.session ? stateOf(b.session) : "none";
-      const state = isHeld(b.thread) ? "waiting" : b.lead ? rowState(b.lead, b, stateOf) : alone;
-      return [{ kind: "thread", id: threadOf(b.thread.id), state, line: { ...b, thread: b.thread }, for: b.for!, kids: b.rows.map((r) => sessionNode(r)) }];
+      return [{ kind: "thread", id: threadOf(b.thread.id), state: requestState(b, stateOf), line: { ...b, thread: b.thread }, for: b.for!, kids: b.rows.map((r) => sessionNode(r)) }];
     };
     const kids = [...line.map((r) => sessionNode(r)), ...branches.flatMap(ofBranch)];
     return { kind: "head", id: headOf(agent.name), name: agent.name, state: headerState(group, stateOf) ?? "none", group, kids, quiet: !main && kids.length === 0 };
