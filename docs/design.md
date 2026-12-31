@@ -2190,7 +2190,9 @@ it cannot keep the real laptop awake.
 - `machines` are the names of the others, which kalfa is asked for at the first run and
   again when a sync brought something. The state folder keeps them (`sync-machines.json`),
   so a new core has them, and the window its sign, also while the stand is `asking`; each
-  answer of kalfa's replaces them, one with none too.
+  answer of kalfa's replaces them, one with none too. That call may take thirty seconds: it
+  took up to 24 s on a Mac with a load of 216, and a limit of ten let none through for more
+  than half an hour (2026-12-31).
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
 - `updating` says that kalfa is updated at the Operator's click, up to the end of the first
   run with the new one, since only that shows what the update repaired.
