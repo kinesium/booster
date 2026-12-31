@@ -707,6 +707,14 @@ second line. Rejected: the sent threads in the orchestrator's card, which takes
 no click, and one line that names all the asked Agents, which leads to none of
 them.
 
+A worker that found a second part and started it [leads its
+Task](#threads-owners-and-reports) and has the same heading, with its parts below it. The
+parts that kalfa lists for its Task say so. The role that booster gave the session at its
+start stays `worker`, since the environment of a program that runs cannot change. Its row goes
+once from its place among the workers to the orchestrators, at the moment when it starts its
+first part. Rejected: a command with which kalfa gives a session another role, which would
+tell booster a second time what the Task says already.
+
 A session's Task is the one that names the session in kalfa's answer, else the
 one of its checkout's branch. kalfa names the session where the branch says
 nothing: for an orchestrator, and for a worker whose work has no file of the

@@ -42,6 +42,9 @@ type Task struct {
 	// the last one when it was started again, also after the close. Such a Task
 	// has no branch; an older kalfa, and any other Task, gives none.
 	Session *HostSession `json:"session,omitempty"`
+	// Parts are the Tasks and the request threads that its session started for it, so
+	// that session leads them; none from an older kalfa.
+	Parts []WorkPart `json:"parts,omitempty"`
 	// SectionTitles are the titles of its closed Sections, the first first;
 	// the last one says what was done last.
 	SectionTitles []string `json:"sectionTitles,omitempty"`
@@ -59,6 +62,12 @@ type Task struct {
 	End   *End   `json:"end,omitempty"`
 
 	NextCards []string `json:"nextCards,omitempty"`
+}
+
+// WorkPart is a part of a Task: a Task of its own, or a request thread.
+type WorkPart struct {
+	Kind string `json:"kind"` // task or thread
+	ID   string `json:"id"`
 }
 
 const ModeAutonomous = "autonomous"
