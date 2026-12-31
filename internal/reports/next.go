@@ -53,7 +53,7 @@ func (s Sources) Find(id string, sessions []session.Info, projects []project.Det
 }
 
 func (s Sources) On(task cards.Task, sessions []session.Info, projects []project.Detail) []Report {
-	return slices.DeleteFunc(s.Reports(sessions, projects), func(r Report) bool {
+	return slices.DeleteFunc(s.kept(sessions, projects), func(r Report) bool {
 		return r.Task != task.ID || !strings.EqualFold(r.Project, task.Project)
 	})
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/reports"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -224,6 +225,62 @@ func TestAnAnswerTakesTheReportOnTheWorkAway(t *testing.T) {
 			window.until("the report on the other Task alone", func(e event) bool {
 				return e.Type == "feed" && len(e.Reports) == 1 && e.Reports[0].Task == "feat-lamp"
 			})
+		})
+	}
+}
+
+func TestTheReportOfAnAcceptedCardStaysAway(t *testing.T) {
+	for name, one := range map[string]struct {
+		method, path string
+		body         any
+	}{
+		"left in Done":          {},
+		"deleted for good":      {method: http.MethodDelete},
+		"put back from Done":    {method: http.MethodPost, path: "/back", body: cards.Back{}},
+		"the Accept taken back": {method: http.MethodPost, path: "/back", body: cards.Back{Mark: true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _, _ := workCore(t)
+			c := NewClient(p)
+			comes := func(task string) {
+				t.Helper()
+				if err := c.Result("harbour", "", "", "Task "+task+" closed, Done when holds"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			card := addCard(t, p, addCardRequest{Project: "app", Title: "The gate"})
+			theClosedTasks(t, p, nil, nil)
+			if _, err := c.LinkCard(card.ID, cards.Links{Task: &cards.Task{ID: "feat-gate"}}); err != nil {
+				t.Fatal(err)
+			}
+			comes("feat-gate")
+			comes("feat-lamp")
+			waitCard(t, p, card.ID, "the result", stands(cardwork.ForYou))
+			info, err := ReadInfo(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			window := listen(t, info)
+			shows := func(what string, tasks ...string) {
+				t.Helper()
+				window.until(what, func(e event) bool {
+					return e.Type == "feed" && slices.EqualFunc(e.Reports, tasks, func(r reports.Report, task string) bool { return r.Task == task })
+				})
+			}
+			shows("the reports on both Tasks", "feat-gate", "feat-lamp")
+			if code := callAsWindow(t, p, "POST", "/api/cards/"+card.ID+"/close", cards.Closing{How: cards.Accepted}, nil); code != http.StatusOK {
+				t.Fatalf("accept: %d", code)
+			}
+			if one.method != "" {
+				if code := callAsWindow(t, p, one.method, "/api/cards/"+card.ID+one.path, one.body, nil); code != http.StatusOK {
+					t.Fatalf("%s: %d", name, code)
+				}
+			}
+			const unread = ""
+			comes("feat-later")
+			shows("a later report beside the one on the other Task alone", "feat-lamp", unread)
+			comes("feat-gate")
+			shows("the report on a later result of the same Task", "feat-lamp", unread, "feat-gate")
 		})
 	}
 }
