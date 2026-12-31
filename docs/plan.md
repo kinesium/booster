@@ -579,7 +579,7 @@ for their look.
 
 - [x] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds, in a run with the real kalfa (#226).
 - [x] (b) booster: the Agent on the screen is open, the others are headers with counts, and those at rest join the hidden ones of (f) at the foot. Seen with twelve Agents, by mouse and keys, 900 px high (`frontend/scripts/one-open-run.mjs`). (PR #245)
-- [x] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, with a worker of a request, and with a request before and after its release (`frontend/scripts/row-marks-run.mjs`). (PR #NNN)
+- [x] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, with a worker of a request, and with a request before and after its release (`frontend/scripts/row-marks-run.mjs`). (PR #265)
 - [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
 - [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
 - [x] (f) booster: the Operator's order of the Agents, and the hidden ones as marks at the foot. Seen with twelve Agents, by mouse and by keys, over a restart of the core and of the window. (PR #233)
