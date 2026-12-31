@@ -21,6 +21,8 @@ const (
 	askAnewEvery  = 10 * time.Minute
 	askBusyEvery  = 3 * time.Second
 	endsAtTheStop = 5 * time.Second
+
+	neverAsks = "this booster runs with -kalfa-first 0, as every instance but main does unless it is told otherwise"
 )
 
 var ErrNoneBefore = errors.New("this machine keeps no kalfa from before the one that runs")
@@ -58,6 +60,7 @@ type View struct {
 	Builds *kalfa.Builds `json:"builds,omitempty"`
 	Runs   bool          `json:"runs"`
 	Fault  string        `json:"fault,omitempty"`
+	Idle   string        `json:"idle,omitempty"`
 	News   []News        `json:"news"`
 }
 
@@ -145,26 +148,45 @@ func (r *Runner) First(ctx context.Context) {
 
 func (r *Runner) Run(ctx context.Context) {
 	if !r.opts.ByItself {
+		log.Printf("kalfa is not brought up to date by itself: %s", neverAsks)
 		return
 	}
 	tick := time.NewTicker(lookEvery)
 	defer tick.Stop()
+	pace := ""
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
 		}
-		if r.opts.Window() && r.isDue() {
+		hasWindow := r.opts.Window()
+		if now := r.pace(hasWindow); now != pace {
+			log.Print(now)
+			pace = now
+		}
+		if r.isDue(hasWindow) {
 			r.begin(false)
 		}
 	}
 }
 
-func (r *Runner) isDue() bool {
+func (r *Runner) pace(hasWindow bool) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.kept.Last != nil || time.Since(r.asked) >= askAnewEvery || r.askedOf != r.opts.Kalfa.Build()
+	switch {
+	case r.kept.Last == nil:
+		return fmt.Sprintf("kalfa: it follows no develop that booster knows of, so it is asked every %v", askAnewEvery)
+	case hasWindow:
+		return fmt.Sprintf("kalfa: it looks for a new commit of its develop every %v, since a window is open", lookEvery)
+	}
+	return fmt.Sprintf("kalfa: it looks for a new commit of its develop only every %v, since no window is open", askAnewEvery)
+}
+
+func (r *Runner) isDue(hasWindow bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return time.Since(r.asked) >= askAnewEvery || hasWindow && (r.kept.Last != nil || r.askedOf != r.opts.Kalfa.Build())
 }
 
 func (r *Runner) Follows(ctx context.Context) bool {
@@ -400,6 +422,9 @@ func (r *Runner) publish() {
 
 func (r *Runner) seen() View {
 	v := View{Builds: r.kept.Last, Fault: r.fault, News: []News{}}
+	if !r.opts.ByItself {
+		v.Idle = neverAsks
+	}
 	if v.Builds == nil {
 		return v
 	}

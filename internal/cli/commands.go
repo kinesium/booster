@@ -347,6 +347,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			feeds.Changed()
 			gives.Wake() // a card may wait for a Task that is closed now
 			names.Changed()
+			go tasks.SettleActivity(context.Background())
 		},
 		OnAgents: func() {
 			feeds.Changed() // the registry may name a repository that is not here
@@ -359,7 +360,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 		Arranged: arranged.Read,
 	})
-	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
+	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter, Settle: func(id string) error { return host.Settle(id) }})
 	var ends *over.Ends
 	hearing := func(live []session.Info) []session.Info { return ends.Hearing(live) }
 	told := reports.Sources{Results: func(live []session.Info) []results.Report { return waiting.Reports(hearing(live)) }, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}

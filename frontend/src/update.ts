@@ -159,7 +159,7 @@ export function versionRows(view: UpdateView, now: Date): VersionRow[] {
   const here = called(view);
   const name = `booster ${versionHere(view)}`;
   const isTry = view.is === "try";
-  if (!view.looks) return [{ key: "this", name, says: originOf(view) }];
+  if (!view.looks) return [{ key: "this", name, says: sentences(originOf(view), view.idle && `It does not look for new versions: ${view.idle}.`) }];
   const rows: VersionRow[] = [
     {
       key: "this",
@@ -205,7 +205,7 @@ export function versionRows(view: UpdateView, now: Date): VersionRow[] {
 }
 
 function lookedText({ follows, looked, new: newer, waits, looking }: UpdateView, now: Date): string {
-  const [what, often] = follows === "dev" ? ["a new commit of develop", "each minute while a window is open"] : ["a new release", "each hour"];
+  const [what, often] = follows === "dev" ? ["a new commit of develop", "each minute while a window is open, and every ten minutes with none"] : ["a new release", "each hour"];
   if (looking) return `It looks for ${what}.`;
   if (!looked) return `It looks for ${what} ${often}.`;
   return `${newer || waits ? "There is a newer one" : "There is no newer one"}, as of ${clockOf(looked, now)}. It looks ${follows === "dev" ? "at develop " : ""}${often}.`;

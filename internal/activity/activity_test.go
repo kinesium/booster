@@ -3,6 +3,7 @@ package activity
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -54,6 +55,30 @@ func TestTheLogOutlivesTheCore(t *testing.T) {
 	}
 	if got := verbs(l); got != "r request; r take; " {
 		t.Errorf("the moves: %s", got)
+	}
+}
+
+func TestTheLastCloseOfATaskIsKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "activity.json")
+	l := open(t, path)
+	closed := func(task string, ago time.Duration, v kalfa.Verdict) Close {
+		return Close{Project: "app", Task: task, At: noon.Add(-ago), Verdict: v}
+	}
+	l.Closed([]Close{closed("again", time.Hour, kalfa.Holds), closed("old", Kept+time.Second, kalfa.Holds), closed("once", time.Hour, kalfa.NotAnswered)})
+	l.Closed([]Close{closed("again", 2*time.Hour, kalfa.NotMet)})
+	want := []Close{closed("again", time.Hour, kalfa.Holds), closed("once", time.Hour, kalfa.NotAnswered)}
+	if got := open(t, path).Closes(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+	l.Closed([]Close{closed("again", 0, kalfa.NotMet)})
+	want[0] = closed("again", 0, kalfa.NotMet)
+	if got := open(t, path).Closes(); !reflect.DeepEqual(got, want) {
+		t.Errorf("closed again: got %+v\nwant %+v", got, want)
+	}
+	l.Now = func() time.Time { return noon.Add(Kept) }
+	l.Ended(session.Info{ID: "s"})
+	if got := l.Closes(); !reflect.DeepEqual(got, want[:1]) {
+		t.Errorf("after its time: %+v", got)
 	}
 }
 

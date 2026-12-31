@@ -1,8 +1,9 @@
 // Package activity keeps the part of the Activity feed that nothing else
-// keeps: the sessions that ended, since the session host forgets them, and the
+// keeps: the sessions that ended, since the session host forgets them, the
 // moves of kalfa's request threads, since kalfa lists only the last one of
-// each. The core keeps the log per instance in a file, so it outlives a restart of
-// the core.
+// each, and whether the Done when of a closed Task holds, since kalfa's list of
+// the Tasks does not say it. The core keeps the log per instance in a file, so it
+// outlives a restart of the core.
 package activity
 
 import (
@@ -54,12 +55,21 @@ type Move struct {
 	At     time.Time `json:"at"`
 }
 
+// Close is how a Task answered its Done when at its close.
+type Close struct {
+	Project string        `json:"project"` // by its name in booster
+	Task    string        `json:"task"`
+	At      time.Time     `json:"at"` // a Task that was closed again has another one
+	Verdict kalfa.Verdict `json:"verdict"`
+}
+
 type kept struct {
 	Sessions []Session `json:"sessions"` // the last ended last
 	Moves    []Move    `json:"moves"`    // the last one last
+	Closes   []Close   `json:"closes,omitempty"`
 }
 
-// Log keeps both in a file and writes it whole at each change. The zero Log
+// Log keeps them in a file and writes it whole at each change. The zero Log
 // has no file.
 type Log struct {
 	Now func() time.Time // the clock; time.Now when nil
@@ -126,6 +136,31 @@ func (l *Log) Saw(threads []kalfa.Request) {
 	}
 }
 
+// Closed keeps how Tasks were closed: the last close of each.
+func (l *Log) Closed(closes []Close) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	changed := false
+	for _, c := range closes {
+		if l.time().Sub(c.At) > Kept {
+			continue
+		}
+		i := slices.IndexFunc(l.kept.Closes, func(k Close) bool { return k.Project == c.Project && k.Task == c.Task })
+		switch {
+		case i < 0:
+			l.kept.Closes = append(l.kept.Closes, c)
+		case c.At.After(l.kept.Closes[i].At):
+			l.kept.Closes[i] = c
+		default:
+			continue
+		}
+		changed = true
+	}
+	if changed {
+		l.save()
+	}
+}
+
 // Sessions are the sessions that ended, the last one last.
 func (l *Log) Sessions() []Session {
 	l.mu.Lock()
@@ -138,6 +173,13 @@ func (l *Log) Moves() []Move {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Clone(l.kept.Moves)
+}
+
+// Closes are how the Tasks were closed, in no order.
+func (l *Log) Closes() []Close {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.kept.Closes)
 }
 
 func (l *Log) time() time.Time {
@@ -153,6 +195,7 @@ func (l *Log) save() {
 	since := l.time().Add(-Kept)
 	l.kept.Sessions = last(l.kept.Sessions, maxSessions, func(s Session) bool { return s.Ended.Before(since) })
 	l.kept.Moves = last(l.kept.Moves, maxMoves, func(m Move) bool { return m.At.Before(since) })
+	l.kept.Closes = slices.DeleteFunc(l.kept.Closes, func(c Close) bool { return c.At.Before(since) })
 	if l.path == "" {
 		return
 	}

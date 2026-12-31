@@ -26,8 +26,9 @@ type View struct {
 	Is     versions.Kind `json:"is,omitempty"`
 	Branch string        `json:"branch,omitempty"`
 	// Looks says that this booster looks for other versions; a build of a checkout does
-	// not.
-	Looks bool `json:"looks"`
+	// not, and Idle says why.
+	Looks bool   `json:"looks"`
+	Idle  string `json:"idle,omitempty"`
 	// Follows says which versions come to this machine.
 	Follows Follows `json:"follows"`
 	// New is one that is newer than this version, and that it can take; nil for none that

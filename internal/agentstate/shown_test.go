@@ -44,6 +44,8 @@ func shownScript(t *testing.T, steps ...string) *Tracker {
 			tr.ProgramsRun(n)
 		case "needs":
 			tr.SetQuestion(Question{})
+		case "settled":
+			tr.Settle()
 		default:
 			perform(t, tr, do, &now)
 		}
@@ -126,6 +128,19 @@ func TestAQuestionIsShown(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) { shownScript(t, append(asks[:len(asks):len(asks)], steps...)...) })
+	}
+}
+
+func TestAnAnswerThatWasGivenElsewhere(t *testing.T) {
+	const works = "report prompted => working"
+	for name, steps := range map[string][]string{
+		"to a question that stands":          {works, "ends Merge? => waiting ?Merge | idle", "settled => idle", works, "ends Merge? => waiting ?Merge | idle"},
+		"before the turn ends":               {works, "settled => working", "ends Merge? => idle", works, "ends And now? => waiting ?And now | idle"},
+		"before a turn that asks nothing":    {works, "settled => working", "ends Done. => idle", works, "ends Merge? => waiting ?Merge | idle"},
+		"and then a prompt in the same turn": {works, "settled => working", works, "ends Which one? => waiting ?Which one | idle"},
+		"while nothing runs":                 {"report started => idle", "settled => idle", works, "ends Merge? => waiting ?Merge | idle"},
+	} {
+		t.Run(name, func(t *testing.T) { shownScript(t, steps...) })
 	}
 }
 

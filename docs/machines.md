@@ -59,7 +59,8 @@ Until then the window shows the memory as it was before, also when you go to the
 change a card. A click on the sign of the sync waits for nothing, and neither does the run
 before a sleep.
 
-While a window is open booster asks kalfa each minute too, and no sync waits for that.
+While a window is open booster asks kalfa each minute too, and every ten minutes with none.
+No sync waits for that.
 **Update kalfa** has such a kalfa look at once, since there is no checkout to bring to main.
 On a machine whose kalfa follows its releases, or is too old for this, nothing changes.
 

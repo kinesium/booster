@@ -3,6 +3,7 @@ package kalfabuilds
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -188,7 +189,17 @@ func TestARunOfAnotherProcessIsWaitedFor(t *testing.T) {
 	})
 }
 
+func logged(t *testing.T) (said func() string) {
+	t.Helper()
+	var text strings.Builder
+	was := log.Writer()
+	log.SetOutput(&text)
+	t.Cleanup(func() { log.SetOutput(was) })
+	return text.String
+}
+
 func TestTheLookOfEachMinute(t *testing.T) {
+	said := logged(t)
 	synctest.Test(t, func(t *testing.T) {
 		s := &standIn{answers: []answer{{builds: dev(kalfa.BuildNewest, "a", 0)}}}
 		r := newRunner(s, "")
@@ -196,18 +207,26 @@ func TestTheLookOfEachMinute(t *testing.T) {
 		defer stop()
 		go r.Run(ctx)
 		r.First(ctx)
-		time.Sleep(3*time.Minute + time.Second)
+		time.Sleep(9*time.Minute + time.Second)
 		if s.said("update") != 1 {
-			t.Errorf("with no window: %q", s.asked)
+			t.Errorf("with no window for 9 minutes: %q", s.asked)
+		}
+		time.Sleep(12 * time.Minute)
+		if s.said("update") != 3 {
+			t.Errorf("with no window for 21 minutes: %q", s.asked)
 		}
 		s.mu.Lock()
 		s.window = true
 		s.mu.Unlock()
 		time.Sleep(3 * time.Minute)
-		if s.said("update") != 4 {
+		if s.said("update") != 6 {
 			t.Errorf("with a window: %q", s.asked)
 		}
 	})
+	alone, watched := "only every 10m0s, since no window is open", "every 1m0s, since a window is open"
+	if text := said(); strings.Count(text, alone) != 1 || strings.Count(text, watched) != 1 {
+		t.Errorf("the log says %q", text)
+	}
 }
 
 func TestAKalfaOfReleasesIsAskedSeldomAndNothingIsSeen(t *testing.T) {
@@ -421,10 +440,14 @@ func TestTheStopEndsTheRun(t *testing.T) {
 }
 
 func TestAnInstanceThatBringsNothing(t *testing.T) {
+	said := logged(t)
 	s := &standIn{}
 	r := New(Options{Kalfa: s})
 	r.First(t.Context())
 	r.Run(t.Context())
+	if text := said(); !strings.Contains(text, neverAsks) || r.View().Idle != neverAsks {
+		t.Errorf("the log says %q, and the windows know of %+v", text, r.View())
+	}
 	if len(s.asked) != 0 {
 		t.Errorf("asked %q", s.asked)
 	}

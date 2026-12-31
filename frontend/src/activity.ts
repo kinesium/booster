@@ -1,7 +1,8 @@
 /** The Activity feed: what waits for the Operator, from the feed, over what an Agent's sessions did, from the core's tree. No DOM, no React. */
 
+import { verdictText } from "./cards";
 import { months } from "./overview";
-import type { ActivityActor, ActivityEvent, AgentRole, AgentsTree, Session, ThreadEvent } from "./core";
+import type { ActivityActor, ActivityEvent, AgentRole, AgentsTree, Session, ThreadEvent, Verdict } from "./core";
 import { isThreadOf } from "./desk";
 import { kindNames, questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { isHeld, toolText } from "./tree";
@@ -16,8 +17,11 @@ export const filters = [
 ] as const;
 export type Filter = (typeof filters)[number]["id"];
 
-/** The sign of an event: a start has another one for an orchestrator, and a thread's move for what the Agent did itself. */
-export type Sign = "start" | "lead" | "section" | "task" | "sent" | "got";
+/**
+ * The sign of an event: a start has another one for an orchestrator, and a thread's move for what the Agent did itself.
+ * A closed Task is done or unmet by its Done when, and only closed where no one knows that.
+ */
+export type Sign = "start" | "lead" | "section" | "done" | "unmet" | "closed" | "sent" | "got";
 
 /** One line: what happened, then who did it. */
 export interface Line {
@@ -175,11 +179,14 @@ function lineOf(agent: string | undefined, e: ActivityEvent, live: Map<string, S
     case "section":
       return { ...own, sign: "section", title: e.section ?? "", tip: tipOf(`${whoOf(agent, e.session, session)} closed the Section ${e.section}`, e.task && `Task: ${e.task}`, gone) };
     case "task":
-      return { ...own, sign: "task", title: e.task ?? "", tip: tipOf(`${whoOf(agent, e.session, session)} closed its Task: ${e.task}`, gone) };
+      return { ...own, sign: closeSign(e.verdict), title: e.task ?? "", tip: tipOf(`${whoOf(agent, e.session, session)} closed its Task: ${e.task}`, e.verdict ? verdictText(e.verdict).text : notRead, gone) };
     case "thread":
       return { ...own, ...moveOf(agent, e.thread!, gone) };
   }
 }
+
+const closeSign = (verdict: Verdict | undefined): Sign => (verdict === "holds" ? "done" : verdict === "not met" ? "unmet" : "closed");
+const notRead = "booster does not know yet whether its Done when holds.";
 
 const roles: Record<AgentRole, string> = { main: "main session", orchestrator: "orchestrator", request: "request session", worker: "worker", conversation: "conversation" };
 const oneOf = (what: string) => `${/^[aeiou]/.test(what) ? "an" : "a"} ${what}`;

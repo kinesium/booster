@@ -1540,6 +1540,17 @@ feed has no read of its own, since each read runs kalfa for every Project: it
 comes with the tree, so a closed Section shows at the tree's next read, while a
 start and a question show at once.
 
+A closed Task has a green check only where its Done when holds, a cross where it
+does not, as its report has, and a dash where booster does not know it or the
+close does not say it; the tip says which. kalfa's list of the Tasks has no answer
+to that, so the core takes it from the closes that it reads for the cards and the
+reports, and reads each other one once, in the background, after a read of the
+Tasks. The activity log keeps the answers for as long as the feed goes back. Until
+2026-12-31 every closed Task had the check. Rejected: only the closes that booster
+reads anyway, with a dash for the others, since those of a worker on a request
+thread and of a main session are not among them, and they were about half of those
+that did not hold.
+
 A layout from before the feed names Ask about code and not Activity. Activity
 then goes first in the right top slot and opens in the agents' room unless
 another view is open there; the rest stays.
@@ -2383,9 +2394,9 @@ again all that it has from kalfa, and only then the sync comes.
 - booster's look for its own version waits for the sync, and so for kalfa, on every machine. It
   looks for a wake first too. A click on **Look now** or on the new version ends that wait.
 
-While a window is open kalfa is asked each minute, and no sync waits for that run. A kalfa
-that follows its releases, or that has no such command, builds nothing, so it is asked each
-ten minutes.
+While a window is open kalfa is asked each minute, and every ten minutes with none; no sync
+waits for that run. A kalfa that follows its releases, or that has no such command, builds
+nothing, so it is asked each ten minutes in both cases.
 
 **The window tells three things of it:** a block, a fall, and what the new kalfa changed in
 the settings of the coding agents (`live.installed`), which nobody was asked about. Each has a
@@ -2944,6 +2955,13 @@ no answer either. It takes the notification away, as for every other state, and
 leaves the mark, since an Operator who reads a question and goes on to the next
 session would lose it otherwise. The question also outlives a restart of the core, which does
 not notify of it again.
+
+The worker of a stopped card asks twice: on the card, and in its last words. The Operator
+answers the card, and a new session goes on with that answer, so the answer settles the old
+session too. The agent closes its Task before its turn ends, and the answer can come between
+the two. So it also covers the question with which that turn ends, and no later one. Only a
+session that was started for the work is settled: a main session that closed a Task itself may
+ask about something else.
 
 A dialog, such as Claude Code's question with its options or a permission, does
 not outlive its program: the resumed agent stands at an empty input, in the

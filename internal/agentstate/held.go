@@ -22,6 +22,7 @@ type Held struct {
 	Begun      uint64    `json:"begun,omitempty"`
 	Last       time.Time `json:"last"`
 	Question   Question  `json:"question,omitzero"`
+	Settled    bool      `json:"settled,omitempty"`
 	Dialog     Question  `json:"dialog,omitzero"`
 	Programs   int       `json:"programs,omitempty"`
 	Ended      int       `json:"ended,omitempty"`
@@ -39,7 +40,7 @@ func (t *Tracker) Held() Held {
 		Turn: t.turn, Asks: t.asks, Detail: t.detail,
 		Background: t.background, Wakeups: t.wakeups, Planned: t.planned, Down: t.down,
 		Status: t.status, Begun: t.begun, Last: t.last,
-		Question: t.question, Dialog: t.dialog,
+		Question: t.question, Settled: t.settled, Dialog: t.dialog,
 		Programs: t.programs, Ended: t.ended, Typed: t.typed, TypedAt: t.typedAt,
 	}
 }
@@ -53,7 +54,7 @@ func (t *Tracker) GoOn(h Held) {
 	t.turn, t.asks, t.detail = h.Turn, h.Asks, h.Detail
 	t.background, t.wakeups, t.planned, t.down = h.Background, h.Wakeups, h.Planned, h.Down
 	t.status, t.begun, t.last = h.Status, h.Begun, h.Last
-	t.question, t.dialog = h.Question, h.Dialog
+	t.question, t.settled, t.dialog = h.Question, h.Settled, h.Dialog
 	t.programs, t.ended, t.typed, t.typedAt = h.Programs, h.Ended, h.Typed, h.TypedAt
 	t.update()
 }

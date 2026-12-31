@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, CornerDownRight, Flag, ListFilter, Play, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Check, CornerDownRight, Flag, ListFilter, Minus, Play, Workflow, X, type LucideIcon } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { activityOf, filters, narrowed, type Activity, type Filter, type Line, type Sign } from "./activity";
@@ -29,7 +29,7 @@ interface Props {
   onSession(id: string): void;
 }
 
-const signs: Record<Sign, LucideIcon> = { start: Play, lead: Workflow, section: Flag, task: Check, sent: ArrowUpRight, got: CornerDownRight };
+const signs: Record<Sign, LucideIcon> = { start: Play, lead: Workflow, section: Flag, done: Check, unmet: X, closed: Minus, sent: ArrowUpRight, got: CornerDownRight };
 
 /**
  * The Activity feed: what the selected Agent's sessions did, a line each, the

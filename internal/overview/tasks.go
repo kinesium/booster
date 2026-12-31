@@ -361,6 +361,7 @@ func (o *Overview) keep(p project.Detail, r *projectReads, t taskList) {
 		if err := o.src.Closed.Keep(p.Name, toKeep(t.all, next.closings), linked); err != nil {
 			log.Printf("overview: how the Tasks of cards were closed is not kept: %v", err)
 		}
+		o.src.Activity.Closed(closesOf(p.Name, o.src.Closed.Of(p.Name)))
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()

@@ -781,6 +781,8 @@ export interface KalfaBuildsView {
   builds?: KalfaBuilds;
   runs: boolean;
   fault?: string;
+  /** Why this booster does not have kalfa look by itself; none where it does. */
+  idle?: string;
   news: KalfaBuildNews[];
 }
 
@@ -797,8 +799,9 @@ export interface UpdateView {
   branch?: string;
   /** What is new in it, on the web. */
   page?: string;
-  /** It looks for other versions; a build of a checkout does not. */
+  /** It looks for other versions; a build of a checkout does not, and idle says why. */
   looks: boolean;
+  idle?: string;
   /** Which versions come to this machine: the releases, or each good commit of develop. */
   follows: "release" | "dev";
   new?: NewVersion;
@@ -1147,6 +1150,8 @@ export interface ActivityEvent {
   project?: string;
   /** The Task's goal, in short. */
   task?: string;
+  /** Whether the Done when of a closed Task holds; none until the core read its close, and from an older core. */
+  verdict?: Verdict;
   section?: string;
   thread?: ThreadEvent;
 }

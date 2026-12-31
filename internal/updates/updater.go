@@ -24,9 +24,12 @@ const (
 	// waits for them.
 	often = 5 * time.Second
 	// everyDev is how often a machine that follows develop looks while a window is open,
-	// and buildAgain when it tries a build again that failed.
+	// aloneDev with none, and buildAgain when it tries a build again that failed.
 	everyDev   = time.Minute
+	aloneDev   = 10 * time.Minute
 	buildAgain = 30 * time.Minute
+
+	neverLooks = "it runs with -updates-every 0, as every instance but main does unless it is told otherwise"
 )
 
 var (
@@ -102,6 +105,7 @@ type Updater struct {
 	tried     string     // the one that did not take over
 	unbuilt   *Waiting   // the one that could not be built, until again; nil for none
 	again     time.Time
+	pace      string // how often it looks, as the log has it
 }
 
 // asks is what the Operator clicked, or what happened, and Run did not begin yet.
@@ -132,7 +136,9 @@ func New(opts Options) *Updater {
 	if opts.Own.Number != "" {
 		u.view.Page = releasePage + opts.Own.Number
 	}
-	if u.view.Looks {
+	if !u.view.Looks {
+		u.view.Idle = neverLooks
+	} else {
 		u.origin = opts.Store.OriginOf(opts.Own.Commit)
 		if opts.Own.Changed {
 			u.origin = versions.Origin{Is: versions.Local} // no commit has what it does
@@ -300,6 +306,7 @@ func (u *Updater) Shown(at time.Time) {
 // Run works until ctx ends. Only the core that has the instance's lock runs it.
 func (u *Updater) Run(ctx context.Context) {
 	if u.opts.Every == 0 {
+		log.Printf("booster does not look for new versions: %s", neverLooks)
 		return
 	}
 	u.due = time.Now().Add(min(first, u.opts.Every))
@@ -379,8 +386,10 @@ func (u *Updater) finds(ctx context.Context, asked asks) {
 	if asked.look {
 		u.unbuilt = nil // the Operator may have repaired what a build needs
 	}
+	isNew := u.follow()
+	u.tellPace()
 	switch {
-	case u.follow(), asked.look:
+	case isNew, asked.look:
 		u.look(ctx)
 	case asked.soon, !time.Now().Before(u.due) && u.isWatched():
 		u.before(ctx)
@@ -421,10 +430,29 @@ func (u *Updater) follow() bool {
 	return true
 }
 
-// isWatched says whether a look comes with no event: each hour for a release, and for
-// develop at the start and while a window is open.
+// isWatched says whether the look that is due comes: with no window open one of develop
+// waits until the last is old.
 func (u *Updater) isWatched() bool {
-	return u.follows != Dev || u.View().Looked.IsZero() || u.opts.Window == nil || u.opts.Window()
+	return u.follows != Dev || u.hasWindow() || time.Since(u.View().Looked) >= u.alone()
+}
+
+func (u *Updater) hasWindow() bool { return u.opts.Window == nil || u.opts.Window() }
+
+func (u *Updater) alone() time.Duration { return min(aloneDev, u.opts.Every) }
+
+// tellPace has the log say how often it looks, at each change of that.
+func (u *Updater) tellPace() {
+	pace := fmt.Sprintf("booster looks for a new release every %v", u.every())
+	switch {
+	case u.follows == Dev && u.hasWindow():
+		pace = fmt.Sprintf("booster looks for a new commit of develop every %v, since a window is open", u.every())
+	case u.follows == Dev:
+		pace = fmt.Sprintf("booster looks for a new commit of develop only every %v, since no window is open", u.alone())
+	}
+	if pace != u.pace {
+		log.Print(pace)
+	}
+	u.pace = pace
 }
 
 // byItself says whether the newest version takes over with no click.

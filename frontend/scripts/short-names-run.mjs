@@ -45,7 +45,7 @@ await steps(async () => {
   kalfaAs(main, ["agents", "request", "new", "--to", "ledger", "--summary", "The price of a lamp for the whole year"], "One line, please.");
   closes(bell, "holds — it rings.", "The bell rings.", "none");
   await get("/api/agents?refresh=1");
-  await until("the closed Task is in Activity", `document.querySelectorAll('.activity-tool [data-sign="task"]').length === 1 && document.querySelectorAll('.activity-tool [data-sign="section"]').length === 2`, slow);
+  await until("the closed Task is in Activity", `document.querySelectorAll('.activity-tool [data-sign="done"]').length === 1 && document.querySelectorAll('.activity-tool [data-sign="section"]').length === 2`, slow);
 
   for (const width of [340, 276]) {
     const all = await evaluate(lines(width));
