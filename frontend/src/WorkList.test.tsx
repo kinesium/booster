@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import type { Elsewhere, SyncBlock, SyncView, WorkElsewhere } from "./core";
-import { workKey } from "./elsewhere";
-import { session, work } from "./fixtures";
+import { codeRows, workKey } from "./elsewhere";
+import { otherCode, session, work } from "./fixtures";
 import type { KalfaUpdate } from "./sync";
 import { ClickFace, WorkList } from "./WorkList";
 
@@ -52,6 +52,49 @@ describe("the list", () => {
 
   test("a work that left the list gives its place to the first one", () => {
     expect(rows(draw([work("a"), work("b")], work("gone")))).toEqual(["true A", "false B"]);
+  });
+});
+
+describe("code that no work shows", () => {
+  const code = [otherCode("main"), otherCode("fix/lamp")];
+  const at = (n: number) => codeRows(code)[n].key;
+  const drawAt = (chosen: string, works: WorkElsewhere[], more: Partial<Elsewhere> = {}, sync = inStep) =>
+    renderToStaticMarkup(
+      <WorkList state={{ stand: "on", works, code, clicks: [], problems: [], ...more }} chosen={chosen} onChoose={nothing} projectOf={() => "harbor"} sessions={[]} home="/home/me" now={now} sync={sync} update={null} onSync={nothing} onSyncOpen={nothing} onContinue={nothing} onSession={nothing} onCopy={async () => {}} onDismiss={nothing} />,
+    );
+  const names = (html: string) => [...html.matchAll(/aria-pressed="(true|false)".*?<span class="name">([^<]*)/g)].map(([, on, name]) => `${on} ${name}`);
+
+  test("stands below the work, with the sign of a branch", () => {
+    const html = drawAt(at(0), [work("feat-lamp")]);
+    expect(names(html)).toEqual(["false Lamp", "true main", "false fix/lamp"]);
+    expect(html.match(/class="code"[^>]*title="Unfinished code"/g)).toHaveLength(2);
+    expect(names(drawAt("gone", []))).toEqual(["true main", "false fix/lamp"]);
+  });
+
+  test("its line comes from the machine, past the parts of the orchestrator above it", () => {
+    const works = [work("winter", { role: "orchestrator" }), work("feat-snow", { partOf: "winter" }), work("feat-ice", { partOf: "winter" })];
+    expect(drawAt(at(0), works).match(/class="code" style="--below:2"/g)).toHaveLength(1);
+  });
+
+  test("the button copies the command, which stands there once", () => {
+    const html = drawAt(at(1), [work("a")]);
+    expect(html).toContain("<code>kalfa sync pickup fix/lamp</code>");
+    expect(html).not.toContain('aria-label="Copy the command"');
+    expect(button(html)).toEqual(["on", "Copy the command"]);
+    expect(html).not.toContain("Continue here");
+  });
+
+  test("without a command there is only the way out", () => {
+    const html = drawAt("gone", [], { code: [otherCode("main", { command: undefined })] });
+    expect(button(html)).toBeUndefined();
+    expect(html).toContain(">Close</button>");
+  });
+
+  test("it can come while no work can, and the reason still stands above the list", () => {
+    const html = drawAt(at(0), [work("a", refused("sync-blocked"))], {}, blockedBy("merge", { files: ["a.md"] }));
+    expect(html).toContain('class="shut"');
+    expect(html).not.toContain("is-shut");
+    expect(button(html)).toEqual(["on", "Copy the command"]);
   });
 });
 

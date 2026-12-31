@@ -2657,6 +2657,17 @@ goes on with it.
    and Continue here. That button opens the list at this work, so that the facts stand
    before the click here too.
 
+10. **Other code** is unfinished code there that no work in the list shows, such as files
+    that were edited by hand with no Task. It stands below the work, with the sign of a
+    branch and the branch's name in the place of a title, and alone where there is no work.
+    Beside the dot stand its repository, how much of it is there and not here and how old it
+    is, what stays there, and the command of kalfa's that brings it. No session goes on
+    with it, so nothing says "Continue here": the button copies the command, and once it ran
+    the code leaves the list. Where the code did not go out from there, or kalfa would refuse
+    the command now, the reason stands in its place. It lights the sign as work does
+    while a command can bring it, and a reason that keeps all work away does not keep this
+    code away.
+
 The core reads the list after each sync and again when the island opens it, and keeps
 what became of the last ten clicks. It runs one click at a time, apart from every window,
 which is why closing the island stops nothing. After a click it reads the Tasks and the
@@ -2665,7 +2676,9 @@ cards again, since kalfa's sync in the click may have brought more than this wor
 - `GET /api/elsewhere` gives the list and the clicks, and the window's events have the same
   as `elsewhere`. With `?refresh=1` the core reads the list again and does not wait for it.
   `stand` is that of the sync, and `old` for a kalfa without the command; `works` is empty
-  then, and nothing in the window is other than before.
+  then, and nothing in the window is other than before. `code` is the other code, each with
+  its `command` as kalfa gives it, which can have more than the branch, such as the project;
+  it is empty for a kalfa that does not tell of it.
 - `POST /api/elsewhere/continue` with `project` and `task` is the click. It answers at once;
   the events say what became of it. An agent gets a 403, since the click is the Operator's
   yes.

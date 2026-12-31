@@ -1,8 +1,8 @@
 /** The work of the Operator's other machines, and Continue here: what the list says of each, and what became of a click. No DOM, no React. */
 
-import type { CodeElsewhere, Elsewhere, WorkClick, WorkElsewhere, WorkRefusal } from "./core";
+import type { CodeElsewhere, OtherCode, Elsewhere, WorkClick, WorkElsewhere, WorkRefusal } from "./core";
 import { firstStep, listed, plural, taskName } from "./overview";
-import { ageOf } from "./tree";
+import { ageOf, ago, repositoryName } from "./tree";
 
 /** Names a work: two Projects can have a Task of one name. */
 export const workKey = (w: Pick<WorkElsewhere, "project" | "id">): string => `${w.project} ${w.id}`;
@@ -38,16 +38,39 @@ export function workRows(works: readonly WorkElsewhere[]): WorkRow[] {
     });
 }
 
-/** The machine that the works are on; "" where they are on several. */
-export function machineOf(works: readonly WorkElsewhere[]): string {
-  const names = new Set(works.map((w) => w.from.machine));
+/** A row of the list for code that no work in it shows. */
+export interface CodeRow {
+  key: string;
+  code: OtherCode;
+}
+
+/** Two checkouts there can be on no branch, so a name that is there already gets a number. */
+export function codeRows(list: readonly OtherCode[] = []): CodeRow[] {
+  const seen = new Map<string, number>();
+  return list.map((code) => {
+    const name = `code ${code.from.machine} ${code.project} ${code.branch ?? ""}`;
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return { key: n === 1 ? name : `${name} ${n}`, code };
+  });
+}
+
+export const codeName = ({ branch }: Pick<OtherCode, "branch">): string => branch ?? "On no branch";
+
+/** The first row of the list, by its key; none where nothing is on another machine. */
+export const firstRow = ({ works, code }: Pick<Elsewhere, "works" | "code">): string | undefined => [...workRows(works), ...codeRows(code)][0]?.key;
+
+/** The machine that all of it is on; "" where it is on several. */
+export function machineOf(there: readonly Pick<OtherCode, "from">[]): string {
+  const names = new Set(there.map((w) => w.from.machine));
   return names.size === 1 ? [...names][0] : "";
 }
 
-/** "3 pieces of work are on macbook", an orchestrator with its parts as one; "" for none. */
-export function countWords(works: readonly WorkElsewhere[]): string {
+/** "3 pieces of work are on macbook", an orchestrator with its parts as one, and a line on the other code; "" for none. */
+export function countWords({ works, code = [] }: Pick<Elsewhere, "works" | "code">): string {
   const n = workRows(works).filter((r) => !r.isPart).length;
-  return n === 0 ? "" : `${plural(n, "piece", "pieces")} of work ${n === 1 ? "is" : "are"} on ${machineOf(works) || "your other machines"}`;
+  const on = (there: readonly Pick<OtherCode, "from">[]) => `on ${machineOf(there) || "your other machines"}`;
+  return [n > 0 && `${plural(n, "piece", "pieces")} of work ${n === 1 ? "is" : "are"} ${on(works)}`, code.length > 0 && `${n > 0 ? "Other unfinished" : "Unfinished"} code is in ${plural(code.length, "checkout", "checkouts")} ${on(code)}`].filter(Boolean).join("\n");
 }
 
 /** The reasons that lie with this machine and not with the work. */
@@ -68,7 +91,7 @@ export const leadCame = (work: WorkElsewhere, clicks: readonly WorkClick[]): Wor
 
 /** One line beside the dot: what the Operator has to know before the click. */
 export interface Fact {
-  kind: "no" | "join" | "busy" | "heard" | "code" | "here" | "stays" | "part";
+  kind: "no" | "join" | "busy" | "heard" | "code" | "here" | "stays" | "part" | "command";
   text: string;
   /** The text in its lines, where some of them are commands to copy. */
   lines?: ReasonLine[];
@@ -128,7 +151,7 @@ function staysText(list: readonly Pick<CodeElsewhere, "untracked" | "leftOut">[]
 }
 
 /** "macbook was heard of 4 min ago"; "" where that is not known. */
-function heardText({ machine, said, synced }: WorkElsewhere["from"], now: Date): string {
+function heardText({ machine, said, synced }: OtherCode["from"], now: Date): string {
   const age = ageOf(said ?? synced ?? "", now);
   return age && `${machine} was heard of ${age === "now" ? "just now" : `${age} ago`}`;
 }
@@ -163,8 +186,8 @@ const areToJoin = (no: WorkRefusal | undefined): boolean => no?.reason === "both
 /** They are to join, and kalfa does not have git's command for it yet: its message ends with the command that is this click. The click gets what the other machine has and leaves it beside the branch, and is refused with git's command. */
 const clickShowsHow = (no: WorkRefusal | undefined): boolean => areToJoin(no) && /(^|\n) *kalfa agents continue [^\n]*$/.test(no!.message.trimEnd());
 
-/** Whether the Operator can go on here with any of it: with a click, or once they answered the session here that had it, or joined its two branches. */
-export const canGoOn = (works: readonly WorkElsewhere[]): boolean => works.some(({ refused: no }) => !no || no.reason === "asks" || areToJoin(no));
+/** Whether the Operator can go on here with any of it: with a click, or once they answered the session here that had it, or joined its two branches; or with the command that brings other code. */
+export const canGoOn = ({ works, code = [] }: Pick<Elsewhere, "works" | "code">): boolean => works.some(({ refused: no }) => !no || no.reason === "asks" || areToJoin(no)) || code.some((c) => c.command && !c.refused);
 
 /** A line of kalfa's words. A command stands as it is, since the Operator copies it. */
 export interface ReasonLine {
@@ -248,6 +271,30 @@ export function offerOf({ work, parts }: Pick<WorkRow, "work" | "parts">, { clic
     return coming.length === parts.length ? `Continue all ${parts.length + 1} here` : `Continue ${coming.length + 1} of ${parts.length + 1} here`;
   };
   return { name: workName(work), next: next(), way, yes: yes(), facts: facts.filter((f) => f !== null) };
+}
+
+/** What stands beside the dot for code that no work in the list shows. The command is there only while it can bring the code. */
+export function codeOffer({ project, branch, from, code, command, refused }: OtherCode, { now, home }: { now: Date; home: string }): Pick<Offer, "name" | "next" | "facts"> & { command?: string } {
+  const { machine } = from;
+  const heard = heardText(from, now);
+  const stays = code.state === "comes" ? staysText([code], machine) : "";
+  const brings = refused ? undefined : command;
+  const facts: (Fact | null)[] = [
+    refused ? noFact(refused, home) : null,
+    { kind: "code", text: whereCodeIs(code, machine, !!refused, now) },
+    heard ? { kind: "heard", text: `${heard}.` } : null,
+    stays ? { kind: "stays", text: stays } : null,
+    brings ? { kind: "command", text: "This brings it here, in a terminal:", lines: [{ text: "This brings it here, in a terminal:", isCommand: false }, { text: brings, isCommand: true }] } : null,
+  ];
+  return { name: codeName({ branch }), next: `Unfinished code of ${repositoryName({ key: project })}`, facts: facts.filter((f) => f !== null), command: brings };
+}
+
+/** "4 changed files are on macbook and not here, as of 6 d ago"; or why the code does not come, where no reason above says it. */
+function whereCodeIs(code: CodeElsewhere, machine: string, isRefused: boolean, now: Date): string {
+  const text = codeText([code]);
+  const made = ago(code.made ?? "", now);
+  if (code.state === "comes") return text ? `${text} ${isOne(text) ? "is" : "are"} on ${machine} and not here${made && `, as of ${made}`}` : `The checkout here is behind ${machine}, and origin has all of it`;
+  return `It did not go out from ${machine}${isRefused || !code.why ? "" : `: ${code.why}`}`;
 }
 
 /** What the agent of an orchestrator does with its parts, of which some come. */

@@ -17,7 +17,8 @@ type Elsewhere struct {
 	Syncs    bool
 	Machine  string // what the others call this one
 	Works    []WorkElsewhere
-	Problems []string // what kalfa could not read
+	Code     []OtherCode // none from an older kalfa
+	Problems []string    // what kalfa could not read
 }
 
 // WorkElsewhere is one such Task.
@@ -40,6 +41,20 @@ type WorkElsewhere struct {
 	// one starts.
 	Session *SessionOfWork `json:"session,omitempty"`
 	// Refused is why a click would be refused now, as far as kalfa knows without the remote.
+	Refused *Refusal `json:"refused,omitempty"`
+}
+
+// OtherCode is unfinished code of another machine that none of the Works shows, such as
+// files that the Operator edited by hand with no Task.
+type OtherCode struct {
+	Project string `json:"project"`          // the key of its repository
+	Branch  string `json:"branch,omitempty"` // none for a checkout that is on no branch
+	// Folder is the main checkout here; none where booster has none.
+	Folder string        `json:"folder,omitempty"`
+	From   MachineOfWork `json:"from"`
+	Code   CodeElsewhere `json:"code"`
+	// Command brings it, from any folder; none where it cannot come.
+	Command string   `json:"command,omitempty"`
 	Refused *Refusal `json:"refused,omitempty"`
 }
 
@@ -75,9 +90,11 @@ type CodeElsewhere struct {
 	Files   *int `json:"files,omitempty"` // how many; nil from an older kalfa there
 	// Untracked are the files that git does not track, and LeftOut those whose content
 	// kalfa left out: they stay there.
-	Untracked int    `json:"untracked"`
-	LeftOut   int    `json:"leftOut"`
-	Why       string `json:"why,omitempty"`
+	Untracked int `json:"untracked"`
+	LeftOut   int `json:"leftOut"`
+	// Made is when that machine looked at the code that comes.
+	Made *time.Time `json:"made,omitempty"`
+	Why  string     `json:"why,omitempty"`
 }
 
 // SessionOfWork is a session that has the work, or had it before it went on elsewhere.
@@ -139,12 +156,13 @@ func (c *Client) Elsewhere(ctx context.Context) (Elsewhere, error) {
 		Syncs    bool            `json:"syncs"`
 		Machine  string          `json:"machine"`
 		Tasks    []WorkElsewhere `json:"tasks"`
+		Code     []OtherCode     `json:"code"`
 		Problems []string        `json:"problems"`
 	}
 	if err := read(stdout, &doc, "agents continue"); err != nil || !doc.Syncs {
 		return Elsewhere{}, err
 	}
-	return Elsewhere{Syncs: true, Machine: doc.Machine, Works: doc.Tasks, Problems: doc.Problems}, nil
+	return Elsewhere{Syncs: true, Machine: doc.Machine, Works: doc.Tasks, Code: doc.Code, Problems: doc.Problems}, nil
 }
 
 // ContinueHere goes on here with the open Task id of the project with a key. A *Refusal

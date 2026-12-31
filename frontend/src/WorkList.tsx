@@ -1,23 +1,23 @@
-import { ArrowRight, Check, Clock, FileLock, GitBranch, GitMerge, Laptop, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, Clock, FileLock, GitBranch, GitMerge, Laptop, Terminal, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Branches, type BranchRow } from "./Branches";
 import type { Elsewhere, Session, SyncView, WorkClick, WorkElsewhere } from "./core";
-import { cameWords, clickOn, comesNow, goesOn, leadCame, machineOf, offerOf, refusedWords, showedHow, wasBusy, whyNone, workKey, workName, workRows, type Fact } from "./elsewhere";
+import { cameWords, clickOn, codeName, codeOffer, codeRows, comesNow, goesOn, leadCame, machineOf, offerOf, refusedWords, showedHow, wasBusy, whyNone, workKey, workName, workRows, type CodeRow, type Fact, type Offer, type WorkRow } from "./elsewhere";
 import { keepFocus, takeKey } from "./input";
 import { islandQuestion } from "./islandQuestion";
 import { Machines } from "./Machines";
 import { useIslandLight } from "./OpenIsland";
 import { KeyBox, moved } from "./popup";
 import { ProjectMark } from "./ProjectMark";
-import { CommandLine } from "./SetupParts";
+import { CommandLine, useCopy } from "./SetupParts";
 import { StateMark } from "./StateMark";
 import { syncLine, type KalfaUpdate, type SyncClick } from "./sync";
 import { SyncLineOf } from "./SyncLineOf";
 
 interface Props {
-  /** Its works; the list is open only while there are some. */
+  /** Its works and its other code; the list is open only while there are some. */
   state: Elsewhere;
-  /** The chosen work, by its key; one that left the list gives its place to the first. */
+  /** The chosen row, by its key; one that left the list gives its place to the first. */
   chosen: string;
   onChoose(work: string): void;
   /** The Project here with a repository's key; none where booster has none. */
@@ -41,7 +41,17 @@ interface Props {
   onDismiss(): void;
 }
 
-const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: TriangleAlert, join: GitMerge, heard: Clock, code: GitBranch, here: Check, stays: FileLock };
+/** What stands at the end of the line for the chosen row, and what its button does. */
+interface End extends Pick<Offer, "name" | "next" | "facts" | "yes"> {
+  /** The session here that had the work before asks something; by is its question, where it is known. */
+  asks?: { by: ReturnType<typeof islandQuestion> | undefined };
+  /** The work is on its way. */
+  comes?: boolean;
+  /** None while the button is off. */
+  go?(): void;
+}
+
+const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: TriangleAlert, join: GitMerge, heard: Clock, code: GitBranch, here: Check, stays: FileLock, command: Terminal };
 
 /**
  * The work of the other machine as the branch that comes over: that machine
@@ -49,50 +59,61 @@ const signs: Record<Exclude<Fact["kind"], "busy" | "part">, LucideIcon> = { no: 
  * where it goes on here. Beside the dot stands what the Operator has to know
  * before the click, and the click is their yes to it. One line says how the
  * sync stands, since the sign of the machines opens the list. Up, Down and Tab
- * choose, and Enter clicks, or lets the sync go on while nothing can come. It is
- * dismissed at any time, and that stops nothing.
+ * choose, and Enter clicks, or lets the sync go on while nothing can come. Code
+ * that no work has, such as files edited by hand, stands below the work: no
+ * session goes on with it, so there the click copies the command that brings it. The list is dismissed at any
+ * time, and that stops nothing.
  */
 export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, now, sync, update, onSync, onSyncOpen, onContinue, onSession, onCopy, onDismiss }: Props) {
-  const rows = workRows(state.works);
-  const at = Math.max(0, rows.findIndex((r) => r.key === chosen));
-  const row = rows[at];
+  const works = workRows(state.works);
+  const codes = codeRows(state.code);
+  const keys = [...works, ...codes].map((r) => r.key);
+  const at = Math.max(0, keys.indexOf(chosen));
+  const isCode = at >= works.length;
   const none = whyNone(state.works);
-  const offer = offerOf(row, { click: clickOn(state, row.key), lead: row.isPart ? undefined : leadCame(row.work, state.clicks), none, now, home });
-  const before = offer.way === "asks" ? row.work.session?.id : undefined;
-  const asker = sessions.find((s) => s.id === before);
-  const asks = asker && islandQuestion(asker, home);
-  useIslandLight(none || offer.way === "asks" ? "var(--color-waiting)" : "var(--color-working)");
+  const isShut = !!none && !isCode; // other code comes with a command of its own
+  const { copy, saysOf } = useCopy(onCopy);
 
   const line = syncLine(sync, update, now, home, none);
   const toSync = () => (line.click && line.click !== "look" ? onSync(line.click) : onSyncOpen());
   const syncSays = <SyncLineOf line={line} onClick={toSync} />;
 
-  const isOff = offer.way === "off" || offer.way === "goes";
-  const go = () => {
-    if (none && line.click) return toSync();
-    if (isOff) return;
-    if (before) onSession(before);
-    else onContinue(row.work);
+  const ofWork = (row: WorkRow): End => {
+    const offer = offerOf(row, { click: clickOn(state, row.key), lead: row.isPart ? undefined : leadCame(row.work, state.clicks), none, now, home });
+    const before = offer.way === "asks" ? row.work.session?.id : undefined;
+    const asker = sessions.find((s) => s.id === before);
+    const go = () => (before ? onSession(before) : onContinue(row.work));
+    return { ...offer, asks: offer.way === "asks" ? { by: asker && islandQuestion(asker, home) } : undefined, comes: offer.way === "goes", go: offer.way === "off" || offer.way === "goes" ? undefined : go };
   };
+  const ofCode = ({ code }: CodeRow): End => {
+    const { command, ...offer } = codeOffer(code, { now, home });
+    return { ...offer, yes: (command && saysOf(command)) || "Copy the command", go: command ? () => copy(command) : undefined };
+  };
+  const end = isCode ? ofCode(codes[at - works.length]) : ofWork(works[at]);
+  useIslandLight(isShut || end.asks ? "var(--color-waiting)" : "var(--color-working)");
+
+  const go = () => (isShut && line.click ? toSync() : end.go?.());
   const key = (ev: KeyboardEvent) => {
     if (ev.key === "Enter") return go();
     if (ev.key === "Tab") {
       takeKey(ev);
-      return onChoose(rows[(at + (ev.shiftKey ? -1 : 1) + rows.length) % rows.length].key);
+      return onChoose(keys[(at + (ev.shiftKey ? -1 : 1) + keys.length) % keys.length]);
     }
-    const next = moved(ev, at, rows.length, "ArrowUp", "ArrowDown");
-    if (next !== null) onChoose(rows[next].key);
+    const next = moved(ev, at, keys.length, "ArrowUp", "ArrowDown");
+    if (next !== null) onChoose(keys[next]);
   };
 
-  const machine = machineOf(state.works);
-  const withParts = new Set(row.parts.map(workKey));
-  const lines = rows.map((r, i): BranchRow => {
+  const machine = machineOf([...state.works, ...(state.code ?? [])]);
+  const withParts = new Set(isCode ? [] : works[at].parts.map(workKey));
+  /** How many parts stand between a row and the one that its line comes from. */
+  const belowOf = (i: number) => (works[i]?.isPart || !works[i - 1]?.isPart ? 0 : works.slice(0, i).reverse().findIndex((b) => !b.isPart));
+  const workLines = works.map((r, i): BranchRow => {
     const project = projectOf(r.work.project);
     const click = clickOn(state, r.key);
     const onWay = click && goesOn(click) && comesNow(click);
     return {
       key: r.key,
-      below: r.isPart ? 0 : rows[i - 1]?.isPart ? rows.slice(0, i).reverse().findIndex((b) => !b.isPart) : 0,
+      below: belowOf(i),
       className: [r.isPart && "part", r.parts.length > 0 && "lead", withParts.has(r.key) && "lit"].filter(Boolean).join(" ") || undefined,
       title: r.work.goal,
       says: (
@@ -109,6 +130,20 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
       ),
     };
   });
+  const codeLines = codes.map(({ key, code }, i): BranchRow => ({
+    key,
+    below: belowOf(works.length + i),
+    className: "code",
+    title: "Unfinished code",
+    says: (
+      <>
+        <ProjectMark project={projectOf(code.project)} />
+        {!machine && <span className="of">{code.from.machine}</span>}
+        <GitBranch className="of-branch" />
+        <span className="name">{codeName(code)}</span>
+      </>
+    ),
+  }));
   const head = (
     <>
       <Laptop className="machine" />
@@ -117,33 +152,35 @@ export function WorkList({ state, chosen, onChoose, projectOf, sessions, home, n
   );
 
   return (
-    <KeyBox label={`The work of ${machine || "your other machines"}`} className={none ? "new-session work-list is-shut" : "new-session work-list"} onDismiss={onDismiss} onKeyDown={key}>
+    <KeyBox label={`The work of ${machine || "your other machines"}`} className={isShut ? "new-session work-list is-shut" : "new-session work-list"} onDismiss={onDismiss} onKeyDown={key}>
       {line.above && syncSays}
-      <Branches head={head} label="Work" rows={lines} at={at} onChoose={(i) => onChoose(rows[i].key)} runs={offer.way === "goes"}>
+      <Branches head={head} label="Work" rows={[...workLines, ...codeLines]} at={at} onChoose={(i) => onChoose(keys[i])} runs={end.comes}>
         <p className="given">
-          {offer.name}
-          {offer.next && <small>{offer.next}</small>}
+          {end.name}
+          {end.next && <small>{end.next}</small>}
         </p>
-        {offer.way === "asks" ? (
+        {end.asks ? (
           <div className="here-asks">
-            {asks && (
+            {end.asks.by && (
               <p>
-                {asks.own ? `“${asks.text}”` : asks.text}
-                {asks.code && <code>{asks.code}</code>}
+                {end.asks.by.own ? `“${end.asks.by.text}”` : end.asks.by.text}
+                {end.asks.by.code && <code>{end.asks.by.code}</code>}
               </p>
             )}
             <p className="why">Your session here still asks you this. After your answer the same click goes on in that session.</p>
           </div>
         ) : (
-          <Facts of={offer.facts} onCopy={onCopy} />
+          <Facts of={end.facts} onCopy={onCopy} />
         )}
         <div className="take" onMouseDown={keepFocus}>
           <button className="act" type="button" tabIndex={-1} onClick={onDismiss}>
-            {offer.way === "goes" ? "Close" : "Not now"}
+            {end.comes || isCode ? "Close" : "Not now"}
           </button>
-          <button className="act first" type="button" tabIndex={-1} disabled={isOff} aria-busy={offer.way === "goes"} onClick={go}>
-            {offer.yes}
-          </button>
+          {(!isCode || end.go) && (
+            <button className="act first" type="button" tabIndex={-1} disabled={!end.go} aria-busy={!!end.comes} onClick={go}>
+              {end.yes}
+            </button>
+          )}
         </div>
       </Branches>
       {!line.above && syncSays}
@@ -162,7 +199,7 @@ function Facts({ of, onCopy }: { of: readonly Fact[]; onCopy: Props["onCopy"] })
             {Sign ? <Sign /> : isNo ? <TriangleAlert /> : <StateMark state={f.kind === "busy" || f.works ? "working" : "idle"} bare />}
             {f.lines ? (
               <div className="whole">
-                {f.lines.map((l, at) => (l.isCommand ? <CommandLine key={at} label="Copy the command" command={l.text} onCopy={onCopy} /> : <p key={at}>{l.text}</p>))}
+                {f.lines.map((l, at) => (f.kind === "command" && l.isCommand ? <code key={at}>{l.text}</code> : l.isCommand ? <CommandLine key={at} label="Copy the command" command={l.text} onCopy={onCopy} /> : <p key={at}>{l.text}</p>))}
               </div>
             ) : (
               <span title={f.kind === "no" ? f.text : undefined}>
