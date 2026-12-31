@@ -17,7 +17,7 @@ func (r *rig) fallsAfter(trial func()) {
 	given, beside := r.h.HandOver()
 	kept := Beside{PTYs: map[string]*os.File{}, Above: beside.Above}
 	for id, pty := range beside.PTYs {
-		twin, err := syscall.Dup(int(pty.Fd()))
+		twin, err := syscall.Dup(numberOf(pty))
 		if err != nil {
 			r.t.Fatal(err)
 		}
