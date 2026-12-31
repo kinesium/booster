@@ -166,6 +166,8 @@ type Runner struct {
 	named    bool          // kalfa said them to this core
 	told     told          // the block that the Operator was told of last
 	update   update
+	syncs    bool   // a sync that this core started goes on
+	leaves   bool   // another core takes over, and its first run does what is still due
 	first    *first // nil while no run waits for it
 	view     View
 	subs     map[chan View]struct{}
@@ -560,9 +562,28 @@ func (r *Runner) do(ctx context.Context, ask kalfa.SyncAsk) {
 			return
 		}
 	}
-	r.busy()
+	if !r.begins() {
+		return
+	}
 	_, took := r.take(r.opts.Kalfa.RunSync(ctx, ask))
+	r.ended()
 	r.meet(ctx, took) // a machine says its name with the first thing that it sends
+}
+
+// Leave has no sync begin any more, since another core takes over. One that goes on comes
+// to its end.
+func (r *Runner) Leave() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.leaves = true
+}
+
+// Syncs says that a sync of this core goes on. The Busy of the View is also for one of
+// another process, and stays until kalfa's next answer.
+func (r *Runner) Syncs() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.syncs
 }
 
 // meet learns the names of the other machines, where they are not known or new.
@@ -591,13 +612,24 @@ func (r *Runner) knows() bool {
 	return r.named
 }
 
-// busy shows that a run goes on.
-func (r *Runner) busy() {
+// begins shows that a sync goes on, unless this core leaves.
+func (r *Runner) begins() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.leaves {
+		return false
+	}
+	r.syncs = true
 	next := *r.view.Sync
 	next.Busy = true
 	r.publish(View{Stand: On, Sync: &next, Fault: r.view.Fault})
+	return true
+}
+
+func (r *Runner) ended() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.syncs = false
 }
 
 // take keeps an answer of kalfa's. It says whether this machine syncs, and whether the

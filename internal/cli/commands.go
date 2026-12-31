@@ -634,15 +634,14 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Stayed:      taken.stayed(),
 		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
 		OwnWork: func() string {
-			sync := syncs.View()
 			switch {
 			case missing.Cloning():
 				return "the clone of a repository"
 			case maker.Running().Step != "":
 				return "a new Agent that is being made"
-			case sync.Updating:
+			case syncs.View().Updating:
 				return "the update of kalfa"
-			case sync.Sync != nil && sync.Sync.Busy:
+			case syncs.Syncs():
 				return "the memory sync"
 			case sorts.State().Running:
 				return "the sort of Inbox"

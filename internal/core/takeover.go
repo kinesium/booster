@@ -128,6 +128,7 @@ func (s *Server) HandOver(program string) {
 		s.leaving.Store(false)
 		return
 	}
+	s.syncs.Leave()
 	s.awaitOwnWork(ownWorkWait)
 	s.stopOnce.Do(func() {
 		log.Printf("%s takes over", program)
