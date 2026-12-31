@@ -2,6 +2,7 @@ import { Moon, Pause } from "lucide-react";
 
 const said: Record<string, string> = {
   waiting: "waits for you",
+  waits: "waits for the work it gave away",
   working: "works",
   background: "works in the background",
   starting: "starts",
