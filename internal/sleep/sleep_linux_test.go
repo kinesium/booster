@@ -57,6 +57,18 @@ func holds(t *testing.T, l *bustest.Logind, what string) {
 	eventually(t, what, func() bool { return l.Held(bustest.Sleep) == 1 && l.Held(bustest.Lid) == 1 })
 }
 
+func says(t *testing.T, l *logind, want sign) {
+	t.Helper()
+	select {
+	case s := <-l.signs():
+		if s != want {
+			t.Fatalf("it says %v, want %v", s, want)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatalf("no word, want %v", want)
+	}
+}
+
 func TestLogindWaitsForTheWork(t *testing.T) {
 	t.Parallel()
 	bus := bustest.Start(t)
@@ -135,16 +147,9 @@ func TestALidThatOpensAgain(t *testing.T) {
 	l := on(bus)
 	next := func(want sign) {
 		t.Helper()
-		select {
-		case s := <-l.signs():
-			if s != want {
-				t.Fatalf("it says %v, want %v", s, want)
-			}
-			if s != woke { // as hold does
-				l.free()
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatalf("no word, want %v", want)
+		says(t, l, want)
+		if want != woke { // as hold does
+			l.free()
 		}
 	}
 	take := func(lid int) {
@@ -168,6 +173,30 @@ func TestALidThatOpensAgain(t *testing.T) {
 	logind.Refuse("LidClosed", false)
 	next(woke)
 	take(1)
+}
+
+// TestALookFromBeforeTheTake: the lid has opened since that look, so it closes nothing. The
+// lid that cannot be seen any more is the next that the watch has to say.
+func TestALookFromBeforeTheTake(t *testing.T) {
+	t.Parallel()
+	bus := bustest.Start(t)
+	logind := bus.Logind(t, 5*time.Second)
+	l := on(bus)
+	defer l.free()
+	if _, err := l.take(); err != nil {
+		t.Fatal(err)
+	}
+	logind.CloseLidOnly()
+	says(t, l, closes)
+	l.free()
+	answer := logind.CatchLook()
+	logind.OpenLid()
+	if _, err := l.take(); err != nil {
+		t.Fatal(err)
+	}
+	answer()
+	logind.Refuse("LidClosed", true)
+	says(t, l, lost)
 }
 
 // TestALidThatIsRefused: a sleep waits all the same.
