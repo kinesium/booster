@@ -65,14 +65,12 @@ func TestAPromptOfAnAgentNamesItsSender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	to, err := c.Create(session.Spec{Kind: "paste", Dir: t.TempDir(), Prompt: "Mend the pier", StartedBy: worker.ID})
+	to, err := c.Create(session.Spec{Kind: "paste", Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	line := "Sent by an agent, not by the user in booster's window: worker of harbor, session " + worker.ID + "."
-	if snap := screen(t, srv, to.ID, worker.ID); !strings.Contains(unwrapped(snap), "Mend the pier") || !strings.Contains(unwrapped(snap), line) {
-		t.Errorf("the first prompt: %q", snap)
-	}
+	screen(t, srv, to.ID, "args:")
 	for _, sent := range []struct{ from, text, want string }{
 		{worker.ID, "The rope is new", "The rope is new\n\n" + line},
 		{"", "yes", "yes\n\nSent by a program outside booster's sessions, not by the user in booster's window."},

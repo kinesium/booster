@@ -52,8 +52,6 @@ type Spec struct {
 	Temporary bool `json:"temporary,omitempty"`
 	// Desk asks for a tab of the Desk in a folder that the Operator chose.
 	Desk bool `json:"desk,omitempty"`
-	// Signature is the core's word below the first prompt on who sent it.
-	Signature string `json:"-"`
 }
 
 // Size is a terminal size in cells.

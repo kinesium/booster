@@ -458,9 +458,6 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, err, info)
 		return
 	}
-	if askedBy(r) != cards.Operator && req.Prompt != "" {
-		req.Signature = s.signatureOf(req.StartedBy, req.Prompt)
-	}
 	info, err := s.backend.Create(req.Spec)
 	if err == nil && !info.IsConversation() && !info.Temporary {
 		if err := s.recent.Folder(info.Dir); err != nil {

@@ -215,23 +215,22 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 		r.Agent = newAgentID()
 	}
 	isConversation := known && spec.KalfaRole == kalfa.RoleConversation
-	first := spec.Prompt + spec.Signature
 	switch {
 	case spec.Desk:
 		if err := checkTab(spec); err != nil {
 			return session.Info{}, err
 		}
-		r.Desk, r.First = true, first
+		r.Desk, r.First = true, spec.Prompt
 	case isConversation:
 		dir, err := h.conversationFolder(spec)
 		if err != nil {
 			return session.Info{}, err
 		}
-		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, first
+		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, spec.Prompt
 	case r.info().IsThread():
-		r.First = first
+		r.First = spec.Prompt
 	}
-	info, err := h.start(r, launch{prompt: first})
+	info, err := h.start(r, launch{prompt: spec.Prompt})
 	switch {
 	case err == nil:
 		h.save()

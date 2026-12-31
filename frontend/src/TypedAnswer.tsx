@@ -21,6 +21,8 @@ export function TypedAnswer({ row, drafts, onAnswer, onFocus, onDraft }: Props) 
   const [sending, setSending] = useState(false);
   const text = drafts.get(row.key)?.text ?? "";
   const asks = row.asks!;
+  const asksNow = useRef(asks);
+  asksNow.current = asks;
   useLayoutEffect(() => {
     if (!field.current) return;
     field.current.style.height = "0";
@@ -39,8 +41,10 @@ export function TypedAnswer({ row, drafts, onAnswer, onFocus, onDraft }: Props) 
       type("");
       setSaid({ asks: draft.asks, text: queued ? "It gets your answer as soon as it can take one." : "It has your answer." });
     } catch (e) {
-      drafts.set(row.key, { ...draft, asks });
-      setSaid({ asks, text: `Not sent: ${e instanceof Error ? e.message : String(e)}`, isFault: true });
+      const now = asksNow.current;
+      drafts.set(row.key, { ...draft, asks: now });
+      const text = isSame(draft.asks, now) ? `Not sent: ${e instanceof Error ? e.message : String(e)}` : "Not sent, since it asks something else now. Enter gives it your words for this question.";
+      setSaid({ asks: now, text, isFault: true });
     } finally {
       setSending(false);
     }

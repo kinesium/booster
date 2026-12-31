@@ -14,7 +14,7 @@ bin/booster new -kind claude -dir ~/code/booster
 bin/booster new -kind claude -dir <store> -agent kalfa -role main -prompt 'text'   # a session of a kalfa Agent (KALFA_AGENT, KALFA_AGENT_ROLE: main, orchestrator, request or worker), with its first prompt
 bin/booster new -kind claude -role conversation -prompt 'text'   # a talk on the Desk, for no Agent and in a new folder of its own (see The Desk)
 bin/booster new -temp -dir ~/code/booster   # a temporary shell, which closes by itself ten minutes after its last command; it needs zsh (see Across a restart)
-bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent; -now types it at once, -if-ready at once or not at all, -submit=false types it only
+bin/booster prompt <id> 'text'      # an Action prompt as the agent's next turn, never into text the Operator has not sent, with a line below it that says which session sent it; -now types it at once, but not into a question or a menu, -if-ready at once or not at all, -submit=false types it only
 bin/booster result -agent <name> 'text'   # the result of a kalfa Agent's work waits for the session that started it (-session <id>), else for each thread of the Agent (see Results that wait); -repository <key> names the repository of its Task; with no -agent, -session is a conversation
 bin/booster transcript <id>         # the end of the talk in an agent's session, live or past, as plain text, for the agent of another one (see Several threads)
 bin/booster rename <id> <name>      # an empty name takes it away
