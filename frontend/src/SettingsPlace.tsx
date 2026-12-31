@@ -4,7 +4,7 @@ import { settingsFile, themePath } from "./configFiles";
 import type { Theme, ThemesState } from "./core";
 import { slotOf, type Layout } from "./layout";
 import type { Point } from "./popup";
-import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, stepNumber, valueOf, valueText, type SettingDef } from "./settingDefs";
+import { groupOnScreen, groupsOf, isSet, matches, parseNumber, parseText, stepNumber, valueOf, valueText, type SettingDef, type SettingsSpot } from "./settingDefs";
 import { viewIcons } from "./Slots";
 import { slotNames, views, type ViewId } from "./views";
 import { turned } from "./theme/oklch";
@@ -23,8 +23,8 @@ interface Props {
   layout: Layout;
   /** Rows of a group that are no settings; they stand above its settings. */
   rows?: Readonly<Record<string, ReactNode>>;
-  /** The setting to show first; a new object shows it again. */
-  at: { key: string } | null;
+  /** The setting or the group to show first; a new object shows it again. */
+  at: SettingsSpot | null;
   onSet(key: string, value: unknown): void;
   /** Takes a setting out of the file, so that its default holds. */
   onDefault(key: string): void;
@@ -47,8 +47,9 @@ export function SettingsPlace(p: Props) {
   const [query, setQuery] = useState("");
   const shown = defs.filter((d) => matches(d, query));
   const groups = groupsOf(shown);
-  const groupOf = (key: string) => defs.find((d) => d.key === key)?.group;
-  const [group, setGroup] = useState(() => (at && groupOf(at.key)) ?? groupsOf(defs)[0] ?? "");
+  const groupOf = (spot: SettingsSpot) => ("group" in spot ? spot.group : defs.find((d) => d.key === spot.key)?.group);
+  const key = at && "key" in at ? at.key : undefined;
+  const [group, setGroup] = useState(() => (at && groupOf(at)) ?? groupsOf(defs)[0] ?? "");
   const nav = useRef<HTMLElement>(null);
   const onPress = usePlate(nav);
   const list = useRef<HTMLDivElement>(null);
@@ -60,17 +61,18 @@ export function SettingsPlace(p: Props) {
     setFound(at);
     if (at) {
       setQuery("");
-      setGroup(groupOf(at.key) ?? group);
+      setGroup(groupOf(at) ?? group);
     }
   }
   useLayoutEffect(() => {
-    const row = at && list.current?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(at.key)}"]`);
+    if (at && "group" in at) list.current?.querySelector(`[data-group="${CSS.escape(at.group)}"]`)?.scrollIntoView({ block: "start" });
+    const row = key && list.current?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(key)}"]`);
     if (!row) return search.current?.focus();
     row.scrollIntoView({ block: "center" });
     // The chosen value, else the control's first part: never the button that brings back the default.
     const control = row.querySelector<HTMLElement>('[aria-pressed="true"]') ?? row.querySelector<HTMLElement>(".ctl button, .ctl input");
     control?.focus({ preventScroll: true });
-  }, [at]);
+  }, [at, key]);
 
   const scrolled = () => {
     const box = list.current;
@@ -135,7 +137,7 @@ export function SettingsPlace(p: Props) {
                 {shown
                   .filter((d) => d.group === g)
                   .map((d) => (
-                    <SettingRow key={d.key} def={d} found={d.key === at?.key} settings={settings} onDefault={p.onDefault}>
+                    <SettingRow key={d.key} def={d} found={d.key === key} settings={settings} onDefault={p.onDefault}>
                       <SettingControl def={d} place={p} />
                     </SettingRow>
                   ))}

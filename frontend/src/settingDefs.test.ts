@@ -106,4 +106,6 @@ test("the group on the screen stays while its heading shows", () => {
   expect(groupOnScreen("c", tops, 300, 400)).toBe("c"); // the last one, which cannot reach the top
   expect(groupOnScreen("c", tops, 100, 300)).toBe("a"); // its settings fill the screen
   expect(groupOnScreen("a", [], 0, 400)).toBe("a");
+  const scrolledTo = [{ group: "a", top: -300 }, { group: "b", top: -0.4 }, { group: "c", top: 200 }];
+  expect(groupOnScreen("b", scrolledTo, 0, 400)).toBe("b"); // a scroll ends at a part of a pixel
 });

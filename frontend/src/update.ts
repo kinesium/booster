@@ -1,4 +1,4 @@
-/** What the window draws and says of the versions of booster: the number beside its name, what opens in the island, the word after an update, and the rows in Settings. No DOM, no React. */
+/** What the window draws and says of the versions of booster: the one that runs under its name, the number of a new one beside it, what opens in the island, the word after an update, and the rows in Settings. No DOM, no React. */
 
 import { clockOf } from "./activity";
 import type { UpdateView, UpdateWay, VersionNews, WaitingVersion } from "./core";
@@ -59,8 +59,18 @@ export interface UpdatedWord {
 
 /** How a version is called: by its number, or by the first signs of its commit, as git and GitHub do. */
 const called = ({ number, commit }: { number?: string; commit?: string }) => number ?? commit?.slice(0, 7);
-/** The version that runs. A build that was made by hand has no name: its commit may be on this machine alone. */
-const calledHere = (view: UpdateView) => (view.is === "dev" || view.is === "try" ? called(view) : view.number);
+export const versionHere = (view: UpdateView): string => [called(view), view.number ? "stable" : (view.is ?? "local")].filter(Boolean).join(" · ");
+
+export function originOf({ number, is, branch, looks, changed, inDevelop }: UpdateView): string {
+  if (number) return "It is a release.";
+  if (is === "dev") return "It is a build of develop.";
+  if (is === "try") return `It is a try of ${branch}, which ends once develop has that branch.`;
+  if (!looks) return `It is a build of a checkout${changed ? " with changes that are in no commit" : ""}, which does not update itself.`;
+  if (changed) return "It was installed by hand, with changes that are in no commit.";
+  if (inDevelop === undefined) return "It was installed by hand.";
+  return `It was installed by hand, and develop ${inDevelop ? "has" : "does not have"} its commit.`;
+}
+
 const booster = (name: string | undefined, none: string) => (name ? `booster ${name}` : none);
 const theOneBefore = "the version before";
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -75,7 +85,7 @@ function sessionsWork(sessions: number, work: "work" | "worked"): string {
 export const signOfUpdate = ({ new: newer }: UpdateView): string | null => (newer && !newer.left && called(newer)) || null;
 
 function thisOne(view: UpdateView): string {
-  const name = calledHere(view);
+  const name = called(view);
   return name ? `${name}, this one` : "this local build";
 }
 
@@ -108,7 +118,7 @@ export function fellWords(view: UpdateView, news: VersionNews): UpdateWords {
     lit: "here",
     runs: false,
     title: `${upperName(booster(name, "the new version"))} did not hold`,
-    why: [`${upperName(booster(calledHere(view), theOneBefore))} runs again.${name ? ` ${name} does not come again by itself.` : ""}`],
+    why: [`${upperName(booster(called(view), theOneBefore))} runs again.${name ? ` ${name} does not come again by itself.` : ""}`],
     fault: news.why,
     away: "Close",
   };
@@ -117,7 +127,7 @@ export function fellWords(view: UpdateView, news: VersionNews): UpdateWords {
 /** The word that another version runs now. */
 export function updatedWord(view: UpdateView, news: VersionNews, sessions: number): UpdatedWord {
   const again = news.is === "back";
-  const name = calledHere(view);
+  const name = called(view);
   if (view.is === "try" && !again) return { title: `booster is a try of ${view.branch} now`, came: sessionsWork(sessions, "worked"), page: view.page };
   return { title: name ? `booster is ${name} ${again ? "again" : "now"}` : "The version before is back", came: sessionsWork(sessions, "worked"), page: view.page };
 }
@@ -146,15 +156,15 @@ const sentences = (...parts: (string | false | undefined)[]) => parts.filter(Boo
 export function versionRows(view: UpdateView, now: Date): VersionRow[] {
   const { new: newer, waits: waiting, before, goes, refused } = view;
   const waits = goes ? ({ waits: true } as const) : {};
-  const here = calledHere(view);
-  const name = booster(here, "A local build of booster");
+  const here = called(view);
+  const name = `booster ${versionHere(view)}`;
   const isTry = view.is === "try";
-  if (!view.looks) return [{ key: "this", name, says: "It is a build of a checkout, which does not update itself." }];
+  if (!view.looks) return [{ key: "this", name, says: originOf(view) }];
   const rows: VersionRow[] = [
     {
       key: "this",
       name,
-      says: sentences(isTry && `It is a try of ${view.branch}, which ends once develop has that branch.`, lookedText(view, now)),
+      says: sentences(originOf(view), lookedText(view, now)),
       fault: view.fault && `The last look found nothing out: ${view.fault}`,
       page: view.page,
       button: { does: "look", text: view.looking ? "Looking…" : "Look now", ...(view.looking && { waits: true }) },
