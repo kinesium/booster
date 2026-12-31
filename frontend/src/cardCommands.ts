@@ -7,7 +7,7 @@
 import { isStopped, startsItself } from "./autonomous";
 import { awaitsWords, takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
-import { beforeWork, cardsText, mayGiveAgain, mayGo, mayStartNow, mayPlace, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
+import { beforeWork, cardsText, mayGiveAgain, mayGo, mayStartNow, mayPlace, mayTake, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
 import type { Card } from "./core";
 import { isTopic, maySplit, partsOf } from "./joined";
 import { isKey, keyOf } from "./keys";
@@ -28,6 +28,8 @@ export type CardCommand =
   | "topic"
   | "later"
   | "outOfLater"
+  | "take"
+  | "drop"
   /** Takes a card apart into the ones that it was made of. */
   | "split"
   /** The answer to what an agent found. */
@@ -91,7 +93,8 @@ export function cardMenu(c: Card, answered: readonly string[] = []): Offer<CardC
   const work = c.work;
   if (c.mark && c.column === "inbox") group({ command: "confirm", label: closeLabel(c) }, { command: "refuse", label: "Keep it" });
   group(
-    c.column === "inbox" && mayGo(c).includes("ready") && { command: "ready", label: "Move to Ready", keys: keyOf("moveRight") },
+    c.column === "inbox" && mayGo(c).includes("ready") && { command: "ready", label: mayTake(c) ? "Start" : "Move to Ready", keys: keyOf("moveRight") },
+    mayTake(c) && { command: "take", label: "Take", keys: "M" },
     mayPlace(c) && { command: "topic", label: "Move to a topic", keys: "T" },
     mayPlace(c) && (c.later ? { command: "outOfLater", label: "Out of Deferred", keys: "L" } : { command: "later", label: "Defer", keys: "L" }),
     c.column === "ready" && !startsItself(c) && { command: "up", label: "Move up", keys: keyOf("moveUp") },
@@ -104,7 +107,7 @@ export function cardMenu(c: Card, answered: readonly string[] = []): Offer<CardC
     hasSession(c) && { command: "session", label: sessionLabel(c), keys: keyOf("cardSession") },
   );
   if (maySend(c)) group({ command: "send", label: "Send to a session…" }, { command: "start", label: "New session with it…" });
-  if (beforeWork(c)) group(mayEdit(c) && { command: "edit", label: "Edit", keys: "F2" }, maySplit(c) && splitWay(c), { command: "pick", label: "Pick it with others", keys: "Space" }, { command: "hand", label: "Done by hand" });
+  if (beforeWork(c)) group(mayEdit(c) && { command: "edit", label: "Edit", keys: "F2" }, maySplit(c) && splitWay(c), { command: "pick", label: "Pick it with others", keys: "Space" }, { command: "hand", label: "Done by hand" }, mayTake(c) && { command: "drop", label: "Close, not to be done" });
   if (c.column === "done") group({ command: "putBack", label: "Put it back in Inbox" }, { command: "delete", label: "Delete for good…" });
   return out;
 }
@@ -160,6 +163,14 @@ export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
     return [
       { command: "confirm", label: closeLabel(c), tip: "It goes to the archive, with its words", primary: true },
       { command: "refuse", label: "Keep it", tip: "It stays in Inbox as your note, and no agent marks it again" },
+    ];
+  }
+  if (mayTake(c)) {
+    return [
+      { command: "ready", label: "Start", tip: `Your yes to it: an agent starts it ${c.project ? "now" : "once it has a Project"} (${keyOf("moveRight")})`, primary: true },
+      { command: "take", label: "Take", tip: "It is yours: it stands with your cards (M)" },
+      { command: "drop", label: "Close", tip: "Not to be done: it goes to the archive, and no agent starts it" },
+      { command: "edit", label: "Edit", tip: "Change its words (F2)" },
     ];
   }
   if (c.column === "inbox") {
@@ -229,6 +240,7 @@ export function cardKey(k: Keys, c: Card, answered: readonly string[] = []): Car
   if (k.key === "F2") return mayEdit(c) ? "edit" : null;
   if (!mayPlace(c)) return null;
   if (k.code === "KeyT") return "topic";
+  if (k.code === "KeyM") return mayTake(c) ? "take" : null;
   return k.code === "KeyL" ? (c.later ? "outOfLater" : "later") : null;
 }
 

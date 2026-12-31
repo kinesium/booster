@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
-import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, newestNote, quoted, readyText, startSession, startsElsewhere } from "./cards";
+import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, mayTake, newestNote, quoted, readyText, startSession, startsElsewhere } from "./cards";
 import { startsItself } from "./autonomous";
 import { noAnswer, takesAnswer, type CardAnswer } from "./cardAnswer";
 import type { CardCommand, GroupCommand } from "./cardCommands";
@@ -458,6 +458,26 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     [put, changeCards],
   );
 
+  const take = useCallback(
+    (cards: readonly Card[]) => {
+      const list = cards.filter(mayTake);
+      const { source, state } = now.current;
+      const [only] = list;
+      const topic = list.length === 1 && !only.later ? source.topics.find((t) => t.id === only.topic) : undefined;
+      const text = list.length > 1 ? `${cardsText(list.length)} are yours now, and stand with your cards.` : only && `${quoted(only)} is yours now${only.later ? ", in Deferred" : topic ? `, in “${topic.name}”` : ", on its own"}.`;
+      const group = only?.later ? "later" : topic && topicGroup(topic.id);
+      void changeCards(list, (c) => put(c.id, { mine: true }), () => text, list.length === 1 && group && !isOpen(group, state) ? { lands: group } : {});
+    },
+    [put, changeCards],
+  );
+  const drop = useCallback(
+    (cards: readonly Card[]) => {
+      const list = cards.filter(mayTake);
+      void changeCards(list, (c) => core.closeCard(c.id, "dropped"), () => (list.length > 1 ? `${cardsText(list.length)} are closed as not to be done.` : `${quoted(list[0])} is closed as not to be done.`));
+    },
+    [core, changeCards],
+  );
+
   /** One step up or down in Ready. */
   const shift = useCallback(
     (card: Card, by: 1 | -1) => {
@@ -547,6 +567,10 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           return dialog({ kind: "topics", cards: several, ...point });
         case "later":
           return place(several, { to: "later", name: "Deferred" });
+        case "take":
+          return take(cardsOf(several));
+        case "drop":
+          return drop(cardsOf(several));
         case "outOfLater":
           return outOfLater(cardsOf(several).filter((c) => c.later));
         case "split":
@@ -570,7 +594,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         }
       }
     },
-    [core, change, dialog, dispatch, move, shift, place, outOfLater, split, confirm, changeCards, cardsOf, putBack, replies, goTo, sayOf, byKeys],
+    [core, change, dialog, dispatch, move, shift, place, take, drop, outOfLater, split, confirm, changeCards, cardsOf, putBack, replies, goTo, sayOf, byKeys],
   );
 
   const runGroup = useCallback(

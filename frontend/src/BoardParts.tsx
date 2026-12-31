@@ -1,6 +1,6 @@
 import { Archive, ChevronDown, ChevronRight, Pause, Play, Plus } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { aboutColumn, archiveGroup, archiveShelves, doneGroups, inboxGroups, inColumn, isFiltered, isOpen, projectsOf, rowKey, shelfGroup, topicGroup, type BoardState, type CardGroup } from "./board";
+import { aboutColumn, agentsLater, archiveGroup, archiveShelves, byProject, doneGroups, inColumn, isFiltered, isOpen, isUnseen, ownCards, projectsOf, rowKey, shelfGroup, shownGroups, topicGroup, type BoardState, type CardGroup } from "./board";
 import { fitting } from "./boardNav";
 import { columns, projectName, workersOf } from "./cards";
 import { CardTile, Marks, tileProps, type TileOf } from "./CardTile";
@@ -139,7 +139,7 @@ export function PlainColumn({ id, of }: { id: "ready" | "work" | "you"; of: Boar
 export function InboxColumn({ of, onNew }: { of: BoardOf; onNew(): void }) {
   const { state, source, change } = of.board;
   const list = useRef<HTMLDivElement>(null);
-  const groups = inboxGroups(source, state, of.now);
+  const groups = shownGroups(source, state, of.now);
   // With a filter the groups with a hit are open only where Inbox then needs no scroll.
   const tries = isFiltered(state) && state.hitsFit && state.flipped.length === 0;
   useLayoutEffect(() => {
@@ -149,7 +149,7 @@ export function InboxColumn({ of, onNew }: { of: BoardOf; onNew(): void }) {
   const settled = !isFiltered(state) && groups.length > 0 && groups.every((g) => g.kind === "later");
   return (
     <section className="board-col inbox" data-column="inbox" aria-label="Inbox">
-      <Head id="inbox" list={inColumn(source, "inbox", state)} of={of} onNew={onNew} />
+      <Head id="inbox" list={ownCards(inColumn(source, "inbox", state))} of={of} onNew={onNew} />
       <div className="board-list" role="list" aria-label="Inbox" ref={list}>
         {groups.length === 0 && <None id="inbox" state={state} />}
         {settled && <p className="board-none">Nothing to sort, and nothing to choose from. A new note lands here, and an agent finds its topic some minutes later.</p>}
@@ -162,8 +162,9 @@ export function InboxColumn({ of, onNew }: { of: BoardOf; onNew(): void }) {
 const rowTips: Record<CardGroup["kind"], (g: CardGroup) => string | undefined> = {
   topic: (g) => (g.yours ? "You gave it this name, so the agent keeps it" : "A topic that the agent made; rename it with F2, and the agent keeps your name"),
   new: () => "What you wrote since the last sort. An agent sorts it some minutes after your last note, and starts nothing",
+  agents: () => "What agents found and wrote down by themselves. Nothing starts them but you: Start, Take or Close",
   close: () => "An agent found that these are done already. They close when you say so",
-  later: () => "Not for now: an agent puts a card here only where its words or the Project’s Plan say so",
+  later: (g) => g.id === agentsLater ? "What agents wrote for a later time" : "Not for now: an agent puts a card here only where its words or the Project’s Plan say so",
   days: () => undefined,
   alone: () => undefined,
 };
@@ -171,7 +172,8 @@ const rowTips: Record<CardGroup["kind"], (g: CardGroup) => string | undefined> =
 /** A group as one row, and its cards under it while it is open. */
 function Group({ g, of }: { g: CardGroup; of: BoardOf }) {
   const { state } = of.board;
-  const takes = g.kind === "topic" || g.kind === "later";
+  const takes = g.kind === "topic" || g.id === "later";
+  const fresh = g.kind === "agents" ? g.cards.filter((c) => isUnseen(c, state.agentsSeen)).length : 0;
   const end =
     g.kind === "close" ? (
       <button className="board-close" type="button" tabIndex={-1} data-do="confirmAll" title="Yes to each: they go to the archive, with your words">
@@ -181,20 +183,39 @@ function Group({ g, of }: { g: CardGroup; of: BoardOf }) {
       <button className="board-close" type="button" tabIndex={-1} data-do="sort" title="An agent sorts them into topics now, and starts nothing">
         Sort now
       </button>
-    ) : g.kind === "topic" ? (
+    ) : g.kind === "topic" || g.kind === "agents" ? (
       <span className="board-side">
         {!state.project && <Marks projects={projectsOf(g.cards)} />}
-        <span className="board-age">{ageText(new Date(g.newest).toISOString(), of.now, g.newestDay)}</span>
+        {g.newest > 0 && <span className="board-age">{ageText(new Date(g.newest).toISOString(), of.now, g.newestDay)}</span>}
       </span>
     ) : null;
   return (
-    <Fold id={g.id} kind={g.kind} name={g.name} count={g.cards.length < g.all ? `${g.cards.length} of ${g.all}` : String(g.all)} about={g.about} tip={rowTips[g.kind](g)} end={end} of={of} open={isOpen(g.id, state)} drop={takes ? (g.topic ? topicGroup(g.topic) : "later") : undefined}>
+    <Fold id={g.id} kind={g.kind} name={g.name} count={g.cards.length < g.all ? `${g.cards.length} of ${g.all}` : String(g.all)} about={fresh > 0 ? `${fresh} new since you looked` : g.about} fresh={fresh > 0} tip={rowTips[g.kind](g)} end={end} of={of} open={isOpen(g.id, state)} drop={takes ? (g.topic ? topicGroup(g.topic) : "later") : undefined}>
       <div className="board-in" role="list" aria-label={g.name}>
-        {g.cards.map((c) => (
-          <CardTile key={c.id} {...tileProps(c, of)} />
-        ))}
+        {g.kind === "agents"
+          ? byProject(g.cards).map((p) => <OfProject key={p.project} {...p} of={of} />)
+          : g.cards.map((c) => <CardTile key={c.id} {...tileProps(c, of)} />)}
       </div>
     </Fold>
+  );
+}
+
+function OfProject({ project, cards, of }: { project: string; cards: Card[]; of: BoardOf }) {
+  const { state, change } = of.board;
+  const all = cards.every((c) => state.picked.includes(c.id));
+  return (
+    <>
+      <p className="board-of">
+        {project && <ProjectMark project={project} />}
+        <span>{projectName(project)}</span>
+        <button className="board-do" type="button" title={all ? "Pick none of them" : "Then start, take or close them together"} onClick={() => change({ do: "pickAll", cards: cards.map((c) => c.id) })}>
+          {all ? "Pick none" : `Pick all ${cards.length}`}
+        </button>
+      </p>
+      {cards.map((c) => (
+        <CardTile key={c.id} {...tileProps(c, of)} />
+      ))}
+    </>
   );
 }
 
@@ -204,6 +225,7 @@ interface FoldProps {
   name: string;
   count: string;
   about?: string;
+  fresh?: boolean;
   tip?: string;
   /** What stands at the right end of the row. */
   end?: ReactNode;
@@ -217,7 +239,7 @@ interface FoldProps {
 }
 
 /** A row that opens in place; its children are drawn only while it is open. */
-function Fold({ id, kind, name, count, about, tip, end, mark, of, open, drop, children }: FoldProps) {
+function Fold({ id, kind, name, count, about, fresh, tip, end, mark, of, open, drop, children }: FoldProps) {
   const { renames, rename } = of.board;
   const key = rowKey(id);
   const naming = renames === id;
@@ -240,7 +262,7 @@ function Fold({ id, kind, name, count, about, tip, end, mark, of, open, drop, ch
             {naming ? <NameField shown={name} label="The topic’s name" onEnd={rename} /> : <b>{name}</b>}
             <span className="n">{count}</span>
           </p>
-          {about && <p className="board-about">{about}</p>}
+          {about && <p className={fresh ? "board-about fresh" : "board-about"}>{about}</p>}
         </div>
         {end}
       </div>

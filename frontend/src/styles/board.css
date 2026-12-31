@@ -150,9 +150,19 @@ span.board-none { padding: 0; color: var(--color-muted); white-space: nowrap; }
 .board-gname .name-field { height: 20px; margin: -1px 0 -1px -4px; font-weight: 600; }
 .board-about { overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .board-group.new .board-about { white-space: normal; }
+.board-about.fresh { color: var(--color-accent); }
+.board-of { display: flex; align-items: center; gap: 7px; min-height: 22px; margin: 2px 4px 0; color: var(--color-ink-2); font-size: var(--text-xs); font-weight: 600; }
+.board-of:not(:first-child) { margin-top: 6px; }
+.board-of .board-do { margin-left: auto; font-weight: 550; }
+.board-in > .board-of { grid-column: 1 / -1; }
+.unseen { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--color-accent); vertical-align: 2px; }
+.board-foot.on-point { display: none; position: absolute; right: 6px; bottom: 6px; gap: 2px; margin: 0; padding: 1px 3px; border-radius: 12px; background: color-mix(in oklab, var(--color-ink) 18%, var(--solid-deep)); }
+.on-point .board-do { margin: 0; }
+.board-card:is(:hover, .open, :focus-visible) > .board-foot.on-point { display: flex; }
 .board-group:is(.later, .archive, .shelf) > .board-row b { color: var(--color-ink-2); font-weight: 400; }
 .board-row .board-close { align-self: center; }
 .board-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.board-group.open .board-in :is(.board-card, .board-do) { scroll-margin-top: 56px; }
 .board-col.done .board-in { gap: 0; }
 .board-in h4 { margin: var(--space-2xs) var(--space-2xs) 0; overflow: hidden; color: var(--color-muted); font-size: var(--text-xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .board-in > .more { justify-self: start; }
