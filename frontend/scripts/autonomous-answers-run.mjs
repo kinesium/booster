@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { autonomousScene } from "./autonomous-scene.mjs";
 
 const waits = 4_000;
@@ -33,6 +33,10 @@ const textOf = (selector) => evaluate(`(document.querySelector('${selector}')?.i
 const git = (...args) => run("git", ["--git-dir", at("home/harbor.git"), ...args]);
 const files = () => git("ls-tree", "-r", "--name-only", "main").split("\n");
 const type = (text) => send("Input.insertText", { text });
+const sessionOf = (task) => lines().find((l) => l.kind === "work" && l.task === task).session;
+const lives = async (task) => (await (await fetch(`${base}/api/sessions`)).json()).some((s) => s.id === sessionOf(task));
+const hasReport = (task) => JSON.parse(readFileSync(at("home/.local/state/booster-self/results.json"), "utf8")).reports.some((r) => r.text.startsWith(`Task ${task} `));
+const isLeft = async (task) => hasReport(task) && (await lives(task));
 const standsOver = (text) => `(() => { const word = document.querySelector(".board-word"); if (!word?.innerText.includes(${JSON.stringify(text)}) || !document.querySelector(".board-sheet")) return false; const r = word.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((x) => word.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2))); })()`;
 const doubleClick = async (name) => {
   const p = await evaluate(`(() => { const r = [...document.querySelectorAll(".board-sheet button")].find((b) => b.innerText.trim() === "${name}").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
@@ -130,9 +134,12 @@ await steps(async () => {
   if (!startsOwners) await eventually("the first answer is in the hand of the next main session", async () => startsOf(change.id) === 2);
   await isIn("you", undo.id);
   await until("the window has the core again", `!document.body.innerText.includes("Core lost") && !!document.querySelector('${column("you")} ${tile(undo.id)}')`, 15_000);
+  isTrue("the work has its report and its session until the undo", await isLeft(first.undo.task.id));
   await click("Undo the work", { within: ".board-sheet" });
   await eventually("the same Send stores the undo", async () => noteOf(undo.id).words[0].text.startsWith("[undo"));
   await isIn("work", undo.id);
+  await eventually("the undo takes the report on that work away, and ends its session", async () => !hasReport(first.undo.task.id) && !(await lives(first.undo.task.id)), 30_000);
+  isTrue("the report and the session of a card that was not undone stay", await isLeft(first.guide.task.id));
   isTrue("the undone card waits too, and still no new card has started", startsOf(undo.id) === 1 && startsOf(ready.id) === 0 && startsOf(marked.id) === 0);
 
   holdsStarts(false);
@@ -149,6 +156,8 @@ await steps(async () => {
     isTrue("its brief covers the Task before it", before?.[0].id === first[k].task.id && !!before[0].brief.changed);
   }
   isTrue("the answer to a stop goes on from its branch", run("git", ["log", "--format=%s", again.stop.work.branch], { cwd: at("home/code/harbor") }).includes(`The work of ${first.stop.task.id}`));
+  const undoing = lines().findLast((l) => l.kind === "work" && l.card === undo.id).task;
+  isTrue("the Task that took the work back has its own report and session, until Seen", undoing !== first.undo.task.id && (await isLeft(undoing)) && !hasReport(first.undo.task.id));
   const note = noteOf(undo.id);
   isTrue("the undone card is guided in Inbox, with no Task, in kalfa too", !again.undo.mode && !again.undo.task && !again.undo.reply && note.state === "inbox" && !note.mode && !note.task);
   isTrue("its work is taken back, and the other's stays", !files().includes(`berths/${first.undo.task.id}.txt`) && files().includes(`berths/${first.change.task.id}.txt`));

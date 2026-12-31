@@ -156,14 +156,15 @@ opens the list then too. Ctrl+Shift+J still goes from one agent that waits to th
 ## Reports
 
 When work that a session gave away has ended, its report lies beside that session: what is
-there now, the proof or the reason why it is not done, what nobody checked, and the next step
-that the agent proposes. It starts no turn. The agent learns of it with your next prompt, and
-until then the report says so. Where the next step is a card, Start beside its name moves it
-to Ready, and a [new session](board.md#the-cards-for-agents) does the work while this one stays
-quiet. The report goes once all of its cards have begun. "Ask it" shows the session that did
-the work, which has no row in the Agents tree any more but still answers a prompt. "Seen" takes
-the report away and ends that session; so does your yes to the card on the Board. Of several reports one is open, and a
-click on another opens that one. What a report is made from is in
+there now, the proof or the reason why it is not done, what nobody checked, and the next
+step that the agent proposes. It starts no turn. The agent learns of it with your next
+prompt, and until then the report says so. Where the next step is a card, Start beside its
+name moves it to Ready, and a [new session](board.md#the-cards-for-agents) does the work
+while this one stays quiet. The report goes once all of its cards have begun. "Ask it"
+shows the session that did the work, which has no row in the Agents tree any more but
+still answers a prompt. "Seen" takes the report away and ends that session; so does your
+yes to the card on the Board, and Undo the work there. Of several reports one is open, and
+a click on another opens that one. What a report is made from is in
 [Reports](agents.md#reports) of the page on the agents.
 
 Beside a thread of an Agent they lie in a column at the right of the terminal, under what

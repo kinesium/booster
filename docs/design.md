@@ -555,12 +555,15 @@ is left to start, since nothing in it waits for the Operator then. A card that w
 from the Board alone leaves the report where it is, because that says nothing of whether the
 Operator has read it.
 
-A report goes when the Operator has seen it and not when the agent has read it. The two are
-apart: the next prompt can be about something else, and then the agent knows of the end
-while the Operator still does not. "Seen" is no yes to the result. That one is on the Board,
-and it takes the report away because it says more. The session of the work lives until the
-same look and ends with it ([The calm tree](#the-calm-tree)). It has no row by then, so the
-report has the one quiet way to it, for a question before "Seen".
+A report goes when the Operator has seen it and not when the agent has read it. The two
+are apart: the next prompt can be about something else, and then the agent knows of the
+end while the Operator still does not. "Seen" is no yes to the result. That one is on the
+Board, and it takes the report away because it says more. So does Undo the work: who takes
+a work back has read what came of it, and a report that still calls it done would be
+wrong. Rejected: to keep that report until the work is taken back, since the card says how
+far that is, and its session has no part in it. The session of the work lives until the
+same look and ends with it ([The calm tree](#the-calm-tree)). It has no row by then, so
+the report has the one quiet way to it, for a question before "Seen".
 
 **For you** is the one list of what waits, for all Agents and the Desk: questions, stuck Tasks and
 reports. Before it the amber bead only counted and led to the next one, the column For you of
