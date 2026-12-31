@@ -143,7 +143,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	var ends *over.Ends
 	hearing := func(live []session.Info) []session.Info { return ends.Hearing(live) }
 	told := reports.Sources{Results: func(live []session.Info) []results.Report { return waiting.Reports(hearing(live)) }, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
-	ends, err = over.Open(filepath.Join(dir, "over.json"), over.Sources{Sessions: host.List, Works: tasks.Works, Reports: told.Reports, End: host.End, Rest: host.Rest, OnChange: func() { changed() }})
+	ends, err = over.Open(filepath.Join(dir, "over.json"), over.Sources{Sessions: host.List, Works: tasks.Works, Reports: told.Reports, End: host.End, Rest: host.Rest, Read: tasks.ChangedIn, OnChange: func() { changed() }})
 	if err != nil {
 		t.Fatal(err)
 	}

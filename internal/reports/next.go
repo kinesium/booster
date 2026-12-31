@@ -1,8 +1,10 @@
 package reports
 
 import (
+	"log"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
@@ -56,6 +58,24 @@ func (s Sources) On(task cards.Task, sessions []session.Info, projects []project
 	return slices.DeleteFunc(s.kept(sessions, projects), func(r Report) bool {
 		return r.Task != task.ID || !strings.EqualFold(r.Project, task.Project)
 	})
+}
+
+func (s Sources) PutAwayAnswered(sessions []session.Info, known func() (project.Overview, error), answered func(project, task string) time.Time, putAway func(id string) error) {
+	if len(s.Results(sessions)) == 0 {
+		return
+	}
+	all, err := known()
+	if err != nil {
+		return
+	}
+	for _, r := range s.kept(sessions, all.Projects) {
+		if r.Task == "" || answered(r.Project, r.Task).Before(r.At) {
+			continue
+		}
+		if err := putAway(r.ID); err != nil {
+			log.Printf("reports: the one on the work of a card that was answered stays: %v", err)
+		}
+	}
 }
 
 func (r Report) HasNext(card string) bool {
