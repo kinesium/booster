@@ -38,6 +38,7 @@ type question struct {
 	Repository string   `json:"repository"`
 	State      string   `json:"state"`
 	Asks       string   `json:"asks"`
+	Does       string   `json:"does"`
 	Present    string   `json:"present"`
 	Goal       string   `json:"goal"`
 	Asked      string   `json:"asked"`
@@ -80,7 +81,7 @@ func (b *Briefer) questionOf(ctx context.Context, s session.Info) (q question, o
 	last := b.last[s.ID]
 	b.mu.Unlock()
 	q = question{
-		Name: s.Called(), Repository: w.Repository, State: stateOf(s), Asks: asksOf(s),
+		Name: s.Called(), Repository: w.Repository, State: stateOf(s), Asks: asksOf(s), Does: doesOf(s),
 		Goal: oneline.Ends(w.Goal, 2000, 500), Asked: w.Asked, Done: append([]string{}, w.Done[max(0, len(w.Done)-lastDone):]...),
 		Prompts: said(end.Turns, transcript.You, "", 250, 150), Said: said(end.Turns, transcript.Agent, last, 600, 1400),
 	}
@@ -139,9 +140,20 @@ func asksOf(s session.Info) string {
 	case s.Shown.Question != "":
 		return s.Shown.Question
 	case s.Tool != nil:
-		return strings.TrimSuffix(s.Tool.Name+": "+oneline.Ends(s.Tool.Detail, 300, 100), ": ")
+		return toolOf(s)
 	}
 	return s.Shown.Detail
+}
+
+func doesOf(s session.Info) string {
+	if stateOf(s) != "works" || s.Tool == nil {
+		return ""
+	}
+	return toolOf(s)
+}
+
+func toolOf(s session.Info) string {
+	return strings.TrimSuffix(s.Tool.Name+": "+oneline.Ends(s.Tool.Detail, 300, 100), ": ")
 }
 
 func (b *Briefer) ask(ctx context.Context, q question) (headless.Answer, string) {
@@ -163,12 +175,15 @@ func (b *Briefer) ask(ctx context.Context, q question) (headless.Answer, string)
 type sentences struct {
 	Task   string `json:"task"`
 	Status string `json:"status"`
+	Now    string `json:"now"`
 }
 
 // maxSentence is how many characters a sentence may have. The run is asked for
 // ten words, which are some 60; the box has room for some more, and a longer one
 // is cut there.
 const maxSentence = 100
+
+const maxWords = 5
 
 // sentencesIn takes the sentences from an answer; ok is false when it does not
 // say where the work stands. A small model sometimes writes something round the
@@ -178,8 +193,16 @@ func sentencesIn(answer string) (s sentences, ok bool) {
 	if from < 0 || to < from || json.Unmarshal([]byte(answer[from:to+1]), &s) != nil {
 		return sentences{}, false
 	}
-	s.Task, s.Status = clean(s.Task), clean(s.Status)
+	s.Task, s.Status, s.Now = clean(s.Task), clean(s.Status), fewWords(clean(s.Now))
 	return s, s.Status != ""
+}
+
+func fewWords(text string) string {
+	words := strings.Fields(text)
+	if len(words) <= maxWords {
+		return text
+	}
+	return strings.TrimRight(strings.Join(words[:maxWords], " "), ",;:.") + "…"
 }
 
 var marks = strings.NewReplacer("`", "", "**", "")

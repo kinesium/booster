@@ -140,6 +140,7 @@ type Info struct {
 type Brief struct {
 	Task   string `json:"task,omitempty"`   // what the work is for
 	Status string `json:"status,omitempty"` // where it stands
+	Now    string `json:"now,omitempty"`    // what goes on, in at most five words
 	// At is the moment that it speaks of: what the session did later it does not
 	// know.
 	At time.Time `json:"at"`

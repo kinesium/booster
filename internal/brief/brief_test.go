@@ -68,7 +68,7 @@ func fakeClaude(dir string) {
 // noon is when each test begins; its clock stands until the test moves it.
 var noon = time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
 
-const good = `{"task": "Draw a map of the harbor.", "status": "Pick one of two colours; the piers are drawn."}`
+const good = `{"task": "Draw a map of the harbor.", "status": "Pick one of two colours; the piers are drawn.", "now": "which of the two colours?"}`
 
 // world is a Briefer over sessions that a test changes.
 type world struct {
@@ -234,7 +234,7 @@ func TestAfterATurn(t *testing.T) {
 	w.Heard("map", agentstate.Report{Event: agentstate.Finished, Text: "The piers are drawn. Which colour do you want?"})
 	w.until("the brief", func() bool { return w.brief("map").Status != "" })
 
-	if got, want := w.brief("map"), (session.Brief{Task: "Draw a map of the harbor", Status: "Pick one of two colours; the piers are drawn", At: noon.Add(time.Minute)}); got != want {
+	if got, want := w.brief("map"), (session.Brief{Task: "Draw a map of the harbor", Status: "Pick one of two colours; the piers are drawn", Now: "which of the two colours?", At: noon.Add(time.Minute)}); got != want {
 		t.Errorf("the brief is %+v, want %+v", got, want)
 	}
 	r := w.runs()[0]
@@ -351,6 +351,84 @@ func TestLook(t *testing.T) {
 	}
 }
 
+func TestRows(t *testing.T) {
+	works := func(since time.Duration) session.Info {
+		return in(with(agent("s", ""), known), agentstate.Working, noon.Add(since))
+	}
+	for _, c := range []struct {
+		name string
+		s    session.Info
+		at   time.Duration
+		want bool
+	}{
+		{"it works, and the words are five minutes old", works(0), rowAgain, true},
+		{"they are younger", works(0), rowAgain - time.Second, false},
+		{"its turn has just begun", works(time.Hour), time.Hour + first - time.Second, false},
+		{"its turn goes on for a minute, and the words are of the one before", works(time.Hour), time.Hour + first, true},
+		{"it is at rest", with(agent("s", agentstate.Idle), known), time.Hour, false},
+		{"it asks", with(agent("s", agentstate.Waiting), known), time.Hour, false},
+		{"it has no words yet", agent("s", agentstate.Working), first, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t, c.s, works(0))
+			w.sessions[1].ID = "unseen"
+			w.ends["s"], w.ends["unseen"] = turns("draw the harbor"), turns("draw the harbor")
+			w.now = noon.Add(c.at)
+			w.all = false
+			w.run()
+			w.Rows([]string{"s", "gone"})
+			if !c.want {
+				w.stays(0)
+				return
+			}
+			w.until("new words", func() bool { return w.brief("s").At.Equal(noon.Add(c.at)) })
+			w.Rows([]string{"s"})
+			w.stays(1)
+			w.change(func() { w.now = w.now.Add(rowAgain) })
+			w.Rows([]string{"s"})
+			w.until("the next ones", func() bool { return len(w.runs()) == 2 })
+		})
+	}
+}
+
+func TestRowsComeAfterThoseThatWait(t *testing.T) {
+	w := newWorld(t, with(agent("row", agentstate.Working), known), with(agent("turn", agentstate.Idle), known), with(agent("card", agentstate.Working), known))
+	for _, id := range []string{"row", "turn", "card"} {
+		w.ends[id] = turns("draw the harbor")
+	}
+	w.now = noon.Add(rowAgain)
+	w.Heard("turn", agentstate.Report{Event: agentstate.Finished, Text: "Drawn."})
+	w.Rows([]string{"row", "card"})
+	w.Look("card")
+	w.Rows([]string{"row", "card"})
+	w.run()
+	w.until("three runs", func() bool { return len(w.runs()) == 3 })
+	if got := w.names(); !slices.Equal(got, []string{"card", "turn", "row"}) {
+		t.Errorf("the runs went to %v", got)
+	}
+}
+
+func TestRowsWithTheSwitchOff(t *testing.T) {
+	w := newWorld(t, with(agent("s", agentstate.Working), known))
+	w.off, w.all, w.now = true, false, noon.Add(rowAgain)
+	w.Rows([]string{"s"})
+	if len(w.line) != 0 {
+		t.Errorf("%d wait for a run", len(w.line))
+	}
+}
+
+func TestWhatItDoes(t *testing.T) {
+	s := agent("s", agentstate.Working)
+	s.Tool = &agentwork.Tool{Name: "Bash", Detail: "make check"}
+	if got := doesOf(s); got != "Bash: make check" {
+		t.Errorf("at work it does %q", got)
+	}
+	s.Shown.State = agentstate.Idle
+	if got := doesOf(s); got != "" {
+		t.Errorf("at rest it does %q", got)
+	}
+}
+
 // TestAfterAFault: a run that fails changes nothing, a look does not repeat it at
 // once, and no word of the talk is in the log.
 func TestAfterAFault(t *testing.T) {
@@ -460,11 +538,13 @@ func TestSentencesIn(t *testing.T) {
 		want   sentences
 		ok     bool
 	}{
-		{good, sentences{"Draw a map of the harbor", "Pick one of two colours; the piers are drawn"}, true},
-		{"```json\n{\"task\": \"\", \"status\": \"Run `make map`,\\n then **look**.\"}\n```", sentences{"", "Run make map, then look"}, true},
-		{`{"task": "Draw", "status": "Which colour?"} I hope it helps.`, sentences{"Draw", "Which colour?"}, true},
-		{`{"task": "Draw", "status": "` + strings.Repeat("a", 200) + `"}`, sentences{"Draw", strings.Repeat("a", maxSentence-1) + "…"}, true},
-		{`{"task": "Draw", "status": " . "}`, sentences{"Draw", ""}, false},
+		{good, sentences{"Draw a map of the harbor", "Pick one of two colours; the piers are drawn", "which of the two colours?"}, true},
+		{"```json\n{\"task\": \"\", \"status\": \"Run `make map`,\\n then **look**.\"}\n```", sentences{"", "Run make map, then look", ""}, true},
+		{`{"task": "Draw", "status": "Which colour?"} I hope it helps.`, sentences{"Draw", "Which colour?", ""}, true},
+		{`{"task": "Draw", "status": "Runs", "now": "draws the last two piers."}`, sentences{"Draw", "Runs", "draws the last two piers"}, true},
+		{`{"task": "Draw", "status": "Runs", "now": "draws the piers, the lamp, and then all boats"}`, sentences{"Draw", "Runs", "draws the piers, the lamp…"}, true},
+		{`{"task": "Draw", "status": "` + strings.Repeat("a", 200) + `"}`, sentences{"Draw", strings.Repeat("a", maxSentence-1) + "…", ""}, true},
+		{`{"task": "Draw", "status": " . "}`, sentences{"Draw", "", ""}, false},
 		{"Draw a map; pick a colour.", sentences{}, false},
 		{`{"task": 7}`, sentences{}, false},
 		{"} {", sentences{}, false},
