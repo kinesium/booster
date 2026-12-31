@@ -183,23 +183,35 @@ func TestTwoProcessesChangeTheFileAtOneTime(t *testing.T) {
 }
 
 func TestTheEndOfATrialKeepsTheWayBack(t *testing.T) {
-	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
-		must(t, s.Install(build("one"), at))
-		for range 20 {
-			must(t, s.Install(build("two"), at))
-			trial := begins(t, s, at, true, false)
-			var passed, back error
-			var both sync.WaitGroup
-			both.Go(func() { passed = trial.Pass() })
-			both.Go(func() { back = s.Back(at) })
-			both.Wait()
-			must(t, errors.Join(passed, back))
-			if n, err := s.News(); err != nil || n.Is != WentBack {
-				t.Fatalf("the news are %+v, %v", n, err)
-			}
-			is(t, at, "one")
+	made := builds(t, "one", "two")
+	s, at := In(t.TempDir()), Item(filepath.Join(t.TempDir(), "booster"))
+	must(t, s.Install(made["one"], at))
+	must(t, s.Install(made["two"], at))
+	trial := begins(t, s, at, true, false)
+	var back error
+	wentBack := make(chan struct{})
+	must(t, trial.change(func(k *kept) {
+		go func() {
+			back = s.Back(at)
+			close(wentBack)
+		}()
+		select {
+		case <-wentBack:
+		case <-time.After(time.Second):
 		}
-	})
+		k.Trial = nil
+	}))
+	<-wentBack
+	must(t, back)
+	if n, err := s.News(); err != nil || n == nil || n.Is != WentBack {
+		t.Errorf("the news are %+v, %v", n, err)
+	}
+	if left, err := s.TakenBack(Commit(made["two"].Program())); err != nil || !left {
+		t.Errorf("the version that was left can come again by itself, %v", err)
+	}
+	if got, want := Commit(at.Program()), Commit(made["one"].Program()); got != want {
+		t.Errorf("commit %q is installed, want %q", got, want)
+	}
 }
 
 func TestALockThatHangsHoldsNoChange(t *testing.T) {
