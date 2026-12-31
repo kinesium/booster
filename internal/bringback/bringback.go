@@ -8,7 +8,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -97,13 +96,6 @@ func (r *Returns) wayOf(one past.Session) Way {
 	}
 	if s, ok := r.live(func(s session.Info) bool { return s.Agent == one.Agent }); ok {
 		return Way{Why: fmt.Sprintf("its conversation goes on in the session “%s”", s.Label()), Session: s.ID}
-	}
-	if one.KalfaRole == kalfa.RoleMain {
-		if s, ok := r.live(func(s session.Info) bool {
-			return s.KalfaRole == kalfa.RoleMain && s.KalfaAgent == one.KalfaAgent
-		}); ok {
-			return Way{Why: fmt.Sprintf("%s has another main session now, and an Agent has one; close that one first", one.KalfaAgent), Session: s.ID}
-		}
 	}
 	if !r.src.HasConversation(one.Kind, one.Agent) {
 		return Way{Why: "its conversation is gone: the transcript that it would go on from was deleted"}

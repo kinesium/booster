@@ -10,6 +10,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -28,7 +29,7 @@ func (d *desktop) Show(n Notice) {
 func (d *desktop) Withdraw(about Subject) { d.log = append(d.log, "-"+nameOf(about)) }
 
 // nameOf is "a" for the session a, "shop/a" for the results of the Agent shop
-// that wait for it, and "shop/" for those that wait for its main session.
+// that wait for it, and "shop/" for those that are the Agent's.
 func nameOf(about Subject) string {
 	if about.Agent != "" {
 		return about.Agent + "/" + about.Session
@@ -38,20 +39,24 @@ func nameOf(about Subject) string {
 
 // view is of sessions, "a:working", or "a:idle?Merge" for one whose last text
 // asks "Merge", and of results: "1=shop/a" waits for the
-// session a, "1=shop/" for a main session that does not live, "1=shop/a:main"
-// for a live one, and with "!" at the end the Operator saw it.
+// session a, "1=shop/" is the Agent's while none of its threads lives, "1=shop/a:agent"
+// while a is the first one, and with "!" at the end the Operator saw it. The thread b of
+// that Agent is "b@shop:idle".
 func view(states ...string) feed.View {
 	var v feed.View
 	for _, s := range states {
 		if id, waits, ok := strings.Cut(s, "="); ok {
 			waits, seen := strings.CutSuffix(waits, "!")
-			waits, main := strings.CutSuffix(waits, ":main")
+			waits, ofAgent := strings.CutSuffix(waits, ":agent")
 			agent, session, _ := strings.Cut(waits, "/")
-			v.Results = append(v.Results, results.Waiting{ID: id, Agent: agent, Session: session, Main: main || session == "", Text: "text " + id, Seen: seen})
+			v.Results = append(v.Results, results.Waiting{ID: id, Agent: agent, Session: session, OfAgent: ofAgent || session == "", Text: "text " + id, Seen: seen})
 			continue
 		}
 		id, state, _ := strings.Cut(s, ":")
-		info := session.Info{ID: id, Kind: session.KindClaude, Dir: "/tmp"}
+		info := session.Info{Kind: session.KindClaude, Dir: "/tmp"}
+		if info.ID, info.KalfaAgent, _ = strings.Cut(id, "@"); info.KalfaAgent != "" {
+			info.KalfaRole = kalfa.RoleMain
+		}
 		if state, question, _ := strings.Cut(state, "?"); state != "shell" {
 			info = withState(info, agentstate.Status{State: agentstate.State(state)}, question)
 		}
@@ -124,14 +129,17 @@ func TestRules(t *testing.T) {
 		"the session ends": {
 			"view a:working b:working => ", "view a:waiting b:working => ", "wait 1s => +a!", "view b:waiting => -a", "view => ", "wait 5s => ",
 		},
-		"a result for a main session": {
-			"view m:idle 1=shop/m:main => ", "wait 1s => +shop/", "wait 5s => ", "focus w m => saw m -shop/", "view m:idle 1=shop/m:main! => ", "blur w => ", "wait 5s => ",
+		"a result of the Agent": {
+			"view m:idle 1=shop/m:agent => ", "wait 1s => +shop/", "wait 5s => ", "focus w m => saw m -shop/", "view m:idle 1=shop/m:agent! => ", "blur w => ", "wait 5s => ",
 		},
 		"a result for another session": {
 			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "focus w b => ", "focus w a => saw a -shop/a", "wait 5s => ",
 		},
-		"a result for an Agent with no main session, which then starts": {
-			"view 1=shop/ => ", "wait 1s => +shop/", "view m:starting 1=shop/m:main => ", "wait 5s => ", "focus w m => saw m -shop/",
+		"a result of an Agent with no thread, of which one then starts": {
+			"view 1=shop/ => ", "wait 1s => +shop/", "view m:starting 1=shop/m:agent => ", "wait 5s => ", "focus w m => saw m -shop/",
+		},
+		"a result of the Agent, seen in its second thread": {
+			"view m@shop:idle n@shop:idle p@post:idle 1=shop/m:agent => ", "wait 1s => +shop/", "focus w p => ", "focus w n => saw n -shop/", "view m@shop:idle n@shop:idle 1=shop/m:agent! => ", "wait 5s => ",
 		},
 		"a second result": {
 			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "view a:idle 1=shop/a 2=shop/a => ", "wait 1s => +shop/a", "view a:idle 1=shop/a 2=shop/a => ", "wait 5s => ",
@@ -141,13 +149,13 @@ func TestRules(t *testing.T) {
 			"view a:idle 1=shop/a! 2=shop/a => ", "wait 1s => +shop/a",
 		},
 		"a result while the Operator looks at its session": {
-			"focus w m => ", "view m:idle 1=shop/m:main => saw m", "view m:idle 1=shop/m:main => ", "view m:idle 1=shop/m:main! => ", "blur w => ", "wait 5s => ",
+			"focus w m => ", "view m:idle 1=shop/m:agent => saw m", "view m:idle 1=shop/m:agent => ", "view m:idle 1=shop/m:agent! => ", "blur w => ", "wait 5s => ",
 		},
 		"the Operator comes to the session before its result is told": {
-			"view m:idle 1=shop/m:main => ", "wait 500ms => ", "focus w m => saw m", "wait 5s => ",
+			"view m:idle 1=shop/m:agent => ", "wait 500ms => ", "focus w m => saw m", "wait 5s => ",
 		},
 		"a view from before the Operator looked": {
-			"view m:idle 1=shop/m:main => ", "wait 1s => +shop/", "focus w m => saw m -shop/", "blur w => ", "view m:idle 1=shop/m:main => ", "wait 5s => ", "view m:idle 1=shop/m:main! => ",
+			"view m:idle 1=shop/m:agent => ", "wait 1s => +shop/", "focus w m => saw m -shop/", "blur w => ", "view m:idle 1=shop/m:agent => ", "wait 5s => ", "view m:idle 1=shop/m:agent! => ",
 		},
 		"the next prompt brings the result": {
 			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "view a:working => -shop/a",
@@ -156,10 +164,10 @@ func TestRules(t *testing.T) {
 			"view a:idle 1=shop/a => ", "wait 1s => +shop/a", "view 1=shop/ => -shop/a", "wait 1s => +shop/",
 		},
 		"a session that the Operator saw the result in ends": {
-			"focus w a => ", "view a:idle 1=shop/a => saw a", "view m:idle 1=shop/m:main => ", "wait 1s => +shop/",
+			"focus w a => ", "view a:idle 1=shop/a => saw a", "view m:idle 1=shop/m:agent => ", "wait 1s => +shop/",
 		},
 		"the Operator closes the session, and the window goes to the main one": {
-			"focus w a => ", "view m:idle a:idle 1=shop/a => saw a", "view m:idle 1=shop/m:main => ", "wait 100ms => ", "focus w m => saw m", "wait 5s => ",
+			"focus w a => ", "view m:idle a:idle 1=shop/a => saw a", "view m:idle 1=shop/m:agent => ", "wait 100ms => ", "focus w m => saw m", "wait 5s => ",
 		},
 		"a result beside the question of the same session": {
 			"view a:working => ", "view a:waiting 1=shop/a => ", "wait 500ms => ", "view a:waiting 1=shop/a 2=post/ => ", "view a:working 1=shop/a 2=post/ => ", "wait 500ms => +shop/a", "wait 500ms => +post/",
@@ -167,10 +175,10 @@ func TestRules(t *testing.T) {
 			"view a:idle 2=post/ => -shop/a", "focus w a => -a",
 		},
 		"a seen result at the core's start": {
-			"view m:idle 1=shop/m:main! => ", "wait 5s => ",
+			"view m:idle 1=shop/m:agent! => ", "wait 5s => ",
 		},
 		"an unseen result at the core's start": {
-			"view m:starting 1=shop/m:main => ", "wait 1s => +shop/",
+			"view m:starting 1=shop/m:agent => ", "wait 1s => +shop/",
 		},
 		"a question in the last text": {
 			"view a:working => ", "view a:idle?Merge => ", "wait 1s => +a!", "wait 5s => ", "view a:working => -a", "view a:idle => ", "wait 1s => +a",
@@ -331,7 +339,7 @@ func TestResultsNotice(t *testing.T) {
 		want    Notice
 	}{
 		{Subject{Agent: "shop"}, []results.Waiting{one},
-			Notice{Subject{Agent: "shop"}, "shop · main session", "A result waits: Task fix-cart closed", false}},
+			Notice{Subject{Agent: "shop"}, "shop", "A result waits: Task fix-cart closed", false}},
 		{Subject{Session: "a", Agent: "shop"}, []results.Waiting{one, {Agent: "shop", Text: "Task add-tax closed"}},
 			Notice{Subject{Session: "a", Agent: "shop"}, "app · the shop's orders", "2 results wait, the last: Task add-tax closed", false}},
 		{Subject{Agent: "conversation"}, []results.Waiting{{Agent: "conversation", Text: "the answer"}},

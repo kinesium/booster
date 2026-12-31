@@ -9,7 +9,7 @@ import { sessionMenu } from "./sessionMenu";
 
 const main = { ...session("m@infra:idle"), title: "Mail reports" };
 const worker: Session = { ...session("w@infra:working"), title: "DMARC reports", branch: "feat" };
-const crew: Crew = { agent: agent("infra"), main, others: [worker] };
+const crew: Crew = { agent: agent("infra"), main, threads: [main], others: [worker] };
 const noop = () => {};
 const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number }; plate?: ReactNode; onColumn?: () => void } = {}) =>
   renderToStaticMarkup(<RoomBar crew={c} session={s} plate={more.plate} onColumn={more.onColumn} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
@@ -26,7 +26,7 @@ test("another session's bar says where it runs, and leads back to the main one",
 });
 
 test("with no main session there is no way back, and a folder has no branch", () => {
-  expect(says(draw({ others: [] }, { ...session("x"), title: "htop" }))).toEqual(["~/x"]);
+  expect(says(draw({ threads: [], others: [] }, { ...session("x"), title: "htop" }))).toEqual(["~/x"]);
   expect(says(draw({ ...crew, main: undefined }))).toEqual(["feat", "~/infra"]);
 });
 

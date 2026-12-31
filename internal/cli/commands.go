@@ -439,8 +439,9 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Agents:   registry(kalfaCLI),
 		Projects: projects.Overview,
 		Sessions: host.List,
-		Due:      host.DueMains,
-		Drop:     host.DropMain,
+		Due:      host.DueThreads,
+		Again:    host.StartDue,
+		Drop:     host.DropThread,
 		Start:    host.Create,
 	}, keeper.Options{})
 	gives = cardwork.NewGiver(deck, cardwork.GiverSources{
@@ -601,8 +602,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		log.Printf("restore: %v", err)
 	}
 	for _, s := range started {
-		if taken == nil && s.KalfaRole == kalfa.RoleMain {
-			log.Printf("started %s's main session %s in %s: it was open when the last core stopped", s.KalfaAgent, s.ID, s.Dir)
+		if taken == nil && s.IsThread() {
+			log.Printf("started %s's thread %s in %s: it was open when the last core stopped", s.KalfaAgent, s.ID, s.Dir)
 		}
 	}
 	log.Printf("core %d (instance %s) restored %d sessions", os.Getpid(), e.inst.Name, len(started))
@@ -613,7 +614,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	go feeds.Run(ctx)
 	go missing.Sweep()       // after Listen: the core's lock
 	go tasks.SettlePast(ctx) // after TakeOver
-	go keep.Run(ctx)         // after Restore, which says which main sessions could not start
+	go keep.Run(ctx)         // after Restore, which says which threads could not start
 	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go attention.TellSync(ctx, notifications, syncs)
@@ -839,7 +840,7 @@ func awaitWindow() {
 	_, _ = io.Copy(io.Discard, ended)
 }
 
-// openMain shows the Agent's main session, and starts that one when none runs. A
+// openMain shows the Agent's first thread, and starts one when none lives. A
 // failure is told as a notice, since there is no window to say it.
 func openMain(agent string, keep *keeper.Keeper, notifier attention.Notifier, show func(session string)) {
 	info, err := keep.Open(context.Background(), agent, session.Size{})

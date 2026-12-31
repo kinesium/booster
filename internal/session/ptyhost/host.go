@@ -2,9 +2,9 @@
 // its own PTY whose output also feeds a terminal emulator (charmbracelet/x/vt),
 // so a client that attaches later gets the screen as it is. The programs end
 // with the core, so the host keeps the session list in a file and the next
-// core starts each session again, its agent resumed. The main session of a
-// kalfa Agent stays in that list until the Operator closes it, also while its
-// program is down (see DueMains).
+// core starts each session again, its agent resumed. A thread of a kalfa Agent
+// stays in that list until the Operator closes it, also while its program is
+// down (see DueThreads).
 package ptyhost
 
 import (
@@ -103,7 +103,7 @@ type Host struct {
 
 	mu         sync.Mutex
 	sessions   map[string]*ptySession
-	due        map[string]record // by kalfa Agent, see DueMains
+	due        map[string]record // by the session's id, see DueThreads
 	limits     agentwork.Limits
 	stopping   bool // Shutdown runs: the saved list stays for the next core
 	restarting bool // restartRound runs until no restart is due
@@ -218,6 +218,8 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 			return session.Info{}, err
 		}
 		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, spec.Prompt
+	case r.info().IsThread():
+		r.First = spec.Prompt
 	}
 	info, err := h.start(r, launch{prompt: spec.Prompt})
 	switch {
@@ -231,7 +233,7 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 
 // Restore starts each session of the list the last core saved again, with
 // the same id and its agent resumed; a conversation that sleeps sleeps on. A session that cannot start leaves the
-// list, but for a main session (see DueMains); Restore returns why. A list that
+// list, but for a thread (see DueThreads); Restore returns why. A list that
 // cannot be read is kept beside its file (see NotRestored). The core calls it
 // once, holding its lock, before any Create.
 func (h *Host) Restore() ([]session.Info, []error) {
@@ -400,9 +402,7 @@ func (h *Host) serve(s *ptySession) {
 	}
 	h.mu.Lock()
 	h.sessions[s.info.ID] = s
-	if isMain(s.info) {
-		delete(h.due, s.info.KalfaAgent)
-	}
+	delete(h.due, s.info.ID)
 	h.mu.Unlock()
 	if s.down.Load() {
 		return
@@ -469,29 +469,19 @@ func (h *Host) ended(s *ptySession, exitErr error) {
 	h.opts.OnEnd(info, s.closed.Load())
 }
 
-func isMain(i session.Info) bool { return i.KalfaAgent != "" && i.KalfaRole == kalfa.RoleMain }
-
-// setDue keeps the main session of an Agent that has no other one as due; h.mu
-// is held.
+// setDue keeps a thread as due; h.mu is held.
 func (h *Host) setDue(r record) {
-	if !isMain(r.info()) {
-		return
+	if r.info().IsThread() {
+		h.due[r.ID] = r
 	}
-	for _, s := range h.sessions {
-		if i := s.snapshotInfo(); isMain(i) && i.KalfaAgent == r.KalfaAgent {
-			return
-		}
-	}
-	h.due[r.KalfaAgent] = r
 }
 
-// DueMains are the main sessions that are to start again, one for each kalfa
-// Agent, the first started first: the Operator did not close them, and their
-// program ended by itself with no conversation to go on with, or did not start
-// with this core. List has the running ones only, but the saved list has these
-// too, so a core that stops meanwhile loses none. One goes when a main session
-// of its Agent starts, or with DropMain.
-func (h *Host) DueMains() []session.Info {
+// DueThreads are the threads that are to start again, the first started first: the
+// Operator did not close them, and their program ended by itself with no
+// conversation to go on with, or did not start with this core. List has the
+// running ones only, but the saved list has these too, so a core that stops
+// meanwhile loses none. One goes when it starts, or with DropThread.
+func (h *Host) DueThreads() []session.Info {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := make([]session.Info, 0, len(h.due))
@@ -502,10 +492,32 @@ func (h *Host) DueMains() []session.Info {
 	return out
 }
 
-// DropMain takes the Agent's due main session off the saved list.
-func (h *Host) DropMain(agent string) {
+// StartDue starts a due thread again as the same session, in the folder and with the
+// size of was. Its agent starts new where it has no conversation to resume.
+func (h *Host) StartDue(was session.Info) (session.Info, error) {
+	h.returns.Lock()
+	defer h.returns.Unlock()
 	h.mu.Lock()
-	delete(h.due, agent)
+	r, isDue := h.due[was.ID]
+	h.mu.Unlock()
+	if !isDue {
+		return session.Info{}, fmt.Errorf("%w: %q is not due", session.ErrNoSession, was.ID)
+	}
+	r.Dir = was.Dir
+	if was.Size.Cols > 0 && was.Size.Rows > 0 {
+		r.Size = was.Size
+	}
+	info, err := h.start(r, launch{resume: true})
+	if err == nil {
+		h.save()
+	}
+	return info, err
+}
+
+// DropThread takes a due thread off the saved list.
+func (h *Host) DropThread(id string) {
+	h.mu.Lock()
+	delete(h.due, id)
 	h.mu.Unlock()
 	h.save()
 }

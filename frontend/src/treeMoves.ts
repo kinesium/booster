@@ -2,7 +2,7 @@
 
 import type { Session } from "./core";
 import { isOver, sessionState } from "./model";
-import { rowsOf, type TreeRow, type TreeView } from "./tree";
+import { headerState, rowsOf, type TreeRow, type TreeView } from "./tree";
 
 /** A session as the tree shows it: its state, and the session over it, which started it or, once its work is over, is told of the end. */
 export interface Station {
@@ -24,13 +24,13 @@ const over = "over";
 /** More starts than this at once are no news: the tree was read again after a fault. */
 const mostStarts = 6;
 
-const stationOf = (s: Session): Station => ({ state: isOver(s) ? over : sessionState(s), over: s.startedBy });
-
-/** Every session that has a place in the tree, by its id, also one in a folded group and one whose work is over. */
+/** Every session that has a place in the tree, by its id, also one in a folded group and one whose work is over. The threads of an Agent have one place, its header. */
 export function stationsOf(view: TreeView): Stations {
+  const headers = new Map(view.groups.flatMap((g) => g.threads.map((r): [string, string] => [r.session.id, g.main!.session.id])));
+  const stationOf = (s: Session): Station => ({ state: isOver(s) ? over : sessionState(s), over: headers.get(s.startedBy ?? "") ?? s.startedBy });
   const ofRow = (r: TreeRow): [string, Station] => [r.session.id, stationOf(r.session)];
   const ofGroups = view.groups.flatMap((g) => [
-    ...(g.main ? [ofRow(g.main)] : []),
+    ...g.threads.map((r): [string, Station] => [r.session.id, { ...stationOf(r.session), state: headerState(g)! }]),
     ...g.line.map(ofRow),
     ...g.branches.flatMap((b) => [...rowsOf(b).map(ofRow), ...(b.session ? [[b.session.id, stationOf(b.session)] as [string, Station]] : [])]),
   ]);

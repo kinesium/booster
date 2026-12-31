@@ -37,7 +37,7 @@ type Spec struct {
 	Size Size   `json:"size"`
 	// Prompt is the first prompt of a new agent. The host does not keep it,
 	// so an agent resumed after a core restart does not get it again; that of a
-	// conversation it keeps until the agent takes it.
+	// conversation, a tab of the Desk and a thread it keeps until the agent takes it.
 	Prompt string `json:"prompt,omitempty"`
 	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
 	// its role; the program gets both in its environment, also after a core
@@ -128,8 +128,8 @@ type Info struct {
 	// place, for the Operator to bring it back or to close it; nil while the
 	// program runs.
 	Stopped *Stop `json:"stopped,omitempty"`
-	// First is how the first prompt of a conversation starts, until its agent
-	// takes it.
+	// First is how the first prompt of a conversation, a tab of the Desk or a thread
+	// starts, until its agent takes it.
 	First string `json:"first,omitempty"`
 	Tab   int    `json:"tab,omitempty"`
 	// Desk tells a tab of the Desk in a folder that the Operator chose.
@@ -154,6 +154,11 @@ type Stop struct {
 }
 
 func (i Info) IsConversation() bool { return i.KalfaRole == kalfa.RoleConversation }
+
+// IsThread says that the Operator talks with a kalfa Agent in the session.
+func (i Info) IsThread() bool { return i.KalfaAgent != "" && i.KalfaRole == kalfa.RoleMain }
+
+func (i Info) IsThreadOf(agent string) bool { return i.IsThread() && i.KalfaAgent == agent }
 
 // HasOwnWork says that the session was started for one piece of work, a Task or a
 // request, which has an end.
@@ -446,6 +451,7 @@ var (
 	ErrBadAgent        = errors.New("bad kalfa Agent")
 	ErrBadConversation = errors.New("bad conversation")
 	ErrBadTab          = errors.New("bad tab of the Desk")
+	ErrBadThread       = errors.New("bad thread")
 	ErrAwake           = errors.New("the session cannot sleep now")
 	// ErrBadOver refuses an Over that says nothing, or one of a session that has no
 	// work of its own.

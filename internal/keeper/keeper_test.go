@@ -25,7 +25,8 @@ type world struct {
 	sessions []session.Info
 	due      []session.Info
 	starts   []session.Spec
-	failDir  string // Start fails in this folder
+	again    []session.Info
+	failDir  string // no start works in this folder
 }
 
 var projects = project.Overview{Projects: []project.Detail{
@@ -64,10 +65,21 @@ func (w *world) sources() Sources {
 			defer w.mu.Unlock()
 			return slices.Clone(w.due)
 		},
-		Drop: func(agent string) {
+		Drop: func(id string) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
-			w.drop(agent)
+			w.drop(id)
+		},
+		Again: func(d session.Info) (session.Info, error) {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			w.again = append(w.again, d)
+			if d.Dir == w.failDir {
+				return session.Info{}, errors.New("no such folder")
+			}
+			w.sessions = append(w.sessions, d)
+			w.drop(d.ID)
+			return d, nil
 		},
 		Start: func(spec session.Spec) (session.Info, error) {
 			w.mu.Lock()
@@ -78,14 +90,13 @@ func (w *world) sources() Sources {
 			}
 			info := session.Info{ID: fmt.Sprintf("s%d", len(w.starts)), Kind: spec.Kind, Dir: spec.Dir, Size: spec.Size, KalfaAgent: spec.KalfaAgent, KalfaRole: spec.KalfaRole}
 			w.sessions = append(w.sessions, info)
-			w.drop(spec.KalfaAgent)
 			return info, nil
 		},
 	}
 }
 
-func (w *world) drop(agent string) {
-	w.due = slices.DeleteFunc(w.due, func(s session.Info) bool { return s.KalfaAgent == agent })
+func (w *world) drop(id string) {
+	w.due = slices.DeleteFunc(w.due, func(s session.Info) bool { return s.ID == id })
 }
 
 // end takes the session off the list, as the host does before OnEnd; one the
@@ -210,10 +221,10 @@ func TestOpenSaysWhyNoneStarts(t *testing.T) {
 		change            func(*world)
 	}{
 		{"no such Agent", "gone", "kalfa's registry has no Agent gone", nil},
-		{"no store", "work", "the main session of work cannot start: it has no store", nil},
+		{"no store", "work", "a thread of work cannot start: it has no store", nil},
 		{"no checkout of the store", "lost", "Project list has no checkout of its store github.com/o/lost", nil},
 		{"no registry", "infra", "kalfa is not installed", func(w *world) { w.fault = kalfa.ErrNotInstalled }},
-		{"no start", "infra", "the main session of infra cannot start: no such folder", func(w *world) { w.failDir = "/p/infra" }},
+		{"no start", "infra", "a thread of infra cannot start: no such folder", func(w *world) { w.failDir = "/p/infra" }},
 	} {
 		w := newWorld()
 		if c.change != nil {
@@ -234,13 +245,13 @@ func TestEndedByItselfStartsAgain(t *testing.T) {
 	*now = now.Add(2 * time.Minute)
 	w.end(k, "s1", false)
 	check(t, "after infra's ended", k.Keep(ctx), "infra@/p/infra")
-	if s := w.starts[1]; s.Size != size || s.Kind != session.KindPi {
-		t.Errorf("started %+v, want the program and the size of the one before", s)
+	if s := w.again[0]; s.ID != "s1" || s.Size != size || s.Kind != session.KindPi {
+		t.Errorf("started %+v, want the same session with its program and its size", s)
 	}
 	check(t, "the next round", k.Keep(ctx))
 }
 
-// TestEndedSoonAfterItsStartWaits: a main session that ends at once is not
+// TestEndedSoonAfterItsStartWaits: a thread that ends at once is not
 // started again and again, unless the Operator opens its Agent.
 func TestEndedSoonAfterItsStartWaits(t *testing.T) {
 	w := newWorld()
@@ -252,10 +263,47 @@ func TestEndedSoonAfterItsStartWaits(t *testing.T) {
 	*now = now.Add(time.Minute)
 	check(t, "a minute later", k.Keep(ctx), "infra@/p/infra")
 
-	w.end(k, "s2", false)
+	w.end(k, "s1", false)
 	check(t, "ended at once again", k.Keep(ctx))
-	if got := open(t, k, "infra"); got.ID != "s3" {
-		t.Errorf("the Operator opened %+v, want a new one", got)
+	if got := open(t, k, "infra"); got.ID != "s1" || len(w.starts) != 1 {
+		t.Errorf("the Operator opened %+v, want the one that is due", got)
+	}
+}
+
+// TestBeginStartsOneMore: a new thread stands beside those that live and those that are
+// due, and each of them comes back by itself.
+func TestBeginStartsOneMore(t *testing.T) {
+	w := newWorld()
+	k, now := clocked(w)
+	first := open(t, k, "infra")
+	begin := func(words string) (session.Info, error) {
+		return k.Begin(ctx, "infra", session.Spec{Kind: session.KindPi, Size: size, Prompt: words, Dir: "/tmp", KalfaRole: kalfa.RoleWorker})
+	}
+	second, err := begin("The tide table")
+	if err != nil || second.ID == first.ID {
+		t.Fatalf("Begin: %+v, %v", second, err)
+	}
+	want := session.Spec{Kind: session.KindPi, Dir: "/p/infra", Size: size, Prompt: "The tide table", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain}
+	if got := w.starts[1]; got != want {
+		t.Errorf("started %+v, want %+v", got, want)
+	}
+	if got := open(t, k, "infra"); got.ID != first.ID {
+		t.Errorf("the Agent opens at %s, want its first thread", got.ID)
+	}
+	*now = now.Add(time.Hour)
+	w.end(k, first.ID, false)
+	w.end(k, second.ID, false)
+	check(t, "after both ended", k.Keep(ctx), "infra@/p/infra", "infra@/p/infra")
+
+	w.end(k, first.ID, true)
+	if got := open(t, k, "infra"); got.ID != second.ID {
+		t.Errorf("the Agent opens at %s, want the one that is left", got.ID)
+	}
+	if _, err := begin(" \n"); !errors.Is(err, session.ErrBadThread) {
+		t.Errorf("one with no words: %v", err)
+	}
+	if _, err := k.Begin(ctx, "nobody", session.Spec{Prompt: "x"}); err == nil {
+		t.Error("an Agent that kalfa does not have got a thread")
 	}
 }
 
@@ -276,10 +324,10 @@ func TestClosedByTheOperatorStaysClosedUntilOpened(t *testing.T) {
 }
 
 // TestADueOneThatCannotStartIsTriedAgain: a start that fails, a registry that
-// cannot be read and a Project that is away lose no main session.
+// cannot be read and a Project that is away lose no thread.
 func TestADueOneThatCannotStartIsTriedAgain(t *testing.T) {
 	w := newWorld()
-	w.due = []session.Info{{ID: "i", KalfaAgent: "infra"}, {ID: "l", KalfaAgent: "lost"}, {ID: "k", KalfaAgent: "kalfa"}}
+	w.due = []session.Info{{ID: "i", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain}, {ID: "l", KalfaAgent: "lost", KalfaRole: kalfa.RoleMain}, {ID: "k", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleMain}}
 	w.failDir = "/p/infra"
 	k, now := clocked(w)
 	agents := w.agents
@@ -310,10 +358,10 @@ func TestAnAgentThatLeftTheRegistryIsGivenUp(t *testing.T) {
 }
 
 // TestClosedWhileARoundReads: the Operator opens and closes the Agent while a
-// round reads the registry for its due main session.
+// round reads the registry for its due thread.
 func TestClosedWhileARoundReads(t *testing.T) {
 	w := newWorld()
-	w.due = []session.Info{{ID: "k", KalfaAgent: "kalfa"}}
+	w.due = []session.Info{{ID: "k", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleMain}}
 	src := w.sources()
 	var k *Keeper
 	overview := src.Projects
@@ -345,7 +393,7 @@ func TestOtherSessionsAreNotKept(t *testing.T) {
 // TestRunStartsAgainAtOnceAndAfterAnEnd drives Run with real time.
 func TestRunStartsAgainAtOnceAndAfterAnEnd(t *testing.T) {
 	w := newWorld()
-	w.due = []session.Info{{ID: "d", KalfaAgent: "infra"}}
+	w.due = []session.Info{{ID: "d", KalfaAgent: "infra", KalfaRole: kalfa.RoleMain}}
 	k := New(w.sources(), Options{Every: time.Hour, Retry: time.Millisecond})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -354,11 +402,11 @@ func TestRunStartsAgainAtOnceAndAfterAnEnd(t *testing.T) {
 	starts := func() int {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		return len(w.starts)
+		return len(w.again)
 	}
 	waitFor(t, "the first round", func() bool { return starts() == 1 })
 	time.Sleep(5 * time.Millisecond)
-	w.end(k, "s1", false)
+	w.end(k, "d", false)
 	waitFor(t, "a round after the end", func() bool { return starts() == 2 })
 }
 

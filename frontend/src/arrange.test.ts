@@ -59,6 +59,9 @@ describe("the hidden Agents", () => {
     expect(at({ threads: [thread("t", { waits: "operator" })] })).toEqual([1, "waiting"]);
     expect(at({ main: "m" }, { ...session("m:idle"), waiting: { count: 1, first: "x", reason: "draft" } as Session["waiting"] })).toEqual([1, "waiting"]);
     expect(at({ workers: [node("w")] }, over("w:idle"))).toEqual([0, undefined]);
+    const several = { main: "a", mains: ["a", "b"] };
+    expect(at(several, session("a:idle"), session("b:working"))).toEqual([0, "working"]);
+    expect(at(several, session("a:working"), session("b:waiting"))).toEqual([1, "waiting"]);
   });
 });
 

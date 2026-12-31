@@ -233,7 +233,7 @@ func TestTheWindowMakesAnAgentFromANewFolder(t *testing.T) {
 				}
 				return agents, err
 			},
-			Projects: cfg.Projects.Overview, Sessions: cfg.Backend.List, Start: cfg.Backend.Create,
+			Projects: cfg.Projects.Overview, Sessions: cfg.Backend.List, Start: cfg.Backend.Create, Due: func() []session.Info { return nil },
 		}, keeper.Options{})
 	})
 	for name, text := range map[string]string{"registry": "", "kalfa.next": newerKalfa} {

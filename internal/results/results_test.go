@@ -17,6 +17,7 @@ import (
 
 var (
 	shopMain  = session.Info{ID: "m", Kind: session.KindClaude, KalfaAgent: "shop", KalfaRole: kalfa.RoleMain}
+	shopTwo   = session.Info{ID: "n", Kind: session.KindClaude, KalfaAgent: "shop", KalfaRole: kalfa.RoleMain}
 	shopOther = session.Info{ID: "a", Kind: session.KindClaude, KalfaAgent: "shop"}
 	worker    = session.Info{ID: "w", Kind: session.KindClaude, KalfaAgent: "shop", KalfaRole: kalfa.RoleWorker}
 	postMain  = session.Info{ID: "p", Kind: session.KindClaude, KalfaAgent: "post", KalfaRole: kalfa.RoleMain}
@@ -39,14 +40,14 @@ func add(t *testing.T, s *Store, agent, session, text string) {
 	}
 }
 
-// lines gives the results that wait as "text@session", with " main" for a main
-// session and "!" for one that was seen.
+// lines gives the results that wait as "text@session", with " agent" for one that is
+// the Agent's and "!" for one that was seen.
 func lines(s *Store, live ...session.Info) []string {
 	out := []string{}
 	for _, w := range s.Waiting(live) {
 		line := w.Text + "@" + w.Session
-		if w.Main {
-			line += " main"
+		if w.OfAgent {
+			line += " agent"
 		}
 		if w.Seen {
 			line += "!"
@@ -63,8 +64,8 @@ func expect(t *testing.T, what string, got []string, want ...string) {
 	}
 }
 
-// TestWhoGetsAResult: the session that started the work while it lives, else
-// the Agent's main session, the live one or the next one.
+// TestWhoGetsAResult: the session that started the work while it lives, else the
+// Agent, whose first thread stands for all of them.
 func TestWhoGetsAResult(t *testing.T) {
 	for _, c := range []struct {
 		name, session string
@@ -72,12 +73,14 @@ func TestWhoGetsAResult(t *testing.T) {
 		want          string
 	}{
 		{"its session", "a", []session.Info{postMain, shopMain, shopOther}, "x@a"},
-		{"its session is the main one", "m", []session.Info{shopOther, shopMain}, "x@m main"},
-		{"no session", "", []session.Info{postMain, worker, shopMain}, "x@m main"},
-		{"a session that ended", "gone", []session.Info{worker, shopMain}, "x@m main"},
-		{"a shell", "a", []session.Info{shell, shopMain}, "x@m main"},
-		{"no main session", "gone", []session.Info{postMain, worker, shopOther}, "x@ main"},
-		{"nothing lives", "", nil, "x@ main"},
+		{"its session is a thread", "m", []session.Info{shopOther, shopMain}, "x@m"},
+		{"its session is the second thread", "n", []session.Info{shopMain, shopTwo}, "x@n"},
+		{"its thread is closed", "n", []session.Info{postMain, shopMain}, "x@m agent"},
+		{"no session", "", []session.Info{postMain, worker, shopMain}, "x@m agent"},
+		{"a session that ended", "gone", []session.Info{worker, shopMain}, "x@m agent"},
+		{"a shell", "a", []session.Info{shell, shopMain}, "x@m agent"},
+		{"no thread", "gone", []session.Info{postMain, worker, shopOther}, "x@ agent"},
+		{"nothing lives", "", nil, "x@ agent"},
 	} {
 		s := open(t, filepath.Join(t.TempDir(), "results.json"), nil)
 		add(t, s, "shop", c.session, "x")
@@ -106,15 +109,42 @@ func TestSeenAndGiven(t *testing.T) {
 	did("a session that nothing waits for", s.Saw("w", live), false)
 	did("the Operator opens a", s.Saw("a", live), true)
 	did("again", s.Saw("a", live), false)
-	expect(t, "seen", lines(s, live...), "1@m main", "2@a!", "3@p main")
-	// The Operator saw it in a, not in the main session.
-	expect(t, "a ends", lines(s, shopMain, postMain), "1@m main", "2@m main", "3@p main")
+	expect(t, "seen", lines(s, live...), "1@m agent", "2@a!", "3@p agent")
+	// The Operator saw it in a, not in the thread.
+	expect(t, "a ends", lines(s, shopMain, postMain), "1@m agent", "2@m agent", "3@p agent")
 
 	did("a prompt in a worker", s.Given("w", live), false)
 	did("a prompt in m", s.Given("m", live), true)
-	expect(t, "given to m", lines(s, live...), "2@a!", "3@p main")
+	expect(t, "given to m", lines(s, live...), "2@a!", "3@p agent")
 	did("a prompt in m, which gets what a left", s.Given("m", []session.Info{shopMain, postMain}), true)
-	expect(t, "given to m again", lines(s, live...), "3@p main")
+	expect(t, "given to m again", lines(s, live...), "3@p agent")
+}
+
+// TestAResultOfTheAgentIsForEachOfItsThreads: the Operator sees it in any of them, and a
+// prompt in any of them brings it, once. One that a thread started is for that one alone.
+func TestAResultOfTheAgentIsForEachOfItsThreads(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "results.json"), nil)
+	live := []session.Info{postMain, shopMain, shopTwo, worker}
+	add(t, s, "shop", "", "a card")
+	add(t, s, "shop", "gone", "a closed thread")
+	add(t, s, "shop", "m", "the first")
+	add(t, s, "shop", "n", "the second")
+	did := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	did(s.Saw("w", live))
+	did(s.Saw("p", live))
+	expect(t, "seen in a worker and in another Agent's thread", lines(s, live...), "a card@m agent", "a closed thread@m agent", "the first@m", "the second@n")
+	did(s.Saw("n", live))
+	expect(t, "seen in the second thread", lines(s, live...), "a card@m agent!", "a closed thread@m agent!", "the first@m", "the second@n!")
+	did(s.Given("p", live))
+	did(s.Given("n", live))
+	expect(t, "a prompt in the second thread", lines(s, live...), "the first@m")
+	expect(t, "the reports stay", reported(s, live...), "a card@m", "a closed thread@m", "the first@m+", "the second@n")
+	expect(t, "the first thread closes", lines(s, postMain, shopTwo), "the first@n agent")
 }
 
 // TestTheNextCore: what waits is there after a restart, also that it was seen.
@@ -128,7 +158,7 @@ func TestTheNextCore(t *testing.T) {
 	}
 	add(t, s, "shop", "", "2")
 	next := open(t, path, nil)
-	expect(t, "the next core", lines(next, live...), "1@a!", "2@m main")
+	expect(t, "the next core", lines(next, live...), "1@a!", "2@m agent")
 	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0o600 {
 		t.Errorf("the file: %v, %v", st, err)
 	}
@@ -173,7 +203,7 @@ func TestABadFile(t *testing.T) {
 	s := open(t, path, nil)
 	expect(t, "a bad file", lines(s))
 	add(t, s, "shop", "", "1")
-	expect(t, "the next core", lines(open(t, path, nil)), "1@ main")
+	expect(t, "the next core", lines(open(t, path, nil)), "1@ agent")
 	if aside, _ := filepath.Glob(path + ".bad-*"); len(aside) != 1 {
 		t.Errorf("kept aside: %q", aside)
 	}

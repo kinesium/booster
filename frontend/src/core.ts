@@ -527,8 +527,10 @@ export interface CardEdit extends CardWords {
 export interface WaitingResult {
   id: string;
   agent: string;
-  /** The live session whose next prompt brings it; none while it waits for a main session to start. */
+  /** The live session whose next prompt brings it; none while it waits for a thread to start. */
   session?: string;
+  /** It lies at each thread of the Agent, and session is the first one. */
+  ofAgent?: boolean;
   text: string;
   /** The Operator opened that session since it waits. */
   seen: boolean;
@@ -547,8 +549,10 @@ export interface Report {
   id: string;
   /** None for a request of a conversation. */
   agent?: string;
-  /** The live session that it lies beside; none while its Agent has no main session, and for a conversation that is closed. */
+  /** The live session that it lies beside; none while its Agent has no thread, and for a conversation that is closed. */
   session?: string;
+  /** It lies beside each thread of the Agent, and session is the first one. */
+  ofAgent?: boolean;
   at: string;
   /** None where kalfa does not say how it ended. */
   end?: "done" | "not-done" | "asks";
@@ -958,9 +962,11 @@ export interface TreeAgent {
   autonomous?: boolean;
   replies?: string[];
   systems: string[];
-  /** Its main session, when it has one live. */
+  /** Its first thread, when one lives. */
   main?: string;
-  /** The sessions that its main session started. */
+  /** All its threads, the first started first; none from a core older than several of them. */
+  mains?: string[];
+  /** The sessions that its threads started. */
   workers: TreeNode[];
   /** Its orchestrators, whoever started them; none from a core older than them. */
   orchestrators?: TreeOrchestrator[];

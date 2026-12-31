@@ -67,7 +67,7 @@ func TestAConversationSleepsAndGetsItsResults(t *testing.T) {
 	if err := c.Result("", talk.ID, "after its close"); err != nil {
 		t.Error(err)
 	}
-	if got := srv.results.Waiting(nil); len(got) != 2 || got[1].Text != "after its close" || got[1].Main {
+	if got := srv.results.Waiting(nil); len(got) != 2 || got[1].Text != "after its close" || got[1].OfAgent {
 		t.Errorf("the results that wait: %+v", got)
 	}
 	if _, err := c.Prompt(talk.ID, session.Prompt{Text: "x", Submit: true, WhenIdle: true}); err == nil || !strings.Contains(err.Error(), session.ErrNoSession.Error()) {

@@ -311,8 +311,8 @@ func momentsOf(t kalfa.Task) (sections []moment, closed moment) {
 }
 
 // threadEvents are the moves of a thread, for the Agent that asked and for the
-// one that was asked. Each opens its own session on the thread, else its main
-// one.
+// one that was asked. Each opens its own session on the request thread, else the
+// first thread of the Agent.
 func (h *historian) threadEvents(r kalfa.Request, add func(int, Event)) {
 	asking, receiving := []*kalfa.HostSession{r.From.Session}, []*kalfa.HostSession{r.Taker}
 	if r.Sessions != nil {
@@ -327,7 +327,7 @@ func (h *historian) threadEvents(r kalfa.Request, add func(int, Event)) {
 		if !ok {
 			continue
 		}
-		on := h.main[agent]
+		on := h.main(agent)
 		if i := slices.IndexFunc(side.refs, h.isLive); i >= 0 {
 			on = side.refs[i].ID
 		}

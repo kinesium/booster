@@ -60,7 +60,7 @@ func TestResults(t *testing.T) {
 			return got == want
 		}
 	}
-	want := results.Waiting{Agent: "shop", Main: true, Text: "private words: Task fix-cart closed"}
+	want := results.Waiting{Agent: "shop", OfAgent: true, Text: "private words: Task fix-cart closed"}
 	listen(t, info).until("the result", one(want))
 	srv.Stop()
 
@@ -73,7 +73,7 @@ func TestResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	want.Session = main.ID
-	windows.until("the main session that gets it", one(want))
+	windows.until("the thread that gets it", one(want))
 	if err := c.Report(t.Context(), main.ID, agentstate.Report{Event: agentstate.Prompted}); err != nil {
 		t.Fatal(err)
 	}

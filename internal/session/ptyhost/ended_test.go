@@ -246,7 +246,7 @@ func TestAMainSessionComesBackByItself(t *testing.T) {
 	was := r.talksAs(kalfa.RoleMain)
 	r.types(was.ID, ctrlC)
 	r.resumedOn(was, "1.0")
-	if got := infoOf(t, r.h, was.ID); got.Stopped != nil || len(r.h.DueMains()) != 0 || len(r.ended) != 0 {
+	if got := infoOf(t, r.h, was.ID); got.Stopped != nil || len(r.h.DueThreads()) != 0 || len(r.ended) != 0 {
 		t.Errorf("after its end: %+v", got)
 	}
 }

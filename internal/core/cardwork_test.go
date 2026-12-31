@@ -36,7 +36,7 @@ func workCore(t *testing.T) (p Paths, app, gate string) {
 				o, err := cfg.Projects.Overview()
 				return []kalfa.Agent{{Name: "harbour", Store: o.Projects[0].Worktrees[0].Key}}, err
 			},
-			Projects: cfg.Projects.Overview, Sessions: cfg.Backend.List, Start: cfg.Backend.Create,
+			Projects: cfg.Projects.Overview, Sessions: cfg.Backend.List, Start: cfg.Backend.Create, Due: func() []session.Info { return nil },
 		}, keeper.Options{})
 	})
 	if _, err := NewClient(p).AddProject(app, ""); err != nil {

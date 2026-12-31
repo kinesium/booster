@@ -94,6 +94,7 @@ async function clicks(expression) {
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, p);
 }
 const mainOf = async (name) => (await get("/api/sessions")).find((s) => s.kalfaAgent === name && s.kalfaRole === "main");
+const openingEnds = () => until("the opening, which takes the first press, is over", `!document.getElementById("opening")`);
 async function opens(name) {
   await clicks(header(name));
   await until(`${name} is on the screen`, `!!${header(name)}?.closest(".gh.here")`);
@@ -105,8 +106,7 @@ await run(async () => {
   for (const name of agents) booster("project", "add", at("home/code", name));
   await post("/api/setup/end", { how: "away" });
   await stands("twelve Agents stand in the order of the registry", agents.join(" "));
-  await until("each has the mark of its Project", `document.querySelectorAll(".atree .to-main .pmark:not(.plain)").length === 12`);
-  await wait(500);
+  await openingEnds();
   for (const name of ["tally", "atlas", "ledger", "harbor"]) await opens(name);
   await shot("1-before");
 
@@ -187,6 +187,7 @@ await run(async () => {
   await send("Page.reload");
   await wait(500);
   await stands("a new core and a new window have the same order", shown);
+  await openingEnds();
   isTrue("and the same hidden Agents", (await evaluate(marks)) === foot && (await kept()) === arranged);
 
   await clicks(`document.querySelector(".foot-head")`);
