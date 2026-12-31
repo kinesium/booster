@@ -338,6 +338,64 @@ func TestAStartThatEndsAtTheLimitGoesOn(t *testing.T) {
 	}
 }
 
+func TestAStartThatFailedAfterTheTieIsGivenAgain(t *testing.T) {
+	for _, isTieRead := range []bool{false, true} {
+		t.Run(fmt.Sprintf("the tie is read %v", isTieRead), func(t *testing.T) {
+			d := newOwnerDesk(t)
+			release := make(chan struct{}, 2)
+			release <- struct{}{}
+			release <- struct{}{}
+			d.startOwner = func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
+				<-release
+				return d.start(ctx, s)
+			}
+			d.core()
+			id := d.titled("Find a boat")
+			d.cut = cutAfterTheTie
+			d.looks()
+			calls := 1
+			if isTieRead {
+				d.seesTheTie(id)
+				d.looks()
+				calls = 2
+				if c := d.get(id); c.Column != InWork || c.Work.Problem != errCutOff.Error() || c.Work.Starting {
+					t.Fatalf("after the second cut: in %s, %s", c.Column, jsonOf(t, c.Work))
+				}
+			} else {
+				d.says("after the cut", id, "not started: "+errCutOff.Error())
+			}
+			d.looks()
+			d.called("with no sign", calls)
+
+			for len(release) > 0 {
+				<-release
+			}
+			d.cut = ""
+			if _, err := d.GiveAgain(id); err != nil {
+				t.Fatalf("given again: %v", err)
+			}
+			d.look()
+			if _, err := d.GiveAgain(id); !errors.Is(err, cards.ErrOnItsWay) {
+				t.Errorf("given again while its owner starts: %v", err)
+			}
+			release <- struct{}{}
+			d.looks()
+			if again := d.called("given again", calls+1); again != d.calls[0] {
+				t.Errorf("the calls: %+v", d.calls)
+			}
+			if len(d.kalfa.tasks) != 1 || d.started != 1 {
+				t.Errorf("%d Tasks and %d sessions", len(d.kalfa.tasks), d.started)
+			}
+			d.inWork("then", id, "w1")
+			if _, err := d.GiveAgain(id); !errors.Is(err, cards.ErrNotReady) {
+				t.Errorf("given again with its owner at work: %v", err)
+			}
+			d.looks()
+			d.called("at the end", calls+1)
+		})
+	}
+}
+
 func TestARefusalThatLasts(t *testing.T) {
 	d := newOwnerDesk(t)
 	id := d.titled("Find a boat")

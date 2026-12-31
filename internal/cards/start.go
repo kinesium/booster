@@ -141,6 +141,12 @@ func (s *state) startable(id string) (*Card, error) {
 	return c, err
 }
 
+func (s *state) isTiedByCallToMake(id string) bool {
+	c, err := s.open(id)
+	g := s.starts.Given[id]
+	return err == nil && g.IsCallToMake() && g.MadeWork(*c)
+}
+
 // dropWaits forgets the waits of the cards that do not stand in Ready any more.
 func (s *state) dropWaits() {
 	maps.DeleteFunc(s.starts.Waits, func(id string, w Wait) bool {
@@ -293,6 +299,9 @@ func (s *Store) Ungive(id string, g Given) error {
 // gives the wait that this ends, if there was one.
 func (s *Store) GiveAgain(id string) (c Card, ended *Wait, err error) {
 	c, err = s.changeOne(Operator, id, func(st *state) error {
+		if st.isTiedByCallToMake(id) {
+			return nil
+		}
 		c, err := st.startable(id)
 		if err != nil {
 			return err
