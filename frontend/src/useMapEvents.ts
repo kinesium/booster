@@ -52,16 +52,16 @@ export function tell(before: Drawn, after: Drawn, ground: HTMLElement, life: Map
     if (!isCalm()) ground.querySelector(".map-lines")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: moved ? 380 : 60, easing: "ease-in-out", fill: "backwards" });
     for (const id of boxes.keys()) if (!stood.has(id) && !isName(scene, id)) life.begins(id, wait);
   }
-  const boxOf = boxesOf(scene);
+  const [boxOf, boxBefore] = [boxesOf(scene), boxesOf(before.net.scene)];
   const on = (way: Rising, session: string, light: Promise<void>) => {
     way.set(session, light);
     void light.finally(() => way.delete(session));
   };
   const goOn = new Set<string>();
   for (const move of movesOf(stationsOf(before.view), stationsOf(after.view))) {
-    const id = boxOf.get(move.id);
+    const id = (move.kind === "end" ? boxBefore : boxOf).get(move.id);
     if (id === undefined || move.kind === "start") continue;
-    if (move.kind === "end") on(rising, move.id, life.finishes(id));
+    if (move.kind === "end") on(rising, move.id, life.finishes(id, before.net));
     else if (move.state === "waiting") on(asking, move.id, life.asks(id));
     else if (move.state === "working") goOn.add(id);
   }

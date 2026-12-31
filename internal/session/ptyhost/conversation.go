@@ -11,7 +11,7 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
-const sleepNotice = "\r\n\x1b[0m\x1b[2mbooster: this conversation sleeps. A prompt or Enter wakes it.\x1b[0m\r\n"
+const sleepNotice = "\r\n\x1b[0m\x1b[2mbooster: this %s sleeps. A prompt or Enter wakes it.\x1b[0m\r\n"
 
 var whyAwake = map[session.WaitReason]string{
 	session.WaitTurn:       "its agent works",
@@ -46,23 +46,27 @@ func (h *Host) Sleep(id string) error {
 		if !s.info.IsConversation() {
 			return fmt.Errorf("%w: only a conversation sleeps, and session %s is none", session.ErrBadConversation, id)
 		}
-		s.delivery.typing.Lock()
-		defer s.delivery.typing.Unlock()
-		if err := s.delivery.takes(); err != nil {
-			return err
-		}
-		if s.isAsleep() {
-			return nil
-		}
-		if err := s.mayFallAsleep(time.Now()); err != nil {
-			return err
-		}
-		if s.down.Load() {
-			h.fallAsleep(s)
-			return nil
-		}
-		return s.endToSleep()
+		return h.layToSleep(s)
 	})
+}
+
+func (h *Host) layToSleep(s *ptySession) error {
+	s.delivery.typing.Lock()
+	defer s.delivery.typing.Unlock()
+	if err := s.delivery.takes(); err != nil {
+		return err
+	}
+	if s.isAsleep() {
+		return nil
+	}
+	if err := s.mayFallAsleep(time.Now()); err != nil {
+		return err
+	}
+	if s.down.Load() {
+		h.fallAsleep(s)
+		return nil
+	}
+	return s.endToSleep()
 }
 
 func (s *ptySession) mayFallAsleep(now time.Time) error {
@@ -92,21 +96,25 @@ func (s *ptySession) endToSleep() error {
 	case <-time.After(3 * time.Second):
 	}
 	if !s.isAsleep() {
-		return errors.New("the program of the conversation does not end")
+		return errors.New("its program does not end")
 	}
 	return nil
 }
 
 func (h *Host) fallAsleep(s *ptySession) {
-	log.Printf("session %s: the conversation sleeps", s.info.ID)
+	log.Printf("session %s: it sleeps", s.info.ID)
 	s.rests(time.Now())
 	h.save()
 	h.opts.OnChange()
 }
 
 func (s *ptySession) rests(since time.Time) {
+	what := "session"
+	if s.info.IsConversation() {
+		what = "conversation"
+	}
 	s.mu.Lock()
-	s.scr.write([]byte(sleepNotice))
+	s.scr.write(fmt.Appendf(nil, sleepNotice, what))
 	s.mu.Unlock()
 	s.wanted.Store(nil)
 	s.again.Store(false)
@@ -121,7 +129,7 @@ func (h *Host) deliver(s *ptySession, p session.Prompt) (session.Delivery, error
 	if err := s.delivery.takes(); err != nil {
 		return session.Delivery{}, err
 	}
-	if s.down.Load() && s.info.IsConversation() {
+	if s.isAsleep() || s.down.Load() && s.info.IsConversation() {
 		return h.wake(s, p)
 	}
 	return s.deliver(p)
@@ -140,9 +148,9 @@ func (h *Host) wake(s *ptySession, p session.Prompt) (session.Delivery, error) {
 	s.again.Store(true)
 	if err := h.replace(s, true, append(line, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key})); err != nil {
 		s.again.Store(false)
-		return session.Delivery{}, fmt.Errorf("the conversation does not wake: %w", err)
+		return session.Delivery{}, fmt.Errorf("the session does not wake: %w", err)
 	}
-	log.Printf("session %s: a prompt wakes the conversation", s.info.ID)
+	log.Printf("session %s: a prompt wakes it", s.info.ID)
 	return session.Delivery{Queued: true}, nil
 }
 

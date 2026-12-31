@@ -1,7 +1,7 @@
 /** What the card of a row is of, by the key that the row carries in data-card. No DOM, no React. */
 
 import type { PastSession, Project, Session, TreeAgent, TreeThread } from "./core";
-import { liveIn, rowsOf, type NoMain, type TreeRow, type TreeView } from "./tree";
+import { rowsOf, type NoMain, type TreeRow, type TreeView } from "./tree";
 
 /** A session, with its Agent when it is the main one, an Agent with no main session, a Project that no Agent owns, a thread with the session on it, or a past session. */
 export interface CardOf {
@@ -25,7 +25,7 @@ export function cardOf(key: string, view: TreeView | null, live: readonly Sessio
       const thread = groups.flatMap((g) => g.branches).flatMap((b) => [b, ...b.sent]).find((l) => l.key === id)?.thread;
       if (!thread) return null;
       const session = thread.session ? live.find((s) => s.id === thread.session) : undefined;
-      return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "", done: false } };
+      return { thread, row: session && { session, node: { id: session.id, role: session.kalfaRole, started: [] }, end: "" } };
     }
     case "p": {
       const past = groups.flatMap((g) => [...(g.past?.rows ?? []), ...g.branches.flatMap((b) => b.past)]).find((s) => s.id === id);
@@ -37,7 +37,7 @@ export function cardOf(key: string, view: TreeView | null, live: readonly Sessio
     }
     case "g": {
       const g = view?.projects.find((g) => g.project.name === id);
-      return g ? { project: g.project, starts: liveIn(g.rows).length === 0 } : null;
+      return g ? { project: g.project, starts: g.rows.length === 0 } : null;
     }
     default: {
       const agent = groups.find((g) => g.main?.session.id === id);

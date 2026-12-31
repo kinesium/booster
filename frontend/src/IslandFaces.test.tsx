@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { Session } from "./core";
-import { finished, session } from "./fixtures";
+import { over, session } from "./fixtures";
+import type { Word } from "./islandNews";
 import { AskFace, DoneFace } from "./IslandFaces";
 import { islandQuestion } from "./islandQuestion";
 import { OpenIsland, type Open } from "./OpenIsland";
@@ -44,8 +45,11 @@ test("a call shows the mark of the caller's Project, and a sign for an agent on 
   expect(call("a:asks")).toContain('class="caller"><svg');
 });
 
-test("a word says whose work is done and what came of it", () => {
-  expect(renderToStaticMarkup(<DoneFace session={{ ...finished("a@p"), name: "Tide tables" }} />)).toMatch(/Tide tables<\/span> is done<\/strong><span class="came">result of a</);
+test("a word says whose work ended, how, and what came of it", () => {
+  const word = (end?: Word["end"]) => renderToStaticMarkup(<DoneFace word={{ key: "a", session: over("a@p", { name: "Tide tables" }), end, text: "result of a" }} />);
+  expect(word("done")).toMatch(/Tide tables<\/span> is done<\/strong><span class="came">result of a</);
+  expect(word("not-done")).toMatch(/lucide-x[^]*Tide tables<\/span> is not done</);
+  expect(word()).toMatch(/Tide tables<\/span> ended</);
 });
 
 test("only what the Operator opened dims the window, and each action has its light", () => {

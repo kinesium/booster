@@ -3,7 +3,7 @@ import type { Session } from "./core";
 import {
   afterClose, fullDir, groupSays, groupSummary, groupsOf, matchGroups, neighbor, nextWaiting, placeOf, placesOf, reachOf, sessionState, shortDir, stateCounts, statusText, tabTitle, workingText,
 } from "./model";
-import { project, session, shell } from "./fixtures";
+import { over, project, session, shell } from "./fixtures";
 
 const feed = (projects: string[], ...sessions: string[]) => ({ projects: projects.map((p) => project(p)), sessions: sessions.map(session) });
 const ids = (ss: Session[]) => ss.map((s) => s.id);
@@ -140,6 +140,12 @@ describe("placeOf", () => {
     expect(placeOf(talks, { ...session("x"), dir: "/home/me/scratch" })).toEqual({ branch: "", dir: "/home/me/scratch" });
     expect(placeOf(talks, null)).toEqual({ branch: "", dir: "" });
   });
+});
+
+test("a session whose program ended after its work waits for nothing, and a prompt wakes it", () => {
+  const ended = { shown: { state: "waiting" as const, since: "" }, stopped: { at: "" } };
+  expect(sessionState({ ...session("a:waiting"), ...ended })).toBe("waiting");
+  expect(sessionState({ ...over("a:waiting"), ...ended })).toBe("asleep");
 });
 
 test("sessionState", () => {

@@ -30,14 +30,12 @@ type ptySession struct {
 	pty      *os.File
 	out      *output
 	proc     *os.Process
-	scopes   *scope.Scopes // Options.Scopes
-	resumed  bool          // started with its agent resumed, after a core restart
-	launched time.Time     // when this program started; Started keeps the session's first start
-	closed   atomic.Bool   // Close ended it, not the program itself
-	restarts               // what a restart needs to know
-	// finished is the work that is done, from the moment the close that says so
-	// ends the program.
-	finished atomic.Pointer[session.Finish]
+	scopes   *scope.Scopes                // Options.Scopes
+	resumed  bool                         // started with its agent resumed, after a core restart
+	launched time.Time                    // when this program started; Started keeps the session's first start
+	closed   atomic.Bool                  // Close ended it, not the program itself
+	restarts                              // what a restart needs to know
+	over     atomic.Pointer[session.Over] // from the moment that Host.End ends the program
 
 	agent    *agentstate.Tracker // nil for a program that is no agent
 	input    input               // what stands in the agent's input
@@ -95,7 +93,7 @@ func (s *ptySession) snapshotInfo() session.Info {
 // ends, and the one before names the session for good.
 func (s *ptySession) lastInfo() session.Info {
 	info := s.snapshotInfo()
-	info.Finished = s.finished.Load()
+	info.Over = s.over.Load()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	info.Title = cmp.Or(info.Title, s.called)
@@ -342,17 +340,6 @@ func containsNewline(s string) bool {
 		}
 	}
 	return false
-}
-
-// closeFinished ends the program of an agent whose work is done; with no work
-// named it is a close like the others.
-func (s *ptySession) closeFinished(work *session.Finish) error {
-	s.finished.Store(work)
-	err := s.close()
-	if err != nil {
-		s.finished.Store(nil)
-	}
-	return err
 }
 
 // close ends the program and returns once the session is off the host's list,

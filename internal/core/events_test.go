@@ -15,7 +15,6 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/changes"
-	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/reports"
@@ -44,10 +43,9 @@ type event struct {
 		ID, Name, Project, Branch string
 		Status                    *agentstate.Status
 	}
-	Finished []feed.Finished
-	Results  []results.Waiting
-	Reports  []reports.Report
-	Offers   []offers.Offer
+	Results []results.Waiting
+	Reports []reports.Report
+	Offers  []offers.Offer
 }
 
 type listener struct {

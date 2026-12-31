@@ -30,7 +30,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type DeskFolder, type FinishedSession, type HeldCode, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type DeskFolder, type HeldCode, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -45,7 +45,7 @@ import { Glass } from "./Glass";
 import { keepFocus, takeKey, textHasKeys } from "./input";
 import { Island } from "./Island";
 import { AskFace, DoneFace } from "./IslandFaces";
-import { askKey } from "./islandNews";
+import { askKey, type Word } from "./islandNews";
 import { Kept, keptElement } from "./Kept";
 import { commandFor, DoubleShift, keyOf, leaves, windowKey, type Command } from "./keys";
 import { isOpen, layoutSetting, move as moveView, readLayout, resize, serves, slotOf, toggle, withShellsAlone, type Layout, type Sizes } from "./layout";
@@ -68,7 +68,7 @@ import { ForYou } from "./ForYou";
 import { asksIn, countsIn, forYouList } from "./forYouList";
 import type { ReportsProps } from "./ReportCard";
 import { ReportPlate } from "./ReportPlate";
-import { reportsOf, workerOf } from "./reports";
+import { reportsOf } from "./reports";
 import { ThreadColumn } from "./ThreadColumn";
 import { runsOf } from "./threadRuns";
 import { useIsWide } from "./useWidth";
@@ -121,7 +121,7 @@ import { RestartDialog } from "./RestartDialog";
 import { SendDialog } from "./SendDialog";
 import { ShareDialog } from "./ShareDialog";
 import { RoomBar } from "./RoomBar";
-import { agentMenu, finishedMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
+import { agentMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
@@ -174,7 +174,6 @@ const noReports: Report[] = [];
 /** The least width of the main area with the column in it, in px: the terminal keeps some 60 letters in a line. */
 const columnNeeds = 820;
 const noOffers: Offer[] = [];
-const noFinished: FinishedSession[] = [];
 
 /** The folded groups of the Agents tree. */
 function storedFolded(): ReadonlySet<string> {
@@ -304,8 +303,6 @@ function WindowPage() {
   const opens = (id: ViewId) => isOpen(layout, slotPlace, id, !!projectAt);
   /** The agents' sessions; the Operator's shells are in the Shells view. */
   const sessions = useMemo(() => ui.feed?.sessions ?? [], [ui.feed]);
-  /** The ones that finished their work, while the tree keeps their rows. */
-  const finished = useMemo(() => ui.feed?.finished ?? noFinished, [ui.feed]);
   const projectMarks = useMemo(() => marksOf(ui.feed?.projects ?? noProjects), [ui.feed]);
   const everySession = useMemo(() => [...sessions, ...ui.shells], [sessions, ui.shells]);
   const notRestored = ui.feed?.notRestored ?? "";
@@ -322,7 +319,7 @@ function WindowPage() {
     const projects = answeredProjects(agents.tree);
     setAnswered((was) => (was.join("\n") === projects.join("\n") ? was : projects));
   }, [agents.tree]);
-  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, finished, ui.feed?.projects), [agents.tree, sessions, finished, ui.feed?.projects]);
+  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, ui.feed?.projects), [agents.tree, sessions, ui.feed?.projects]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
   const setup = useSetup(core, onSetup, ui.feed, () => agents.read(true));
@@ -974,26 +971,8 @@ function WindowPage() {
     dispatch({ type: "room", room: "agents" });
     if (!sessions.some((s) => s.project === name)) openNew(name);
   };
-  /** Takes the row of a finished session out of the tree. */
-  const takeAway = (id: string) => attempt(core.takeAway(id));
-  const reportSeen = (r: Report) => {
-    const worker = workerOf(r, finished);
-    attempt(core.reportSeen(r.id));
-    if (worker) takeAway(worker.id);
-  };
+  const reportSeen = (r: Report) => attempt(core.reportSeen(r.id));
   const startNext = (r: Report, next: NextCard) => attempt(board.startNext(r.id, next.id));
-  /**
-   * A finished session has no terminal to show, so the Operator comes to the
-   * one that got its result, and has seen it then, also when that one is on
-   * the screen already. With none, the Agent's main session starts for it; the
-   * core takes the row away once that one is looked at.
-   */
-  const openFinished = (f: FinishedSession) => {
-    if (f.for) {
-      openSession(f.for);
-      takeAway(f.id);
-    } else if (f.kalfaAgent) openAgent(f.kalfaAgent);
-  };
   /** A Project picked in Switch Project, with the main session of the Agent whose store it is. */
   const openProject = (key: string) => {
     dispatch({ type: "group", key });
@@ -1354,7 +1333,6 @@ function WindowPage() {
   const place = group && room ? placeIn(ui, group) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
-  const aboutFinished = dialog?.kind === "finishedMenu" ? finished.find((f) => f.id === dialog.finished) : undefined;
   const about = dialog && "session" in dialog ? everySession.find((s) => s.id === dialog.session) : undefined;
   const aboutShell = about && shells.tabs.find((t) => t.shell?.id === about.id);
   const dismiss = () => dispatch({ type: "dialog", dialog: null });
@@ -1473,11 +1451,9 @@ function WindowPage() {
     opening,
     onOpenAgent: openAgent,
     onSession: openSession,
-    onFinished: openFinished,
     onProject: showProject,
     onNewAgent: openNewAgent,
     onMenu: (id: string, at: Point) => dispatch({ type: "dialog", dialog: { kind: "sessionMenu", session: id, ...at } }),
-    onFinishedMenu: (id: string, at: Point) => dispatch({ type: "dialog", dialog: { kind: "finishedMenu", finished: id, ...at } }),
     onAgentMenu: (agent: string, at: Point) => dispatch({ type: "dialog", dialog: { kind: "agentMenu", agent, ...at } }),
   };
 
@@ -1508,7 +1484,6 @@ function WindowPage() {
               wantsKeys={treeKeys}
               onKeysTaken={treeKeysTaken}
               onLeave={keysBack}
-              onTakeAway={takeAway}
               past={recentPast}
               onPast={setRecentPast}
               pastSession={past?.session ?? null}
@@ -2097,7 +2072,7 @@ function WindowPage() {
     ),
     leaves: { after: click.came ? stays.end : stays.ask, onLeave: away.leave },
   });
-  const doneOpen = (word: FinishedSession): Open => ({ key: `done ${word.id}`, action: "done", face: <DoneFace session={word} />, leaves: { after: stays.word, onLeave: news.leave } });
+  const doneOpen = (word: Word): Open => ({ key: word.key, action: "done", face: <DoneFace word={word} />, leaves: { after: stays.word, onLeave: news.leave } });
   /** The reports beside the session on the screen, for the column and for the plate. */
   const reportsHere: ReportsProps = {
     reports: shown ? reportsOf(reports, shown.id) : noReports,
@@ -2106,10 +2081,11 @@ function WindowPage() {
     onChoose: setChosenReport,
     onSeen: reportSeen,
     onStart: startNext,
+    onSession: openSession,
     sessions,
   };
   const newsOfVersion = !dialog && update.view?.news ? versionNews(update.view, update.view.news) : null;
-  /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version that fell, else a word: that work is done or came here, or that another version runs. */
+  /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version that fell, else a word: that work ended or came here, or that another version runs. */
   const open: Open | null =
     inIsland() ??
     (asking
@@ -2330,7 +2306,7 @@ function WindowPage() {
                   onReview={reviewAll}
                 />
               )}
-              {showsColumn && <ThreadColumn {...reportsHere} runs={runsOf(tree?.groups.find((g) => g.agent === crew.agent), agents.tree, shown, sessions, now)} onSession={openSession} onFold={() => foldColumn(true)} />}
+              {showsColumn && <ThreadColumn {...reportsHere} runs={runsOf(tree?.groups.find((g) => g.agent === crew.agent), agents.tree, shown, sessions, now)} onFold={() => foldColumn(true)} />}
               {shown && transcript && <Transcript core={core} session={shown} at={transcript} list={transcriptList} onBack={() => dispatch({ type: "transcript", at: null })} />}
               <Kept className={["stage", shown && isEnded(shown) && "ended", talk.covers && "covered"].filter(Boolean).join(" ")} element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
                 {talk.atBar && (
@@ -2492,22 +2468,6 @@ function WindowPage() {
             label={`The session ${tabTitle(about)}`}
             at={{ x: dialog.x, y: dialog.y }}
             items={sessionMenu(about, inTabs(about.id) ? { at: tabIds.indexOf(about.id), of: tabIds.length } : undefined).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => sessionCommand(about, command) }))}
-            onDismiss={dismiss}
-          />
-        )}
-        {dialog?.kind === "finishedMenu" && aboutFinished && (
-          <Menu
-            label={`The finished session ${tabTitle(aboutFinished)}`}
-            at={{ x: dialog.x, y: dialog.y }}
-            items={finishedMenu(aboutFinished).map(({ command, ...entry }): MenuItem => ({
-              ...entry,
-              run: () => {
-                dismiss();
-                if (command === "open") openFinished(aboutFinished);
-                else if (command === "copyId") void wails.copy(aboutFinished.shortId!);
-                else takeAway(aboutFinished.id);
-              },
-            }))}
             onDismiss={dismiss}
           />
         )}

@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { sectionsOf } from "./everywhere";
-import { finished, project, session } from "./fixtures";
+import { over, project, session } from "./fixtures";
 import { Island } from "./Island";
 import { AskFace, DoneFace } from "./IslandFaces";
 import { groupsOf } from "./model";
 import { placeText } from "./placeText";
-import { finishedMenu, sessionMenu } from "./sessionMenu";
+import { sessionMenu } from "./sessionMenu";
 
 const noop = () => {};
 const worker = { ...session("w@boats:asks"), name: "Tide tables", kalfaRole: "worker" as const, shortId: "m3e3" };
@@ -23,13 +23,12 @@ test("the island has the short id of the session on the screen, as a button of i
 
 test("a question and a word in the island have it beside the name", () => {
   expect(renderToStaticMarkup(<AskFace session={worker} home="/home" more={0} onGo={noop} onLater={noop} />)).toMatch(/Tide tables<\/span><span class="short-id">m3e3</);
-  expect(renderToStaticMarkup(<DoneFace session={{ ...finished("a@boats"), name: "Tide tables", shortId: "k7p4" }} />)).toMatch(/Tide tables<\/span><span class="short-id">k7p4<\/span> is done/);
+  expect(renderToStaticMarkup(<DoneFace word={{ key: "a", session: over("a@boats", { name: "Tide tables", shortId: "k7p4" }), end: "done", text: "" }} />)).toMatch(/Tide tables<\/span><span class="short-id">k7p4<\/span> is done/);
 });
 
-test("a session's menu copies it, also a finished one's; without one there is nothing to copy", () => {
+test("a session's menu copies it; without one there is nothing to copy", () => {
   expect(sessionMenu(worker).map((e) => e.label)).toEqual(["Copy m3e3", "Rename", "Close", "New session in this checkout"]);
   expect(sessionMenu(main).map((e) => e.command)).not.toContain("copyId");
-  expect(finishedMenu({ ...finished("a@boats"), shortId: "k7p4" }).map((e) => e.label)).toEqual(["Copy k7p4", "Take away"]);
 });
 
 test("Search everywhere shows it first after the name, and finds the session by it", () => {

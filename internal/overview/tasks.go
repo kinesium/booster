@@ -42,6 +42,7 @@ type taskList struct {
 	all   []kalfa.Task
 	shown []kalfa.Task // the ones that the Overview shows, in its order
 	old   []kalfa.Task // the ones that it shows no more
+	began time.Time
 	Reading
 }
 
@@ -326,9 +327,13 @@ func (o *Overview) readTasks(p project.Detail) taskList {
 	}
 	var tasks []kalfa.Task
 	var err error
-	o.side(func() { tasks, err = o.src.Kalfa.Tasks(context.Background(), p.Dir) })
+	var began time.Time
+	o.side(func() {
+		began = o.now()
+		tasks, err = o.src.Kalfa.Tasks(context.Background(), p.Dir)
+	})
 	shown, old := o.split(tasks)
-	return taskList{all: tasks, shown: shown, old: old, Reading: Reading{ReadAt: o.now(), Errors: texts(err)}}
+	return taskList{all: tasks, shown: shown, old: old, began: began, Reading: Reading{ReadAt: o.now(), Errors: texts(err)}}
 }
 
 // keep makes t what the cards go by.
@@ -435,6 +440,7 @@ type Tasks struct {
 	on      map[taskID]*session.Info // the live session of each Task that has one
 	threads []kalfa.Request          // the live ones
 	ended   []kalfa.Request          // the others
+	asked   time.Time                // when the read of both began
 	answers map[string]answer        // by the thread's id
 }
 
@@ -469,7 +475,7 @@ type WorkedTask struct {
 func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tasks {
 	t := Tasks{known: known{projects: projects}, on: map[taskID]*session.Info{}}
 	o.mu.Lock()
-	t.threads, t.ended, t.answers = o.threads, o.finished, o.answers
+	t.threads, t.ended, t.asked, t.answers = o.threads, o.finished, o.threadsBegan, o.answers
 	for _, p := range projects {
 		var last lastTasks
 		if r := o.projects[p.Dir]; r != nil {

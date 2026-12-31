@@ -557,8 +557,9 @@ Operator has read it.
 A report goes when the Operator has seen it and not when the agent has read it. The two are
 apart: the next prompt can be about something else, and then the agent knows of the end
 while the Operator still does not. "Seen" is no yes to the result. That one is on the Board,
-and it takes the report away because it says more. The row that a finished worker leaves in
-the Agents tree waits for the same look, so "Seen" takes it away too.
+and it takes the report away because it says more. The session of the work lives until the
+same look and ends with it ([The calm tree](#the-calm-tree)). It has no row by then, so the
+report has the one quiet way to it, for a question before "Seen".
 
 **For you** is the one list of what waits, for all Agents and the Desk: questions, stuck Tasks and
 reports. Before it the amber bead only counted and led to the next one, the column For you of
@@ -638,8 +639,8 @@ Code, because kalfa names it when it starts one.
 ## The Agents tree
 
 A calmer form of the tree has the Operator's yes (2026-12-30) and is built in
-steps: [The calm tree](#the-calm-tree). What follows here is the tree as it is
-until then.
+steps: [The calm tree](#the-calm-tree). Its first step is there: the row of a
+session goes with its work. What follows here is the tree as it is until the next ones.
 
 The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
@@ -709,9 +710,8 @@ branch, which is someone else's. Nothing is guessed from a title or a time.
 
 A row holds a mark, a name and at most one word at its end: that it asks, that a
 prompt waits for the Operator, how many tasks it has in the background, or the
-repository, when it is not the Agent's store. A worker or an orchestrator that
-closed its Task dims until its session closes; then it stays as a finished one
-(below). The account's limits sit once, as two rings at the foot of the left side.
+repository, when it is not the Agent's store. One whose work is over has no
+row ([The calm tree](#the-calm-tree)). The account's limits sit once, as two rings at the foot of the left side.
 Claude Code gives them only to its status line command, so booster puts a tap in
 front of the Operator's own command, whose line shows as before.
 
@@ -723,7 +723,7 @@ who started the session, the checkout, the Task, the changes, the model, the
 context, the subagents. The Operator hardly ever opened it, since it began with the
 whole goal of the Task and left it to the reader to find out how the work went. What
 is left out has its own place where it is needed: the lines of the tree, the bar
-over the session, the changes, the agent's own status line. A finished and a past
+over the session, the changes, the agent's own status line. A past
 session, a thread, an Agent with no session and a Project with no Agent have the
 same card, so it is read in one way. Two other forms were tried beside it over the
 window: where the work stands as the headline, with the task small below it, which
@@ -754,7 +754,7 @@ session that the main one started, and an orchestrator, a thread and Yours branc
 off at their heading, so the line itself shows who started what. An
 orchestrator's branch runs on from its own mark, and a thread it sent leaves that
 branch with an arrow. A session that starts gets a light along these lines from
-the one that started it, and one that is done sends a light up
+the one that started it, and one whose work is over sends a light up as its row goes
 ([the motion](#the-motion)).
 
 The Agent's [mark](#project-marks) stands over both lines of the header, 26 px
@@ -767,7 +767,7 @@ no edge and no shadow, and goes to the next one. Names
 start at one edge, whatever the size of the mark before them, and a branch moves
 both 16 px in: the Agent's name in 13.5 px and bold, a session's in 13 px, and
 what stands beside a name in 12 px. The name comes first: what follows it, such
-as what came of finished work, shows only where some words of it fit.
+as what came of a past session, shows only where some words of it fit.
 
 A **Project that no Agent owns** has a group of its own, after the
 Agents, by its name and mark. It is there from the moment the Project is added,
@@ -834,34 +834,6 @@ turn is grey in the bar and has no word in the tree, since it needs nobody.
 Deliver now keeps the text: the agent sets it aside for the prompt and puts it
 back. The tip on the bar has how the first prompt starts, and the card beside the
 row says that it waits and why.
-
-A **finished** worker or orchestrator keeps its row. kalfa ends the session of
-one that did its Task, and a row that is simply gone tells the Operator neither
-that the work is done nor when. So the row stays where it was: a grey check in
-the place of the state, the name, one line on what came of the work, and the
-time. It is one line high as before, since the tree is long enough, and it is in
-no count and not among the sessions the keys go through. It asks for nothing, so
-it has no amber. A click goes to the session that got the result, which is where
-the work goes on, and takes the row away; the menu has the same two things apart,
-and Delete does the second. A session whose program ended before its work did is
-another case, and keeps [more than its row](#a-session-that-ended).
-
-The row is for an Operator who looked elsewhere, so it goes once they look at
-the session that got the result. It stays for one who sits in that session when
-the worker ends, until they come back to it: a row that vanishes as it changes
-would tell them nothing. A session that the Operator closed leaves no row, since
-only the close of a done Task makes one.
-
-Some results go to a session the Operator does not open: an orchestrator, or the
-request session of a thread. There the row says how far the parts are, under the
-heading of the whole, and it goes with that heading's session at the latest. By
-then the parts are no news: the orchestrator has a finished row of its own, whose
-result is for the Operator, and the end of a thread comes to the session that
-asked. Rejected: no row at all for these, which would hide half of what an
-orchestrator did while it still works; a row that stays until the Agent's main
-session is opened, which would end every part while the whole still runs; and one
-that only the Operator can take away, a pile of old rows in a tree that is too
-long already.
 
 The result of a worker starts no turn in a session that the Operator talks to: it
 comes with their next prompt there. An orchestrator and a request session go on by
@@ -930,6 +902,25 @@ be asked about its work until the report is seen, and is then one of the [past
 sessions](#the-past-sessions). Rejected: a row with a check until the report is seen, which
 makes the tree as long as the reports are unread, and the rule of before, which leaves each
 such session to be closed by hand.
+
+The end itself still shows: the word in the island, the light from the row to the session that
+started the work, and the line in Activity. The word says how the work ended and no longer that
+it is done, since a Task that does not hold takes its row away as well. The row comes back for
+what the Operator has to see, an agent that works or asks, and a text of theirs that keeps the
+session from its end. A session that waited for them with no row would wait for days.
+
+**A part ends with the whole.** Its result is a prompt in the session of an orchestrator or of
+a request, so no report tells of it, and the orchestrator can still ask it. Rejected: an end at
+its own close, since the whole often finds a fault in a part, and a report for each part, which
+would show the Operator what the orchestrator is there to put together. A session that no
+report and no whole would ever end has an hour at rest, and it is in Past then with its
+transcript.
+
+booster decides over the end, and kalfa only says that the work is over. kalfa ended the
+sessions itself before, but it knows neither what the Operator has seen nor what stands unsent
+in a terminal. The word can be missing, as with an older kalfa, so the end follows from kalfa's
+records too. A record that was read before the close says that the Task is open; only one that
+was read after it opens the work again.
 
 **The second line of a row says what goes on** in at most five words: what the agent does,
 what it asks, in amber, or what it waits for. The run that writes [the
@@ -1065,9 +1056,9 @@ which comes minutes after a turn and never while an agent works; a field that th
 agents write through kalfa, since only a session with a Task has a record; and no
 model at all, which leaves the goal's first sentence and the name of a command.
 
-A brief stays with its session over a restart of the core, and with a finished and
-a past one. A run that began before the session ended still gives it its last words,
-which are what the Operator reads on the row with the check. It is made from what
+A brief stays with its session over a restart of the core, and with a
+past one. A run that began before the session ended still gives it its last words,
+which are what the Operator reads on the card of the past session. It is made from what
 the Operator and the agents said, so the core's log has none of it.
 
 ## The past sessions
@@ -1084,8 +1075,8 @@ it does not know.
 In the tree a past session stands under the orchestrator, the thread or the
 session of the Operator's own that started it, while that has a place there.
 The others come last in their Agent's group, under a small heading **Past** that
-says how many there are in all and leads to them in the list. A row is like a
-finished one and quieter: how the Task was closed (a check, or a cross where its
+says how many there are in all and leads to them in the list. A row is one line
+and quiet: how the Task was closed (a check, or a cross where its
 Done when did not hold), the name, one line on what came of it, and the time.
 
 Recent is at most five for each Agent and none older than three days. The number
@@ -2534,8 +2525,8 @@ kalfa and the starter are not told of the end: the session stays in the list as
 one that waits, and it is back with its Task when the Operator, the next core or
 a restart of all sessions brings it back.
 
-Three forms were drawn in the window. Rejected: only a row in the tree, as a
-finished session has, while the window goes on to the main session, where an
+Three forms were drawn in the window. Rejected: only a word in the tree,
+while the window goes on to the main session, where an
 Operator who looks at the terminal misses it; and one line with a way back over
 the main session, which is gone with the next click.
 
@@ -3282,8 +3273,8 @@ their state, the Overview, the cards and notifications. New in the core:
   answer that puts each session in one place (`GET /api/agents`); and the main
   session of an Agent the Operator opens, the one that lives or else a new one
   (`POST /api/agents/<name>/main`); and the results that wait and the sessions
-  that finished, which kalfa gives with `booster result` and
-  `booster close -idle -finished`;
+  whose work is over, which kalfa gives with `booster result` and
+  `booster close -idle -until-seen`;
 - for the Activity feed: one list of events per Agent, joined from the
   sessions' states and starts, which the core sees itself, and kalfa's
   Sections, Tasks and threads; pull requests come later, from GitHub;

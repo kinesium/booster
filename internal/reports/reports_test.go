@@ -40,16 +40,17 @@ func (k oneKalfa) Answer(_ context.Context, _, id string) (string, error) { retu
 func (oneKalfa) Nudge(context.Context, string) (string, error)            { return "", nil }
 
 type world struct {
-	kalfa oneKalfa
-	lines [][2]string // the Agent, and the line that kalfa left
-	cards map[string]bool
+	kalfa    oneKalfa
+	lines    [][2]string // the Agent, and the line that kalfa left
+	cards    map[string]bool
+	sessions []session.Info
 }
 
 var projects = []project.Detail{{Project: project.Project{Name: "shop", Dir: "/src/shop"}, Worktrees: []project.Worktree{{Dir: "/src/shop", Branch: "main", Key: "o/shop"}}}}
 
 func (w world) reports(t *testing.T) []Report {
 	t.Helper()
-	return w.sources(t).Reports(nil, projects)
+	return w.sources(t).Reports(w.sessions, projects)
 }
 
 func (w world) sources(t *testing.T) Sources {
@@ -115,7 +116,7 @@ func one(t *testing.T, w world) Report {
 func expect(t *testing.T, got, want Report) {
 	t.Helper()
 	want.Session, want.At, want.Waits = "m", at, true
-	want.ID = got.ID
+	want.ID, want.Work, want.WorkID = got.ID, got.Work, got.WorkID
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
@@ -218,5 +219,29 @@ func TestTheNameOfARequestIsItsFirstWords(t *testing.T) {
 	}
 	if got := nameOf("Short"); got != "Short" {
 		t.Errorf("a short one became %q", got)
+	}
+}
+
+func TestAReportNamesTheLiveSessionOfItsWork(t *testing.T) {
+	booster := func(id string) *kalfa.HostSession { return &kalfa.HostSession{Host: kalfa.HostBooster, ID: id} }
+	task, how := closed("fix-cart")
+	task.Session = booster("w")
+	thread := kalfa.Request{ID: "new-label", Summary: "The label", To: "post", Status: "done", Taker: booster("q")}
+	thread.Last.At = at
+	w := world{
+		kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": how}, requests: []kalfa.Request{thread}},
+		lines: [][2]string{{"shop", "Task fix-cart closed"}, {"shop", "Request new-label to Agent post is done"}},
+		sessions: []session.Info{
+			{ID: "m", Dir: "/src/shop", KalfaAgent: "shop", KalfaRole: kalfa.RoleMain},
+			{ID: "w", Dir: "/src/shop", KalfaAgent: "shop", KalfaRole: kalfa.RoleWorker},
+			{ID: "q", Dir: "/src/post", KalfaAgent: "post", KalfaRole: kalfa.RoleRequest},
+		},
+	}
+	for _, want := range [][2]string{{"w", "q"}, {}} {
+		got := w.reports(t)
+		if len(got) != 2 || got[0].By != want[0] || got[1].By != want[1] {
+			t.Errorf("%+v, want the sessions %q", got, want)
+		}
+		w.sessions = w.sessions[:1]
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"log"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
@@ -42,6 +43,7 @@ type registry struct {
 	threads  []kalfa.Request // the live ones
 	finished []kalfa.Request
 	answers  map[string]answer
+	began    time.Time
 	Reading
 }
 
@@ -63,6 +65,7 @@ func (o *Overview) readAgents() registry {
 	var threads []kalfa.Request
 	var agentProblems, threadProblems []string
 	var errs [2]error
+	r.began = o.now()
 	o.side(
 		func() { r.agents, agentProblems, errs[0] = o.src.Kalfa.Agents(context.Background(), o.src.Home) },
 		func() { threads, threadProblems, errs[1] = o.src.Kalfa.Requests(context.Background(), o.src.Home) },

@@ -116,10 +116,11 @@ type Info struct {
 	// Restart is why the restart that was asked for has not come yet (see
 	// Backend.RestartAgents); "" when none is due.
 	Restart WaitReason `json:"restart,omitempty"`
-	// Finished is the work of a session that ended because it was done (see
-	// Backend.CloseWhenIdle); nil while a session lives, and for one that ended
-	// for another reason.
-	Finished *Finish `json:"finished,omitempty"`
+	// Over is the end of the work that the session was started for (see package
+	// over); nil while that goes on. No Backend knows it of a live session: the feed
+	// and the core's list of the sessions add it. In the Info of a session that ended
+	// it is why Backend.End ended it.
+	Over *Over `json:"over,omitempty"`
 	// Temporary tells a shell that ends by itself after its last command (see
 	// Spec).
 	Temporary bool `json:"temporary,omitempty"`
@@ -154,6 +155,16 @@ type Stop struct {
 
 func (i Info) IsConversation() bool { return i.KalfaRole == kalfa.RoleConversation }
 
+// HasOwnWork says that the session was started for one piece of work, a Task or a
+// request, which has an end.
+func (i Info) HasOwnWork() bool {
+	switch i.KalfaRole {
+	case kalfa.RoleWorker, kalfa.RoleOrchestrator, kalfa.RoleRequest:
+		return true
+	}
+	return false
+}
+
 // ProjectDir is the folder by which a session belongs to a Project; none for a tab
 // of the Desk, which stands there alone also in a Project's checkout.
 func (i Info) ProjectDir() string {
@@ -172,30 +183,32 @@ func (i Info) Called() string { return cmp.Or(i.Name, i.WorkName, i.Title) }
 // Label names a session as its tab does: what it is called, else its kind.
 func (i Info) Label() string { return cmp.Or(i.Called(), string(i.Kind)) }
 
-// Finish is the work that a session did to its end.
-type Finish struct {
-	Task string `json:"task"` // the id of its kalfa Task
-	Text string `json:"text"` // what came of it, on one line
+// Over is the end of a session's work: its Task was closed, whatever the answer to
+// the Done when, or its request ended.
+type Over struct {
+	At time.Time `json:"at"`
+	// Task or Thread is the id of that work in kalfa.
+	Task   string `json:"task,omitempty"`
+	Thread string `json:"thread,omitempty"`
+	Text   string `json:"text,omitempty"` // what came of it, on one line
+	// Holds is what the Operator left in the session that keeps it from its end.
+	Holds WaitReason `json:"holds,omitempty"`
 }
 
 const (
-	// maxTask is how many characters the id of a Task may have, and
-	// maxFinishText those of the line of text.
-	maxTask       = 200
-	maxFinishText = 300
+	maxWorkID   = 200
+	maxOverText = 300
 )
 
-// Clean is f with each field on one line and the text cut when it is too long;
-// ErrBadFinish when one of them says nothing.
-func (f Finish) Clean() (Finish, error) {
-	f = Finish{Task: oneline.Of(f.Task, maxTask), Text: oneline.Of(f.Text, maxFinishText)}
+func (o Over) Clean() (Over, error) {
+	o.Task, o.Thread, o.Text = oneline.Of(o.Task, maxWorkID), oneline.Of(o.Thread, maxWorkID), oneline.Of(o.Text, maxOverText)
 	switch {
-	case f.Task == "":
-		return Finish{}, fmt.Errorf("%w: it names no Task", ErrBadFinish)
-	case f.Text == "":
-		return Finish{}, fmt.Errorf("%w: it has no text", ErrBadFinish)
+	case (o.Task == "") == (o.Thread == ""):
+		return Over{}, fmt.Errorf("%w: it names a Task or a request, and one of them", ErrBadOver)
+	case o.Task != "" && o.Text == "":
+		return Over{}, fmt.Errorf("%w: it has no text", ErrBadOver)
 	}
-	return f, nil
+	return o, nil
 }
 
 // Waiting are the prompts that wait in a session (see Prompt.WhenIdle).
@@ -314,13 +327,13 @@ type Backend interface {
 	// ended, no background task runs and no unsent text stands in its input,
 	// after the prompts that wait in it (see Prompt's WhenIdle); at once for a
 	// program that is no agent or an agent that is ready now. Delivery.Queued
-	// says it waits.
-	//
-	// finished, when it is not nil, says that the work of the session's agent
-	// is done. Only this close makes it a finished session (Info.Finished): one
-	// that ends before it, by Close or by itself, is none, and neither is one
-	// that the next core starts again, since a close that waits is not kept.
-	CloseWhenIdle(id string, finished *Finish) (Delivery, error)
+	// says it waits. The next core does not know of a close that waits.
+	CloseWhenIdle(id string) (Delivery, error)
+	// End ends a session whose work is over, now or not at all: it gives what
+	// CloseWhenIdle would wait for, and "" once the session has ended.
+	End(id string, why Over) (WaitReason, error)
+	// Rest is Sleep for a session whose work is over.
+	Rest(id string) error
 	// RestartSteps are the agents' sessions, the first started first, with what
 	// holds a restart of each now.
 	RestartSteps() []RestartStep
@@ -433,10 +446,10 @@ var (
 	ErrBadAgent        = errors.New("bad kalfa Agent")
 	ErrBadConversation = errors.New("bad conversation")
 	ErrBadTab          = errors.New("bad tab of the Desk")
-	ErrAwake           = errors.New("the conversation cannot sleep now")
-	// ErrBadFinish refuses a Finish that says nothing, or one of a program that
-	// is no agent.
-	ErrBadFinish = errors.New("bad finish")
+	ErrAwake           = errors.New("the session cannot sleep now")
+	// ErrBadOver refuses an Over that says nothing, or one of a session that has no
+	// work of its own.
+	ErrBadOver = errors.New("bad end of the work")
 	// ErrBadReport refuses a report that is malformed or from no agent.
 	ErrBadReport = errors.New("bad agent report")
 	// ErrEnded closes an Attachment whose program ended.

@@ -48,6 +48,7 @@ import (
 	"github.com/stevetosak/booster/internal/naming"
 	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
@@ -148,6 +149,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
 	temporaryAfter := flags.Duration("temporary-after", ptyhost.TemporaryAfter, "how long a temporary shell stays with no command that runs")
+	restAfter := flags.Duration("rest-after", over.After, "how long a session whose work is over rests before it sleeps, or ends where there is no report on it")
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, and at most each minute for a commit of develop on a machine that follows it, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
@@ -294,7 +296,6 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if err != nil {
 		return nil, err
 	}
-	did.OnChange = func() { feeds.Changed() }
 	closed, err := closings.Open(filepath.Join(state, "card-results.json"))
 	if err != nil {
 		return nil, err
@@ -328,13 +329,28 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
-	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
+	var ends *over.Ends
+	hearing := func(live []session.Info) []session.Info { return ends.Hearing(live) }
+	told := reports.Sources{Results: func(live []session.Info) []results.Report { return waiting.Reports(hearing(live)) }, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
+	ends, err = over.Open(filepath.Join(state, "over.json"), over.Sources{
+		Sessions: live,
+		Works:    tasks.Works,
+		Reports:  told.Reports,
+		End:      func(id string, why session.Over) (session.WaitReason, error) { return host.End(id, why) },
+		Rest:     func(id string) error { return host.Rest(id) },
+		Read:     tasks.ChangedIn,
+		OnChange: func() { feeds.Changed() },
+		After:    *restAfter,
+	})
+	if err != nil {
+		return nil, err
+	}
 	runs := programs(files)
 	var closesAfter time.Duration
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	feeds = feed.New(feed.Sources{Sessions: live, Over: func() map[string]session.Over { return ends.Over() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -355,7 +371,6 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		},
 		Set: func(id string, b *session.Brief) {
 			if !host.SetBrief(id, b) { // it ended meanwhile
-				did.SetBrief(id, b)
 				ended.SetBrief(id, b)
 			}
 		},
@@ -408,7 +423,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			}
 		},
 		OnPrompt: func(id string) {
-			if err := waiting.Given(id, host.List()); err != nil {
+			if err := waiting.Given(id, hearing(host.List())); err != nil {
 				log.Printf("results: those given to session %s: %v", id, err)
 			}
 		},
@@ -439,12 +454,12 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			return kalfaCLI.StartOwner(ctx, e.paths().Socket, s)
 		},
 		Changed:  tasks.Changed,
-		OnLooked: func() { putAwayStarted(told, kept, waiting, did, live(), projects.Overview) },
+		OnLooked: func() { putAwayStarted(told, kept, waiting, live(), projects.Overview) },
 		OnChange: feeds.Changed,
 		Limits:   func() *agentwork.Limits { return host.Limits() },
 	})
 	watcher := attention.New(notifications, func(id string) {
-		if err := waiting.Saw(id, host.List()); err != nil {
+		if err := waiting.Saw(id, hearing(host.List())); err != nil {
 			log.Printf("results: those seen in session %s: %v", id, err)
 		}
 	})
@@ -487,28 +502,31 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		return nil, err
 	}
 	srv, err = core.Listen(core.Config{
-		Paths:       e.paths(),
-		Backend:     host,
-		Projects:    projects,
-		Offers:      missing,
-		Setup:       steps,
-		Kalfa:       kalfas,
-		NewAgent:    maker,
-		Overview:    tasks,
-		Keeper:      keep,
-		Feed:        feeds,
-		Cards:       deck,
-		Sorter:      sorts,
-		Results:     waiting,
-		Reports:     told,
-		Activity:    did,
-		Past:        ended,
-		Returns:     bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
-		Recent:      recents,
-		Settings:    prefs,
-		Themes:      themes,
-		ConfigDir:   config,
-		Focus:       watcher.Focus,
+		Paths:     e.paths(),
+		Backend:   host,
+		Projects:  projects,
+		Offers:    missing,
+		Setup:     steps,
+		Kalfa:     kalfas,
+		NewAgent:  maker,
+		Overview:  tasks,
+		Keeper:    keep,
+		Feed:      feeds,
+		Cards:     deck,
+		Sorter:    sorts,
+		Results:   waiting,
+		Reports:   told,
+		Ends:      ends,
+		Past:      ended,
+		Returns:   bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
+		Recent:    recents,
+		Settings:  prefs,
+		Themes:    themes,
+		ConfigDir: config,
+		Focus: func(window any, id string) {
+			watcher.Focus(window, id)
+			ends.Focus(window, id)
+		},
 		PageOrigin:  window.PageOrigin,
 		Servers:     lsp.NewPool(lsp.Languages(), environ),
 		Asker:       asker,
@@ -602,6 +620,9 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		go syncs.HoldSleep(ctx)
 	}
 	go deck.Run(ctx)
+	atEnds, noMoreEnds := feeds.Subscribe()
+	defer noMoreEnds()
+	go ends.Run(ctx, atEnds) // after Restore
 	sorted := make(chan struct{})
 	go func() {
 		defer close(sorted)
@@ -1067,27 +1088,32 @@ func runRename(e env, args []string) error {
 func runClose(e env, args []string) error {
 	flags := flag.NewFlagSet("close", flag.ContinueOnError)
 	idle := flags.Bool("idle", false, "end it once its agent's turn has ended and no background task runs, also when the session closes itself")
-	task := flags.String("finished", "", "id of the kalfa Task that the session's agent did: its work is done, so its row stays in the Agents tree, with the text, until the Operator has seen the result")
+	flags.Bool("until-seen", false, "end it once the Operator has seen the report on its work, which -finished or -request names")
+	task := flags.String("finished", "", "id of the kalfa Task of the session, which is closed; the text says what came of it")
+	thread := flags.String("request", "", "id of the kalfa request of the session, which has ended")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	const usage = "usage: booster close [-idle] <id>, or booster close -idle -finished <task> <id> <text | ->"
-	var finished *session.Finish
+	given := map[string]bool{}
+	flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	id := flags.Arg(0)
 	switch {
-	case *task == "" && flags.NArg() == 1:
-	case *task != "" && *idle && flags.NArg() == 2:
+	case !given["until-seen"] && !given["finished"] && !given["request"] && flags.NArg() == 1:
+	case *idle && *task != "" && !given["request"] && flags.NArg() == 2: // -until-seen is newer than -finished
 		text, err := textOf(flags.Arg(1))
 		if err != nil {
 			return err
 		}
-		finished = &session.Finish{Task: *task, Text: text}
+		return e.client().WorkOver(id, session.Over{Task: *task, Text: text})
+	case *idle && *thread != "" && given["until-seen"] && !given["finished"] && flags.NArg() == 1:
+		return e.client().WorkOver(id, session.Over{Thread: *thread})
 	default:
-		return usageError(usage)
+		return usageError("usage: booster close [-idle] <id>, or booster close -idle -until-seen -finished <task> <id> <text | ->, or booster close -idle -until-seen -request <thread> <id>")
 	}
 	if !*idle {
-		return e.client().Close(flags.Arg(0))
+		return e.client().Close(id)
 	}
-	delivery, err := e.client().CloseWhenIdle(flags.Arg(0), finished)
+	delivery, err := e.client().CloseWhenIdle(id)
 	if err != nil {
 		return err
 	}
@@ -1113,7 +1139,7 @@ func homeDir() string {
 	return realpath.Or(home)
 }
 
-func putAwayStarted(told reports.Sources, kept *cards.Store, waiting *results.Store, did *activity.Log, live []session.Info, known func() (project.Overview, error)) {
+func putAwayStarted(told reports.Sources, kept *cards.Store, waiting *results.Store, live []session.Info, known func() (project.Overview, error)) {
 	_, starts := kept.Board()
 	if len(starts.From) == 0 || starts.Unsure {
 		return
@@ -1125,12 +1151,6 @@ func putAwayStarted(told reports.Sources, kept *cards.Store, waiting *results.St
 	for _, r := range told.Started(live, all.Projects, starts.From) {
 		if err := waiting.PutAway(r.ID); err != nil {
 			log.Printf("reports: one whose next cards all started stays: %v", err)
-			continue
-		}
-		for _, row := range did.Finished(live) {
-			if row.Finished.Task == r.Task && row.KalfaAgent == r.Agent {
-				did.TakeAway(row.ID)
-			}
 		}
 	}
 }

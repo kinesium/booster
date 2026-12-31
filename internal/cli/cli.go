@@ -84,7 +84,7 @@ func commands() []command {
 		{"result", "[-agent <name>] [-session ID] <text | ->", "say that the result of an Agent's work waits for a session, else for the Agent's main session; with no -agent the session is a conversation (kalfa runs it)", runResult},
 		{"wait", "[-timeout D] <id>", "wait until the session's agent is idle with no background task (its turn ended)", runWait},
 		{"rename", "<id> <name>", "name a session; an empty name takes the name away", runRename},
-		{"close", "[-idle [-finished <task>]] <id> [<text | ->]", "end a session; with -idle once its agent's turn has ended; -finished: its work is done, so its row stays in the Agents tree with the text (kalfa runs it)", runClose},
+		{"close", "[-idle [-until-seen -finished <task> | -until-seen -request <thread>]] <id> [<text | ->]", "end a session; with -idle once its agent's turn has ended; -until-seen: its work is over, so it stays until the Operator has seen the report on it (kalfa runs it)", runClose},
 		{"restart", "[-now | -cancel]", "start the program of every agent's session again, in its conversation, so that it runs the harness that is installed now; each once its turn has ended, unless -now; -cancel: leave those that still wait", runRestart},
 		{"takeover", "", "let this build of booster take the place of the core that runs; the programs of all sessions run on", runTakeover},
 		{"install", "<path>", "put this build in the place of the booster at the path and let it take over; the version before stays on the machine (make install runs it)", runInstall},

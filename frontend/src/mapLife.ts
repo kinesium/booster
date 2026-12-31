@@ -24,7 +24,7 @@ export interface MapNet {
 }
 
 const light = { working: "var(--color-working)", waiting: "var(--color-waiting)", done: "var(--color-ok)", rest: "var(--map-rest)", word: "var(--map-word)" };
-const lights: Record<string, string> = { working: light.working, background: light.working, waiting: light.waiting, finished: light.done, idle: light.rest };
+const lights: Record<string, string> = { working: light.working, background: light.working, waiting: light.waiting, idle: light.rest };
 const lightOf = (n: MapNode) => lights[n.state] ?? light.word;
 
 /** What a message is, as its letter shows it. A question and an answer go back to the one that asked first. */
@@ -155,11 +155,10 @@ export class MapLife {
     );
   }
 
-  /** Its work is done: a light goes home, where the Agent glows. It resolves when the light is there. */
-  finishes(id: string): Promise<void> {
-    const [way, home] = [this.net?.branches.get(id), this.net?.scene.over.get(id)];
+  /** Its work is over, and its box goes: a light goes home from where it stood in that net, and what is there glows. It resolves when the light is there. */
+  finishes(id: string, stood: MapNet): Promise<void> {
+    const [way, home] = [stood.branches.get(id), stood.scene.over.get(id)];
     if (isCalm() || !way || home === undefined) return Promise.resolve();
-    this.halo(id, light.done, 1400);
     const time = this.timeOf(way);
     this.fly(way, { colour: light.done, time, size: 24, tail: 5, back: true });
     return new Promise((there) =>

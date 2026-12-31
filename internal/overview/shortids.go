@@ -14,10 +14,7 @@ import (
 // of which kalfa did not say it. To make them runs no kalfa.
 func (o *Overview) ShortIDs(sessions []session.Info, projects []project.Detail) map[string]string {
 	t := o.Tasks(nil, projects)
-	o.mu.Lock()
-	agents, finished := o.owners, o.finished
-	o.mu.Unlock()
-	threads, owners := slices.Concat(t.threads, finished), ownersOf(agents)
+	threads := slices.Concat(t.threads, t.ended)
 	out := map[string]string{}
 	for _, s := range sessions {
 		id := ""
@@ -25,7 +22,7 @@ func (o *Overview) ShortIDs(sessions []session.Info, projects []project.Detail) 
 		case kalfa.RoleRequest:
 			id = shortIDOn(threads, s.ID)
 		case kalfa.RoleWorker, kalfa.RoleOrchestrator:
-			if task := t.everTaskOf(s, owners); task != nil {
+			if task := t.everTaskOf(s); task != nil {
 				id = task.ShortID
 			}
 		}
@@ -36,16 +33,9 @@ func (o *Overview) ShortIDs(sessions []session.Info, projects []project.Detail) 
 	return out
 }
 
-// everTaskOf is the Task of a session, also of one that finished it, and one that
-// was closed too long ago for the Overview.
-func (k known) everTaskOf(s session.Info, owners owners) *kalfa.Task {
-	if s.Finished != nil {
-		agent, ok := owners.agentOf(s, k.projects)
-		if !ok {
-			return nil
-		}
-		return k.finishedTask(s.Finished.Task, owners, agent)
-	}
+// everTaskOf is the Task of a session, also one that was closed too long ago for
+// the Overview.
+func (k known) everTaskOf(s session.Info) *kalfa.Task {
 	if _, task := k.taskOf(s); task != nil {
 		return task
 	}

@@ -86,7 +86,7 @@ test("a lost core: the window is asked where the core is now, and the events fol
 
   last().open();
   expect(seen.connected).toEqual([true, false, true]);
-  expect(last().sent).toEqual([JSON.stringify({ type: "focus", session: "s1", again: true })]); // the new core does not notify about it, and it is no new look
+  expect(last().sent).toEqual([JSON.stringify({ type: "focus", session: "s1" })]); // the new core does not notify about it
   events.close();
 });
 

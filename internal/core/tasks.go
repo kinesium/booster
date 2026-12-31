@@ -10,13 +10,13 @@ import (
 )
 
 // taskCommand is a command that writes a Task Record.
-var taskCommand = regexp.MustCompile(`\bkalfa (task|section)\b`)
+var taskCommand = regexp.MustCompile(`\bkalfa (planner )?(task|section)\b`)
 
 // followTasks has the Board read the Tasks of a Project again when something
 // says that they changed, so that the cards show it within seconds and nothing
 // runs at rest. The signs in the feed are: an agent's session that starts, ends
 // or leaves its turn, the end of one of kalfa's commands in it, and a card that
-// is tied to another Task. A close that says its work is done and a result that
+// is tied to another Task. The word that a session's work is over and a result that
 // comes are signs of their own calls.
 func (s *Server) followTasks() {
 	views, stop := s.feed.Subscribe()

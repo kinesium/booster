@@ -77,10 +77,7 @@ type waitingPrompt struct {
 	text   string
 	submit bool
 	key    string // see session.Prompt.Key
-	// close ends the program in place of typing a prompt; finished is the work
-	// that is done then, nil for a close that says nothing of it.
-	close    bool
-	finished *session.Finish
+	close  bool   // ends the program in place of typing a prompt
 }
 
 type typedPrompt struct {
@@ -148,21 +145,17 @@ func (s *ptySession) notReady(now time.Time) session.WaitReason {
 
 // closeWhenIdle ends the program once its agent is ready for a prompt with no
 // background task, after the prompts that wait before it; a program that is
-// no agent, or an agent ready now, ends at once. finished is the agent's work
-// when it is done, else nil.
-func (s *ptySession) closeWhenIdle(finished *session.Finish) (session.Delivery, error) {
-	if s.agent == nil && finished != nil {
-		return session.Delivery{}, fmt.Errorf("%w: session %s is no agent", session.ErrBadFinish, s.info.ID)
-	}
+// no agent, or an agent ready now, ends at once.
+func (s *ptySession) closeWhenIdle() (session.Delivery, error) {
 	s.delivery.typing.Lock()
 	defer s.delivery.typing.Unlock()
 	if s.delivery.moved.Load() {
 		return session.Delivery{}, errMoved
 	}
-	if s.agent == nil || s.queued() == 0 && s.closable(time.Now()) {
-		return session.Delivery{}, s.closeFinished(finished)
+	if s.agent == nil || s.queued() == 0 && s.holdsClose(time.Now()) == "" {
+		return session.Delivery{}, s.close()
 	}
-	return s.wait(waitingPrompt{close: true, finished: finished})
+	return s.wait(waitingPrompt{close: true})
 }
 
 // wait puts p at the end of the line.
@@ -203,12 +196,20 @@ func (d *delivery) tell(queue bool) {
 	}
 }
 
-// closable reports whether a waiting close may end the program now: a prompt
-// could be typed, so no unsent text would end with it, none is set aside, and
-// no background task runs.
-func (s *ptySession) closable(now time.Time) bool {
-	a := s.agent.Activity()
-	return s.blocked(now) == "" && !s.input.holdsAside(a.Begun) && a.Status.Background == 0
+// holdsClose says what a close that waits for the agent would end now, "" for
+// nothing: a turn or a question, unsent text, also one that is set aside, or a
+// background task.
+func (s *ptySession) holdsClose(now time.Time) session.WaitReason {
+	if why := s.blocked(now); why != "" {
+		return why
+	}
+	switch a := s.agent.Activity(); {
+	case s.input.holdsAside(a.Begun):
+		return session.WaitDraft
+	case a.Status.Background > 0:
+		return session.WaitBackground
+	}
+	return ""
 }
 
 // blocked says why no waiting prompt may be typed now; "" when one may.
@@ -479,11 +480,11 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 	switch {
 	case !ok:
 	case next.close:
-		if !s.closable(now) {
+		if s.holdsClose(now) != "" {
 			break
 		}
 		d.drop()
-		err := s.closeFinished(next.finished)
+		err := s.close()
 		if err == nil {
 			return false
 		}

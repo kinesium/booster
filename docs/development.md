@@ -44,8 +44,9 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code, the sort and the names of the sessions use it |
 | `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts |
 | `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
-| `internal/feed` | What is open now, the Projects, the sessions in them, the finished ones that keep a row, the cards and the results that wait, pushed at each change |
-| `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads; and which finished sessions keep their row in the Agents tree |
+| `internal/feed` | What is open now, the Projects, the sessions in them, the cards and the results that wait, pushed at each change |
+| `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads |
+| `internal/over` | The sessions whose work is over, and their end: with the report, with the session that got the result, or after an hour at rest |
 | `internal/past` | Every session that ended, with its transcript's id, its Task and what came of it, in a file that only grows |
 | `internal/bringback` | Whether a past session can come back, why not, and its way back, with its checkout made again from the branch |
 | `internal/attention` | What the Operator is told, and when |

@@ -19,7 +19,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/ask"
@@ -38,6 +37,7 @@ import (
 	"github.com/stevetosak/booster/internal/memsync"
 	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
@@ -78,9 +78,8 @@ type Config struct {
 	Sorter  *sorter.Sorter
 	Results *results.Store
 	Reports reports.Sources
-	// Activity has the finished sessions whose row stays in the Agents tree, as
-	// the Overview's does; nil for none.
-	Activity *activity.Log
+	// Ends has the sessions whose work is over.
+	Ends *over.Ends
 	// Past are the sessions that ended, as the Overview's are; nil for none.
 	Past *past.Store
 	// Returns brings a session that ended back; nil for never.
@@ -168,7 +167,7 @@ type Server struct {
 	sorter   *sorter.Sorter
 	results  *results.Store
 	reports  reports.Sources
-	activity *activity.Log
+	ends     *over.Ends
 	past     *past.Store
 	returns  *bringback.Returns
 	recent   *recent.Store
@@ -255,7 +254,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
+		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), stayed: cfg.Stayed, can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -323,6 +322,7 @@ func (s *Server) routes() http.Handler {
 		}
 		s.reply(w, s.backend.Close(r.PathValue("id")), nil)
 	})
+	mux.HandleFunc("POST /api/sessions/{id}/over", s.handleOver)
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
 	mux.HandleFunc("PUT /api/tabs", s.handleArrange)
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
@@ -370,7 +370,6 @@ func (s *Server) routes() http.Handler {
 	s.overviewRoutes(mux)
 	s.cardRoutes(mux)
 	s.resultRoutes(mux)
-	s.finishedRoutes(mux)
 	s.pastRoutes(mux)
 	s.deskRoutes(mux)
 	s.settingRoutes(mux)
@@ -532,7 +531,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		_ = json.NewEncoder(w).Encode(shareReply{Error: err.Error(), Share: share.Share})
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadFinish), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, errFolder), errors.Is(err, errNoShell),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, errFolder), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours), errors.Is(err, cards.ErrMode):

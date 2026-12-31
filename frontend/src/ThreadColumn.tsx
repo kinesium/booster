@@ -6,7 +6,6 @@ import type { Run } from "./threadRuns";
 
 interface Props extends ReportsProps {
   runs: readonly Run[];
-  onSession(id: string): void;
   onFold(): void;
 }
 
@@ -15,7 +14,7 @@ interface Props extends ReportsProps {
  * reports of what ended. It takes no keys, so the Operator goes on writing in
  * the terminal beside it.
  */
-export function ThreadColumn({ runs, reports, onSession, onFold, ...rest }: Props) {
+export function ThreadColumn({ runs, onFold, ...list }: Props) {
   return (
     <aside className="thread-column" aria-label="This thread: what runs for it, and its reports" onMouseDown={keepFocus}>
       <button className="fold" type="button" title="Fold this column. A report comes as a plate in the bar then" aria-label="Fold this column" onClick={onFold}>
@@ -24,7 +23,7 @@ export function ThreadColumn({ runs, reports, onSession, onFold, ...rest }: Prop
       <h2>Runs for this thread</h2>
       {runs.length === 0 && <p className="none">Nothing runs.</p>}
       {runs.map((r) => (
-        <button key={r.key} type="button" className="run" disabled={!r.session} onClick={() => onSession(r.session!)}>
+        <button key={r.key} type="button" className="run" disabled={!r.session} onClick={() => list.onSession(r.session!)}>
           <StateMark state={r.state} bare />
           <b title={r.name}>{r.name}</b>
           {r.shortId && <span className="short-id">{r.shortId}</span>}
@@ -32,8 +31,8 @@ export function ThreadColumn({ runs, reports, onSession, onFold, ...rest }: Prop
         </button>
       ))}
       <h2>Reports</h2>
-      {reports.length === 0 && <p className="none">No report waits.</p>}
-      <ReportList reports={reports} {...rest} />
+      {list.reports.length === 0 && <p className="none">No report waits.</p>}
+      <ReportList {...list} />
     </aside>
   );
 }

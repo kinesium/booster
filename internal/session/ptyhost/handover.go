@@ -1,6 +1,7 @@
 package ptyhost
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -41,16 +42,15 @@ type heldSession struct {
 	Screen drawing `json:"screen"`
 	Called string  `json:"called,omitempty"`
 
-	DrawnAt   time.Time       `json:"drawnAt,omitzero"`
-	Quiet     time.Time       `json:"quiet,omitzero"` // since when a temporary shell runs no command
-	Launched  time.Time       `json:"launched,omitzero"`
-	Resumed   bool            `json:"resumed,omitempty"`
-	Restarted bool            `json:"restarted,omitempty"`
-	Talks     bool            `json:"talks,omitempty"`
-	Again     bool            `json:"again,omitempty"`
-	Stopped   *session.Stop   `json:"stopped,omitempty"`
-	Restart   *heldRestart    `json:"restart,omitempty"`
-	Finished  *session.Finish `json:"finished,omitempty"`
+	DrawnAt   time.Time     `json:"drawnAt,omitzero"`
+	Quiet     time.Time     `json:"quiet,omitzero"` // since when a temporary shell runs no command
+	Launched  time.Time     `json:"launched,omitzero"`
+	Resumed   bool          `json:"resumed,omitempty"`
+	Restarted bool          `json:"restarted,omitempty"`
+	Talks     bool          `json:"talks,omitempty"`
+	Again     bool          `json:"again,omitempty"`
+	Stopped   *session.Stop `json:"stopped,omitempty"`
+	Restart   *heldRestart  `json:"restart,omitempty"`
 
 	Agent *agentstate.Held    `json:"agentState,omitempty"` // none for a program that is no agent
 	Tools agentwork.HeldTools `json:"tools,omitzero"`
@@ -83,8 +83,10 @@ type heldInput struct {
 
 type heldPrompt struct {
 	savedPrompt
-	Close    bool            `json:"close,omitempty"`
-	Finished *session.Finish `json:"finished,omitempty"`
+	Close bool `json:"close,omitempty"`
+	// Finished stands on a close from a booster that ended a session with its work.
+	// The session stays until its report was seen now, so that close is dropped.
+	Finished json.RawMessage `json:"finished,omitempty"`
 }
 
 type heldTyped struct {
@@ -218,7 +220,7 @@ func within(limit time.Duration, do func()) bool {
 func (s *ptySession) given() heldSession {
 	g := heldSession{
 		record: s.record(), Launched: s.launched, Resumed: s.resumed, Restarted: s.restarted,
-		Talks: s.talks.Load(), Again: s.again.Load(), Stopped: s.stopped.Load(), Finished: s.finished.Load(),
+		Talks: s.talks.Load(), Again: s.again.Load(), Stopped: s.stopped.Load(),
 	}
 	g.Prompts = nil
 	if w := s.wanted.Load(); w != nil {
@@ -259,7 +261,7 @@ func (d *delivery) given() (line []heldPrompt, waits session.WaitReason, typed *
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for _, p := range d.waiting {
-		line = append(line, heldPrompt{savedPrompt{Text: p.text, Submit: p.submit, Key: p.key}, p.close, p.finished})
+		line = append(line, heldPrompt{savedPrompt: savedPrompt{Text: p.text, Submit: p.submit, Key: p.key}, Close: p.close})
 	}
 	if d.typed != nil {
 		typed = &heldTyped{At: d.typed.at, Begun: d.typed.begun}
@@ -269,7 +271,10 @@ func (d *delivery) given() (line []heldPrompt, waits session.WaitReason, typed *
 
 func (d *delivery) goOn(line []heldPrompt, waits session.WaitReason, typed *heldTyped) {
 	for _, p := range line {
-		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, close: p.Close, finished: p.Finished})
+		if p.Close && p.Finished != nil {
+			continue
+		}
+		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, close: p.Close})
 	}
 	d.reason = waits
 	if typed != nil {
@@ -387,7 +392,6 @@ func (h *Host) goOn(g heldSession, pty *os.File) (*ptySession, error) {
 	s.talks.Store(g.Talks)
 	s.again.Store(g.Again)
 	s.stopped.Store(g.Stopped)
-	s.finished.Store(g.Finished)
 	if g.Restart != nil {
 		s.wanted.Store(&wantedRestart{now: g.Restart.Now, holds: g.Restart.Holds})
 	}

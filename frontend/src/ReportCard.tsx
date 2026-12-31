@@ -1,16 +1,18 @@
-import { Check, MessageCircleQuestionMark, Minus, X } from "lucide-react";
+import { Check, MessageCircleQuestionMark, Minus, X, type LucideIcon } from "lucide-react";
 import type { NextCard, Report, Session } from "./core";
 import { keepFocus } from "./input";
 import { Long } from "./Long";
 import { ageText } from "./overview";
-import { endWords, factsOf, nextText, openedIn, reportLine } from "./reports";
+import { endWords, factsOf, nextText, openedIn, reportLine, workerOf } from "./reports";
 import { ShortId } from "./ShortId";
 
 const signs = { done: Check, "not-done": X, asks: MessageCircleQuestionMark };
 
+export const signOf = (r: Pick<Report, "end">): LucideIcon => (r.end ? signs[r.end] : Minus);
+
 /** How the work ended, in the place of a state's mark. */
 export function EndMark({ of }: { of: Pick<Report, "end"> }) {
-  const Sign = of.end ? signs[of.end] : Minus;
+  const Sign = signOf(of);
   return (
     <span className={`report-mark ${of.end ?? "ended"}`} role="img" aria-label={endWords(of)}>
       <Sign />
@@ -27,10 +29,13 @@ interface CardProps {
   onToggle?(): void;
   onSeen(): void;
   onStart(next: NextCard): void;
+  /** Shows the session that did the work. */
+  onSession(id: string): void;
 }
 
-/** What came of one piece of work. Shut, it is its name and one line; open, it has the proof, what nobody checked, the next step and the word that it was seen. */
-export function ReportCard({ report: r, open, now, sessions, onToggle, onSeen, onStart }: CardProps) {
+/** What came of one piece of work. Shut, it is its name and one line; open, it has the proof, what nobody checked, the next step, the word that it was seen and the way to the session that did it. */
+export function ReportCard({ report: r, open, now, sessions, onToggle, onSeen, onStart, onSession }: CardProps) {
+  const worker = workerOf(r, sessions);
   const head = (
     <>
       <EndMark of={r} />
@@ -76,6 +81,11 @@ export function ReportCard({ report: r, open, now, sessions, onToggle, onSeen, o
             <button type="button" className="act" title="Takes the report away" onClick={onSeen}>
               Seen
             </button>
+            {worker && (
+              <button type="button" className="act quiet" title="Shows the session that did this work. It ends once the report is seen" onClick={() => onSession(worker.id)}>
+                Ask it
+              </button>
+            )}
             {r.waits && <span className="dim">Your next prompt tells the agent of it</span>}
           </div>
         </>
@@ -111,15 +121,16 @@ export interface ReportsProps {
   onChoose(id: string | null): void;
   onSeen(of: Report): void;
   onStart(of: Report, next: NextCard): void;
+  onSession(id: string): void;
 }
 
 /** The reports beside a session, of which one is open. */
-export function ReportList({ reports, chosen, now, sessions, onChoose, onSeen, onStart }: ReportsProps) {
+export function ReportList({ reports, chosen, now, sessions, onChoose, onSeen, onStart, onSession }: ReportsProps) {
   const opened = openedIn(reports, chosen);
   return (
     <>
       {reports.map((r) => (
-        <ReportCard key={r.id} report={r} open={r.id === opened} now={now} sessions={sessions} onToggle={() => onChoose(r.id === opened ? null : r.id)} onSeen={() => onSeen(r)} onStart={(next) => onStart(r, next)} />
+        <ReportCard key={r.id} report={r} open={r.id === opened} now={now} sessions={sessions} onToggle={() => onChoose(r.id === opened ? null : r.id)} onSeen={() => onSeen(r)} onStart={(next) => onStart(r, next)} onSession={onSession} />
       ))}
     </>
   );

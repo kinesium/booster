@@ -26,8 +26,6 @@ export type Dialog =
   | { kind: "rename"; session: string }
   /** The menu of a session's row in the tree, or of a shell's tab, at the point of the right click. */
   | { kind: "sessionMenu"; session: string; x: number; y: number }
-  /** The menu of a finished session's row in the tree. */
-  | { kind: "finishedMenu"; finished: string; x: number; y: number }
   | { kind: "agentMenu"; agent: string; x: number; y: number }
   | { kind: "makeAgent"; project: string }
   | { kind: "removeAgent"; agent: string }
@@ -497,11 +495,10 @@ function takeFeed(ui: UI, all: Feed): UI {
 const idsOf = (sessions: Session[] | undefined) => sessions?.map((s) => s.id) ?? [];
 
 /** The dialogs that stand at a session's row, and so go with the place on the screen. */
-const inTheTree: readonly Dialog["kind"][] = ["rename", "sessionMenu", "finishedMenu", "agentMenu"];
+const inTheTree: readonly Dialog["kind"][] = ["rename", "sessionMenu", "agentMenu"];
 
 /** A dialog about a session or a row that is gone, or about a card that is gone or that an agent works on now, closes. */
 function keepDialog(d: Dialog | null, feed: Feed, shells: readonly Session[], before: Feed | null = null): Dialog | null {
-  if (d?.kind === "finishedMenu" && !feed.finished?.some((s) => s.id === d.finished)) return null;
   if (d && "session" in d && ![...feed.sessions, ...shells].some((s) => s.id === d.session)) return null;
   const has = (f: Feed | null, id: string) => !!f?.cards?.some((c) => c.id === id);
   if (d && "card" in d && has(before, d.card) && !has(feed, d.card)) return null; // one of the archive is in no feed

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { aboutOf, firstOf } from "./about";
 import type { Brief, Session } from "./core";
-import { agent, finished, node, overviewTask, past, project, session, thread } from "./fixtures";
+import { agent, node, overviewTask, past, project, session, thread } from "./fixtures";
 import { noMain } from "./tree";
 import type { CardOf } from "./treeCards";
 
@@ -17,14 +17,14 @@ describe("a session", () => {
   const live = (state: "working" | "waiting" | "idle", more: Partial<Session> = {}): Session => ({
     ...session("s@harbor"), title: "Harbor map", status: { state, since: at(6) }, brief: brief(5), ...more,
   });
-  const of = (s: Session, task?: Parameters<typeof overviewTask>[1]): CardOf => ({ row: { session: s, node: node("s", task && { task: overviewTask("map", task) }), end: "", done: false } });
+  const of = (s: Session, task?: Parameters<typeof overviewTask>[1]): CardOf => ({ row: { session: s, node: node("s", task && { task: overviewTask("map", task) }), end: "" } });
 
   test("says what the work is for and where it stands, in the words that were written for it", () => {
     expect(says(of(live("idle")))).toBe("Draw a map of the harbor | The piers are drawn, the cranes come next | idle | 6 min");
     expect(says(of(live("working")))).toContain("the cranes come next | working | 6 min");
   });
   test("whose work another machine has now says that, until it asks", () => {
-    const to = (since?: string, state: "idle" | "waiting" = "idle"): CardOf => ({ row: { session: live(state), node: node("s", { task: overviewTask("map") }), end: "on macbook", done: false, moved: { to: "macbook", since, session: { host: "booster", id: "s" } } } });
+    const to = (since?: string, state: "idle" | "waiting" = "idle"): CardOf => ({ row: { session: live(state), node: node("s", { task: overviewTask("map") }), end: "on macbook", moved: { to: "macbook", since, session: { host: "booster", id: "s" } } } });
     expect(says(to(at(130)))).toBe("Draw a map of the harbor | macbook has its work now | idle | 2 h ago");
     expect(says(to())).toBe("Draw a map of the harbor | macbook has its work now | idle");
     expect(says(to(at(130), "waiting"))).not.toContain("macbook");
@@ -76,16 +76,6 @@ describe("a session", () => {
   test("says no age in its first minute", () => expect(says(of(live("working", { status: { state: "working", since: at(0) }, brief: undefined })))).toBe("Harbor map | Works | working"));
 });
 
-test("a finished session says what came of it, in the words written at its end, else in those of its result", () => {
-  const of = (b?: Brief): CardOf => {
-    const f = finished("w@harbor", { ended: at(12), brief: b, finished: { task: "map", text: "The map is merged. It has 9 piers." } });
-    return { row: { session: f, node: node("w", { task: overviewTask("map", { goal: "Draw the map" }) }), end: "", done: false, finished: f } };
-  };
-  expect(says(of(brief(12, { status: "The map is on the wall" })))).toBe("Draw a map of the harbor | The map is on the wall | finished | 12 min ago");
-  expect(says(of(brief(20)))).toBe("Draw a map of the harbor | The map is merged | finished | 12 min ago");
-  expect(says(of())).toBe("Draw the map | The map is merged | finished | 12 min ago");
-});
-
 test("a past session says what came of it, else the last that was known of it", () => {
   const of = (more: Parameters<typeof past>[1]): CardOf => ({ past: past("p@harbor", { label: "Harbor map", ended: at(180), ...more }) });
   expect(says(of({ verdict: "holds", result: "all counted", brief: brief(300) }))).toBe("Draw a map of the harbor | All counted | finished | 3 h ago");
@@ -98,7 +88,7 @@ test("a thread says what it asks and whose move it is; one that is held waits fo
   const asks = thread("r", { summary: "raise the limit" });
   expect(says({ thread: asks })).toBe("raise the limit | Infra took it 40 min ago; infra's move | off");
   const held = { ...asks, waits: "operator" as const };
-  const row = { session: { ...session("q@infra:idle"), brief: brief(5) }, node: node("q"), end: "", done: false };
+  const row = { session: { ...session("q@infra:idle"), brief: brief(5) }, node: node("q"), end: "" };
   expect(says({ thread: held, row })).toBe("raise the limit | Waits for your release | waiting");
   expect(says({ thread: asks, row })).toMatch(/^Draw a map of the harbor \| /);
 });

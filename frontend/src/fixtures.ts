@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, CodeElsewhere, OverviewTask, FinishedSession, PastSession, Project, Report, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult, WorkElsewhere } from "./core";
+import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, CodeElsewhere, OverviewTask, PastSession, Project, Report, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult, WorkElsewhere } from "./core";
 
 /** What two states show of an idle agent: "asks" for one whose last text asks "Merge it?", "background" for one that left a task running. */
 const shownStates: Record<string, Pick<Session, "status" | "shown">> = {
@@ -19,10 +19,10 @@ export function session(text: string): Session {
   };
 }
 
-/** A worker that finished its work at 14:05 UTC on 13 December 2026, as "id@project"; more says who got its result. */
-export const finished = (text: string, more: Partial<FinishedSession> = {}): FinishedSession => {
+/** A worker whose Task was closed at 14:05 UTC on 13 December 2026, as session names it. */
+export const over = (text: string, more: Partial<Session> = {}): Session => {
   const s = session(text);
-  return { ...s, kalfaRole: "worker", finished: { task: `task-${s.id}`, text: `result of ${s.id}` }, ended: "2026-12-13T14:05:00Z", ...more };
+  return { ...s, kalfaRole: "worker", over: { at: "2026-12-13T14:05:00Z", task: `task-${s.id}`, text: `result of ${s.id}` }, ...more };
 };
 
 /** A worker that ended at 14:05 UTC on 13 December 2026, as "id@agent", with nothing that says what came of it. */

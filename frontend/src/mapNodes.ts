@@ -13,7 +13,7 @@ import { ageOf, isHeld, lastMove, nowOf, rowsOf, type ThreadLine, type TreeGroup
 
 interface Stands {
   id: string;
-  /** As its mark shows it: the state of its session, "finished" once that one ended with its work done, or "none". */
+  /** As its mark shows it: the state of its session, or "none". */
   state: string;
   /** What hangs from it. */
   kids: readonly MapNode[];
@@ -67,10 +67,8 @@ const headOf = (agent: string) => `a:${agent}`;
 const boxOf = (session: Pick<Session, "id">) => `s:${session.id}`;
 const threadOf = (id: string) => `t:${id}`;
 
-const stateOf = (r: TreeRow) => (r.finished ? "finished" : sessionState(r.session));
-
 function sessionNode(row: TreeRow, more: Partial<Pick<SessionNode, "kids" | "leads" | "yours">> = {}): SessionNode {
-  return { kind: "session", id: boxOf(row.session), state: stateOf(row), row, kids: [], leads: false, yours: false, ...more };
+  return { kind: "session", id: boxOf(row.session), state: sessionState(row.session), row, kids: [], leads: false, yours: false, ...more };
 }
 
 /** The map of a tree. A Project that no Agent owns stands on it only with a session. */
@@ -86,7 +84,7 @@ export function mapScene({ groups, projects }: TreeView): MapScene {
       return [{ kind: "thread", id: threadOf(b.thread.id), state, line: { ...b, thread: b.thread }, kids: b.rows.map((r) => sessionNode(r)) }];
     };
     const kids = [...line.map((r) => sessionNode(r)), ...branches.flatMap(ofBranch)];
-    return { kind: "head", id: headOf(agent.name), name: agent.name, state: main ? stateOf(main) : "none", group, kids, quiet: !main && kids.length === 0 };
+    return { kind: "head", id: headOf(agent.name), name: agent.name, state: main ? sessionState(main.session) : "none", group, kids, quiet: !main && kids.length === 0 };
   });
   const others = projects.map((g): HeadNode => ({ kind: "head", id: `g:${g.project.name}`, name: g.project.name, state: "none", quiet: false, project: g.project, kids: g.rows.map((r) => sessionNode(r)) }));
   const trees = [...agents, ...others.filter((t) => t.kids.length > 0)];
@@ -157,7 +155,6 @@ export interface MapWords {
 /** The words of a session or a thread. An agent that thinks between two tools says nothing new: null. */
 export function wordsOf(n: SessionNode | ThreadNode, home: string, now: Date): MapWords | null {
   if (n.kind === "session") {
-    if (n.row.finished) return { text: n.row.finished.finished.text };
     const words = wordsOfSession(n.row.session, home, now);
     return words && n.yours ? { ...words, text: ["yours", words.text].filter(Boolean).join(", ") } : words;
   }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session } from "./core";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces, type Crew } from "./crew";
-import { agent, finished, node, orchestrator, project, session, thread, tree } from "./fixtures";
+import { agent, node, orchestrator, over, project, session, thread, tree } from "./fixtures";
 import { groupsOf } from "./model";
 import { treeView } from "./tree";
 
@@ -39,8 +39,8 @@ describe("the crew of the agents' room", () => {
     expect(of("d")).toBe("doma/-: d");
   });
 
-  test("leaves out a worker that finished: the keys have no session to go to", () => {
-    const v = treeView(tree([agent("infra", { main: "m", workers: [node("w"), node("e")], yours: [node("y")] })]), live, [finished("e@infra")]);
+  test("leaves out a worker whose work is over: the keys go where the tree has a row", () => {
+    const v = treeView(tree([agent("infra", { main: "m", workers: [node("w"), node("e")], yours: [node("y")] })]), [...live, over("e@infra:idle")]);
     expect(short(crew("m", "infra", v))).toBe("infra/m: w y");
   });
 
@@ -55,7 +55,7 @@ describe("the crew of the agents' room", () => {
 
   test("of a Project that no Agent owns is in the tree's order, then what the tree has not placed, without another Agent's", () => {
     const all = [...["ls@lone:idle", "l@lone:idle", "n@lone:starting", "w@lone:idle"].map(session)];
-    const v = treeView(tree([agent("infra", { workers: [node("w")] })], [node("l", { started: [node("ls")] })]), all, [], projects);
+    const v = treeView(tree([agent("infra", { workers: [node("w")] })], [node("l", { started: [node("ls")] })]), all, projects);
     const group = groupsOf({ projects, sessions: all }).find((g) => g.key === "lone")!;
     for (const s of [all[0], null]) expect(short(crewOf(v, group, s))).toBe("-/-: l ls n");
   });

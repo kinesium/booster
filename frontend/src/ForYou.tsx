@@ -65,7 +65,7 @@ export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onSta
                 <h3>{title}</h3>
                 {list[of].map((w) =>
                   read === w.key && w.report ? (
-                    <ReportCard key={w.key} report={w.report} open now={now} sessions={sessions} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} onStart={(next) => onStart(w.report!, next)} />
+                    <ReportCard key={w.key} report={w.report} open now={now} sessions={sessions} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} onStart={(next) => onStart(w.report!, next)} onSession={onSession} />
                   ) : (
                     <button key={w.key} type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onMouseMove={() => rows[at] !== w && setChosen(w.key)} onClick={() => open(w)}>
                       {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}

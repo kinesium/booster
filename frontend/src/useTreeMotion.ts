@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import type { Box } from "./islandPlace";
 import type { Point } from "./popup";
-import { growIn, isCalm, ringOut, runLight, springIn } from "./motion";
+import { growIn, isCalm, ringOut, runLight, shrinkAway, springIn } from "./motion";
 import type { TreeView } from "./tree";
 import { movesOf, stationsOf, type Move, type Stations } from "./treeMoves";
 import { roundPath, wayUp, type Stop } from "./treeWay";
 
-/** The lights on their way up from sessions that finished, by the session: what tells of one waits until its light has come. */
+/** The lights on their way up from sessions whose work is over, by the session: what tells of one waits until its light has come. */
 export type Rising = Map<string, Promise<void>>;
 
 const colours = { start: "var(--color-accent)", works: "var(--color-working)", waits: "var(--color-waiting)", ends: "var(--color-ok)" };
@@ -16,19 +16,24 @@ const opensFor = 160;
 /** How round the corners of a light's way are, as those of the lines (styles/tree.css). */
 const bend = 7;
 
-/** The movement of one session. The one of a finished session is over when its light has come up. */
+/** The movement of one session. That of an end is over when its light has come up. */
 type Play = () => void | Promise<void>;
 
 /**
  * What moves in the tree when its sessions do. A light goes down the lines from
  * the session that started another one, whose row opens and whose mark springs
- * in when the light is there; from one that finished, a light goes up to the
- * session that got its result. A mark that changes springs, and one that waits
- * for the Operator sends out a ring. What the tree shows at first is no news,
- * and under something that covers it nothing moves.
+ * in when the light is there; from one whose work is over, a light goes up to the
+ * session that is told of it, while its row closes. A mark that changes springs,
+ * and one that waits for the Operator sends out a ring. What the tree shows at
+ * first is no news, and under something that covers it nothing moves. It gives
+ * what a row does when it goes.
  */
-export function useTreeMotion(list: RefObject<HTMLElement>, lights: RefObject<SVGSVGElement>, view: TreeView | null, rising: Rising, covered: boolean): void {
+export function useTreeMotion(list: RefObject<HTMLElement>, lights: RefObject<SVGSVGElement>, view: TreeView | null, rising: Rising, covered: boolean): (session: string, row: HTMLElement) => void {
   const was = useRef<Stations | null>(null);
+  const drawn = useRef({ view, covered });
+  drawn.current = { view, covered };
+  /** The lights of the rows that went with this drawing: each was measured while its row stood. */
+  const gone = useRef(new Map<string, Play>());
   /** The sessions whose light is on its way down: their marks come with it, whatever their state does meanwhile. */
   const coming = useRef(new Set<string>());
   useLayoutEffect(() => {
@@ -37,7 +42,7 @@ export function useTreeMotion(list: RefObject<HTMLElement>, lights: RefObject<SV
     const moves = was.current ? movesOf(was.current, now) : [];
     was.current = now;
     if (!list.current || !lights.current || covered || isCalm()) return;
-    const stage = new Stage(list.current, lights.current, coming.current);
+    const stage = new Stage(list.current, lights.current, coming.current, gone.current);
     // Each is measured before the first one moves.
     const plays = moves.map((move): [Move, Play | null] => [move, stage.playOf(move)]);
     for (const [{ id, kind }, play] of plays) {
@@ -47,6 +52,13 @@ export function useTreeMotion(list: RefObject<HTMLElement>, lights: RefObject<SV
       void over.finally(() => rising.delete(id));
     }
   }, [view]);
+  useLayoutEffect(() => gone.current.clear());
+  return useCallback((session, row) => {
+    const { view, covered } = drawn.current;
+    const end = view?.over.find((o) => o.session.id === session);
+    if (end && !covered && !isCalm() && list.current && lights.current) gone.current.set(session, new Stage(list.current, lights.current, coming.current, gone.current).lightFrom(row, end.to));
+    shrinkAway(row);
+  }, []);
 }
 
 /** The tree on the screen, with the place where its lights run. */
@@ -55,24 +67,18 @@ class Stage {
     private readonly list: HTMLElement,
     private readonly lights: SVGSVGElement,
     private readonly coming: Set<string>,
+    private readonly gone: ReadonlyMap<string, Play>,
   ) {}
 
   /** None where the session has no place on the screen. */
   playOf({ kind, id, over, state }: Move): Play | null {
+    if (kind === "end" && this.gone.has(id)) return this.gone.get(id)!;
     const row = this.placeOf(id);
     const mark = row?.querySelector(marks);
     if (!row || !mark || this.coming.has(id)) return null;
+    if (kind === "end") return this.lightFrom(row, over);
     const above = over ? this.placeOf(over) : null;
     const corners = kind === "turn" ? null : above && this.wayTo(row, above);
-    if (kind === "end") {
-      const ring = above && this.ringRound(above, colours.ends);
-      return async () => {
-        springIn(mark);
-        if (!corners) return;
-        await this.run(corners, colours.ends);
-        ring?.();
-      };
-    }
     const ring = this.ringRound(row, state === "waiting" ? colours.waits : colours.works);
     if (kind === "turn") {
       return () => {
@@ -92,6 +98,18 @@ class Stage {
         ring();
       };
       setTimeout(() => void this.run(corners.reverse(), colours.start).finally(arrive), opensFor);
+    };
+  }
+
+  /** The light from a row up to the session that is told of its end. */
+  lightFrom(row: HTMLElement, to: string | undefined): Play {
+    const above = to ? this.placeOf(to) : null;
+    const corners = above && this.wayTo(row, above);
+    const ring = above && this.ringRound(above, colours.ends);
+    return async () => {
+      if (!corners) return;
+      await this.run(corners, colours.ends);
+      ring?.();
     };
   }
 
@@ -128,7 +146,7 @@ class Stage {
 
 const header = ".gh";
 /** What stands for a session in its row: the mark of its state, or the sign of the thread that it works on. */
-const marks = ".state, .gdone, .sign";
+const marks = ".state, .sign";
 
 /** What a row's line begins at: the heading of its branch, else the header of its group; a header has nothing over it. */
 function headOf(row: HTMLElement): HTMLElement | null {

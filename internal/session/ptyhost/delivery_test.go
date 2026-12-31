@@ -225,7 +225,7 @@ func TestWaitingPromptsEndWithTheProgram(t *testing.T) {
 
 func closeWhenIdle(t *testing.T, h *Host, id string) session.Delivery {
 	t.Helper()
-	d, err := h.CloseWhenIdle(id, nil)
+	d, err := h.CloseWhenIdle(id)
 	if err != nil {
 		t.Fatal(err)
 	}

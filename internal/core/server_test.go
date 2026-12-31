@@ -28,6 +28,7 @@ import (
 	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/project"
@@ -78,7 +79,6 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	if err != nil {
 		t.Fatal(err)
 	}
-	did.OnChange = func() { changed() }
 	ended := past.Open(filepath.Join(dir, "past-sessions.jsonl"))
 	var tasks *overview.Overview
 	var host *ptyhost.Host
@@ -136,8 +136,14 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	t.Cleanup(themes.Close)
 	// Its Claude Code is a program that fails, and it sorts only when asked to.
 	sorts := sorter.New(sorter.Options{Cards: kept, Projects: projects.Overview, Program: "false", Env: os.Environ(), Dir: p.Sort, OnChange: func() { changed() }})
-	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
-	f = feed.New(feed.Sources{Sessions: host.List, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: host.Limits})
+	var ends *over.Ends
+	hearing := func(live []session.Info) []session.Info { return ends.Hearing(live) }
+	told := reports.Sources{Results: func(live []session.Info) []results.Report { return waiting.Reports(hearing(live)) }, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
+	ends, err = over.Open(filepath.Join(dir, "over.json"), over.Sources{Sessions: host.List, Works: tasks.Works, Reports: told.Reports, End: host.End, Rest: host.Rest, OnChange: func() { changed() }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f = feed.New(feed.Sources{Sessions: host.List, Over: ends.Over, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: host.Limits})
 	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
 	steps, err := setup.Open(setup.Options{File: filepath.Join(dir, "setup.json"), Projects: projects, Offers: missing.List, Worked: func() bool { return len(host.List()) > 0 }, Tools: setup.NewTools(os.Environ(), nil), Kalfa: kalfas.State, Agents: tasks.Agents})
 	if err != nil {
@@ -158,6 +164,9 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	t.Cleanup(cancel)
 	go f.Run(ctx)
 	go sorts.Run(ctx)
+	atEnds, noMoreEnds := f.Subscribe()
+	t.Cleanup(noMoreEnds)
+	go ends.Run(ctx, atEnds)
 	maker := newagent.New(newagent.Options{
 		Projects: projects, Kalfa: kalfaCLI, MakeAgent: kalfas.MakeAgent, Env: os.Environ(), Offers: missing,
 		GitHub: &github.Client{Command: filepath.Join(dir, "no-gh")},
@@ -168,7 +177,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	})
 	cfg = Config{
 		NewAgent: maker,
-		Paths:    p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Reports: told, Activity: did, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
+		Paths:    p, Backend: host, PageOrigin: testOrigin, Projects: projects, Offers: missing, Setup: steps, Kalfa: kalfas, Feed: f, Cards: deck, Sorter: sorts, Results: waiting, Reports: told, Ends: ends, Past: ended, Recent: recents, Settings: prefs, Themes: themes, ConfigDir: dir, Focus: focus,
 		Overview: tasks, BeforeStop: gives.Stop,
 	}
 	for _, change := range set {

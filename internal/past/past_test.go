@@ -53,7 +53,7 @@ func TestTheStoreTakesOverTheActivityLog(t *testing.T) {
 		old.Ended(worker("w" + strconv.Itoa(i)))
 	}
 	done := worker("done")
-	done.Finished = &session.Finish{Task: "cart", Text: "merged"}
+	done.Over = &session.Over{Task: "cart", Text: "merged"}
 	old.Ended(done)
 	before, err := os.ReadFile(logFile)
 	if err != nil {
@@ -87,8 +87,8 @@ func TestTheStoreTakesOverTheActivityLog(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", r.ID, one, r)
 		}
 	}
-	if one, _ := s.Find("done"); one.Task != "cart" || one.Verdict != kalfa.Holds || one.Result != "merged" {
-		t.Errorf("the finished one: %+v", one)
+	if one, _ := s.Find("done"); one.Verdict != "" || one.Result != "" {
+		t.Errorf("only kalfa says what came of its work: %+v", one)
 	}
 	if after, _ := os.ReadFile(logFile); !bytes.Equal(before, after) {
 		t.Error("the activity log changed")
@@ -120,7 +120,7 @@ func TestAnOlderBoosterReadsTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := worker("w")
-	s.Agent, s.Title, s.Finished = "c", "the cart", &session.Finish{Task: "cart", Text: "merged"}
+	s.Agent, s.Title, s.Over = "c", "the cart", &session.Over{Task: "cart", Text: "merged"}
 	l.Ended(s)
 	b, err := os.ReadFile(path)
 	if err != nil {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from "react";
-import type { Feed, FinishedSession, SyncBlock } from "./core";
-import { askKey, leaveNews, noNews, takeNews, type At, type News, type Question } from "./islandNews";
+import type { Feed, SyncBlock } from "./core";
+import { askKey, leaveNews, noNews, takeNews, type At, type News, type Question, type Word } from "./islandNews";
 import { lightPath } from "./islandPlace";
 import { runLight } from "./motion";
 import type { Rising } from "./useTreeMotion";
@@ -12,7 +12,7 @@ export interface IslandNews {
   more: number;
   /** What blocks the memory sync has its turn. */
   block: boolean;
-  word: FinishedSession | null;
+  word: Word | null;
   leave(): void;
 }
 
@@ -26,7 +26,7 @@ interface Of extends Required<Omit<At, "first">> {
   /** The map covers the window: a question's light runs on it, from its box to the bead. */
   onMap: boolean;
   asking: Rising;
-  /** The lights of finished sessions on their way up in the tree. */
+  /** The lights of sessions whose work is over, on their way up in the tree. */
   rising: Rising;
 }
 
@@ -52,14 +52,14 @@ export function useIslandNews({ feed, block, shown, looksAtSync, busy, onMap, li
   const front = news.asks[0];
   const question = front && "session" in front ? front : undefined;
   const word = front ? undefined : news.words[0];
-  const key = front ? askKey(front) : (word?.id ?? null);
+  const key = front ? askKey(front) : (word?.key ?? null);
   /** The question or the word whose light has come. */
   const [come, setCome] = useState<string | null>(null);
   const waits = !busy && key !== null && come !== key;
   useEffect(() => {
     if (!waits) return;
     let alive = true;
-    const onItsWay = (question ? asking.get(question.session) : rising.get(key)) ?? Promise.resolve();
+    const onItsWay = (question ? asking.get(question.session) : word && rising.get(word.session.id)) ?? Promise.resolve();
     const light = question && !onMap ? lightOf(question.session, lights.current, pill.current) : onItsWay;
     void light.finally(() => alive && setCome(key));
     return () => {

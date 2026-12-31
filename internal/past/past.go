@@ -53,9 +53,8 @@ type Session struct {
 	Brief *session.Brief `json:"brief,omitempty"`
 	Place
 	// Verdict is how the close of its Task answered the finish line, and Result
-	// its proof, or why not, on one line. Both are empty until that is known: for
-	// a session that its own close ended at once, for another one once kalfa told
-	// it (Settle).
+	// its proof, or why not, on one line. Both are empty until kalfa told them
+	// (Settle).
 	Verdict kalfa.Verdict `json:"verdict,omitempty"`
 	Result  string        `json:"result,omitempty"`
 }
@@ -82,8 +81,8 @@ func Of(s session.Info, ended time.Time) Session {
 		ID: s.ID, Kind: s.Kind, Dir: s.Dir, Agent: s.Agent, Name: s.Name, Title: s.Title, WorkName: s.WorkName,
 		KalfaAgent: s.KalfaAgent, KalfaRole: s.KalfaRole, KalfaPlace: s.KalfaPlace, StartedBy: s.StartedBy, Desk: s.Desk, Started: s.Started, Ended: ended, Brief: s.Brief,
 	}
-	if s.Finished != nil {
-		out.Task, out.Verdict, out.Result = s.Finished.Task, kalfa.Holds, s.Finished.Text
+	if s.Over != nil {
+		out.Task = s.Over.Task
 	}
 	return out
 }

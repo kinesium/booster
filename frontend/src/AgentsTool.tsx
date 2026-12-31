@@ -3,9 +3,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import { createPortal } from "react-dom";
 import { clockOf } from "./activity";
 import { useToday } from "./clock";
-import type { AgentsTree, Core, FinishedSession, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
+import type { AgentsTree, Core, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { isEnded } from "./ended";
-import { FinishedMark } from "./FinishedMark";
 import { keepFocus, takeKey } from "./input";
 import { keyOf } from "./keys";
 import { Leaves } from "./Leaves";
@@ -48,7 +47,7 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   view: TreeView | null;
   /** Why the core gave none. */
   error: string;
-  /** The lights of finished sessions on their way up in the tree, for what tells of their work after them. */
+  /** The lights of sessions whose work is over, on their way up in the tree, for what tells of their work after them. */
   rising: Rising;
   /** The map lies over it and shows what happens. */
   covered: boolean;
@@ -71,8 +70,6 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   /** Esc gives the keys back to the program. */
   onLeave(): void;
   onSession(id: string): void;
-  /** A click on a finished session, which has no terminal any more. */
-  onFinished(f: FinishedSession): void;
   /** The tree shows the recent past sessions. */
   past: boolean;
   onPast(on: boolean): void;
@@ -82,8 +79,6 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   onPastSession(id: string): void;
   /** Opens the list of an Agent's past sessions. */
   onAllPast(agent: string): void;
-  /** Takes the row of a finished session out of the tree. */
-  onTakeAway(id: string): void;
   /** Starts the main session of an Agent that has none, and shows it. */
   onOpenAgent(name: string): void;
   /** The Agents whose main session starts now. */
@@ -94,7 +89,6 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   onRenamed(id: string, name: string | null): void;
   /** A right click on a session, at that point. */
   onMenu(id: string, at: Point): void;
-  onFinishedMenu(id: string, at: Point): void;
   onAgentMenu(name: string, at: Point): void;
   onMakeAgent(project: string): void;
   onNewAgent(): void;
@@ -123,15 +117,14 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
  * does the header of an Agent whose store is one: no session can start in it.
  * What a row does not say is in its card, on hover and on focus. A click leaves the
  * keys where they are, and a right click opens the session's menu. A session
- * that finished its work keeps its row after it ended: a click on it goes to
- * the session that got its result, and Delete takes it away.
+ * whose work is over has no row; its report is the way to it while it lives.
  */
 export function AgentsTool(p: AgentsToolProps) {
   const { frame, tree, view, live, results, current, onScreen, folded, renaming } = p;
   const root = useRef<HTMLDivElement>(null);
   const lights = useRef<SVGSVGElement>(null);
   const onPress = usePlate(root);
-  useTreeMotion(root, lights, view, p.rising, p.covered);
+  const rowGoes = useTreeMotion(root, lights, view, p.rising, p.covered);
   const cardId = useId();
   const card = useHoverCard(root);
   const today = useToday();
@@ -186,14 +179,6 @@ export function AgentsTool(p: AgentsToolProps) {
         if (group && open === "false") fold(group, false);
         else if (header) acts[acts.indexOf(target) + 1]?.focus();
         break;
-      case "Delete": {
-        const finished = at?.dataset.finished;
-        if (!finished) return;
-        const i = all.indexOf(at);
-        (all[i + 1] ?? all[i - 1])?.focus(); // the keys stay in the tree when the row goes
-        p.onTakeAway(finished);
-        break;
-      }
       case "p":
         p.onPast(!p.past);
         break;
@@ -221,11 +206,10 @@ export function AgentsTool(p: AgentsToolProps) {
 
   /** A session's row: on the first line of its group, or a step in on a branch, where an orchestrator's is the heading. */
   const row = (r: TreeRow, on: "line" | "branch" | "lead", last: boolean): ReactNode => (
-    <Leaves key={r.session.id}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"))}</Leaves>
+    <Leaves key={r.session.id} by={(el) => rowGoes(r.session.id, el)}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"))}</Leaves>
   );
 
   const stationRow = (r: TreeRow, where: string): ReactElement => {
-    if (r.finished) return finishedRow(r.finished, where);
     const state = sessionState(r.session);
     const here = r.session.id === current;
     const place = words(where, state === "waiting" && "waits", here && "here", r.moved && "moved");
@@ -240,7 +224,7 @@ export function AgentsTool(p: AgentsToolProps) {
     return (
       <button
         type="button"
-        className={words(place, r.done && "done")}
+        className={place}
         data-nav
         data-session={r.session.id}
         data-card={`s:${r.session.id}`}
@@ -257,31 +241,6 @@ export function AgentsTool(p: AgentsToolProps) {
       </button>
     );
   };
-
-  /** The row of a session that finished its work and ended: what came of it, and when. */
-  const finishedRow = (f: FinishedSession, className: string): ReactElement => (
-    <button
-      type="button"
-      className={words(className, "finished")}
-      data-nav
-      data-session={f.id}
-      data-card={`s:${f.id}`}
-      data-finished={f.id}
-      aria-describedby={card.at?.key === `s:${f.id}` ? cardId : undefined}
-      onClick={() => p.onFinished(f)}
-      onContextMenu={menu(f.id, p.onFinishedMenu)}
-    >
-      <FinishedMark />
-      <span className="name-first">
-        <span className="named">
-          <span className="name">{tabTitle(f)}</span>
-          <ShortId of={f} />
-        </span>
-        <span className="came">{f.finished.text}</span>
-      </span>
-      <span className="end">{clockOf(f.ended, today)}</span>
-    </button>
-  );
 
   /** The row of a session that ended: how its Task was closed, what came of it, and when. */
   const pastRow = (s: PastSession, last: boolean): ReactNode => {
