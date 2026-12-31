@@ -14,6 +14,17 @@ const said = (name) => `${rowOf(name)}?.querySelector(".typed-answer p")?.innerT
 const conversations = new Map();
 const heard = (id) => readFileSync(at("home/conversations", conversations.get(id)), "utf8");
 const shown = async (id) => (await get("/api/sessions")).find((s) => s.id === id).shown;
+async function clicksField(name) {
+  const place = `(() => { const e = ${field(name)}; if (!e) return ""; const r = e.getBoundingClientRect(); const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]; return document.elementFromPoint(x, y) === e ? x + " " + y : ""; })()`;
+  let last = "";
+  for (let i = 0; i < 60; i++, await wait(100)) {
+    const now = await evaluate(place);
+    if (now && now === last) break;
+    last = now;
+  }
+  await clicks(field(name));
+  await until(`the field of ${name} has the keys`, `document.activeElement === ${field(name)}`);
+}
 async function asks(id, question) {
   booster("prompt", id, `says: ${question}`);
   await until(`${id} asks: ${question}`, `fetch("/api/sessions").then((r) => r.json()).then((all) => all.some((s) => s.id === ${JSON.stringify(id)} && s.shown?.question === ${JSON.stringify(question)}))`);
@@ -61,7 +72,7 @@ await run(async () => {
   await types("lost?");
   isTrue("what is typed on goes to no other question", await evaluate(`${field("ledger")}.value === ""`));
 
-  await clicks(field("ledger"));
+  await clicksField("ledger");
   await types("blue");
   await asks(ledger, "Which size, small or large?");
   await isSeen("the new question stands above the old words", `${rowOf("ledger")}?.innerText.includes("Which size") && ${field("ledger")}.value === "blue"`);
@@ -75,7 +86,7 @@ await run(async () => {
   await asks(ledger, "Shall it be painted now?");
   booster("prompt", ledger, "work");
   await until("ledger works", `fetch("/api/sessions").then((r) => r.json()).then((all) => all.find((s) => s.id === ${JSON.stringify(ledger)}).status.state === "working")`);
-  await clicks(field("ledger"));
+  await clicksField("ledger");
   await types("After the rain");
   await key("Enter");
   await isSeen("an answer waits while the agent works", `${said("ledger")} === "It gets your answer as soon as it can take one."`);
@@ -85,7 +96,7 @@ await run(async () => {
   await hears("it goes in after the turn", ledger, "you: After the rain\n");
 
   await asks(harbor, "Shall the flag come down?");
-  await clicks(field("harbor"));
+  await clicksField("harbor");
   await types("Yes, at");
   await fetch(`${base}/api/sessions/${harbor}/question`, { method: "DELETE" });
   await isSeen("words whose question went away are shown", `document.querySelector(".for-you .left-over")?.innerText.startsWith("The harbor does not ask that any more, and did not get “Yes, at”.")`);

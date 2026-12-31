@@ -87,6 +87,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	host = ptyhost.New(ptyhost.Options{
 		Programs: map[session.Kind]ptyhost.Program{
 			"agent": {Argv: []string{"bash", "-c", `printf '\033[?2004h'; cat`, "agent"}, Start: []string{"{id}"}},
+			"plain": {Argv: []string{"bash", "-c", "cat", "plain"}, Start: []string{"{id}"}},
 			"slow":  {Argv: []string{"bash", "-c", `trap "sleep 0.5; exit" HUP; while :; do sleep 0.05; done`}},
 			"echo":  {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}},
 			// An agent that takes a pasted prompt, as Claude Code and pi do.

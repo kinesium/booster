@@ -14,8 +14,8 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/stevetosak/booster/internal/agents"
-	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"

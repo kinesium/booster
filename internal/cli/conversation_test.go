@@ -190,8 +190,8 @@ func TestAConversationFromItsStartToItsClose(t *testing.T) {
 			t.Errorf("start %d is %q, want %s%s", i, line, how, same)
 		}
 	}
-	if got := r.log("got "); len(starts) != 5 || len(got) != 5 {
-		t.Errorf("%d starts and the prompts %q, want 5 and each one once", len(starts), got)
+	if got, signed := r.log("got "), r.log("got Sent by "); len(starts) != 5 || len(signed) != 4 || len(got)-len(signed) != 5 {
+		t.Errorf("%d starts and the prompts %q, want 5 and each one once, with its sender after the first", len(starts), got)
 	}
 
 	r.runs(0, "result", "-session", id, "an answer that was refused")

@@ -129,7 +129,7 @@ func openCards(t *testing.T, p Paths) []string {
 func TestACardIsSentToAnAgent(t *testing.T) {
 	p, srv, app := cardsCore(t)
 	c := writeCard(t, p, "first line\nsecond line")
-	shell, plain, agent := createIn(t, srv, "echo", app), createIn(t, srv, "agent", app), createIn(t, srv, "paste", app)
+	shell, plain, agent := createIn(t, srv, "echo", app), createIn(t, srv, "plain", app), createIn(t, srv, "paste", app)
 	send := func(to string, out any) int {
 		return callAsWindow(t, p, "POST", "/api/cards/send", sendCardsRequest{Cards: []string{c.ID}, Session: to}, out)
 	}
@@ -200,7 +200,7 @@ func TestACardNeverTakesTheDraftAlong(t *testing.T) {
 func TestSeveralCardsArriveAsOnePrompt(t *testing.T) {
 	p, srv, app := cardsCore(t)
 	one, two, three, four := writeCard(t, p, "first idea"), writeCard(t, p, "second idea"), writeCard(t, p, "third idea"), writeCard(t, p, "fourth idea")
-	shell, plain, agent := createIn(t, srv, "echo", app), createIn(t, srv, "agent", app), createIn(t, srv, "paste", app)
+	shell, plain, agent := createIn(t, srv, "echo", app), createIn(t, srv, "plain", app), createIn(t, srv, "paste", app)
 	screen(t, srv, shell.ID, "ready")
 	screen(t, srv, agent.ID, "args:")
 	send := func(to string, list ...cards.Card) (int, []cards.Card) {
