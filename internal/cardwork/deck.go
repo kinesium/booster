@@ -22,7 +22,8 @@ var (
 	// ErrPart refuses every change of a card that is a part of another one.
 	ErrPart = errors.New("the card is a part of another one now")
 	// ErrNoResult refuses the answer to a result where none shows.
-	ErrNoResult = errors.New("the card shows no result")
+	ErrNoResult   = errors.New("the card shows no result")
+	ErrPlaceTaken = errors.New("the place is taken")
 )
 
 // Sources are what the cards' work is made from.
@@ -50,11 +51,12 @@ type Deck struct {
 	waiting sync.Mutex
 	book    book
 	wake    func() // has the Giver look; see NewGiver
+	calling func() string
 	clock   func() time.Time
 }
 
 func New(store *cards.Store, src Sources) *Deck {
-	return &Deck{Store: store, src: src, wake: func() {}, clock: time.Now}
+	return &Deck{Store: store, src: src, wake: func() {}, calling: func() string { return "" }, clock: time.Now}
 }
 
 // Cards gives the cards of the Board for the sessions and the Projects as the

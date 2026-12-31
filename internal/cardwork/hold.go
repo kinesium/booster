@@ -3,6 +3,7 @@ package cardwork
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -82,12 +83,12 @@ type holds struct {
 	now
 	limitedUntil time.Time
 	ends         int
-	inWork       map[string]map[string]bool
+	inWork       map[string]map[string]string
 	awaited      map[string]map[string]bool
 }
 
 func (n now) holds(limitedUntil time.Time, calling string) holds {
-	h := holds{now: n, limitedUntil: limitedUntil, inWork: map[string]map[string]bool{}, awaited: map[string]map[string]bool{}}
+	h := holds{now: n, limitedUntil: limitedUntil, inWork: map[string]map[string]string{}, awaited: map[string]map[string]bool{}}
 	ends := map[cards.Task]bool{}
 	for _, c := range n.stored {
 		if c.Mode == nil || c.Closed != nil {
@@ -99,7 +100,7 @@ func (n now) holds(limitedUntil time.Time, calling string) holds {
 		}
 		if atWork {
 			h.takesPlace(c)
-			n.eachAwaited(c.ID, func(id string) { put(h.awaited, c.Project, id) })
+			n.eachAwaited(c.ID, func(id string) { put(h.awaited, c.Project, id, true) })
 		}
 	}
 	h.ends = len(ends)
@@ -145,38 +146,141 @@ func (h holds) of(c cards.Card) holding {
 }
 
 func (h holds) isFullFor(c cards.Card) bool {
-	project := strings.ToLower(c.Project)
-	others := len(h.inWork[project])
-	if h.inWork[project][c.ID] {
-		others--
+	project, others, atWork := strings.ToLower(c.Project), 0, 0
+	for place, id := range h.inWork[project] {
+		if place == placeOf(c) {
+			continue
+		}
+		others++
+		if _, waits := h.starts.WaitsOn(id); !waits {
+			atWork++
+		}
 	}
-	return others >= mostInWork && !h.awaited[project][c.ID]
+	if h.awaited[project][c.ID] {
+		return atWork >= mostInWork
+	}
+	return others >= mostInWork
+}
+
+func placeOf(c cards.Card) string {
+	if c.HasWork() {
+		return madeID + strings.ToLower(c.Task.Project) + ":" + c.Task.ID
+	}
+	return c.ID
 }
 
 func (h holds) takesPlace(c cards.Card) {
-	if c.Mode != nil {
-		put(h.inWork, c.Project, c.ID)
+	if c.Mode == nil {
+		return
+	}
+	project, place := strings.ToLower(c.Project), placeOf(c)
+	_, waits := h.starts.WaitsOn(c.ID)
+	if _, isTaken := h.inWork[project][place]; !isTaken || waits {
+		put(h.inWork, project, place, c.ID)
 	}
 }
 
-func (h holds) leavesPlace(c cards.Card) { delete(h.inWork[strings.ToLower(c.Project)], c.ID) }
+func (h holds) leavesPlace(c cards.Card) {
+	delete(h.inWork[strings.ToLower(c.Project)], placeOf(c))
+}
 
-func put(sets map[string]map[string]bool, project, id string) {
+func put[V any](sets map[string]map[string]V, project, key string, v V) {
 	project = strings.ToLower(project)
 	if sets[project] == nil {
-		sets[project] = map[string]bool{}
+		sets[project] = map[string]V{}
 	}
-	sets[project][id] = true
+	sets[project][key] = v
+}
+
+func (n now) checkWait(id, other, calling string) error {
+	was, waits := n.starts.WaitsOn(id)
+	c, ok := n.cardWith(id)
+	if !waits || !ok || c.Mode == nil {
+		return nil
+	}
+	n.starts.Waits = maps.Clone(n.starts.Waits)
+	maps.DeleteFunc(n.starts.Waits, func(id string, _ cards.Wait) bool {
+		twin, ok := n.cardWith(id)
+		return ok && placeOf(twin) == placeOf(c)
+	})
+	if other != "" {
+		n.starts.Waits[id] = cards.Wait{For: other}
+	}
+	h, project := n.holds(time.Time{}, calling), strings.ToLower(c.Project)
+	if _, isInWork := h.inWork[project][placeOf(c)]; !isInWork {
+		return nil
+	}
+	most := h.mostAtOnce(project)
+	if len(most) <= mostInWork {
+		return nil
+	}
+	var by []string
+	for _, place := range most {
+		if place != placeOf(c) {
+			by = append(by, n.named(h.inWork[project][place]))
+		}
+	}
+	return fmt.Errorf("%w by %s, so this card still waits for %s: leave your Task open and end your turn. booster wakes you with a prompt when %[4]s has its result or is closed", ErrPlaceTaken, strings.Join(by, " and "), n.named(was.For), was.For)
+}
+
+func (n now) named(id string) string {
+	if name := n.nameOf(id); name != "" {
+		return id + " (" + name + ")"
+	}
+	return id
+}
+
+func (h holds) mostAtOnce(project string) []string {
+	behind := map[string][]string{}
+	for _, c := range h.stored {
+		place := placeOf(c)
+		if strings.EqualFold(c.Project, project) && h.inWork[project][place] == c.ID {
+			ahead := h.aheadOf(project, c)
+			behind[ahead] = append(behind[ahead], place)
+		}
+	}
+	return mostBehind("", behind)
+}
+
+func mostBehind(place string, behind map[string][]string) (most []string) {
+	for _, next := range behind[place] {
+		if waiting := mostBehind(next, behind); len(waiting) > 1 {
+			most = append(most, waiting...)
+		} else {
+			most = append(most, next)
+		}
+	}
+	return most
+}
+
+func (h holds) aheadOf(project string, c cards.Card) (ahead string) {
+	h.eachAwaited(c.ID, func(id string) {
+		other, ok := h.cardWith(id)
+		if _, isInWork := h.inWork[project][placeOf(other)]; ok && isInWork && ahead == "" && placeOf(other) != placeOf(c) {
+			ahead = placeOf(other)
+		}
+	})
+	return ahead
 }
 
 func isMarkedAndOpen(c cards.Card) bool { return c.Mode != nil && c.Closed == nil }
 
-func (g *Giver) boardNow() (now, error) {
-	n := g.deck.started(g.src.Sessions())
+func (d *Deck) boardNow() (now, error) {
+	n := d.started(d.src.Sessions())
 	if !slices.ContainsFunc(n.stored, isMarkedAndOpen) {
 		return n, nil
 	}
-	return g.deck.now()
+	return d.now()
+}
+
+func (g *Giver) whileFree(c cards.Card, start func() error) error {
+	g.deck.waiting.Lock()
+	defer g.deck.waiting.Unlock()
+	n, err := g.deck.boardNow()
+	if err != nil || !n.starts.Given[c.ID].MadeWork(c) && n.holds(g.limitedUntil(n.clock), g.calling).of(c).by != "" {
+		return cards.ErrNotReady
+	}
+	return start()
 }
 
 func (g *Giver) limitedUntil(at time.Time) time.Time {

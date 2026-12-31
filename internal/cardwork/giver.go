@@ -80,7 +80,7 @@ type Giver struct {
 func NewGiver(deck *Deck, src GiverSources) *Giver {
 	g := &Giver{deck: deck, src: src, wake: make(chan struct{}, 1), gap: 100 * time.Millisecond, typed: map[string]bool{}, outcomes: make(chan outcome, 1), holds: map[string]hold{}, renamed: map[string]int{}, tied: map[string]bool{}}
 	g.ctx, g.stop = context.WithCancel(context.Background())
-	deck.wake = g.Wake
+	deck.wake, deck.calling = g.Wake, func() string { return g.calling }
 	return g
 }
 
@@ -372,7 +372,7 @@ func (g *Giver) release(typed map[string]bool) {
 // give gives each Agent its next card, and says of the others how many stand
 // before them.
 func (g *Giver) give(ctx context.Context) {
-	n, err := g.boardNow()
+	n, err := g.deck.boardNow()
 	if err != nil {
 		log.Printf("cards: nothing starts by itself now: %v", err)
 		return
@@ -570,7 +570,11 @@ func (g *Giver) giveTo(ctx context.Context, agent string, c cards.Card, yes time
 		return fail(err)
 	}
 	t.session = info.ID
-	given, err := g.deck.Store.Give(c.ID, yes, cards.Session{ID: info.ID, Title: info.Label()})
+	var given cards.Given
+	err = g.whileFree(c, func() (err error) {
+		given, err = g.deck.Store.Give(c.ID, yes, cards.Session{ID: info.ID, Title: info.Label()})
+		return err
+	})
 	switch {
 	case errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrNotFound):
 		return t, errMoved

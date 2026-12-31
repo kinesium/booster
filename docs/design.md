@@ -1715,7 +1715,8 @@ to that work now.
 
 - *Two in work* counts the autonomous cards of the Project with an open Task or a start under
   way, also one that asks something and one that a main session got and has not begun. It
-  counts what could change the same repository, not what is busy at the moment.
+  counts what could change the same repository, not what is busy at the moment. Two cards
+  with one Task count once.
 - *Five ends* counts the results in For you of all Projects, since one person reads them.
 - *Another card* holds until that one is done or closed. A stopped card and a design have
   nothing yet that the next one could build on.
@@ -1733,9 +1734,11 @@ places are taken a guided card can still start before it, since it takes none of
 
 Two owners could wait for two cards that are held because these two are in work, and all four
 would stand for ever. So a new card that one in work waits for, directly or over another one,
-starts in the place of the one that waits. Never more than two work at once, but In work can
-then show a third and a fourth card, which say what they wait for. The rule looks at one
-Project. Owners of two Projects that wait for held cards of each other still stand, and Start
+starts in the place of the one that waits, while fewer than two others work. Never more than
+two work at once, but In work can then show a third and a fourth card, which say what they
+wait for. So an autonomous card whose place is taken cannot take its wait back or aim it at
+another card where three could then work: booster names the cards that have the places, and
+the owner leaves its Task open until it is woken. The rule looks at one Project. Owners of two Projects that wait for held cards of each other still stand, and Start
 now is the way out.
 
 Who writes down that a card depends on another one is the sort, for a marked card alone and

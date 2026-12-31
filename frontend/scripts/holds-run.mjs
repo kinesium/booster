@@ -103,7 +103,7 @@ async function ends() {
     isTrue("all six went through, each once, with never more than two in work", mostAtWork(six) === 2 && six.every((id) => startsOf(id) === 1));
 
     await accepts(six[5]);
-    const [seventh, sums] = [await marks("the seventh berth has no number", { works: true }), await marks("the sums of the year have no month", { project: "ledger" })];
+    const [seventh, sums] = [await marks("the seventh berth has no number", { works: true }), await marks("the sums of the year have no month", { project: "ledger", works: true })];
     await heldBy("ends", seventh, sums);
     isTrue("while five results wait no new card starts, in no Project", shown(seventh).text.includes("held: five results wait") && listed().split("five results wait").length === 3);
     await tileSays(seventh, "Held: five results wait");

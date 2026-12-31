@@ -104,20 +104,25 @@ func (g *Giver) startNext(turns []turn, starts cards.Starts) {
 	next := turns[0]
 	id, given, text := next.card.ID, next.given, g.deck.ownerText(next.card)
 	g.deck.book.tried(id)
-	if given.Call == nil {
-		var err error
-		if given, err = g.deck.Store.GiveToOwner(id, next.yes, g.callFor(next.card, starts)); err != nil {
-			if !isMoved(err) {
-				g.hold(next.card, next.yes, err.Error(), false)
-				log.Printf("cards: the card %s is not started: %v", id, err)
-			}
-			g.Wake()
-			return
+	calls := func() (err error) {
+		if given.Call == nil {
+			given, err = g.deck.Store.GiveToOwner(id, next.yes, g.callFor(next.card, starts))
 		}
+		if err == nil {
+			g.calling = id
+		}
+		return err
+	}
+	if err := g.whileFree(next.card, calls); err != nil {
+		if !isMoved(err) {
+			g.hold(next.card, next.yes, err.Error(), false)
+			log.Printf("cards: the card %s is not started: %v", id, err)
+		}
+		g.Wake()
+		return
 	}
 	start := kalfa.OwnerStart{Note: id, Role: given.Call.Owner, Branch: given.Call.Branch, Name: given.Call.Name, Starter: given.Call.Starter, Text: text}
 	log.Printf("cards: the owner of the card %s starts", id)
-	g.calling = id
 	g.running.Go(func() {
 		started, err := g.src.StartOwner(g.ctx, start)
 		g.outcomes <- outcome{card: next.card, given: given, started: started, err: err}
@@ -141,10 +146,12 @@ func isMoved(err error) bool {
 func (g *Giver) takeOutcome() {
 	select {
 	case o := <-g.outcomes:
-		g.calling = ""
 		if g.ctx.Err() == nil || o.err == nil {
 			g.finish(o)
 		}
+		g.deck.waiting.Lock()
+		g.calling = ""
+		g.deck.waiting.Unlock()
 	default:
 	}
 }
