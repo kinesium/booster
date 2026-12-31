@@ -600,7 +600,9 @@ says "stopped: a payment" while the next Task is done, or calls a work done that
 back. Rejected: to keep the report after a Change, since the first work stays merged. That is
 true, but the brief of the next Task covers the one before it, and the old session is in Past
 for a question. Rejected as well: to keep it until the next Task has its result, since the card
-says how far that is, and the old session has no part in it. Make it guided answers nothing,
+says how far that is, and the old session has no part in it. Rejected too: to bring the report
+back when an Accept is undone, since the card is in For you with its result then, and the old
+session may have ended. Make it guided answers nothing,
 and Send back gives the old session more to do, so both leave the report. The session of the
 work lives until the same look and ends with it ([The calm tree](#the-calm-tree)). It has no
 row by then, so the report has the one quiet way to it, for a question before "Seen".
