@@ -119,6 +119,25 @@ test("a group's menu and its keys", () => {
   expect([readyLabel(""), readyLabel("idea 2")]).toEqual(["Move to Ready as one Plan", "Move all 2 to Ready as one Plan"]);
 });
 
+describe("a card in In work", () => {
+  const task = { project: "p", id: "feat-gate" };
+  const inWork = (more: Card["work"], mode?: Card["mode"]) => card("1@p", { column: "work", task, work: { status: "open", ...more }, ...(mode && { mode }) });
+  const offers = (c: Card) => ({ menu: cardMenu(c).map((o) => o.command), open: cardWays(c).map((w) => (w.primary ? `${w.label}!` : w.label)) });
+  const lacksOwner = { lacksOwner: true, problem: "kalfa says busy" };
+
+  test("whose owner did not start is given again, before a session by hand", () => {
+    expect(offers(inWork(lacksOwner))).toEqual({ menu: ["open", "again", "session"], open: ["Give again!", "Start a session"] });
+  });
+  test("whose owner did not start is given again when it is autonomous too", () => {
+    expect(offers(inWork({ ...lacksOwner, counted: true }, { at: since, changed: since }))).toEqual({ menu: ["open", "again", "session", "guided"], open: ["Give again!", "Start a session", "Make it guided"] });
+  });
+  test("whose owner starts, works or has ended is not", () => {
+    expect(offers(inWork({ starting: true }))).toEqual({ menu: ["open"], open: [] });
+    expect(offers(inWork({ session: "a" }))).toEqual({ menu: ["open", "session"], open: ["Go to its session!"] });
+    expect(offers(inWork({ problem: "its result is not read yet" }))).toEqual({ menu: ["open", "session"], open: ["Start a session!"] });
+  });
+});
+
 test("no session is offered for a card whose owner starts", () => {
   const starting = card("1@p", { column: "work", task: { project: "p", id: "feat-gate" }, work: { status: "open", starting: true } });
   expect(cardWays(starting)).toEqual([]);

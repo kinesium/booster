@@ -7,7 +7,7 @@
 import { countsInWork, isAsked, isAutonomous, isStopped, startsItself } from "./autonomous";
 import { awaitsWords, takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
-import { beforeWork, cardsText, mayGiveAgain, mayGo, mayStartNow, mayPlace, mayTake, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
+import { beforeWork, cardsText, lacksOwner, mayGiveAgain, mayGo, mayStartNow, mayPlace, mayTake, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
 import type { Card } from "./core";
 import { isTopic, maySplit, partsOf } from "./joined";
 import { isKey, keyOf } from "./keys";
@@ -215,7 +215,7 @@ export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
     ];
     return c.work.session ? [...answers, session] : answers;
   }
-  return [{ ...session, primary: true }, ...guideWays(c)];
+  return [...(lacksOwner(c) ? [{ ...againWay(c), primary: true }] : []), { ...session, primary: !lacksOwner(c) }, ...guideWays(c)];
 }
 
 /** The menu of a group's row in Inbox. */

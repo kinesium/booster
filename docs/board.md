@@ -19,7 +19,9 @@ Each note is a card on the Board, which has five columns:
 A card that moves to Ready gets a session of its own at once, which does the work to the
 end ([how](#the-cards-for-agents)). It says that its owner starts or what it waits for, and
 in red why it did not start; Give again, in its menu and on the open card, tries it once
-more. Start on a [report](window.md#reports) is the same move. In In work a card whose owner
+more. A start can also fail when the card has its Task already: the card then stands in In
+work, says why when it is open, and has Give again too, before Start a session. Start on a
+[report](window.md#reports) is the same move. In In work a card whose owner
 waits for other work names that card, and open it says why.
 
 The two bars beside the name of Ready pause every start on this machine, and Go on in their
@@ -232,7 +234,8 @@ stops in the middle of a start. With an older kalfa it shows the way over the ma
 `owner-limit-run.mjs` beside it takes over two minutes: a start that hangs is ended at its
 limit and goes on, with one Task and one session. `before` or `after` behind the kalfa says
 whether it hangs before booster made the session, and `orchestrator` behind that has one
-instead of a worker.
+instead of a worker. `give-again-run.mjs` shows a start that fails once the card has its Task,
+and Give again in the window.
 
 Only the Operator's hand, in the window, writes a card, moves it to Ready, makes it
 autonomous, merges it, closes it, accepts its result, answers it or sends it back, puts it

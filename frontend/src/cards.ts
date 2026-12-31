@@ -142,8 +142,10 @@ export const startSession = (c: Card) => (c.start && !c.start.ended ? c.start.se
 /** Another machine starts it, since it got its yes there. */
 export const startsElsewhere = (c: Card) => c.start?.state === "elsewhere";
 
-/** A card that its agent may have lost, that waits, that no session could get, or that another machine starts: the Operator can have it given here. */
-export const mayGiveAgain = (c: Card) => (startsElsewhere(c) && !c.mode) || (c.start?.state === "waits" && !c.mode) || (!!c.start && ["given", "failed"].includes(c.start.state));
+export const lacksOwner = (c: Card) => !!c.work?.lacksOwner;
+
+/** A card that its agent may have lost, that waits, that no session could get, whose owner did not start, or that another machine starts: the Operator can have it given here. */
+export const mayGiveAgain = (c: Card) => lacksOwner(c) || (startsElsewhere(c) && !c.mode) || (c.start?.state === "waits" && !c.mode) || (!!c.start && ["given", "failed"].includes(c.start.state));
 
 export const mayStartNow = (c: Card) => !!c.start?.hold && !mayGiveAgain(c);
 
