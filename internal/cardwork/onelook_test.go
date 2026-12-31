@@ -1,10 +1,13 @@
 package cardwork
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/gittest"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 )
@@ -49,5 +52,47 @@ func TestALookReadsTheProjectsOnce(t *testing.T) {
 	}
 	if !slices.Contains(seen, "harbor") || !slices.Contains(seen, "ledger") || len(d.calls) < 2 {
 		t.Errorf("the looks had nothing to do: owners of %v, %d starts", seen, len(d.calls))
+	}
+}
+
+func TestTheStateOfASessionAloneHasNoLookRunGit(t *testing.T) {
+	gittest.Isolate(t)
+	root := gittest.Dir(t)
+	harbor := gittest.Repo(t, filepath.Join(root, "harbor"))
+	registry := project.NewRegistry(filepath.Join(root, "projects.json"))
+	if _, err := registry.Add(harbor, "harbor"); err != nil {
+		t.Fatal(err)
+	}
+	d := newDesk(t)
+	d.Deck.src.Projects = registry.Overview
+	var seen []project.Worktree
+	d.g.src.OnLooked = func(projects ProjectsRead) {
+		all, err := projects()
+		if err != nil || len(all.Projects) != 1 {
+			t.Fatalf("the look has the Projects %+v, %v", all.Projects, err)
+		}
+		seen = all.Projects[0].Worktrees
+	}
+	d.start("s1", "pilot")
+	d.ready("harbor", "one")
+	d.look()
+
+	runs := gittest.CountRuns(t)
+	for _, state := range []agentstate.State{agentstate.Working, agentstate.Idle, agentstate.Working, agentstate.Idle} {
+		d.sessions[0].Status = &agentstate.Status{State: state}
+		seen = nil
+		d.look()
+		if len(seen) != 1 {
+			t.Errorf("%s: the look has the worktrees %+v, want the main checkout", state, seen)
+		}
+	}
+	if ran := runs(); len(ran) != 0 {
+		t.Errorf("git ran for the state of a session: %q", ran)
+	}
+
+	gittest.Worktree(t, harbor, filepath.Join(root, "gate"), "gate")
+	d.look()
+	if len(seen) != 2 || seen[1].Branch != "gate" {
+		t.Errorf("the look after a new worktree has %+v", seen)
 	}
 }
