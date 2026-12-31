@@ -1793,6 +1793,13 @@ in Ready, so two owners never wait for each other. This part of the prompt comes
 first, because kalfa keeps only the beginning of a long text in the Task, and it has
 to last over a compaction of the talk.
 
+The wait belongs to the Task and not to the card, since the owner sleeps until booster
+wakes it. When kalfa's own command takes the Task off the card, ties the card to another
+one, or closes or removes its Note, the wait goes on under the name of the Task. The card
+that booster then shows for that Task says what it waits for, and the card that lost the
+Task is free to start again. The wait goes back when the card is tied to the Task again,
+and it ends when the Task has a result, or when booster itself takes the Task off the card.
+
 **What comes next.** The first prompt also says that the close names each next step as a
 card, since the report has Start only for those. kalfa's skill for a worker says the same,
 but Claude Code decides by itself whether it loads a skill: in a trial with real sessions

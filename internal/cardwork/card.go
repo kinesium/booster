@@ -91,9 +91,7 @@ type Result struct {
 
 func (r Result) goesOn() bool { return r.End != nil && r.End.Is != kalfa.EndDone }
 
-// madeID begins the id of a card that booster made. No id of a stored card has a
-// colon.
-const madeID = "task:"
+const madeID = cards.MadeID
 
 func idOf(t overview.WorkedTask) string { return madeID + t.Project + ":" + t.ID }
 
@@ -256,7 +254,9 @@ func (n now) made() []Card {
 	var out []Card
 	for _, t := range n.tasks.Live() {
 		if !slices.ContainsFunc(n.stored, func(c cards.Card) bool { return c.Closed == nil && isTask(c.Task, t) }) {
-			out = append(out, makeCard(t))
+			c := makeCard(t)
+			c.Work.Waits = n.waitingOf(c.Card)
+			out = append(out, c)
 		}
 	}
 	return out

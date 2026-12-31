@@ -1,6 +1,7 @@
 package cardwork
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -30,26 +31,35 @@ func (w Waiting) Text() string {
 }
 
 func (n now) waitingOf(c cards.Card) *Waiting {
-	w, ok := n.starts.Waits[c.ID]
+	w, ok := n.starts.Waits[keyOfWait(c.ID)]
 	if !ok || c.Task == nil || w.Task != c.Task.ID {
 		return nil
 	}
 	return &Waiting{For: w.For, ForName: n.nameOf(w.For), Reason: w.Reason, Since: w.Since, Over: w.Over}
 }
 
+func keyOfWait(id string) string {
+	if project, task, ok := TaskOf(id); ok {
+		return cards.Task{Project: project, ID: task}.Key()
+	}
+	return id
+}
+
+func (n now) waitsOn(id string) (cards.Wait, bool) { return n.starts.WaitsOn(keyOfWait(id)) }
+
 const wakeStart = "wake:"
 
 func wakeKeyOf(id string, w cards.Wait) string {
-	return fmt.Sprintf("%s%s:%d", wakeStart, id, w.Since.UnixNano())
+	return fmt.Sprintf("%s%s:%d", wakeStart, cmp.Or(w.Card, id), w.Since.UnixNano())
 }
 
-func (g *Giver) wakeOwner(id string, w cards.Wait, of *cards.Task, typed map[string]bool) {
+func (g *Giver) wakeOwner(id string, w cards.Wait, typed map[string]bool) {
 	key := wakeKeyOf(id, w)
 	if w.Told != "" {
 		lives, waits := g.session(w.Session, key)
 		switch {
 		case typed[key], w.Told == cards.Queued && lives && !waits:
-			logged(id, g.deck.Store.Told(id, w))
+			logged(id, g.deck.Store.DropWait(id, w))
 			return
 		case waits:
 			if w.Told != cards.Queued {
@@ -59,10 +69,7 @@ func (g *Giver) wakeOwner(id string, w cards.Wait, of *cards.Task, typed map[str
 			return
 		}
 	}
-	if of == nil {
-		return
-	}
-	owner, err := g.deck.sessionOn(g.projects, w.Task, of.Project)
+	owner, err := g.deck.sessionOn(g.projects, w.Task, w.Project)
 	if err != nil {
 		return
 	}
@@ -83,7 +90,11 @@ func (g *Giver) wakeOwner(id string, w cards.Wait, of *cards.Task, typed map[str
 }
 
 func wakePrompt(id string, w cards.Wait) string {
+	yours := "Your card is " + id
+	if isMade(id) {
+		yours = "Your Task is tied to no card of the Board any more; its card was " + w.Card
+	}
 	return fmt.Sprintf(`Go on with your Task: the card of booster's Board that it waited for has its result, is closed or was taken apart.
 
-Your card is %[1]s. It waited for %[2]s: %[3]s. See first what came of that one: booster card show %[4]s. Take what it merged into your branch, then go on.`, id, w.For, w.Reason, quoted(w.For))
+%[1]s. It waited for %[2]s: %[3]s. See first what came of that one: booster card show %[4]s. Take what it merged into your branch, then go on.`, yours, w.For, w.Reason, quoted(w.For))
 }

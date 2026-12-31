@@ -1593,6 +1593,88 @@ func TestATaskThatARealKalfaTakesOffItsCardKeepsItsPlace(t *testing.T) {
 	}
 }
 
+func TestAnOwnerWhoseTaskARealKalfaTakesOffItsCardIsWoken(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	const (
+		open = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"
+		done = "status: closed\nclosed: 2026-01-06\nclosed-at: 2026-01-06T10:00:00.000Z\nupdated: 2026-01-06T10:00:00.000Z\n"
+	)
+	s := h.store()
+	inWork := func(task string) string {
+		t.Helper()
+		c := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for " + task}))(t)
+		must(s.Place(c.ID, cards.Place{Column: new(cards.Ready)}))(t)
+		h.task(c.ID, task, open)
+		must(s.Link(c.ID, cards.Links{Task: &cards.Task{ID: task}}))(t)
+		return c.ID
+	}
+	first, second := inWork("month-one"), inWork("month-two")
+
+	closed, err := closings.Open(filepath.Join(h.dir, "card-results.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ledger := h.projects[slices.IndexFunc(h.projects, func(p project.Project) bool { return p.Name == "ledger" })]
+	worktree := filepath.Join(realpath.Or(h.dir), "src", "ledger.worktrees", "month-two")
+	projects := func() (project.Overview, error) {
+		return project.Overview{Projects: []project.Detail{{Project: ledger, Worktrees: []project.Worktree{{Dir: realpath.Or(ledger.Dir), Branch: "main"}, {Dir: worktree, Branch: "feat/month-two"}}}}}, nil
+	}
+	owner := session.Info{ID: "w2", Kind: session.KindClaude, Dir: worktree, KalfaAgent: "clerk", KalfaRole: kalfa.RoleWorker, Started: time.Now()}
+	sessions := func() []session.Info { return []session.Info{owner} }
+	var prompts []session.Prompt
+	nextCore := func(do func(d *Deck, g *Giver)) {
+		t.Helper()
+		s := h.store()
+		read := make(chan struct{}, 1)
+		o := overview.New(overview.Sources{Closed: closed, Kalfa: h.client, Projects: projects, Sessions: sessions, Linked: s.Linked, OnTasks: func() { read <- struct{}{} }})
+		d := New(s, Sources{Sessions: sessions, Projects: projects, Tasks: o.Tasks})
+		if _, err := o.View(t.Context(), true); err != nil {
+			t.Fatal(err)
+		}
+		<-read
+		g := NewGiver(d, GiverSources{
+			Owner:      func(context.Context, []project.Detail, string) (string, error) { return "clerk", nil },
+			KnownOwner: func([]project.Detail, string) (string, bool) { return "clerk", true },
+			Open:       func(context.Context, string) (session.Info, error) { return session.Info{}, session.ErrNoSession },
+			Sessions:   sessions,
+			Agents:     func() []kalfa.Agent { return nil },
+			Prompt: func(id string, p session.Prompt) (session.Delivery, error) {
+				if id != owner.ID {
+					t.Errorf("the session %s gets %q", id, p.Text)
+				}
+				prompts = append(prompts, p)
+				return session.Delivery{Queued: true}, nil
+			},
+			Changed: func(string) {},
+		})
+		defer g.Stop()
+		do(d, g)
+	}
+	looks := func(_ *Deck, g *Giver) {
+		g.look(t.Context())
+		g.look(t.Context())
+	}
+
+	nextCore(func(d *Deck, g *Giver) {
+		if c := must(d.Wait(second, first, "both change the months"))(t); c.Work == nil || c.Work.Waits == nil || c.Work.Session != owner.ID {
+			t.Fatalf("the card that waits: %+v", c.Work)
+		}
+	})
+	h.kalfa("ledger", "", "planner", "note", "change", second, "--task", "")
+	if n := h.note(second); n["task"] != nil {
+		t.Fatalf("kalfa left the Task: %v", n)
+	}
+	nextCore(looks)
+	if len(prompts) > 0 {
+		t.Fatalf("before the other card has its result its owner gets %+v", prompts)
+	}
+	h.task(first, "month-one", done)
+	nextCore(looks)
+	if len(prompts) != 1 || !strings.Contains(prompts[0].Text, "booster card show "+first) {
+		t.Errorf("once the other card has its result its owner gets %+v", prompts)
+	}
+}
+
 func TestAnAnswerWithARealKalfa(t *testing.T) {
 	const (
 		open    = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"

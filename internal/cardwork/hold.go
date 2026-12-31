@@ -105,16 +105,17 @@ func (n now) holds(limitedUntil time.Time, calling string) holds {
 		}
 	}
 	for _, t := range n.starts.Ties {
-		if place := placeOfTask(t.Task); n.isInWork(t) && h.inWork[strings.ToLower(t.Project)][place] == "" {
+		if place := t.Task.Key(); n.isInWork(t.Task) && h.inWork[strings.ToLower(t.Project)][place] == "" {
 			put(h.inWork, t.Project, place, place)
+			n.eachAwaited(place, func(id string) { put(h.awaited, t.Project, id, true) })
 		}
 	}
 	h.ends = len(ends)
 	return h
 }
 
-func (n now) isInWork(t cards.Tie) bool {
-	task, err := n.tasks.Find(t.Task.Project, t.Task.ID)
+func (n now) isInWork(t cards.Task) bool {
+	task, err := n.tasks.Find(t.Project, t.ID)
 	return err != nil && !errors.Is(err, overview.ErrNoTask) || err == nil && task.Status == kalfa.StatusOpen
 }
 
@@ -144,7 +145,7 @@ func (n now) standsAt(c cards.Card, calling string) (atWork, isEnd bool) {
 
 func (n now) eachAwaited(id string, do func(id string)) {
 	for range len(n.starts.Waits) {
-		w, waits := n.starts.WaitsOn(id)
+		w, waits := n.waitsOn(id)
 		if !waits {
 			return
 		}
@@ -180,12 +181,10 @@ func (h holds) isFullFor(c cards.Card) bool {
 
 func placeOf(c cards.Card) string {
 	if c.HasWork() {
-		return placeOfTask(*c.Task)
+		return c.Task.Key()
 	}
 	return c.ID
 }
-
-func placeOfTask(t cards.Task) string { return madeID + strings.ToLower(t.Project) + ":" + t.ID }
 
 func (h holds) takesPlace(c cards.Card) {
 	if !h.keepsPlace(c) {
@@ -285,13 +284,14 @@ func (h holds) mostAtOnce(project string) []string {
 	for _, c := range h.stored {
 		place := placeOf(c)
 		if strings.EqualFold(c.Project, project) && h.inWork[project][place] == c.ID {
-			ahead := h.aheadOf(project, c)
+			ahead := h.aheadOf(project, c.ID, place)
 			behind[ahead] = append(behind[ahead], place)
 		}
 	}
 	for _, place := range slices.Sorted(maps.Keys(h.inWork[project])) {
 		if h.inWork[project][place] == place && isMade(place) {
-			behind[""] = append(behind[""], place)
+			ahead := h.aheadOf(project, place, place)
+			behind[ahead] = append(behind[ahead], place)
 		}
 	}
 	return mostBehind("", behind)
@@ -308,10 +308,10 @@ func mostBehind(place string, behind map[string][]string) (most []string) {
 	return most
 }
 
-func (h holds) aheadOf(project string, c cards.Card) (ahead string) {
-	h.eachAwaited(c.ID, func(id string) {
+func (h holds) aheadOf(project, id, place string) (ahead string) {
+	h.eachAwaited(id, func(id string) {
 		other, ok := h.cardWith(id)
-		if _, isInWork := h.inWork[project][placeOf(other)]; ok && isInWork && ahead == "" && placeOf(other) != placeOf(c) {
+		if _, isInWork := h.inWork[project][placeOf(other)]; ok && isInWork && ahead == "" && placeOf(other) != place {
 			ahead = placeOf(other)
 		}
 	})

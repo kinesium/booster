@@ -352,7 +352,7 @@ func (n now) cardOfTask(id string) string {
 
 func (n now) waitsFor(id, end string) bool {
 	for range len(n.starts.Waits) + 1 {
-		w, waits := n.starts.WaitsOn(id)
+		w, waits := n.waitsOn(id)
 		if !waits {
 			return false
 		}

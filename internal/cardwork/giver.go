@@ -378,8 +378,11 @@ func (g *Giver) release(typed map[string]bool) {
 			_, err := g.deck.Store.Unwait(id)
 			logged(id, err)
 			continue
+		case isMade(id) && !n.isInWork(cards.Task{Project: w.Project, ID: w.Task}):
+			logged(w.Card, g.deck.Store.DropWait(id, w))
+			continue
 		case w.Over && w.Task != "":
-			g.wakeOwner(id, w, c.Task, typed)
+			g.wakeOwner(id, w, typed)
 			continue
 		case starts.Unsure && !g.knows(w.For):
 			continue
@@ -404,7 +407,7 @@ func (g *Giver) dropTies() {
 		return
 	}
 	for _, t := range n.starts.Ties {
-		if n.isLoose(t) && !n.isInWork(t) {
+		if n.isLoose(t) && !n.isInWork(t.Task) {
 			logged(t.Card, g.deck.Store.TieIsOver(t))
 		}
 	}
