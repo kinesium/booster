@@ -567,6 +567,25 @@ func (h *Host) Write(id string, input []byte) error {
 	})
 }
 
+func (h *Host) Interrupt(id string) error {
+	return h.on(id, func(s *ptySession) error {
+		if s.agent == nil {
+			return fmt.Errorf("%w: session %s runs no agent", session.ErrNoPrompt, id)
+		}
+		s.delivery.typing.Lock()
+		defer s.delivery.typing.Unlock()
+		if err := s.delivery.takes(); err != nil {
+			return err
+		}
+		if s.down.Load() || s.agent.Activity().Status.State != agentstate.Working {
+			return nil
+		}
+		interrupt := []byte{esc}
+		s.agent.Input(interrupt)
+		return s.write(interrupt)
+	})
+}
+
 func (h *Host) Resize(id string, size session.Size) error {
 	if size.Cols == 0 || size.Rows == 0 {
 		return fmt.Errorf("size %dx%d is empty", size.Cols, size.Rows)

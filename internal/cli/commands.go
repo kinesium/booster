@@ -53,6 +53,7 @@ import (
 	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/past"
+	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
@@ -352,6 +353,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 		Arranged: arranged.Read,
 	})
+	var pauses *pause.Pause
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
 	var ends *over.Ends
 	hearing := func(live []session.Info) []session.Info { return ends.Hearing(live) }
@@ -374,7 +376,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Over: func() map[string]session.Over { return ends.Over() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	feeds = feed.New(feed.Sources{Sessions: live, Over: func() map[string]session.Over { return ends.Over() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Pause: func() *pause.State { return pauses.State() }, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -436,6 +438,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		OnChange: func() {
 			feeds.Changed()
 			gives.Wake()
+			pauses.Wake()
 		},
 		OnTyped:    func(id, key string) { gives.Typed(id, key) },
 		TaskClosed: func(info session.Info) bool { return tasks.TaskClosed(info) },
@@ -454,8 +457,13 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		OnReport: func(id string, r agentstate.Report, own bool) {
 			names.Heard(id, r, own)
 			briefs.Heard(id, r)
+			pauses.Heard(id, r, own)
 		},
 	})
+	pauses, err = pause.Open(filepath.Join(state, "pause.json"), pause.Sources{Sessions: host.List, Interrupt: host.Interrupt, Prompt: host.Prompt, PauseStarts: deck.Pause, OnChange: feeds.Changed})
+	if err != nil {
+		return nil, err
+	}
 	keep = keeper.New(keeper.Sources{
 		Agents:   registry(kalfaCLI),
 		Projects: projects.Overview,
@@ -529,6 +537,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	srv, err = core.Listen(core.Config{
 		Paths:     e.paths(),
 		Backend:   host,
+		Pause:     pauses,
 		Projects:  projects,
 		Offers:    missing,
 		Setup:     steps,
@@ -565,7 +574,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Builds:      builds,
 		Elsewhere:   away,
 		Updates:     newer,
-		BeforeStop:  gives.Stop,
+		BeforeStop: func() {
+			gives.Stop()
+			pauses.Stop()
+		},
 		Before:      doors,
 		Stayed:      taken.stayed(),
 		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
@@ -639,6 +651,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	go tasks.SettlePast(ctx) // after TakeOver
 	go keep.Run(ctx)         // after Restore, which says which threads could not start
 	gives.Start()            // after Restore too, which says which prompts still wait
+	pauses.Start()
 	go watcher.Run(ctx, views)
 	go attention.TellSync(ctx, notifications, syncs)
 	go attention.TellFall(ctx, notifications, newer)

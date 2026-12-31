@@ -21,6 +21,7 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/offers"
+	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/reports"
 	"github.com/stevetosak/booster/internal/results"
@@ -36,7 +37,8 @@ type View struct {
 	Cards    []cardwork.Card  `json:"cards"`    // of the Board, in its order, with their work
 	Topics   []cards.Topic    `json:"topics"`   // the first made first
 
-	StartsPaused *time.Time `json:"startsPaused,omitempty"`
+	StartsPaused *time.Time   `json:"startsPaused,omitempty"`
+	Pause        *pause.State `json:"pause,omitempty"`
 	// CardProblems are what the Operator should know of where the cards lie.
 	CardProblems []string          `json:"cardProblems"`
 	Sort         sorter.State      `json:"sort"`    // of Inbox
@@ -91,6 +93,7 @@ type Sources struct {
 	Cards        func([]session.Info, []project.Detail) []cardwork.Card
 	Topics       func() []cards.Topic // none without it
 	StartsPaused func() *time.Time
+	Pause        func() *pause.State
 	// CardProblems gives what is wrong with the cards' files; none without it.
 	CardProblems func() []string
 	Sort         func() sorter.State // none without it
@@ -206,7 +209,7 @@ func (f *Feed) Run(ctx context.Context) {
 			start()
 		}
 		if first == nil {
-			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), StartsPaused: f.startsPaused(), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
+			f.publish(f.withShortIDs(View{Projects: projects, Sessions: place(sessions, projects), Cards: f.cards(sessions, projects), Topics: listOf(f.src.Topics), StartsPaused: f.startsPaused(), Pause: f.pause(), CardProblems: listOf(f.src.CardProblems), Sort: f.sort(), Results: f.results(sessions), Reports: f.reports(sessions, projects), Offers: f.offers(projects), Limits: f.limits(), Notices: f.notices(), NotRestored: f.notRestored(), Conversations: f.conversations(), TemporaryAfter: int(f.src.TemporaryAfter.Seconds()), Error: fault}))
 		}
 
 		var tick <-chan time.Time
@@ -339,6 +342,13 @@ func (f *Feed) offers(projects []project.Detail) []offers.Offer {
 		return []offers.Offer{}
 	}
 	return append([]offers.Offer{}, f.src.Offers(projects)...) // in JSON a list is never null
+}
+
+func (f *Feed) pause() *pause.State {
+	if f.src.Pause == nil {
+		return nil
+	}
+	return f.src.Pause()
 }
 
 func (f *Feed) startsPaused() *time.Time {
