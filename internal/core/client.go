@@ -218,6 +218,15 @@ func (c *Client) MoveProject(name string, to int) error {
 // Overview is the Overview; refresh reads every Project again, whatever the age
 // of what the core has. The core bounds each kalfa run, and many may queue, so
 // only ctx bounds the call.
+func (c *Client) Icon(name string) (IconView, error) {
+	var v IconView
+	return v, c.do(http.MethodGet, "/api/projects/"+url.PathEscape(name)+"/icon", nil, &v)
+}
+
+func (c *Client) HandIcon(name, svg string) error {
+	return c.do(http.MethodPut, "/api/projects/"+url.PathEscape(name)+"/icon", handedIcon{SVG: svg}, nil)
+}
+
 func (c *Client) Overview(ctx context.Context, refresh bool) (overview.View, error) {
 	path := "/api/overview"
 	if refresh {

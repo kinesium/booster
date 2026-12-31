@@ -31,6 +31,7 @@ import (
 	"github.com/stevetosak/booster/internal/elsewhere"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
+	"github.com/stevetosak/booster/internal/icon"
 	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
@@ -106,6 +107,8 @@ type Config struct {
 	// that have none.
 	Walks *walk.Maker
 	Voice *voice.Voice
+	// Icons has the Projects' icons drawn; nil for one that starts no run.
+	Icons *icon.Maker
 	// BeforeStop runs first when the core stops, while its sessions still live;
 	// nil for nothing.
 	BeforeStop func()
@@ -179,6 +182,7 @@ type Server struct {
 	asker     *ask.Asker
 	walks     *walk.Maker
 	voice     *voice.Voice
+	icons     *icon.Maker
 	harnesses func(ctx context.Context, renew bool) []setup.Tool
 	// transcripts are the agents' own, which the core only reads.
 	transcripts *transcript.Store
@@ -252,7 +256,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, activity: cmp.Or(cfg.Activity, &activity.Log{}), past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
-		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
+		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), stayed: cfg.Stayed, can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	program, build := ownProgram()
@@ -295,6 +299,7 @@ func (s *Server) Stop() {
 		s.servers.Close()
 		s.asker.Close()
 		s.walks.Close()
+		s.icons.Close()
 		s.voice.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -376,6 +381,7 @@ func (s *Server) routes() http.Handler {
 	s.lspRoutes(mux)
 	s.askRoutes(mux)
 	s.walkRoutes(mux)
+	s.iconRoutes(mux)
 	s.writtenRoutes(mux)
 	s.outputRoutes(mux)
 	return s.guard(mux)

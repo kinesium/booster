@@ -82,7 +82,7 @@
 .atree .gfold svg { width: 15px; height: 15px; stroke-width: 2.25; }
 .atree .gh:is(:hover, :focus-within) .gfold { opacity: 1; } /* no :has beside :hover: WebKit does not see each change of the two */
 .atree .gh.folds:is(:hover, :focus-within) .pmark { color: transparent !important; }
-.atree .gh.folds:is(:hover, :focus-within) .tile > svg { opacity: 0; }
+.atree .gh.folds:is(:hover, :focus-within) :is(.tile > svg, .drawn) { opacity: 0; }
 .atree .gh:has(.pmark.plain, .tile > svg) .gfold { color: var(--color-ink); }
 /* The main session's name as a field, over the header's second line. */
 .atree .gfield { position: absolute; left: var(--head-text); right: 10px; bottom: 0; display: flex; }

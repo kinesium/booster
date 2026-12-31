@@ -8,7 +8,7 @@
  * the glass the hue of the Agent's mark (theme/apply.ts).
  */
 
-import type { Mark, Project } from "./core";
+import type { Icon, Mark, Project } from "./core";
 
 interface Colour {
   ground: string;
@@ -47,5 +47,14 @@ export function lettersOf(name: string): string {
 
 /** The Projects' marks by name; a core older than the marks gives none. */
 export function marksOf(projects: readonly Project[]): ReadonlyMap<string, Mark> {
-  return new Map(projects.flatMap((p) => (p.mark ? [[p.name, p.mark]] : [])));
+  return new Map(projects.flatMap((p) => (p.mark ? [[p.name, isDrawn(p.icon) ? { ...p.mark, icon: p.icon } : p.mark]] : [])));
 }
+
+const tones: ReadonlySet<string> = new Set(["ink", "light", "deep"]);
+const plainPath = /^M [\d .MLCZ-]{1,4096}$/;
+
+/** The core has checked an icon before it kept it (internal/icon); one with anything else in it leaves the letters. */
+export const isDrawn = (icon: Icon | undefined): icon is Icon => !!icon && icon.shapes.length > 0 && icon.shapes.every(({ tone, d }) => tones.has(tone) && plainPath.test(d));
+
+/** The water in which every icon stands, wider than the grid for a mark that is no square. The core's picture has the same wave (waterAt in internal/icon/picture.go). */
+export const water = "M-8 11 C-6.5 12.4 -4.5 12.4 -3 11 C-1.5 9.6 0.5 9.6 2 11 C3.5 12.4 5.5 12.4 7 11 C8.5 9.6 10.5 9.6 12 11 C13.5 12.4 15.5 12.4 17 11 C18.5 9.6 20.5 9.6 22 11 L22 20 L-8 20 Z";

@@ -31,6 +31,7 @@ export type Dialog =
   | { kind: "agentMenu"; agent: string; x: number; y: number }
   | { kind: "makeAgent"; project: string }
   | { kind: "removeAgent"; agent: string }
+  | { kind: "icon"; project: string }
   | { kind: "restart" }
   /** The work of the other machines, with the chosen one by its key. */
   | { kind: "elsewhere"; work: string }

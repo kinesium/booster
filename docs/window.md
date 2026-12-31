@@ -165,6 +165,22 @@ A repository that kalfa's Agent registry names and that no Project has is
 [offered](machines.md#repositories-that-are-not-here) at the foot of both views. When the core is lost, the
 island says so, while a banner counts down to the next try to reach it.
 
+### The icon of a Project
+
+A Project's mark, wherever a list names the Project, is two letters on a colour, or an icon
+on that colour which shows what the Project is. An agent draws the icon from what the
+repository says, and all of them have [one style](design.md#an-icon-in-place-of-the-letters).
+**Icon…** in the menu of an Agent's header, a right click, opens it, and so does "The icon of
+this Project" in Search Everywhere. Say in your words what it should show, or leave the field
+empty, and press Enter: the drawing takes about half a minute of Claude Code and goes on when
+you close the box. **Draw another one** takes another thing, **The one before** changes the
+last two with each other, and **Back to the letters** takes the icon away until you ask for
+one again; no agent brings it back.
+
+A new Project keeps its letters until it has 20 commits on 5 different days. With "Agents draw
+their own icons" in Settings (`agents.icons`, off at first) each established Agent draws one
+by itself, one after another. None starts while a limit of the Claude plan is nearly used.
+
 ### Import Projects
 
 Import Projects adds several repositories of one folder. It is on the empty room

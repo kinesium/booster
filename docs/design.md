@@ -2548,7 +2548,7 @@ when it has to stop something. With the way back at hand the slip costs one Ente
 
 A name must be read, a colour is seen, and with more than ten Projects the
 lists are long. Each Project therefore has a **mark**: two small letters on a
-colour, 20 by 16 px. The letters are the initials of a name of two words, else
+colour, 20 by 16 px, or [an icon](#an-icon-in-place-of-the-letters) on that colour. The letters are the initials of a name of two words, else
 the first two letters, else the next pair that is free, so no two Projects have
 the same. The colour is the one that the fewest Projects have; after twelve it
 comes again, with other letters. In an Agent's header the mark is 26 px wide, with
@@ -2573,6 +2573,66 @@ from the hues of working and waiting and darker than both. They are not roles of
 least 5.4 to 1 in every theme, so it is the same sign in each and a theme of the
 Operator's own needs no word about it. Rejected: the colour alone, which twelve
 Projects exhaust and which some eyes do not tell apart.
+
+### An icon in place of the letters
+
+Letters tell Projects apart but do not say what they are. An Agent whose Project is
+established therefore has an **icon**, which an agent draws from what the repository says
+of itself, and a new Project keeps its letters, since there is nothing yet to depict.
+
+`an established Project → an agent reads what it is → it draws one thing by the recipe → the core checks the drawing → the icon stands where the letters stood → the Operator keeps it, asks for another one, or takes the letters back`
+
+1. The icon takes the place of the two letters and of nothing else. The ground stays the
+   Project's colour, and the dot in the corner stays the state.
+2. A Project is established with 20 commits on 5 different days, up to the commit of its
+   main checkout. Git alone answers that, also for a Project that no Agent owns.
+3. The agent is a run of its own in the Project's folder, which reads and changes nothing. It
+   starts on the Operator's click, or by itself where the setting says so, and never takes a
+   turn in a session.
+4. The drawing is one thing in three tones: `[ink, light, deep]`. The page makes them from
+   the Project's colour, so a drawing names no colour.
+5. booster draws the water in which each thing stands, the same in every icon.
+6. The core refuses a drawing with anything in it that is not on a short list, one that
+   cannot be read at 16 px, and one with nearly the outline of another Project's icon. The
+   agent gets the reasons and tries again, three times at most. When none passes, the
+   letters stay.
+7. A Project keeps its icon and the one before it. The letters are one click away, and once
+   the Operator took them back, only the Operator brings an icon again.
+
+**The style is "in the same water".** Each icon is one solid thing, cut like paper, that
+stands or floats in one sea, as the jellyfish of the [logo](#the-logo-and-the-opening) does.
+The recipe is in `internal/icon/prompt/style.md`, which the run is given and `booster icon
+help` prints, so there is one text of it. Its fixed parts are a grid of 16 by 16, one unit a
+pixel in the smallest mark; no line, no gradient and no letter; ink for the thing, light for
+a side in the shade, deep for an opening; and the wave at y = 11. Two of these do most of the
+work of making a family out of drawings by agents that never see each other's: the water,
+which is not theirs to draw, and the tones, which are not theirs to choose. The water also
+keeps the lower corner free of what matters, which is where the state stands.
+
+Three styles were drawn with the same six invented Projects, at 46, 26, 18 and 16 px on dark
+and on light glass ([`design/mockup/agent-icons.html`](../design/mockup/agent-icons.html)).
+Rejected: two halves, one in the light and one in the shade, which reads as well but looks
+like many a flat icon; and one line with a dot, which is thin at 16 px and cannot be told
+from the window's own signs. The mockup also has what six agents drew by the recipe, each
+with no knowledge of the others, in 23 to 38 seconds.
+
+**The run looks at its own drawing.** A model that writes a shape as numbers does not see it.
+So the core paints the drawing at the sizes of the window as a picture, which the run reads
+and then either improves or calls good.
+
+**No markup of an agent reaches the page.** The SVG is input from outside. The core reads it
+into tones and numbers, writes its own paths from these, and keeps nothing else, so a script,
+a link, a style or a foreign element has no place to be in. It checks a kept icon again when
+it reads the file, and the page draws elements of its own and leaves the letters where a path
+has anything but steps and numbers. Rejected: the SVG cleaned and shown as an image, where
+one gap in the cleaning is enough.
+
+The icon is kept beside the marks, in a file of its own, on this machine alone, as the
+letters and the colour are. Rejected: a file in the repository, since a picture of booster's
+is no part of somebody's code; and kalfa's shared folder, which has a place for notes only.
+Rejected for the question whether a Project is established: its age, which an old repository
+with one commit has; its closed Tasks, which only an Agent has; and a README, which some long
+lived Projects lack.
 
 The **Project picker** of the note box is booster's own, since the desktop's
 list can show no marks: a button with the Project, and under it a field that
