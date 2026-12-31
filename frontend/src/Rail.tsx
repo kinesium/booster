@@ -1,16 +1,17 @@
 import { FolderInput, FolderPlus, GripVertical, SquareKanban } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
 import type { Group } from "./model";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { plural } from "./overview";
-import { dragThreshold, dropAt, stepTo } from "./railOrder";
+import { stepTo } from "./railOrder";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import { ProjectMark } from "./ProjectMark";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
+import { useRowDrag } from "./useRowDrag";
 
 interface Props extends PlaceRowsProps, OfferLineProps {
   frame: FrameOf;
@@ -28,13 +29,6 @@ interface Props extends PlaceRowsProps, OfferLineProps {
   onImport(): void;
 }
 
-/** A press on a row that may become a drag. */
-interface Press {
-  from: number;
-  y: number;
-  moved: boolean;
-}
-
 /**
  * The Project rail: the places of every Project, then the Projects in the Operator's own order,
  * each with its strongest agent state and its open cards. A row moves by drag, or by Alt+Shift+Up and Down when it has the focus.
@@ -42,12 +36,8 @@ interface Press {
  */
 export function Rail({ frame, groups, current, cards, place, forYou, onPlace, offers, onOffer, onSelect, onMove, onAdd, onImport }: Props) {
   const list = useRef<HTMLUListElement>(null);
-  const press = useRef<Press | null>(null);
-  /** A drag just ended: the click that follows it opens nothing. */
-  const dragged = useRef(false);
   /** The row that moved by keys keeps the focus. */
   const refocus = useRef<string | null>(null);
-  const [drag, setDrag] = useState<{ from: number; before: number } | null>(null);
 
   useLayoutEffect(() => {
     if (!refocus.current) return;
@@ -57,37 +47,10 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
 
   const projects = groups?.filter((g) => g.project) ?? [];
 
-  const middles = () => [...(list.current?.children ?? [])].map((li) => {
-    const r = li.getBoundingClientRect();
-    return r.top + r.height / 2;
-  });
-
-  const down = (ev: PointerEvent<HTMLLIElement>, from: number) => {
-    dragged.current = false;
-    if (ev.button !== 0) return;
-    press.current = { from, y: ev.clientY, moved: false };
-  };
-  const move = (ev: PointerEvent<HTMLLIElement>) => {
-    const p = press.current;
-    if (!p || (!p.moved && Math.abs(ev.clientY - p.y) < dragThreshold)) return;
-    // Only a drag takes the pointer: a click must reach the row's button.
-    if (!p.moved) ev.currentTarget.setPointerCapture(ev.pointerId);
-    p.moved = true;
-    setDrag({ from: p.from, before: dropAt(middles(), ev.clientY, p.from).before });
-  };
-  const up = (ev: PointerEvent) => {
-    const p = press.current;
-    press.current = null;
-    setDrag(null);
-    if (!p?.moved) return;
-    dragged.current = true;
-    const { to } = dropAt(middles(), ev.clientY, p.from);
-    if (to !== p.from) onMove(projects[p.from].key, to);
-  };
-  const cancel = () => {
-    press.current = null;
-    setDrag(null);
-  };
+  const drag = useRowDrag(
+    () => [...(list.current?.children ?? [])] as HTMLElement[],
+    (from, { to }) => onMove(projects[from].key, to),
+  );
   const keys = (ev: KeyboardEvent, i: number) => {
     const up = isKey(ev, "moveUp");
     if (!up && !isKey(ev, "moveDown")) return;
@@ -96,13 +59,6 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
     if (to === i) return;
     refocus.current = projects[i].key;
     onMove(projects[i].key, to);
-  };
-
-  /** The drop line: before a row, or after the last; none where the row would not move. */
-  const line = (i: number) => {
-    if (!drag || drag.before === drag.from || drag.before === drag.from + 1) return "";
-    if (drag.before === i) return "drop-before";
-    return drag.before === projects.length && i === projects.length - 1 ? "drop-after" : "";
   };
 
   return (
@@ -135,23 +91,16 @@ export function Rail({ frame, groups, current, cards, place, forYou, onPlace, of
           </div>
         )}
         {projects.length > 0 && (
-          <ul className={drag ? "rail dragging" : "rail"} ref={list}>
+          <ul className={drag.on ? "rail dragging" : "rail"} ref={list}>
             {projects.map((g, i) => (
-              <li
-                key={g.key}
-                className={[drag?.from === i ? "dragging" : "", line(i)].filter(Boolean).join(" ") || undefined}
-                onPointerDown={(ev) => down(ev, i)}
-                onPointerMove={move}
-                onPointerUp={up}
-                onPointerCancel={cancel}
-              >
+              <li key={g.key} className={drag.classAt(i) || undefined} {...drag.handlers(i)}>
                 <button
                   className="row"
                   type="button"
                   data-name={g.key}
                   aria-current={current === g.key}
                   title={g.project?.error ?? g.project?.dir}
-                  onClick={() => !dragged.current && onSelect(g.key)}
+                  onClick={() => !drag.hasDragged() && onSelect(g.key)}
                   onKeyDown={(ev) => keys(ev, i)}
                 >
                   <span className="grip" title={`Drag to move, or ${keyOf("moveUp")} and Down`}>

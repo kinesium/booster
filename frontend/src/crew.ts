@@ -49,7 +49,7 @@ function ownerOf(view: TreeView | null, group: Group | null, session: Session | 
 }
 
 /** An Agent's sessions from the top of its group to the foot: a thread's heading stands for the session on it. */
-function sessionsOf(g: TreeGroup): Session[] {
+export function sessionsOf(g: TreeGroup): Session[] {
   const all = [g.main?.session, ...sessionsIn(g.line), ...g.branches.flatMap((b) => [b.session, ...sessionsIn(rowsOf(b))])];
   return [...new Map(all.filter((s) => s !== undefined).map((s) => [s.id, s])).values()];
 }
