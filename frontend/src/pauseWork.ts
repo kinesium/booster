@@ -33,8 +33,8 @@ export const commandText = (s: Session) => {
   return tool ? tool.detail || tool.name : "";
 };
 
-export function runsOn(paused: readonly Session[]): string {
-  const of = paused.filter((s) => shownOf(s)?.background);
+export function runsOn(sessions: readonly Session[]): string {
+  const of = sessions.filter((s) => !s.stopped && !worksNow(s) && shownOf(s)?.background);
   if (of.length === 0) return "";
   const tasks = of.reduce((sum, s) => sum + shownOf(s)!.background!, 0);
   return `${tasks === 1 ? "A background task" : `${tasks} background tasks`} of ${namesOf(of)} ${tasks === 1 ? "runs" : "run"} on.`;

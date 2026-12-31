@@ -63,6 +63,7 @@ const finish = (more) => {
   hook("Stop", { last_assistant_message: "Done.", background_tasks: [], session_crons: [], ...more });
   state(false);
 };
+let endsAtEsc = null;
 let acting = 0;
 const turn = async (prompt) => {
   appendFileSync(file, `you: ${prompt}\n`);
@@ -77,7 +78,23 @@ const turn = async (prompt) => {
     const cameIntoAnotherTurn = --acting > 0;
     if (cameIntoAnotherTurn) return;
   }
-  if (prompt === "work") {
+  if (prompt === "think" || prompt.startsWith("run: ")) {
+    const command = prompt.slice("run: ".length);
+    const tool = { tool_name: "Bash", tool_use_id: `runs ${command}`, tool_input: { command } };
+    const runs = prompt !== "think";
+    if (runs) hook("PreToolUse", tool);
+    const look = setInterval(() => {
+      if (!runs || !existsSync(`${home}/ends ${command}`)) return;
+      clearInterval(look);
+      hook("PostToolUse", tool);
+    }, 50);
+    endsAtEsc = () => {
+      clearInterval(look);
+      endsAtEsc = null;
+      appendFileSync(file, "Interrupted\n");
+      state(false);
+    };
+  } else if (prompt === "work") {
     const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
   } else if (prompt === "ask" || prompt.startsWith("ask: ")) {
     const question = prompt.slice("ask: ".length);
@@ -109,6 +126,10 @@ process.stdin.on("data", (data) => {
     state(false);
     draw();
     return start();
+  }
+  if (data.toString() === "\x1b" && endsAtEsc) {
+    endsAtEsc();
+    return draw();
   }
   for (const part of data.toString().split(/(\x1b\[[0-?]*[ -/]*[@-~]|\r|\x03)/)) {
     if (part === "\x03") {

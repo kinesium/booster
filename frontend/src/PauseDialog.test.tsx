@@ -40,11 +40,11 @@ test("in the pause it says what still ends, what stands, what asks and what wait
   const server: Session = { ...at("serves", "idle"), shown: { state: "working", background: 1, since: "" } as Session["shown"] };
   const held: Session = { ...at("held", "idle"), waiting: { count: 2, reason: "pause", first: "x" } };
   const card = (hold?: "pause" | "card") => ({ id: "c", column: "ready", start: hold && { state: "held", hold } }) as unknown as Card;
-  const html = dialog([at("thinks", "idle"), all[1], all[2], server, held], { since: "", stopped: ["thinks", "tests", "asks", "serves"] }, [card("pause"), card("pause"), card("card"), card()]);
+  const html = dialog([at("thinks", "idle"), all[1], all[2], server, held], { since: "", stopped: ["thinks", "tests", "asks"] }, [card("pause"), card("pause"), card("card"), card()]);
   expect(says(html)).toEqual([
     "Paused", "on this machine",
     "1 still ends a command", "tests", "npm test", "Cut off now",
-    "2 are paused", "thinks", "serves", "A background task of serves runs on.",
+    "1 is paused", "thinks", "A background task of serves runs on.",
     "1 asks you", "asks", "asks to run npm install",
     "Waits for Go on", "2 cards in Ready, 2 prompts for held",
     "Go on tells each agent that was stopped to go on, and cards start again.", "Go on", "Enter",

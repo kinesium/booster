@@ -52,7 +52,7 @@ export function PauseDialog({ core, sessions, cards, home, pause, onDismiss }: P
   };
   const { thinks, runs, asks } = workNow(sessions);
   const paused = pause ? pausedOf(sessions, pause.stopped) : [];
-  const goesOn = runsOn(paused);
+  const goesOn = pause ? runsOn(sessions) : "";
   const waits = pause ? waitsForGoOn(sessions, cards) : "";
   const since = pause && clockOf(pause.since);
 
