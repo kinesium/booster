@@ -78,7 +78,7 @@ func TestClaudeToolNow(t *testing.T) {
 		`{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"make"},"error":"exit 1"}`:                              {Event: agentwork.Ended, ID: "t1", Detail: "make"},
 		`{"hook_event_name":"PermissionDenied","tool_name":"Bash","tool_use_id":"t1"}`:                                                                                 ended,
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash"}`:                                                                                                         nil,
-		`{"hook_event_name":"Stop","agent_id":"a1"}`: nil,
+		`{"hook_event_name":"Stop","agent_id":"a1"}`:                                                                                                                   nil,
 	} {
 		h, err := ReadClaudeHook(strings.NewReader(input))
 		if err != nil {

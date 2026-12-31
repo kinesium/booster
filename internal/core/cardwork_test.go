@@ -344,6 +344,7 @@ func TestTheSignsOfAChangedTask(t *testing.T) {
 		"a request session":   {sessions(), sessions(onThread("app", idle)), "app threads"},
 		"its turn's end":      {sessions(onThread("app", working)), sessions(onThread("app", idle)), "app threads"},
 		"its end, no Project": {sessions(onThread("", idle)), sessions(), "threads"},
+		"its Project, late":   {sessions(agent("a", "", idle)), sessions(agent("a", "app", idle)), "app"},
 		"in no Project":       {sessions(), sessions(agent("a", "", idle)), ""},
 		"a shell":             {sessions(), sessions(shell), ""},
 		"a link":              {feed.View{}, feed.View{Cards: []cardwork.Card{card("a", "app"), closed, made}}, "app"},

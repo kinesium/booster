@@ -107,7 +107,7 @@ func (now taskSigns) changedSince(last taskSigns) (projects map[string]bool, thr
 		threads = threads || a.request
 	}
 	for id, a := range now.agents {
-		if before, had := last.agents[id]; !had || before.working && !a.working {
+		if before, had := last.agents[id]; !had || before.project != a.project || before.working && !a.working {
 			moved(a)
 		}
 	}
