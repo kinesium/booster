@@ -27,11 +27,11 @@ export interface Sign {
 
 const nothingYet: MemorySync = { state: "waiting", busy: false, oldKalfaOn: [], codeHeld: [] };
 
-/** Null where there is no other machine to tell of. What blocks the sync asks for the Operator, so it stands alone, without the work there. */
-export function signOf({ sync = nothingYet, block, machines, fault, updating }: SyncView, work: boolean): Sign | null {
+/** Null where there is no other machine to tell of. Before kalfa's first answer the ones that are known have a sign that is not in step. What blocks the sync asks for the Operator, so it stands alone, without the work there. */
+export function signOf({ stand, sync = nothingYet, block, machines, fault, updating }: SyncView, work: boolean): Sign | null {
   const held = sync.codeHeld.length;
   if (block) return { there: "dim", thread: updating ? "light" : "cut", held, work: false };
-  if (sync === nothingYet || machines.length === 0) return null;
+  if ((sync === nothingYet && stand !== "asking") || machines.length === 0) return null;
   const away = isAway(sync, fault);
   return { there: away ? "dark" : sync.oldKalfaOn.length > 0 ? "old" : "lit", thread: updating || sync.busy ? "light" : away ? "dots" : "whole", held, work };
 }
@@ -154,7 +154,8 @@ function offlineWords(reason: string, home: string): Pick<SyncWords, "why" | "ra
 }
 
 /** Nothing here needs the Operator. */
-function ofState({ sync = nothingYet, machines, fault }: SyncView, now: Date, home: string): SyncWords {
+function ofState({ stand, sync = nothingYet, machines, fault }: SyncView, now: Date, home: string): SyncWords {
+  if (stand === "asking" && !fault) return { stop: "none", light: "rests", title: "kalfa has not answered yet", why: `Its answer says how this machine stands with ${named(machines)}.` };
   const [light, held, old] = [sync.busy ? "works" : "rests", sync.codeHeld, sync.oldKalfaOn] as const;
   const synced = ago(sync.synced ?? "", now);
   if (isAway(sync, fault)) {

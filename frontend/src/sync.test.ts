@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { MemorySync, SyncBlock, SyncView } from "./core";
-import { otherEnd, signOf, signTip, syncWords, type KalfaUpdate } from "./sync";
+import { otherEnd, signOf, signTip, syncLine, syncWords, type KalfaUpdate } from "./sync";
 
 const now = new Date("2026-12-26T14:36:00Z");
 const home = "/home/ada";
@@ -8,6 +8,8 @@ const sync = (more: Partial<MemorySync> = {}): MemorySync => ({ state: "in-step"
 const view = (more: Partial<MemorySync> = {}, rest: Partial<SyncView> = {}): SyncView => ({ stand: "on", sync: sync(more), machines: ["macbook"], updating: false, ...rest });
 /** A kalfa from before the syncs. */
 const fromBefore = (reason = ""): SyncView => ({ stand: "old", machines: ["macbook"], block: block("old-kalfa", { reason }), updating: false });
+/** A core that kalfa has said nothing to yet, with the names from before. */
+const asking = (rest: Partial<SyncView> = {}): SyncView => ({ stand: "asking", machines: ["macbook"], updating: false, ...rest });
 const block = (kind: SyncBlock["kind"], more: Partial<SyncBlock> = {}): SyncBlock => ({ kind, reason: "", since: "2026-12-26T14:00:00Z", files: [], shown: false, ...more });
 const blocked = (kind: SyncBlock["kind"], more: Partial<SyncBlock> = {}, rest: Partial<SyncView> = {}): SyncView => view({ state: "blocked" }, { block: block(kind, more), ...rest });
 const held = (...branches: string[]) => branches.map((branch) => ({ project: "github.com/pier/harbor", path: `/p/${branch}`, branch, reason: "a merge is not finished there" }));
@@ -21,7 +23,16 @@ describe("the sign", () => {
 
   test("is not there without another machine, and where nothing syncs", () => {
     expect(sign(view({}, { machines: [] }))).toBeNull();
-    for (const stand of ["asking", "off", "missing", "old"] as const) expect(sign({ stand, machines: ["macbook"], updating: false })).toBeNull();
+    for (const stand of ["off", "missing", "old"] as const) expect(sign({ stand, machines: ["macbook"], updating: false })).toBeNull();
+    expect(sign(asking({ machines: [] }))).toBeNull();
+    expect(sign(asking({ machines: [], fault: "exit status 1" }))).toBeNull();
+  });
+
+  test("stands for a known machine also before kalfa's first answer and without one, and is not in step", () => {
+    expect(sign(asking())).toBe("dark dots 0");
+    expect(sign(asking({ fault: "kalfa sync state did not answer within 10s" }))).toBe("dark dots 0");
+    expect(signTip(asking(), null, now)).toBe("kalfa has not answered yet");
+    expect(signTip(asking({ fault: "exit status 1" }), null, now)).toBe("kalfa did not answer");
   });
 
   test("says how far the other machine is", () => {
@@ -81,6 +92,12 @@ describe("what needs nobody", () => {
     expect(says(view())).toEqual({ stop: "all", light: "rests", title: "In step with macbook", why: "Last sync 1 min ago" });
     expect(says(view({ busy: true }))).toMatchObject({ light: "works", why: "A sync goes on now" });
     expect(says(view({}, { machines: ["macbook", "attic", "mini"] })).title).toBe("In step with macbook, attic and mini");
+  });
+
+  test("before kalfa's first answer nothing is said to wait", () => {
+    expect(says(asking())).toEqual({ stop: "none", light: "rests", title: "kalfa has not answered yet", why: "Its answer says how this machine stands with macbook." });
+    expect(says(asking({ fault: "kalfa sync state did not answer within 10s" }))).toMatchObject({ title: "kalfa did not answer", why: "kalfa sync state did not answer within 10s. booster asks it again by itself." });
+    expect(syncLine(asking(), null, now, home, null)).toMatchObject({ text: "kalfa has not answered yet", above: false, light: "rests", click: undefined });
   });
 
   test("what is offline or waits goes on by itself, and was in step before", () => {

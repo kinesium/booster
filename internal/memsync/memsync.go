@@ -95,6 +95,9 @@ type Options struct {
 	Took func(paths []string)
 	// File keeps which block the Operator was told of; none for a core that forgets it.
 	File string
+	// Names is the file that keeps the names of the other machines for the next core; none
+	// for a core that forgets them.
+	Names string
 	// Woke runs at each wake and return of the network, once the Runner knows of it, also
 	// where nothing syncs; nil for nothing.
 	Woke func()
@@ -124,7 +127,8 @@ type View struct {
 	Sync *kalfa.Sync `json:"sync,omitempty"`
 	// Block is what a person has to repair; nil for nothing.
 	Block *Block `json:"block,omitempty"`
-	// Machines are the names of the others.
+	// Machines are the names of the others; before kalfa says them, those that it said to
+	// the core before.
 	Machines []string `json:"machines"`
 	// Fault is why the last run gave no answer; Sync is then the one before it.
 	Fault string `json:"fault,omitempty"`
@@ -158,7 +162,8 @@ type Runner struct {
 	asked    time.Time     // when kalfa answered last
 	by       []Event       // what the next run is for
 	traced   bool          // since a wake or the network no run came to a good end
-	others   []string      // the names of the other machines; nil until kalfa said them
+	others   []string      // the names of the other machines, from the file until kalfa says them
+	named    bool          // kalfa said them to this core
 	told     told          // the block that the Operator was told of last
 	update   update
 	first    *first // nil while no run waits for it
@@ -175,7 +180,7 @@ type first struct {
 }
 
 func New(opts Options) *Runner {
-	r := &Runner{opts: opts, wake: make(chan struct{}, 1), one: make(chan struct{}, 1), told: readTold(opts.File), view: View{Stand: Asking, Machines: []string{}}, subs: map[chan View]struct{}{}}
+	r := &Runner{opts: opts, wake: make(chan struct{}, 1), one: make(chan struct{}, 1), told: readTold(opts.File), others: readNames(opts.Names), view: View{Stand: Asking}, subs: map[chan View]struct{}{}}
 	r.clock = newClock(func(e Event) {
 		r.Say(e)
 		if opts.Woke != nil {
@@ -185,6 +190,7 @@ func New(opts Options) *Runner {
 	if opts.Kalfa == nil {
 		r.view.Stand = Off
 	}
+	r.view.Machines = r.machinesAt(r.view.Stand)
 	return r
 }
 
@@ -566,20 +572,23 @@ func (r *Runner) meet(ctx context.Context, anew bool) {
 		return
 	}
 	names, err := r.opts.Kalfa.OtherMachines(ctx)
-	if err != nil && !errors.Is(err, kalfa.ErrOld) { // those from before stay
-		log.Printf("memory sync: the names of the other machines: %v", err)
+	if err != nil { // those from before stay, also where kalfa does not know the command
+		if !errors.Is(err, kalfa.ErrOld) {
+			log.Printf("memory sync: the names of the other machines: %v", err)
+		}
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.others = append([]string{}, names...)
+	r.named = true
+	r.keepNames(names)
 	r.publish(r.view)
 }
 
 func (r *Runner) knows() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.others != nil
+	return r.named
 }
 
 // busy shows that a run goes on.
@@ -613,6 +622,8 @@ func (r *Runner) take(answer kalfa.SyncAnswer, err error) (syncs, took bool) {
 		}
 	case !answer.Syncs:
 		next = View{Stand: Off}
+		r.named = false
+		r.keepNames(nil)
 	}
 	r.asked = time.Now()
 	r.publish(next)
@@ -674,10 +685,7 @@ func joined(events []Event) string {
 // publish completes the View with the other machines and the block, and hands it to the
 // subscribers when it differs from the last one. The lock is held.
 func (r *Runner) publish(next View) {
-	next.Machines = []string{}
-	if next.Stand == On || next.Stand == Old {
-		next.Machines = append(next.Machines, r.others...)
-	}
+	next.Machines = r.machinesAt(next.Stand)
 	next.Block = r.blockIn(next)
 	next.Updating = r.update != noUpdate
 	was := r.view

@@ -2156,7 +2156,9 @@ it cannot keep the real laptop awake.
 - `block` is what a person has to repair, with its `kind`, `reason`, `wayOut`, `since`,
   `files` and `shown`. A kind that this booster does not know is `other`.
 - `machines` are the names of the others, which kalfa is asked for at the first run and
-  again when a sync brought something.
+  again when a sync brought something. The state folder keeps them (`sync-machines.json`),
+  so a new core has them, and the window its sign, also while the stand is `asking`; each
+  answer of kalfa's replaces them, one with none too.
 - `fault` is why the last run gave no answer; `sync` is then the one before it.
 - `updating` says that kalfa is updated at the Operator's click, up to the end of the first
   run with the new one, since only that shows what the update repaired.
