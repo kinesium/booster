@@ -170,6 +170,8 @@ export interface GroupTop {
   top: number;
 }
 
+const partOfPixel = 1;
+
 /**
  * The group that the list shows, for its navigation: the first at the start of
  * the list; the one before while its heading is on the screen, since the last
@@ -178,8 +180,9 @@ export interface GroupTop {
  */
 export function groupOnScreen(before: string, tops: readonly GroupTop[], from: number, height: number): string {
   if (tops.length > 0 && tops[0].top >= from) return tops[0].group;
-  const visible = tops.filter((t) => t.top >= from && t.top < from + height).map((t) => t.group);
+  const start = from - partOfPixel;
+  const visible = tops.filter((t) => t.top >= start && t.top < from + height).map((t) => t.group);
   if (visible.includes(before)) return before;
-  const above = tops.filter((t) => t.top < from);
+  const above = tops.filter((t) => t.top < start);
   return visible[0] ?? above[above.length - 1]?.group ?? before;
 }
