@@ -500,11 +500,13 @@ export class Player {
   private async getReady(voice: string): Promise<void> {
     let part = this.partToSay;
     for (;;) {
-      const silent = await this.sound(part, voice).then(
+      const sound = this.sound(part, voice);
+      const making = this.making.get(voice);
+      const silent = await sound.then(
         () => "",
         (e: unknown) => faultOf(voice, e),
       );
-      if (this.gone || this.view.coming !== voice) return;
+      if (this.gone || this.view.coming !== voice || this.making.get(voice) !== making) return;
       if (silent) return this.change({ coming: "", silent });
       const here = this.partToSay;
       if (this.known.has(this.key(here, voice))) return this.setVoice(voice);

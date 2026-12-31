@@ -200,7 +200,7 @@ await run(async () => {
     await until("the voice is off", says("No voice", ".walk-foot"));
     await shot("no-voice");
 
-    const [begun, goOn] = ["begun", "go-on"].map((name) => at("home", name));
+    const [begun, goOn, failed] = ["begun", "go-on", "failed"].map((name) => at("home", name));
     const speaksAs = (script) => writeFileSync(program, `#!/bin/sh\ncase "$*" in *alba*) voice=alba;; *) voice=george;; esac\n${script}\nexec '${at("home/.local/share/booster/voice/speaks")}' "$@"\n`);
     const nextVoice = async (times) => {
       for (let i = 0; i < times; i++) await evaluate(`document.querySelector(".walk .voice").click()`);
@@ -242,6 +242,18 @@ await run(async () => {
       await wait(2500);
       isTrue(`a voice that is left for ${what} is no longer made`, madeByAlba() === 2);
     }
+
+    speaksAs(`[ $voice = alba ] || if [ -e '${failed}' ]; then sleep 3; else touch '${failed}'; echo 'ERROR: too early' >&2; exit 1; fi`);
+    await evaluate(`localStorage.setItem("booster.walk.voice", "alba")`);
+    rmSync(at("home/.local/state/booster-walk/walks/sounds"), { recursive: true, force: true });
+    await click("Walk me through it");
+    await until("the first voice tells it", `${toldBy("Alba")} && !document.querySelector(".walk-wait") && !${paused}`);
+    await nextVoice(1);
+    await eventually("the other voice fails", () => existsSync(failed));
+    await wait(300);
+    await nextVoice(3);
+    await until("a voice that was left and is chosen again gets ready", toldBy("George…"));
+    await until("it takes over, and nothing is said of the time before", `${toldBy("George")} && !document.querySelector(".walk-silent")`, 12_000);
   }
   isTrue("the walk is one file for the merge", readFileSync(at(`home/.local/state/booster-walk/walks/${git("rev-parse", ":/Merge the full cart").toString().trim()}.json`), "utf8").includes("What a full cart does"));
 });
