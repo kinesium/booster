@@ -1,6 +1,8 @@
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { threadScene } from "./thread-scene.mjs";
+
+if (/^(\/private)?(\/var)?\/tmp\//.test(resolve(process.argv[2] ?? ""))) throw new Error("kalfa's guard leaves the temporary folders free: take a folder outside them");
 
 const { at, run, eventually, send, evaluate, shot, until, click, says, isTrue, steps, harbor, get, sessions, startsSession, promptsOf, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
 

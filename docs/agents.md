@@ -608,7 +608,7 @@ the Tasks again before it ends the session.
 | When it ends | Which session |
 |---|---|
 | Its report is gone: by "Seen", by a yes to the card on the Board, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
-| Together with the session that got its result as a prompt | A worker of an orchestrator or of a request session, and a request session on a thread that an orchestrator sent |
+| Together with the session that got its result as a prompt | A part: a worker of an orchestrator, of a worker that leads or of a request session, and a request session on a thread that one of them sent |
 | After an hour at rest | One with neither, such as after a close that reached no session |
 
 A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
