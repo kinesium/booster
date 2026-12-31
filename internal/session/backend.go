@@ -25,6 +25,7 @@ type Kind string
 const (
 	KindClaude Kind = "claude"
 	KindPi     Kind = "pi"
+	KindCastro Kind = "castro"
 	KindShell  Kind = "shell"
 )
 
@@ -64,7 +65,7 @@ type Info struct {
 	ID    string `json:"id"`
 	Kind  Kind   `json:"kind"`
 	Dir   string `json:"dir"`
-	Agent string `json:"agent,omitempty"` // the agent's own session id (Claude Code, pi)
+	Agent string `json:"agent,omitempty"` // the agent's own session id
 	Name  string `json:"name,omitempty"`  // what the Operator named it
 	Title string `json:"title"`           // what the program calls itself, an agent's without its state glyph
 	// WorkName is what booster calls an agent's session by the work that it does

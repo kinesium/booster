@@ -218,16 +218,19 @@ func TestAConversationFromItsStartToItsClose(t *testing.T) {
 	}
 }
 
-func (r *conversationRun) sets(key, value string) (status int) {
-	r.t.Helper()
-	onSocket := &http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+func (r *conversationRun) overSocket() *http.Client {
+	return &http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return new(net.Dialer).DialContext(ctx, "unix", r.paths.Socket)
 	}}}
+}
+
+func (r *conversationRun) sets(key, value string) (status int) {
+	r.t.Helper()
 	req, err := http.NewRequestWithContext(r.t.Context(), http.MethodPut, "http://core/api/settings/"+key, strings.NewReader(strconv.Quote(value)))
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	res, err := onSocket.Do(req)
+	res, err := r.overSocket().Do(req)
 	if err != nil {
 		r.t.Fatal(err)
 	}

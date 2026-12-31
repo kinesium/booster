@@ -89,6 +89,45 @@ func TestOnPrompt(t *testing.T) {
 	}
 }
 
+func TestAHandoffKeepsTheSession(t *testing.T) {
+	const next = "11111111-2222-4333-8444-555555555555"
+	begin := func(t *testing.T, e agentstate.Event) (h *Host, was session.Info, prompts *int) {
+		prompts = new(int)
+		o := restoreOptions(t)
+		o.OnPrompt = func(string) { *prompts++ }
+		h = New(o)
+		t.Cleanup(h.Shutdown)
+		was = create(t, h, kindAgent, t.TempDir())
+		report(t, h, was.ID, agentstate.Report{Event: agentstate.Started, Agent: was.Agent})
+		report(t, h, was.ID, agentstate.Report{Event: agentstate.Prompted, Prompt: "Draw the pier"})
+		report(t, h, was.ID, agentstate.Report{Event: agentstate.Finished, Text: "Drawn. Shall I merge it?"})
+		h.SetWorkName(was.ID, "The pier")
+		report(t, h, was.ID, agentstate.Report{Event: agentstate.Prompted, Woken: true})
+		report(t, h, was.ID, agentstate.Report{Event: agentstate.Finished})
+		report(t, h, was.ID, agentstate.Report{Event: e, Agent: next})
+		return h, was, prompts
+	}
+	h, was, prompts := begin(t, agentstate.Renewed)
+	now, err := h.get(was.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := now.snapshotInfo()
+	if info.Agent != next || info.WorkName != "The pier" || info.Status.State != agentstate.Idle || info.Shown.Question == "" || !now.talks.Load() {
+		t.Errorf("after the handoff: %+v, question %q, talks %v", info, info.Shown.Question, now.talks.Load())
+	}
+	if *prompts != 1 {
+		t.Errorf("%d prompts, want the Operator's alone", *prompts)
+	}
+	h, was, _ = begin(t, agentstate.Started)
+	if now, err = h.get(was.ID); err != nil {
+		t.Fatal(err)
+	}
+	if info = now.snapshotInfo(); info.Agent != next || info.Shown.Question != "" || now.talks.Load() {
+		t.Errorf("after a clear: %+v, talks %v", info, now.talks.Load())
+	}
+}
+
 // TestNewAgentIDIsResumed: after /clear the agent has another session id; the
 // next core resumes that one.
 func TestNewAgentIDIsResumed(t *testing.T) {

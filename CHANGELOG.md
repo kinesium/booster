@@ -4,6 +4,13 @@ An entry for each major and minor number of the [releases](docs/releases.md),
 the newest on top. The change that completes a new feature adds the entry; faults and
 small improvements need none, since they raise only the patch.
 
+## 0.6
+
+[castro](docs/agents.md#castro) is an agent of booster's own beside Claude Code and pi: in New
+session, in the bar of a new tab, in Settings and in the setup. When castro hands its session
+off to a new conversation, the session keeps its name, its Task and what waits for it, comes
+back in the new conversation after a restart, and shows one transcript.
+
 ## 0.5
 
 A card in Ready gets [an owner](docs/board.md#the-cards-for-agents): a new session that does

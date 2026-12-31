@@ -1,16 +1,14 @@
-import { Bot, Pi, type LucideIcon } from "lucide-react";
+import { Bot, Castle, Pi, type LucideIcon } from "lucide-react";
 import type { StartPlaces } from "./crew";
 import { useState, type KeyboardEvent } from "react";
 import type { AgentKind, Session } from "./core";
 import { keepFocus, takeKey } from "./input";
-import { kindNames } from "./model";
+import { agentKinds as kinds, kindNames } from "./model";
 import { theCards } from "./cards";
 import { KeyBox, moved } from "./popup";
 import { StartBranches } from "./StartBranches";
 
-const kinds: AgentKind[] = ["claude", "pi"];
-
-const kindIcons: Record<AgentKind, LucideIcon> = { claude: Bot, pi: Pi };
+const kindIcons: Record<AgentKind, LucideIcon> = { claude: Bot, pi: Pi, castro: Castle };
 
 interface Props {
   /** The checkouts to choose from, the one on the screen first. */

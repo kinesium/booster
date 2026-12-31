@@ -111,10 +111,15 @@ func (r Report) Check() error {
 type Source int
 
 const (
-	Reports  Source = iota // nothing else
-	Titles                 // the program's title says whether it works, and Esc dismisses its questions: Claude Code
-	Programs               // the program's status (OSC 7501): pi
+	Reports      Source = iota // nothing else
+	Titles                     // the program's title says whether it works, and Esc dismisses its questions: Claude Code
+	Programs                   // the program's status (OSC 7501): pi
+	ProgramsLate               // the same, of a program that may ask something before its session begins: castro
 )
+
+func (s Source) hasStatus() bool { return s == Programs || s == ProgramsLate }
+
+func (s Source) mayAskFirst() bool { return s == Titles || s == ProgramsLate }
 
 // startGrace is how long an agent may report nothing. After it the agent most
 // likely asks a question before it starts, as Claude Code does in a folder it
@@ -301,7 +306,7 @@ func (t *Tracker) Title(title string) {
 
 // Program takes a new program status, the text of an OSC 7501.
 func (t *Tracker) Program(text string) {
-	if t.source != Programs {
+	if !t.source.hasStatus() {
 		return
 	}
 	s, ok := parseProgram(text)
@@ -388,7 +393,7 @@ func (t *Tracker) state(now time.Time) State {
 	case t.down != "":
 		return Waiting
 	case !t.heard:
-		if t.source == Titles && now.Sub(t.launched) > startGrace {
+		if t.source.mayAskFirst() && now.Sub(t.launched) > startGrace {
 			return Waiting
 		}
 		return Starting

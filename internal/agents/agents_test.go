@@ -161,7 +161,7 @@ for (const [e, event, ctx] of JSON.parse(process.argv[3])) {
     for (const [name, h] of [...listeners]) if (name === e) h(event);
     continue;
   }
-  const c = { mode: ctx.mode ?? "tui", cwd: "/src/app", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id }, ui: ctx.editor && ui };
+  const c = { mode: ctx.mode ?? "tui", cwd: "/src/app", isIdle: () => ctx.idle ?? true, sessionManager: { getSessionId: () => ctx.id, getEntries: () => ctx.entries ?? [] }, ui: ctx.editor && ui };
   await handlers[e]?.(event, c);
 }
 console.log(JSON.stringify(Object.keys(handlers)));
@@ -226,6 +226,7 @@ func TestPiExtension(t *testing.T) {
 		defer mu.Unlock()
 		return got, strings.TrimSpace(string(out))
 	}
+	const handoffTurn = `["before_agent_start",{"messageType":"custom","message":{"customType":"castro-handoff-request"}},{}],["agent_start",{},{}],["agent_start",{},{}],["agent_end",{"messages":[{"role":"assistant","content":[{"type":"text","text":"Open: which pier first?"}]}]},{}],["agent_settled",{},{}]`
 	inSession := []string{EnvSocket + "=" + socket, EnvSession + "=s1"}
 	cases := []struct {
 		name, script string
@@ -253,6 +254,16 @@ func TestPiExtension(t *testing.T) {
 		{"resumed while it runs", `[["session_start",{"reason":"resume"},{"id":"i1","idle":false}]]`, []string{`{"event":"started","agent":"i1"}`}},
 		{"a reload at rest", `[["session_start",{"reason":"reload"},{"id":"i1"}]]`, []string{`{"event":"started","agent":"i1"}`}},
 		{"settled, and going on", `[["session_start",{"reason":"startup"},{"id":"i1"}],["agent_settled",{},{"idle":false}]]`, []string{`{"event":"started","agent":"i1"}`}},
+		{"a handoff of castro", `[["session_start",{"reason":"startup"},{"id":"i1"}],` + handoffTurn + `,["load"],["session_start",{"reason":"new"},{"id":"i2","entries":[{"type":"session_info"},{"type":"custom_message","customType":"castro-handoff","details":{"from":"i1","reason":"idle"}}]}],["before_agent_start",{"messageType":"user"},{}],["agent_start",{},{}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted","woken":true}`, `{"event":"prompted","woken":true}`, `{"event":"finished"}`, `{"event":"renewed","agent":"i2"}`, `{"event":"prompted"}`}},
+		{"a handoff that did not come", `[["session_start",{"reason":"startup"},{"id":"i1"}],` + handoffTurn + `,["load"],["session_start",{"reason":"new"},{"id":"i2"}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted","woken":true}`, `{"event":"prompted","woken":true}`, `{"event":"finished"}`, `{"event":"started","agent":"i2"}`}},
+		{"a conversation that goes on from another one", `[["session_start",{"reason":"startup"},{"id":"i1"}],["load"],["session_start",{"reason":"new"},{"id":"i3","entries":[{"type":"custom_message","customType":"castro-handoff","details":{"from":"i2"}}]}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"started","agent":"i3"}`}},
+		{"back to a conversation that a handoff began", `[["session_start",{"reason":"startup"},{"id":"i1"}],["load"],["session_start",{"reason":"resume"},{"id":"i2","entries":[{"type":"custom_message","customType":"castro-handoff","details":{"from":"i1"}}]}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"started","agent":"i2"}`}},
+		{"a run that an extension began", `[["session_start",{"reason":"startup"},{"id":"i1"}],["before_agent_start",{"messageType":"custom","message":{"customType":"castro-background"}},{}],["agent_start",{},{}],["agent_end",{"messages":[{"role":"assistant","content":[{"type":"text","text":"The tests pass."}]}]},{}],["agent_settled",{},{}]]`,
+			[]string{`{"event":"started","agent":"i1"}`, `{"event":"prompted","woken":true}`, `{"event":"finished","text":"The tests pass."}`}},
 		{"no terminal", `[["session_start",{"reason":"startup"},{"id":"i1","mode":"print"}],["agent_start",{},{}],["rpiv:ask-user:blocked",{"active":true}],["agent_settled",{},{}]]`, nil},
 		{"before the session", `[["agent_start",{},{}],["tool_result",{"toolName":"write","input":{"path":"a.go"}},{}]]`, nil},
 	}

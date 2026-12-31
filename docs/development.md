@@ -61,8 +61,8 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
 | `internal/brief` | What the work of a session is for and where it stands, in two sentences that a small model writes |
-| `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code and pi keep; which one is that of an old session |
-| `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, pi's extension |
+| `internal/transcript` | What the agents said and were told, read and searched in the transcripts that Claude Code, pi and castro keep; which one is that of an old session |
+| `internal/agents` | What makes the agents report: Claude Code's hooks and the tap in front of its status line, the extension of pi and castro |
 | `internal/priority` | The lower priority of what booster starts for an agent |
 | `internal/scope` | A group of its own for each session's programs, with the limit on its memory; `scopetest` gives tests real ones |
 | `internal/setup` | The first setup: the state of each step, the tools and how a missing one comes to this system, and what was skipped |

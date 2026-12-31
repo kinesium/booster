@@ -180,6 +180,7 @@ func TestClaudeAtItsStart(t *testing.T) {
 	script(t, Titles, "wait 10s => starting", "wait 1s => waiting: start", "report started => idle")
 	script(t, Titles, "wait 11s => waiting: start", "title Claude Code => waiting: start", "title ✳ x => idle")
 	script(t, Titles, "wait 1s => starting", "title ◐ x => working")
+	script(t, ProgramsLate, "wait 10s => starting", "wait 1s => waiting: start", "status state=working => working", "status state=idle => idle", "title ◐ x => idle")
 	script(t, Titles, "report asked Bash => waiting: Bash")
 }
 

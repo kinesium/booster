@@ -53,7 +53,7 @@ const rankOf = (m: KalfaModule) => (isCore(m) ? 3 : m.default ? 0 : m.advice?.re
 
 export const inOrder = (modules: readonly KalfaModule[]): KalfaModule[] => [...modules].sort((a, b) => rankOf(a) - rankOf(b));
 
-const harnessNames: Record<string, string> = { claude: "Claude Code", pi: "pi" };
+const harnessNames: Record<string, string> = { claude: "Claude Code", pi: "pi", castro: "castro" };
 export const harnessName = (name: string): string => harnessNames[name] ?? name;
 
 export const waitingInstall = (harnesses: readonly Harness[]): Harness[] => harnesses.filter((h) => h.changes.length > 0);

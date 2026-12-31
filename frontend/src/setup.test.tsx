@@ -71,7 +71,7 @@ describe("the page", () => {
     expect(html).toContain("<code>install-claude --now</code>");
     expect(html).toContain('aria-label="Copy the command that installs Claude Code"');
     expect(html).toContain("How to install ripgrep");
-    expect(html).toContain("Install Claude Code or pi first");
+    expect(html).toContain("Install Claude Code, pi or castro first");
     expect(html).toContain("Look again");
   });
 
