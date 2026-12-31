@@ -23,6 +23,7 @@ bin/booster takeover                # this build takes the place of the core tha
 bin/booster install <path>          # puts this build in the place of the booster at the path, keeps the one from before and takes over; make install runs it
 bin/booster update                  # gets the newest release from GitHub and lets it take over; -back goes back to the version before (see An update)
 bin/booster follow dev              # this machine builds and takes each good commit of develop by itself; release goes back to the releases, and with no word it says which (see The builds of develop)
+bin/booster try feat/x              # builds the newest commit of a branch and lets it take over, before its merge, on a machine that follows develop (see A try of a branch)
 bin/booster version                 # the number of the release and its commit, or a local build and its commit
 bin/booster stop                    # ends the core and every session; an open window starts a core again
 bin/booster project import          # each repository of a folder once: of the one that holds most of the Projects, else the home folder; -dir sets another
@@ -122,6 +123,20 @@ builds are made in `devbuild` in the instance's state folder, at a low priority,
 clone that is apart from every checkout, and no login is used. `booster follow release`
 goes back: the build that runs stays until a click or `booster update` takes the newest
 release.
+
+### A try of a branch
+
+`booster try <branch>`, on a machine that follows `develop`, builds the newest commit of a
+branch at GitHub and lets it take over, with no wait for its CI or its merge. The command
+works in a session of booster too, since the takeover ends no program. The same command
+again takes what came into the branch since.
+
+While a try runs, `develop` does not replace it. It ends by itself once `develop` has the
+branch: from there on it is a build of `develop`, and the next good commit takes its place.
+**End the try** in **Settings, Updates**, or `booster update -back`, ends it before that and
+brings back the version that ran before the try. A branch that is merged in another form,
+as one commit for all of its own, never comes into `develop` as itself, so its try ends only
+with the click.
 
 On Linux the core runs as its own systemd user service, `booster-core` (another
 instance's is `booster-<instance>-core`), started with `systemd-run --user` and
