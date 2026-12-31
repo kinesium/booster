@@ -652,7 +652,7 @@ of the global session, for when that session is built.
 
 - [x] (a) The thinnest way through, in the island: Pause all and Go on, for an agent that thinks and one that runs a command, kept over a restart. Seen with three real Claude Code sessions in an instance of its own.
 - [x] (b) Nothing starts by itself: the end of a background task, a planned wakeup, a background subagent, a prompt that a program sends, and a worker that an agent starts. Seen with one case of each, with real Claude Code sessions (`pause-run.mjs`, `pause-starts-run.mjs`).
-- [ ] (c) The list in the pause: what still ends a command with Cut off now, what is paused, what asks and what waits, and the two bars on the rows of the tree. Seen with six sessions.
+- [x] (c) The list in the pause: what still ends a command with Cut off now, what is paused, what asks and what waits, and the two bars on the rows of the tree. Seen with six sessions of a stand-in agent (`pause-list-run.mjs`), and Cut off now with a real one.
 - [ ] (d) pi and castro stop and go on in the same way. Seen with one session of each.
 - [ ] (e) Form C, once the global session is built: the list beside its talk. Seen when the Operator asks for a pause there and clicks it.
 

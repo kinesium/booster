@@ -671,6 +671,10 @@ limit lets the call through.
 every screen. Two bars at the top right open it, and before the yes it says which agents stop at
 once and which first end a command. In the pause the island says so, with Go on in it. Rejected:
 the head of the Agents tree, which is not seen when the left side is shut or shows another view.
+An agent that was cut off in its turn cannot say which background tasks it began there, since Claude
+Code names them only at the end of a turn, so the list shows those of the turns before. A command
+that is cut off runs again after Go on when its agent finds it unfinished. `pause-list-run.mjs`
+shows the list with six sessions of a stand-in agent.
 The global session gets the same list beside its talk once it is built. A pause that is asked for
 in words there needs a click too, since no agent can pause the work.
 
