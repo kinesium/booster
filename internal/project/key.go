@@ -67,10 +67,13 @@ func splitRemote(remote string) (host, path string) {
 // Key returns the kalfa project key of the checkout at dir: from what
 // `git remote get-url origin` prints there, else local/ and the folder name.
 func Key(dir string) string {
-	if address, err := originOf(dir); err == nil {
-		if key := KeyFromRemote(address); key != "" {
-			return key
-		}
+	origin, _ := originOf(dir)
+	return keyFrom(origin, dir)
+}
+
+func keyFrom(origin, dir string) string {
+	if key := KeyFromRemote(origin); key != "" {
+		return key
 	}
 	return localHost + "/" + notKeyRuns.ReplaceAllString(strings.ToLower(filepath.Base(dir)), "-")
 }
