@@ -432,27 +432,38 @@ func TestAFaultSaysNoPrivateText(t *testing.T) {
 	}
 }
 
-func TestTiedSaysWhetherTheResultOfATaskWasAccepted(t *testing.T) {
+func TestTiedSaysWhenTheCardOfATaskWasClosed(t *testing.T) {
 	s, _ := newStore(t)
 	must := must(t)
-	c := add(t, s, "The gate opens at 7")
-	must(s.Edit(c.ID, Edit{Title: new("The gate")}))
-	must(s.Link(c.ID, Links{Task: &Task{ID: "feat-gate"}}))
-	expect := func(when, project, task, title string, closed bool) {
+	tied := func(text, title string) Card {
+		c := add(t, s, text)
+		must(s.Edit(c.ID, Edit{Title: &title}))
+		return must(s.Link(c.ID, Links{Task: &Task{ID: "feat-gate"}}))
+	}
+	expect := func(when, project, task, title string, closed time.Time) {
 		t.Helper()
-		if got, is := s.Tied(project, task); got != title || is != closed {
-			t.Errorf("%s: %q, %v; want %q, %v", when, got, is, title, closed)
+		if got, at := s.Tied(project, task); got != title || !at.Equal(closed) {
+			t.Errorf("%s: %q, %v; want %q, %v", when, got, at, title, closed)
 		}
 	}
-	expect("open", "Harbor", "feat-gate", "The gate", false)
-	expect("another Project", "lib", "feat-gate", "", false)
-	expect("another Task", "harbor", "feat-door", "", false)
-	must(s.Close(c.ID, Closing{}))
-	expect("accepted", "harbor", "feat-gate", "The gate", true)
+	var open time.Time
+	first := tied("The gate opens at 7", "The gate")
+	expect("open", "Harbor", "feat-gate", "The gate", open)
+	expect("another Project", "lib", "feat-gate", "", open)
+	expect("another Task", "harbor", "feat-door", "", open)
+	firstClosed := must(s.Close(first.ID, Closing{})).Closed.At
+	expect("closed", "harbor", "feat-gate", "The gate", firstClosed)
+
+	later(s, time.Hour)
+	second := tied("The gate closes at 9", "The gate at night")
+	expect("one closed, one open", "harbor", "feat-gate", "The gate at night", open)
+	secondClosed := must(s.Close(second.ID, Closing{})).Closed.At
+	expect("both closed", "harbor", "feat-gate", "The gate at night", secondClosed)
+
 	later(s, 2*inDone)
 	add(t, s, "Another")
-	if len(s.Archive()) != 1 {
-		t.Fatalf("the archive has %d cards, want 1", len(s.Archive()))
+	if len(s.Archive()) != 2 {
+		t.Fatalf("the archive has %d cards, want 2", len(s.Archive()))
 	}
-	expect("in the archive", "harbor", "feat-gate", "The gate", true)
+	expect("in the archive", "harbor", "feat-gate", "The gate at night", secondClosed)
 }

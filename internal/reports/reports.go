@@ -86,9 +86,9 @@ type Sources struct {
 	Results func([]session.Info) []results.Report
 	Tasks   func([]session.Info, []project.Detail) overview.Tasks
 	Agents  func() []kalfa.Agent
-	// Card gives the title of the card that is tied to a Task, and whether the
-	// Operator accepted the Task's result there.
-	Card func(project, task string) (title string, accepted bool)
+	// Card gives the title of the card that is tied to a Task, and when it was closed;
+	// the zero time for an open one.
+	Card func(project, task string) (title string, closed time.Time)
 
 	Cards func([]session.Info, []project.Detail) func(id string) (cardwork.Card, bool)
 }
@@ -96,8 +96,8 @@ type Sources struct {
 // maxName is how many characters a request's summary may have as a name.
 const maxName = 60
 
-// Reports are those that the Operator has not put away, the oldest first. A
-// result that they accepted on the Board has no report any more.
+// Reports are those that the Operator has not put away, the oldest first. A result
+// whose card was closed after it came has no report any more.
 func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []Report {
 	left := s.Results(sessions)
 	out := make([]Report, 0, len(left)) // in JSON a list is never null
@@ -116,8 +116,8 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 		switch id := r.WorkID; r.Work {
 		case results.OfTask:
 			if t, ok := taskOf(id, l, tasks, projects, agents); ok {
-				title, accepted := s.Card(t.Project, t.ID)
-				if accepted {
+				title, closed := s.Card(t.Project, t.ID)
+				if !closed.Before(l.At) {
 					continue
 				}
 				r.ofTask(t, title)
