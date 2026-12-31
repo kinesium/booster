@@ -346,7 +346,7 @@ func TestAStopBetweenTheWritesOfAMerge(t *testing.T) {
 // TestAMergedCardIsNewToTheSort: no agent has read its notes as one.
 func TestAMergedCardIsNewToTheSort(t *testing.T) {
 	s, list := threeCards(t)
-	if _, err := s.Sort(Sorting{At: time.Now()}); err != nil {
+	if _, err := s.Sort(s.Read(Kind{}).Sorting()); err != nil {
 		t.Fatal(err)
 	}
 	if n := s.News(); n.Own != 0 || n.All != 0 {
