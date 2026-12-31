@@ -39,8 +39,12 @@ function ofSession({ session: s, node, moved }: NonNullable<CardOf["row"]>, aske
   if (moved && state === "idle") return { task, status: `${moved.to} has its work now`, state, age: moved.since ? ago(moved.since, now) : "" };
   const isOld = state === "working" && !wordsSince(s.brief, now.getTime() - 10 * minute); // much happens in a long turn
   const age = since ? ageOf(since, now) : "";
-  return { task, status: (!isOld && wordsSince(s.brief, Date.parse(since))) || ownWords(s, node.task, home), state, age: age === "now" ? "" : age };
+  const written = isWrittenAtRest(s.brief, state) ? s.brief?.status : wordsSince(s.brief, Date.parse(since));
+  return { task, status: (!isOld && written) || ownWords(s, node.task, home), state, age: age === "now" ? "" : age };
 }
+
+/** Written at the end of the last turn, with no prompt since. The moments do not tell that: the state comes after the report of the end, and a new core sets its moment anew. */
+const isWrittenAtRest = (b: Brief | undefined, state: About["state"]) => !!b?.now && b.state === "idle" && ["idle", "background", "starting"].includes(state);
 
 /** The words on where it stands, unless they were written before a time, in ms: the session went on since. */
 const wordsSince = (b: Brief | undefined, since: number) => (b?.status && !(Date.parse(b.at) < since) ? b.status : "");

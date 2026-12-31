@@ -63,6 +63,17 @@ describe("a session", () => {
     expect(long("working", 11)).toContain(" | Works | working | 1 h");
     expect(long("idle", 89)).toContain(" | The piers are drawn, the cranes come next | idle | 1 h");
   });
+  test("at rest keeps the words of the end of its turn, whatever the moment of its state", () => {
+    const rests = (written: Partial<Brief>, state: Partial<Session> = {}) => says(of(live("idle", { status: { state: "idle", since: at(1) }, brief: brief(60, { state: "idle", now: "the piers are drawn", ...written }), ...state })));
+    expect(rests({ at: new Date(Date.parse(at(1)) - 300).toISOString() })).toContain(" | The piers are drawn, the cranes come next | idle");
+    expect(rests({})).toContain(" | The piers are drawn, the cranes come next | idle");
+    expect(rests({}, { status: { state: "starting", since: at(1) } })).toContain(" | The piers are drawn, the cranes come next | starting");
+    expect(rests({}, { status: { state: "idle", since: at(1) }, shown: { state: "working", since: at(1), background: 2 } })).toContain(" | The piers are drawn, the cranes come next | background");
+    expect(rests({ now: undefined })).toContain(" | Its turn has ended | idle");
+    expect(rests({ state: "works" })).toContain(" | Its turn has ended | idle");
+    expect(rests({}, { status: { state: "working", since: at(1) } })).toContain(" | Works | working");
+    expect(rests({}, { status: { state: "waiting", since: at(1) } })).toContain(" | Waits for you | waiting");
+  });
   test("with no words of its own takes those of its Task, of its thread, or its name", () => {
     const none = live("idle", { brief: undefined });
     expect(says(of(none, { goal: "Draw every pier. Then the cranes, each with its number." }))).toMatch(/^Draw every pier \| /);

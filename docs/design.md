@@ -1392,8 +1392,12 @@ A run starts when a turn ends and when the agent asks something in the middle of
 one, and once in the first turn, which is often all that a worker has. That is not
 enough: three quarters of the time that the agents work is in turns longer than ten
 minutes. So the card asks for new words when it opens on old ones: older than the
-state of the agent, or than two minutes while it works. That run goes before those
-that wait. Until its words are there, the card has the old ones in a weaker light.
+state of the agent, or than two minutes while it works. For an agent at rest the time
+does not count, since the state comes some tenths of a second after the report that
+starts the run, and a new core sets its moment anew. The words of the end of a turn stay
+good until a prompt begins the next one, also a prompt that comes while they are
+written. A run for the card goes before those that wait. Until its words are there, the
+card has the old ones in a weaker light.
 Where the state changed since, or ten minutes of work went by, they could be false,
 and the card says what the agent does in the words of its program: that it runs a
 command, or asks for a yes to one. The same stands there for good while the switch

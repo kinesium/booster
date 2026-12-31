@@ -351,6 +351,65 @@ func TestLook(t *testing.T) {
 	}
 }
 
+func written(state string) session.Brief {
+	b := known
+	b.State, b.Now = state, "the piers are drawn"
+	return b
+}
+
+func TestLookAtTheEndOfATurn(t *testing.T) {
+	const lag = 300 * time.Millisecond
+	asks := func(state agentstate.State, since, asked time.Duration) session.Info {
+		s := in(with(agent("s", ""), written("waits")), state, noon.Add(since))
+		s.Shown = &agentstate.Shown{State: agentstate.Waiting, Since: noon.Add(asked), Question: "Which colour?"}
+		return s
+	}
+	background := in(with(agent("s", ""), written("idle")), agentstate.Idle, noon.Add(lag))
+	background.Shown.State, background.Shown.Background = agentstate.Working, 1
+	before := written("idle")
+	before.Now = ""
+	for _, c := range []struct {
+		name string
+		s    session.Info
+		want bool
+	}{
+		{"the state came after the report", in(with(agent("s", ""), written("idle")), agentstate.Idle, noon.Add(lag)), false},
+		{"the core set the moment anew at its start", in(with(agent("s", ""), written("idle")), agentstate.Idle, noon.Add(time.Hour)), false},
+		{"the agent starts again with the core", in(with(agent("s", ""), written("idle")), agentstate.Starting, noon.Add(time.Hour)), false},
+		{"a task runs on in the background", background, false},
+		{"its last text asks", asks(agentstate.Idle, lag, 0), false},
+		{"it asks another thing since", asks(agentstate.Idle, time.Minute, time.Minute), true},
+		{"the words are of the turn before", in(with(agent("s", ""), before), agentstate.Idle, noon.Add(lag)), true},
+		{"the start of the core cut its turn", in(with(agent("s", ""), written("works")), agentstate.Idle, noon.Add(time.Hour)), true},
+		{"another turn goes on", in(with(agent("s", ""), written("idle")), agentstate.Working, noon.Add(lag)), true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t, c.s)
+			w.now = noon.Add(2 * time.Hour)
+			if come := w.Look("s"); come != c.want {
+				t.Errorf("it says that new words come: %v", come)
+			}
+		})
+	}
+}
+
+func TestAPromptWhileTheWordsAreWritten(t *testing.T) {
+	w := newWorld(t, with(agent("s", agentstate.Idle), known))
+	w.ends["s"] = turns("draw the harbor")
+	w.says("wait")
+	w.run()
+	w.Heard("s", agentstate.Report{Event: agentstate.Finished, Text: "Drawn."})
+	w.until("the run", func() bool { return len(w.runs()) == 1 })
+	w.Heard("s", agentstate.Report{Event: agentstate.Prompted})
+	w.says(good)
+	w.until("the words of the turn before", func() bool { return w.brief("s").Status != "" })
+	w.until("nothing that goes on", func() bool { return w.brief("s").Now == "" })
+	w.change(func() { w.sessions[0] = in(w.sessions[0], agentstate.Idle, noon.Add(time.Second)) })
+	if !w.Look("s") {
+		t.Error("the words of the turn before are not old")
+	}
+}
+
 func TestRows(t *testing.T) {
 	works := func(since time.Duration) session.Info {
 		return in(with(agent("s", ""), known), agentstate.Working, noon.Add(since))
