@@ -100,6 +100,7 @@ await steps(async () => {
   const gate = await ownerOf(raw, "the card that was moved to Ready");
   isTrue("a raw card starts too, and its branch has no word of the Operator", gate.task === `feat-card-${raw.id}`);
   isTrue("its first prompt says how it waits for other work", promptsOf(gate.id)[0].includes("booster card wait -for"));
+  isTrue("and asks for a title, which the owner of a card with one is not asked for", promptsOf(gate.id)[0].includes('booster card shape -title "<what it is>"') && !promptsOf(label.id)[0].includes("-title"));
   isTrue("its report is for the Agent's main session", starterOf(gate.task) === "main" || starterOf(gate.task) === main.id);
 
   const second = await writes("the gate opens to the wrong side");
@@ -121,11 +122,14 @@ await steps(async () => {
   const told = promptsOf(turner.id).length;
   await wait(1500);
   isTrue("its session is left alone meanwhile", promptsOf(turner.id).length === told);
-  shapes(gate, raw, "-goal", "The gate makes no noise.", "-done-when", "Nobody hears it from the office.");
+  shapes(gate, raw, "-title", "Oil the hinge of the gate", "-goal", "The gate makes no noise.", "-done-when", "Nobody hears it from the office.");
+  await until("the tree calls its work by the title", `document.querySelector('.atree [data-session="${gate.id}"]')?.innerText.includes("Oil the hinge")`, 15_000);
   kalfaAs(gate, ["planner", "task", "update", "--task", gate.task, "--goal", "The gate makes no noise.", "--done-when", "Nobody hears it from the office."]);
   closes(gate, "holds — the gate is quiet.", "The gate has oil.", "none");
   await eventually("the owner that waits is woken with a prompt", async () => promptsOf(turner.id).length === told + 1 && promptsOf(turner.id).at(-1).includes(raw.id), 30_000);
   await eventually("and its card waits no more", async () => !(await cardNow(second)).work.waits);
+  await click("ha", { within: `[aria-label="The Agent harbor"]` });
+  await until("its report has the title too", `${reportsIn(".thread-column")}.includes("Oil the hinge of the gate is done")`, 15_000);
 
   const several = await writes("a list of the berths, on the page and in the mail");
   shapes(main, several, "-title", "A list of the berths", "-owner", "orchestrator");

@@ -590,6 +590,30 @@ func TestAnOwnerTakesItsWaitBack(t *testing.T) {
 	}
 }
 
+func TestTheOwnerOfARawCardGivesItATitle(t *testing.T) {
+	d := newOwnerDesk(t)
+	d.titled("Move the gate")
+	d.looks()
+	if text := d.called("a card with a title", 1).Text; strings.Contains(text, "-title") {
+		t.Errorf("the owner of a card with a title is asked for one: %s", text)
+	}
+	raw := d.titled("")
+	d.looks()
+	text := d.called("a raw card", 2).Text
+	asks, looks := strings.Index(text, `booster card shape -title "<what it is>" `+raw), strings.Index(text, "Look before you change a file")
+	if asks < 0 || looks < asks {
+		t.Errorf("the order of the text: %d, %d: %s", asks, looks, text)
+	}
+	owner := *d.kalfa.tasks[1].Session
+	title := "Oil the hinge of the gate"
+	if _, err := d.Shape(raw, cards.Shape{Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	if names := d.WorkNames(d.sessions, d.projects); names[owner.ID] != title {
+		t.Errorf("the work of the owner is called %q", names[owner.ID])
+	}
+}
+
 func TestTheTextOfAnOwner(t *testing.T) {
 	d := newOwnerDesk(t)
 	first := d.titled("Move the gate")

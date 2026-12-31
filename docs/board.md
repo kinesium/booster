@@ -185,7 +185,9 @@ booster card refused -reason 'harbor is closed' 1a2b3c4d   # why kalfa did not s
 For a card that the Operator moves to Ready the core starts its owner at once, unless the
 starts are paused, and with no limit on the cards in work: a worker, or an orchestrator where the card says so or
 is a Plan. The owner has a Task that the card is tied to and a branch named after the
-title, or after the card's id where no agent wrote the title. No session is asked
+title, or after the card's id where no agent wrote the title. Where the card has no title
+at all, the owner gives it one before it changes a file, and the tree, Activity and the
+report call the work by that; the branch keeps the id. No session is asked
 first. `booster card list -column ready`, like the card on the Board, says of each one
 that its owner starts, after how many others, for which other card it waits, what holds it, or
 why it did not start, for example because no Agent of kalfa's registry owns the Project
