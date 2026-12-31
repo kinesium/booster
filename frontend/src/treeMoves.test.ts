@@ -27,6 +27,17 @@ describe("what changed in the tree", () => {
     expect(movesOf(closed, again)).toEqual([{ kind: "turn", id: "w", state: "working", over: "m" }]);
   });
 
+  test("two threads have one place, the header: a worker of each hangs from it, and it turns when one of them asks", () => {
+    const threads = quay({ mains: ["m", "n"], workers: [node("w", { role: "worker" })] });
+    const second = (state: string): Session => ({ ...session(`n@quay:${state}`), kalfaRole: "main" });
+    const [before, after] = [at(threads, [main, second("idle")]), at(threads, [main, second("waiting"), worker("w", "working", "n")])];
+    expect(movesOf(before, after)).toEqual([
+      { kind: "turn", id: "m", state: "waiting", over: undefined },
+      { kind: "turn", id: "n", state: "waiting", over: undefined },
+      { kind: "start", id: "w", state: "working", over: "m" },
+    ]);
+  });
+
   test("a session that changes its state, and none for one that goes on", () => {
     const now = at(workers("w", "v"), [{ ...main, status: { state: "working", since: "" } }, worker("w", "waiting"), worker("v")]);
     expect(movesOf(at(workers("w", "v"), [main, worker("w"), worker("v")]), now)).toEqual([

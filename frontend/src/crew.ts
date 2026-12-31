@@ -8,8 +8,10 @@ import { projectOfAgent, rowsOf, sessionsIn, type TreeGroup, type TreeView } fro
 export interface Crew {
   /** The Agent whose room it is; none for sessions that no Agent owns. */
   agent?: TreeAgent;
-  /** The Agent's main session, while it has one. */
+  /** The Agent's thread that its header names, while it has one. */
   main?: Session;
+  /** All its threads, in the order of their tabs. */
+  threads: Session[];
   /** Its other sessions in the tree's order; with no Agent, the sessions of the Project, or the tabs of the Desk. */
   others: Session[];
 }
@@ -21,9 +23,9 @@ export interface Crew {
  */
 export function crewOf(view: TreeView | null, group: Group | null, session: Session | null): Crew {
   const owner = ownerOf(view, group, session);
-  if (!owner) return { others: ofNoAgent(view, group) };
-  const main = owner.main?.session;
-  return { agent: owner.agent, main, others: sessionsOf(owner).filter((s) => s.id !== main?.id) };
+  if (!owner) return { threads: [], others: ofNoAgent(view, group) };
+  const threads = sessionsIn(owner.threads);
+  return { agent: owner.agent, main: owner.main?.session, threads, others: sessionsOf(owner).filter((s) => !threads.includes(s)) };
 }
 
 function ofNoAgent(view: TreeView | null, group: Group | null): Session[] {
@@ -50,13 +52,13 @@ function ownerOf(view: TreeView | null, group: Group | null, session: Session | 
 
 /** An Agent's sessions from the top of its group to the foot: a thread's heading stands for the session on it. */
 function sessionsOf(g: TreeGroup): Session[] {
-  const all = [g.main?.session, ...sessionsIn(g.line), ...g.branches.flatMap((b) => [b.session, ...sessionsIn(rowsOf(b))])];
+  const all = [...sessionsIn(g.threads), ...sessionsIn(g.line), ...g.branches.flatMap((b) => [b.session, ...sessionsIn(rowsOf(b))])];
   return [...new Map(all.filter((s) => s !== undefined).map((s) => [s.id, s])).values()];
 }
 
-/** Every session of a crew, the main one first. */
+/** Every session of a crew, the threads first. */
 export function membersOf(crew: Crew): Session[] {
-  return crew.main ? [crew.main, ...crew.others] : crew.others;
+  return [...crew.threads, ...crew.others];
 }
 
 /** The session of Alt and a digit, from 0: the first is the Agent's main session, also when it has none now. */

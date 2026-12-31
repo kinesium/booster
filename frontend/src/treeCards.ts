@@ -40,9 +40,9 @@ export function cardOf(key: string, view: TreeView | null, live: readonly Sessio
       return g ? { project: g.project, starts: g.rows.length === 0 } : null;
     }
     default: {
-      const agent = groups.find((g) => g.main?.session.id === id);
+      const agent = groups.find((g) => g.threads.some((r) => r.session.id === id));
       const rows = [...groups.flatMap((g) => [...g.line, ...g.branches.flatMap(rowsOf)]), ...(view?.projects.flatMap((g) => g.rows) ?? [])];
-      const row = agent?.main ?? rows.find((r) => r.session.id === id);
+      const row = agent?.threads.find((r) => r.session.id === id) ?? rows.find((r) => r.session.id === id);
       return row ? { agent: agent?.agent, row } : null;
     }
   }

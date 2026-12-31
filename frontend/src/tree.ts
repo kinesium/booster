@@ -1,8 +1,9 @@
 /** The Agents tree, worked out from the core's answer and the feed: what each group, row and card says. No DOM, no React. */
 
+import { inTabOrder } from "./desk";
 import { plural } from "./overview";
 import type { AgentsTree, PastSession, Project, Session, ToolNow, TreeAgent, TreeNode, TreeRepository, TreeTask, TreeThread } from "./core";
-import { baseName, isOver, questionIn, shortDir, shownOf, stateCounts } from "./model";
+import { baseName, isOver, questionIn, sessionState, shortDir, shownOf, stateCounts } from "./model";
 
 /** One session, as a station on its Agent's line. */
 export interface TreeRow {
@@ -50,8 +51,11 @@ export interface Count {
 
 export interface TreeGroup {
   agent: TreeAgent;
+  /** The thread that the header names and opens: the last one on the screen, else the first one. */
   main?: TreeRow;
-  /** The sessions that the main one started, each with those that it started after it. */
+  /** Every thread, in the order of their tabs: the header stands for all of them. */
+  threads: TreeRow[];
+  /** The sessions that a thread started, each with those that it started after it. */
   line: TreeRow[];
   branches: TreeBranch[];
   /** The past sessions that stand under nothing that is still there, and how many the Agent has in all; none while the tree does not show them. */
@@ -69,7 +73,7 @@ export interface ProjectGroup {
 /** A session whose work is over: it lives, and has no row. */
 export interface Rowless {
   session: Session;
-  /** The session with a row that its end is told to: the one that started it, else the main one of its Agent. */
+  /** The session with a row that its end is told to: the one that started it, else the one in the header of its Agent. */
   to?: string;
 }
 
@@ -105,37 +109,42 @@ export function readDue(live: readonly Session[], { readAt, movedAt }: { readAt:
 /**
  * The tree with what the feed says of each session. A session that ended since
  * the core's answer is left out, and so is one whose work is over; what they
- * started stays.
+ * started stays. lastShown has the thread of each Agent that was on the screen last.
  */
-export function treeView(tree: AgentsTree, live: readonly Session[], projects: readonly Project[] = []): TreeView {
+export function treeView(tree: AgentsTree, live: readonly Session[], projects: readonly Project[] = [], lastShown: Readonly<Record<string, string>> = {}): TreeView {
   const byId = new Map(live.map((s) => [s.id, s]));
   const hasRow = (id: string | undefined): id is string => !!id && byId.has(id) && !isOver(byId.get(id)!);
+  const threadsOf = (a: TreeAgent) => (a.mains ?? [a.main]).filter(hasRow);
+  const headerOf = (a: TreeAgent) => threadsOf(a).find((id) => id === lastShown[a.name]) ?? threadsOf(a)[0];
+  const headers = new Map(tree.agents.flatMap((a) => threadsOf(a).map((id): [string, string] => [id, headerOf(a)])));
   const over: Rowless[] = [];
   const rowOf = (node: TreeNode, store: string | undefined, main?: string): TreeRow[] => {
     const session = byId.get(node.id);
     const own: TreeRow[] = session && hasRow(node.id) ? [{ session, node, ...endOf(session, node, store) }] : [];
-    if (session && own.length === 0) over.push({ session, to: [session.startedBy, main].find(hasRow) });
+    if (session && own.length === 0) over.push({ session, to: [headers.get(session.startedBy ?? "") ?? session.startedBy, main].find(hasRow) });
     return [...own, ...node.started.flatMap((n) => rowOf(n, store, main))];
   };
   const threadLines = new Map(
     tree.agents.flatMap((a) =>
       a.threads.map((thread): [string, ThreadLine] => {
         const session = byId.get(thread.session ?? "");
-        return [thread.id, { key: thread.id, thread, session, target: session ?? byId.get(a.main ?? "") }];
+        return [thread.id, { key: thread.id, thread, session, target: session ?? byId.get(headerOf(a) ?? "") }];
       }),
     ),
   );
   const groups = tree.agents.map((agent): TreeGroup => {
     const store = projectOfAgent(agent);
-    const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store, agent.main));
-    const main = agent.main ? rowOf({ id: agent.main, role: "main", started: [] }, store)[0] : undefined;
+    const header = headerOf(agent);
+    const rows = (nodes: TreeNode[]) => nodes.flatMap((n) => rowOf(n, store, header));
+    const threadRows = inTabOrder(threadsOf(agent).map((id) => byId.get(id)!)).flatMap((s) => rowOf({ id: s.id, role: "main", started: [] }, store));
+    const main = threadRows.find((r) => r.session.id === header);
     const orchestrators = agent.orchestrators ?? [];
     // With its orchestrator gone a worker is one like the others.
     const line = rows([...agent.workers, ...orchestrators.filter((o) => !hasRow(o.id))]);
     const led = orchestrators
       .filter((o) => hasRow(o.id))
       .map((o): TreeBranch => {
-        const [lead, ...own] = rowOf(o, store, agent.main);
+        const [lead, ...own] = rowOf(o, store, header);
         return { key: o.id, lead, rows: own, past: [], sent: o.sent.flatMap((id) => threadLines.get(id) ?? []).map((l) => ({ ...l, key: `sent ${l.key}` })) };
       });
     const threads = agent.threads.map((t): TreeBranch => ({ ...threadLines.get(t.id)!, rows: rows(t.workers), past: [], sent: [] }));
@@ -145,19 +154,19 @@ export function treeView(tree: AgentsTree, live: readonly Session[], projects: r
     const heads = threads.flatMap((b) => (b.session && !isOver(b.session) ? b.session : []));
     const listed = sessionsIn([...line, ...branches.flatMap(rowsOf)]);
     const others = new Map([...heads, ...listed].map((s) => [s.id, s]));
-    if (main) others.delete(main.session.id);
+    for (const { session } of threadRows) others.delete(session.id);
     // One that runs again is not past here.
     const past = (agent.past?.sessions ?? []).filter((s) => !byId.has(s.id));
     const under = (b: TreeBranch) => past.filter((s) => s.under && (s.under === b.thread?.id || rowsOf(b).some((r) => r.session.id === s.under)));
     for (const b of branches) b.past = under(b);
     const alone = past.filter((s) => !branches.some((b) => b.past.includes(s)));
-    return { agent, main, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null, count: countOf(main?.session, [...others.values()]) };
+    return { agent, main, threads: threadRows, line, branches, past: agent.past ? { rows: alone, all: agent.past.all } : null, count: countOf(sessionsIn(threadRows), [...others.values()]) };
   });
   const unowned = tree.folders.flatMap((n) => rowOf(n, undefined));
   const lone = projects.filter((p) => !isOwned(tree, p));
   const ofProjects = lone.map((project): ProjectGroup => {
     const rows = unowned.filter((r) => r.session.project === project.name).map((r) => (r.moved ? r : { ...r, end: "" }));
-    return { project, rows, count: countOf(undefined, sessionsIn(rows)) };
+    return { project, rows, count: countOf([], sessionsIn(rows)) };
   });
   const loose = unowned.filter((r) => !lone.some((p) => p.name === r.session.project));
   return { groups, over, projects: ofProjects, loose, faults: [...tree.errors, ...tree.problems] };
@@ -202,13 +211,19 @@ export function movedOf(session: Pick<Session, "id">, task: TreeTask | undefined
 
 /** The row of a session, wherever it stands in the tree. */
 export function rowOfSession(view: TreeView | null, id: string): TreeRow | undefined {
-  const rows = view ? [...view.groups.flatMap((g) => [...(g.main ? [g.main] : []), ...g.line, ...g.branches.flatMap(rowsOf)]), ...view.projects.flatMap((g) => g.rows), ...view.loose] : [];
+  const rows = view ? [...view.groups.flatMap((g) => [...g.threads, ...g.line, ...g.branches.flatMap(rowsOf)]), ...view.projects.flatMap((g) => g.rows), ...view.loose] : [];
   return rows.find((r) => r.session.id === id);
 }
 
-/** The main session shows its own state in the header, so it counts where it waits or works, and not among the idle ones. */
-function countOf(main: Session | undefined, others: Session[]): Count | null {
-  const counts = stateCounts(main ? [main, ...others] : others);
+/** The state of an Agent's header: one thread that asks comes before one that works, and both before the thread that it names. */
+export function headerState({ main, threads }: TreeGroup): string | undefined {
+  const states: string[] = threads.map((r) => sessionState(r.session));
+  return ["waiting", "working"].find((s) => states.includes(s)) ?? (main && sessionState(main.session));
+}
+
+/** The threads show their own state in the header, so they count where they wait or work, and not among the idle ones. */
+function countOf(threads: Session[], others: Session[]): Count | null {
+  const counts = stateCounts([...threads, ...others]);
   if (counts.waiting > 0) return { kind: "waits", text: plural(counts.waiting, "waits", "wait") };
   if (counts.working > 0) return { kind: "working", text: `${counts.working} working` };
   return others.length > 0 ? { kind: "idle", text: `${others.length} idle` } : null;
