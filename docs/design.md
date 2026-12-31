@@ -174,7 +174,8 @@ inside the list of steps, which leaves no place for the repository's name.
 
 What the Agent is for goes to its main session as the first prompt, with a request to
 read the repository first or, in a new one, to propose the stack and the first docs
-and settle them with the Operator. booster has no templates: the Agent that has to
+and settle them with the Operator, and then to have a worker write them, since a main session
+[changes no file](#threads-owners-and-reports). booster has no templates: the Agent that has to
 live with a stack chooses it together with the person who wants it.
 
 The steps are a list in the core ([`internal/newagent`](../internal/newagent/steps.go)),
@@ -597,10 +598,18 @@ the Operator writes.
 the threads, their sleep and the list. Neither asks more of a harness than to start, to
 resume and to take a prompt, so the design holds for Claude Code, for pi and for one that
 comes later. A harness with no hook for prompts brings no report with the next prompt; there
-the agent reads it through kalfa when the talk turns to it. The guard that keeps a thread
-from changing a repository comes last, since the main sessions changed no file of one in
-those two weeks. It holds only where an owner can be started: with no booster, the session
-that the Operator opened does the work itself.
+the agent reads it through kalfa when the talk turns to it.
+
+**The guard** keeps a thread from work. kalfa refuses there, before it runs, a change of a file
+in a checkout, a commit, a merge and a push, and the refusal names the way to a worker. Cards,
+Memory, Tasks, requests, plan drafts and all that only reads stay free. It holds for the
+subagents of a thread too, which would be the way round it. It holds only where an owner can be
+started: with no booster, the session that the Operator opened does the work itself. A session
+that they opened with no role is free as well, since they can want to work by hand there. A
+shell command that writes a file by itself, such as `sed -i`, gets through, because no reader of
+a command line can tell each one for certain, and a guess would refuse a card or a question.
+Rejected: the rule as text alone. The main sessions kept to it in the two weeks that were
+measured, but the Operator wants to rely on it, and an agent can forget a text.
 
 ## A pause of all work
 
@@ -823,6 +832,14 @@ its place in the count only there. A thread that any other session sent gets no
 second line. Rejected: the sent threads in the orchestrator's card, which takes
 no click, and one line that names all the asked Agents, which leads to none of
 them.
+
+A worker that found a second part and started it [leads its
+Task](#threads-owners-and-reports) and has the same heading, with its parts below it. The
+parts that kalfa lists for its Task say so. The role that booster gave the session at its
+start stays `worker`, since the environment of a program that runs cannot change. Its row goes
+once from its place among the workers to the orchestrators, at the moment when it starts its
+first part. Rejected: a command with which kalfa gives a session another role, which would
+tell booster a second time what the Task says already.
 
 A session's Task is the one that names the session in kalfa's answer, else the
 one of its checkout's branch. kalfa names the session where the branch says

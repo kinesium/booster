@@ -108,8 +108,8 @@ the mark opens the Agent, or starts its main session where none runs
 in it. The Agent that was on the screen last never goes to the foot by itself.
 
 Lines run from the mark to
-the sessions they started and branch off to each orchestrator, with its workers
-and a line for each request thread it sent, to each request thread the Agent
+the sessions they started and branch off to each orchestrator, or worker that started a part
+of its Task, with its workers and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
 started. A row names its repository when that is not the Agent's store. It goes
 when its Task is closed or its request has ended, and is there again while the agent

@@ -87,7 +87,7 @@ An Agent session in which the Operator talks with a kalfa Agent about one subjec
 _Avoid_: chat, tab (only its form), Conversation (belongs to no Agent), Request thread (say it in full, or request)
 
 **Owner**:
-The one session that holds a kalfa Task from its start to its Report: a worker, or an orchestrator when the Task has several parts. For work that is wholly another kalfa Agent's, that Agent. It alone asks the Operator about the Task, and gets what the Operator says of it.
+The one session that holds a kalfa Task from its start to its Report: a worker, or an orchestrator when the Task has several parts. A worker that finds a second part leads its Task from then on, as an orchestrator does, and does its own part still. For work that is wholly another kalfa Agent's, that Agent. It alone asks the Operator about the Task, and gets what the Operator says of it.
 _Avoid_: Operator (the person), kalfa Agent (which owns a repository), assignee
 
 **Global session**:
