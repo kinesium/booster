@@ -3,13 +3,14 @@ import { describe, expect, test } from "vitest";
 import type { Theme, ThemesState } from "./core";
 import { readLayout } from "./layout";
 import { settingDefs } from "./pageSettings";
+import type { SettingsSpot } from "./settingDefs";
 import { SettingsPlace } from "./SettingsPlace";
 
 const theme = (id: string, name: string, own = false): Theme => ({ id, name, own, ground: "dark", colors: { "paper-deep": "#111" }, glass: { tint: "#222", "light-a": "#333", "light-b": "#444" }, terminal: {}, syntax: {} });
 const dark = theme("deep-water", "Deep water");
 const noop = () => {};
 
-function html(settings: Record<string, unknown>, themes: ThemesState = { themes: [dark, theme("mine", "Mine", true)] }, shown = dark, at: { key: string } | null = null) {
+function html(settings: Record<string, unknown>, themes: ThemesState = { themes: [dark, theme("mine", "Mine", true)] }, shown = dark, at: SettingsSpot | null = null) {
   return renderToStaticMarkup(
     <SettingsPlace
       defs={settingDefs}
@@ -90,4 +91,10 @@ test("the list of groups marks the first one, or the one of the setting to show"
   const at = html({}, undefined, undefined, { key: "terminal.scrollback" });
   expect(marked(at)).toBe("Terminal");
   expect(at.match(/class="setting found" data-setting="([^"]*)"/)?.[1]).toBe("terminal.scrollback");
+});
+
+test("opened at a group it marks that group and no setting", () => {
+  const page = html({}, undefined, undefined, { group: "Updates" });
+  expect(page).toMatch(/aria-current="true"[^>]*>Updates</);
+  expect(page).not.toContain("setting found");
 });

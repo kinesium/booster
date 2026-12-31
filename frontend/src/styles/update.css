@@ -1,8 +1,13 @@
-/* An update of booster: the number of the new version beside booster's name, two jellyfish in the island with the lights of
+/* The version that runs is a quiet line under booster's name.
+   An update of booster: the number of the new version beside booster's name, two jellyfish in the island with the lights of
    the sessions between them, and the jellyfish with a tick as the word after it. Violet is what is new; amber stays the
    colour of an agent that waits. */
 :root { --fresh: oklch(0.8 0.115 288); }
 [data-action="update"] { --color-accent: var(--fresh); --color-accent-ink: oklch(0.2 0.06 288); }
+
+.window-strip .this-version { display: grid; line-height: 1.15; letter-spacing: inherit; }
+.window-strip .version { margin-top: 1px; color: var(--color-muted); font-size: 10.5px; font-weight: 450; font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap; transition: color var(--dur-micro) var(--ease-out); }
+.window-strip .this-version:hover .version { color: var(--color-ink); }
 
 .window-strip .new-version {
   display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: color-mix(in oklab, var(--fresh) 26%, transparent);

@@ -17,12 +17,18 @@ var at = time.Date(2026, 12, 30, 14, 0, 0, 0, time.UTC)
 
 type oneKalfa struct {
 	tasks    []kalfa.Task
+	of       map[string][]kalfa.Task // by the folder, before tasks
 	closes   map[string]kalfa.Close
 	requests []kalfa.Request
 	answers  map[string]string
 }
 
-func (k oneKalfa) Tasks(context.Context, string) ([]kalfa.Task, error) { return k.tasks, nil }
+func (k oneKalfa) Tasks(_ context.Context, dir string) ([]kalfa.Task, error) {
+	if own, ok := k.of[dir]; ok {
+		return own, nil
+	}
+	return k.tasks, nil
+}
 func (k oneKalfa) Closing(_ context.Context, _, id string) (kalfa.Close, error) {
 	return k.closes[id], nil
 }
@@ -41,6 +47,7 @@ func (oneKalfa) Nudge(context.Context, string) (string, error)            { retu
 
 type world struct {
 	kalfa    oneKalfa
+	named    string      // the repository that kalfa names with each line
 	lines    [][2]string // the Agent, and the line that kalfa left
 	cards    map[string]bool
 	sessions []session.Info
@@ -58,7 +65,7 @@ func (w world) sources(t *testing.T) Sources {
 	left := func([]session.Info) []results.Report {
 		var out []results.Report
 		for _, l := range w.lines {
-			out = append(out, results.Report{Waiting: results.Waiting{ID: l[1], Agent: l[0], Session: "m", Text: l[1]}, At: at, Waits: true})
+			out = append(out, results.Report{Waiting: results.Waiting{ID: l[1], Agent: l[0], Session: "m", Text: l[1]}, Repository: w.named, At: at, Waits: true})
 		}
 		return out
 	}
@@ -162,12 +169,39 @@ func TestAResultThatWasAcceptedOnTheBoardHasNoReport(t *testing.T) {
 	}
 }
 
+func yard(key string) project.Detail {
+	return project.Detail{Project: project.Project{Name: "yard", Dir: "/src/yard"}, Worktrees: []project.Worktree{{Dir: "/src/yard", Branch: "main", Key: key}}}
+}
+
+func TestAReportIsOfTheTaskInTheRepositoryThatKalfaNamed(t *testing.T) {
+	before := projects
+	defer func() { projects = before }()
+	inShop, end := closed("fix-cart", kalfa.PartDoneWhen, "holds — yes")
+	inYard := inShop
+	inShop.ShortID, inShop.Session = "s1s1", &kalfa.HostSession{Host: kalfa.HostBooster, ID: "of shop"}
+	inYard.ShortID, inYard.Session = "y1y1", &kalfa.HostSession{Host: kalfa.HostBooster, ID: "of yard"}
+	w := world{
+		kalfa: oneKalfa{of: map[string][]kalfa.Task{"/src/shop": {inShop}, "/src/yard": {inYard}}, closes: map[string]kalfa.Close{"fix-cart": end}},
+		lines: [][2]string{{"shop", "Task fix-cart closed"}},
+		sessions: []session.Info{
+			{ID: "of shop", Dir: "/src/shop", KalfaAgent: "shop", KalfaRole: kalfa.RoleWorker},
+			{ID: "of yard", Dir: "/src/yard", KalfaAgent: "shop", KalfaRole: kalfa.RoleWorker},
+		},
+	}
+	for _, order := range [][]project.Detail{{before[0], yard("o/yard-of-shop")}, {yard("o/yard-of-shop"), before[0]}} {
+		projects = order
+		for repository, want := range map[string][3]string{"o/shop": {"shop", "s1s1", "of shop"}, "o/yard-of-shop": {"yard", "y1y1", "of yard"}, "o/no-project": {}} {
+			w.named = repository
+			if r := one(t, w); r.Project != want[0] || r.ShortID != want[1] || r.By != want[2] || r.Repository != repository {
+				t.Errorf("%s: %+v, want %q", repository, r, want)
+			}
+		}
+	}
+}
+
 func TestAResultOfTwoTasksWithTheSameIDHasItsLine(t *testing.T) {
 	before := projects
 	defer func() { projects = before }()
-	yard := func(key string) project.Detail {
-		return project.Detail{Project: project.Project{Name: "yard", Dir: "/src/yard"}, Worktrees: []project.Worktree{{Dir: "/src/yard", Branch: "main", Key: key}}}
-	}
 	task, end := closed("fix-cart", kalfa.PartDoneWhen, "holds — PR #4", kalfa.PartDone, "The cart counts.")
 	task.NextCards = []string{"c1"}
 	w := world{kalfa: oneKalfa{tasks: []kalfa.Task{task}, closes: map[string]kalfa.Close{"fix-cart": end}}, lines: [][2]string{{"shop", "Task fix-cart closed"}}, cards: map[string]bool{"fix-cart": true}}

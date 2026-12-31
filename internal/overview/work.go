@@ -13,6 +13,7 @@ import (
 // last.
 type SessionWork struct {
 	Task, Thread string
+	Repository   string // the kalfa project key of the Task's; none for a thread
 	Open         bool
 	Ended        time.Time // of work that is not open
 	Began        time.Time // when the read of kalfa that says so began
@@ -44,7 +45,7 @@ func (t Tasks) WorkOf(s session.Info) (_ SessionWork, ok bool) {
 	}
 	isRequest := s.KalfaRole == kalfa.RoleRequest
 	if task != nil && isTaskOf(*task, s) && (!isRequest || task.Status == kalfa.StatusOpen) {
-		return SessionWork{Task: task.ID, Open: task.Status == kalfa.StatusOpen, Ended: task.ClosedMoment(), Began: t.last[i].list.began, Starter: starterOf(s, task), SameID: t.isElsewhere(i, task.ID)}, true
+		return SessionWork{Task: task.ID, Repository: repositoryOf(t.projects[i]), Open: task.Status == kalfa.StatusOpen, Ended: task.ClosedMoment(), Began: t.last[i].list.began, Starter: starterOf(s, task), SameID: t.isElsewhere(i, task.ID)}, true
 	}
 	if !isRequest {
 		return SessionWork{}, false

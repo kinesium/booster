@@ -500,13 +500,16 @@ themselves, get it as a prompt. A kalfa from before 2026-12-30 typed it into eac
 them. kalfa tells the core of each result that waits, so that the Operator sees it:
 
 ```sh
-booster result -agent shop -session 1a2b3c4d 'Task fix-cart closed by its worker'
+booster result -agent shop -session 1a2b3c4d -repository github.com/owner/shop 'Task fix-cart closed by its worker'
 ```
 
 `-agent` is the kalfa Agent whose work ended, and `-session` the
 `BOOSTER_SESSION_ID` of the session that started the work. Only a result for a
 [talk](#a-talk), open or closed, has no `-agent`: its `-session` is
-required, and since no main session stands behind it, it waits for that one alone. The text says what
+required, and since no main session stands behind it, it waits for that one alone.
+`-repository` is kalfa's project key of the repository of a Task that ended: two
+repositories of one Agent can have a Task with the same id, and only this tells them
+apart. A booster older than it answers with status 2 and keeps nothing. The text says what
 ended; `-` reads it from stdin. It is kept as one line of at most 300
 characters: each run of blank space becomes one space, and a longer text is cut.
 The result waits for that session while an agent lives in it. Otherwise it is the
@@ -520,7 +523,7 @@ took the result.
 | Status | Meaning |
 |---|---|
 | 0 | The core keeps the result |
-| 1 | It does not, and stderr says why: no core runs, or the core refused the Agent's name, an empty text, or a call with no Agent for a session that is no conversation |
+| 1 | It does not, and stderr says why: no core runs, or the core refused the Agent's name, a key that is none, an empty text, or a call with no Agent for a session that is no conversation |
 | 2 | The command line is wrong; a booster older than the command answers 2 as well (`unknown command`) |
 
 The notification names the text and comes also with no window open. There is one
@@ -539,7 +542,7 @@ session in which the Operator saw it. After a core restart the notifications of
 those not seen come again. When a session ends, its results become the Agent's
 and count as not seen. One that no prompt brought in 30 days is
 dropped, as in kalfa. The feed has them as `results`, `POST /api/results` takes
-one (`agent`, `session`, `text`), and the core's log has none of the text.
+one (`agent`, `session`, `repository`, `text`), and the core's log has none of the text.
 
 ## Reports
 
@@ -569,7 +572,10 @@ thread of the Agent and once in For you, and one "Seen" takes it from all. The w
 Start begins from it has no session as its starter either, so what comes back is again the
 Agent's.
 
-A later result of the same Task or request takes the place of the report before it. A
+A later result of the same Task or request takes the place of the report before it. With
+the repository in the result, a Task of the same id in another one is another Task, and its
+report stays. Without it, a report whose id two repositories of the Agent have is the line
+alone. A
 Task whose card was accepted on the Board has none, and after 30 days one goes in any
 case. It lies beside none while its Agent has no thread.
 
@@ -671,7 +677,10 @@ which transcript is its own.
 
 `past-sessions.jsonl` in the core's state folder holds them, a line for each
 thing that became known, and no words of a transcript. A booster from before the
-file leaves it alone, and the next start takes over what ended meanwhile. `GET
+file leaves it alone, and the next start takes over what ended meanwhile. The line of a
+session names its repository, so that it never shows the Task of another repository with
+the same id. Where a line from before 2026-12-31 has none and two repositories of the Agent
+have the id, the session shows the Task that names it or has its branch, else none. `GET
 /api/past?text=&agent=&limit=` gives the list, where `agent=-` asks for those of
 no Agent, `GET /api/past/<id>` one of them with how its Task was closed, and `GET
 /api/sessions/<id>/transcript` its transcript.

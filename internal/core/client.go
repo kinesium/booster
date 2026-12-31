@@ -126,8 +126,9 @@ func (c *Client) Prompt(id string, p session.Prompt) (session.Delivery, error) {
 
 // Result says that the result of an Agent's work waits for the session, or with
 // none for the Agent's main session. With no Agent the session is a conversation.
-func (c *Client) Result(agent, session, text string) error {
-	return c.do(http.MethodPost, "/api/results", resultRequest{Agent: agent, Session: session, Text: text}, nil)
+// repository is the kalfa project key of a Task's repository; "" for a request.
+func (c *Client) Result(agent, session, repository, text string) error {
+	return c.do(http.MethodPost, "/api/results", resultRequest{Agent: agent, Session: session, Repository: repository, Text: text}, nil)
 }
 
 // DeliverNow types the first prompt that waits in the session.

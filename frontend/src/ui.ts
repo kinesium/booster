@@ -8,6 +8,7 @@ import { arranged, deskTabs, inTabOrder, isThreadOf } from "./desk";
 import { afterClose, checkoutAround, desk, groupsOf, hasCheckout, nextWaiting, placeAt, placeOf, type Group } from "./model";
 import type { PastAt } from "./past";
 import { moveItem } from "./railOrder";
+import type { SettingsSpot } from "./settingDefs";
 import type { TranscriptAt } from "./transcriptText";
 import type { Place, ViewId } from "./views";
 
@@ -112,7 +113,7 @@ export interface UI {
   /** The view that Settings goes back to. */
   back: Exclude<View, "settings">;
   /** The setting that Settings opened at; a new object each time, so that the same one is found again. */
-  setting: { key: string } | null;
+  setting: SettingsSpot | null;
   /** The room a Project shows; the Desk has only the agents' room. */
   room: Room;
   /** The checkout the code room shows, and not the chosen session's, until the room or the group changes. */
@@ -168,7 +169,7 @@ export type Action =
   /** Changes what is open, filtered or picked on the Board. */
   | { type: "board"; change: BoardChange }
   /** Opens Settings, at a setting when one is given, or goes back to the view it opened over. */
-  | { type: "settings"; open?: boolean; setting?: string }
+  | { type: "settings"; open?: boolean; setting?: string; group?: string }
   /** Opens the first setup, or goes from it to the Board. With first the window opens it by itself, which it does only while the Operator went nowhere yet. */
   | { type: "setup"; open: boolean; first?: boolean }
   /** Goes to a room of the Project; without room, to the other one. The code room comes back with the checkout that it showed last beside this session. */
@@ -408,7 +409,7 @@ function change(ui: UI, a: Action): UI {
       const here = ui.view === "settings" && !ui.past && !ui.map;
       if (a.open ?? !here) {
         const back = ui.view === "settings" ? ui.back : ui.view;
-        return { ...ui, view: "settings", back, setting: a.setting ? { key: a.setting } : null, search: false, dialog: null };
+        return { ...ui, view: "settings", back, setting: a.setting ? { key: a.setting } : a.group ? { group: a.group } : null, search: false, dialog: null };
       }
       return here ? { ...ui, view: ui.back, setting: null, dialog: null } : ui;
     }

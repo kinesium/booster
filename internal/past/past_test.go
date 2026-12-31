@@ -200,12 +200,12 @@ func TestNoStore(t *testing.T) {
 }
 
 func TestWhatIsNotKnownOfAPlaceComesFromTheOneBefore(t *testing.T) {
-	known := Place{Project: "shop", Branch: "feat/cart", Task: "cart"}
+	known := Place{Project: "shop", Repository: "o/shop", Branch: "feat/cart", Task: "cart"}
 	for name, c := range map[string]struct{ now, want Place }{
 		"nothing is known now":                {Place{}, known},
 		"git is removing the checkout":        {Place{Project: "shop"}, known},
-		"another branch in the same checkout": {Place{Project: "shop", Branch: "feat/rope", Task: "rope"}, Place{Project: "shop", Branch: "feat/rope", Task: "rope"}},
-		"another Project":                     {Place{Project: "pier"}, Place{Project: "pier", Task: "cart"}},
+		"another branch in the same checkout": {Place{Project: "shop", Branch: "feat/rope", Task: "rope"}, Place{Project: "shop", Repository: "o/shop", Branch: "feat/rope", Task: "rope"}},
+		"another Project":                     {Place{Project: "pier", Repository: "o/pier"}, Place{Project: "pier", Repository: "o/pier", Task: "cart"}},
 	} {
 		if got := c.now.Or(known); got != c.want {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)

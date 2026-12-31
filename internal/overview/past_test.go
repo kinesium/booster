@@ -3,6 +3,8 @@ package overview
 import (
 	"errors"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -116,6 +118,58 @@ func TestAPastSessionHasItsTask(t *testing.T) {
 			}
 			if s.Agent != "kalfa" || s.Project != c.project || task != c.task || s.Label != c.label || summary != c.summary {
 				t.Errorf("Agent %q, Project %q, Task %q, label %q, thread %q; want kalfa, %q, %q, %q, %q", s.Agent, s.Project, task, s.Label, summary, c.project, c.task, c.label, c.summary)
+			}
+		})
+	}
+}
+
+// TestAPastSessionHasTheTaskOfItsOwnRepository: kalfa and booster are of one Agent, and
+// both have the Task that the session's end named.
+func TestAPastSessionHasTheTaskOfItsOwnRepository(t *testing.T) {
+	const elsewhere = "/elsewhere/feat-cart"
+	in := func(repository, session, branch string) kalfa.Task {
+		one := closed("feat-cart", branch, "2026-11-30")
+		one.Goal, one.ShortID = "The cart of "+repository, "s-"+repository
+		if session != "" {
+			one.Session = booster(session)
+		}
+		return one
+	}
+	kept := func(at past.Place) func(*past.Session) {
+		return func(s *past.Session) { s.Dir, s.Place = elsewhere, at }
+	}
+	for _, c := range []struct {
+		name               string
+		of                 past.Place
+		ofKalfa, ofBooster kalfa.Task
+		project, goal      string
+	}{
+		{"by its repository", past.Place{Repository: "o/booster", Task: "feat-cart"}, in("kalfa", "", ""), in("booster", "", ""), "booster", "The cart of booster"},
+		{"by the other one", past.Place{Repository: "o/kalfa", Task: "feat-cart"}, in("kalfa", "", ""), in("booster", "", ""), "kalfa", "The cart of kalfa"},
+		{"by its Project's name of before", past.Place{Project: "launcher", Repository: "o/booster", Task: "feat-cart"}, in("kalfa", "", ""), in("booster", "", ""), "booster", "The cart of booster"},
+		{"of a repository that is no Project", past.Place{Repository: "o/elsewhere", Task: "feat-cart"}, in("kalfa", "", ""), in("booster", "", ""), "", ""},
+		{"of such a repository, and a Task here names it", past.Place{Repository: "o/elsewhere", Task: "feat-cart"}, in("kalfa", "", ""), in("booster", "w", ""), "", "The cart of booster"},
+		{"with no repository, by the session", past.Place{Task: "feat-cart"}, in("kalfa", "another", ""), in("booster", "w", ""), "", "The cart of booster"},
+		{"with no repository, by the branch", past.Place{Branch: "fix/cart", Task: "feat-cart"}, in("kalfa", "", "feat/cart"), in("booster", "", "fix/cart"), "", "The cart of booster"},
+		{"with nothing that tells them apart", past.Place{Branch: "feat/cart", Task: "feat-cart"}, in("kalfa", "", "feat/cart"), in("booster", "", "feat/cart"), "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := pastWorld(t, nil, ago("w", kalfa.RoleWorker, "m", time.Hour, kept(c.of)))
+			w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": {c.ofKalfa}, "/src/booster": {c.ofBooster}}
+			w.kalfa.closings = map[string][]kalfa.Part{
+				"/src/kalfa feat-cart":   {{Name: "Done when", Text: "holds — The cart of kalfa"}},
+				"/src/booster feat-cart": {{Name: "Done when", Text: "holds — The cart of booster"}},
+			}
+			s, goal := w.past(t, PastQuery{}).Sessions[0], ""
+			if s.Task != nil {
+				goal = s.Task.Goal
+			}
+			if s.Project != c.project || goal != c.goal {
+				t.Errorf("Project %q with %q, want %q with %q", s.Project, goal, c.project, c.goal)
+			}
+			w.SettlePast(ctx)
+			if one, _ := w.src.Past.Find("w"); one.Result != c.goal {
+				t.Errorf("what came of it is %q, want %q", one.Result, c.goal)
 			}
 		})
 	}
@@ -271,10 +325,15 @@ func TestThePlaceOfASession(t *testing.T) {
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": {{ID: "feat", Branch: "feat", Status: kalfa.StatusOpen}}}
 	w.viewUntilTheTasksAreKept(t)
 	settled := w.kalfa.runs.Load()
+	noProject := filepath.Join(t.TempDir(), "yard")
+	if out, err := exec.Command("git", "init", "-q", noProject).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
 	for dir, want := range map[string]past.Place{
-		"/src/booster-feat/frontend": {Project: "booster", Branch: "feat", Task: "feat"},
-		"/src/booster":               {Project: "booster", Branch: "main"},
-		"/tmp":                       {},
+		"/src/booster-feat/frontend": {Project: "booster", Repository: "o/booster", Branch: "feat", Task: "feat"},
+		"/src/booster":               {Project: "booster", Repository: "o/booster", Branch: "main"},
+		noProject:                    {Repository: "local/yard"},
+		t.TempDir():                  {},
 	} {
 		if got, _ := w.placeOf(in(of("w", kalfa.RoleWorker, "m"), dir)); got != want {
 			t.Errorf("%s: %+v, want %+v", dir, got, want)
@@ -302,7 +361,7 @@ func TestTheEndOfASessionIsKept(t *testing.T) {
 	for until := time.Now().Add(5 * time.Second); one.Result == "" && time.Now().Before(until); time.Sleep(time.Millisecond) {
 		one, _ = w.src.Past.Find("w")
 	}
-	if want := (past.Place{Project: "booster", Branch: "feat", Task: "feat"}); one.Place != want || one.Agent != "c" || one.Verdict != kalfa.Holds || one.Result != "it rolls" {
+	if want := (past.Place{Project: "booster", Repository: "o/booster", Branch: "feat", Task: "feat"}); one.Place != want || one.Agent != "c" || one.Verdict != kalfa.Holds || one.Result != "it rolls" {
 		t.Errorf("then: %+v", one)
 	}
 }
@@ -349,9 +408,9 @@ func TestAnEndBeforeTheTasksAreReadKeepsItsTask(t *testing.T) {
 				}
 			}
 			w.Ended(in(of("w", c.role, "m"), "/src/booster-feat"), noon)
-			placed(past.Place{Project: "booster", Branch: "feat"})
+			placed(past.Place{Project: "booster", Repository: "o/booster", Branch: "feat"})
 			close(w.kalfa.gate)
-			placed(past.Place{Project: "booster", Branch: "feat", Task: "feat"})
+			placed(past.Place{Project: "booster", Repository: "o/booster", Branch: "feat", Task: "feat"})
 		})
 	}
 }
@@ -360,7 +419,7 @@ func TestASecondEndKeepsThePlaceThatGitLostSince(t *testing.T) {
 	w := pastWorld(t, nil)
 	w.view(t, false)
 	s := in(of("w", kalfa.RoleWorker, "m"), "/src/booster-feat")
-	known := past.Place{Project: "booster", Branch: "feat", Task: "feat"}
+	known := past.Place{Project: "booster", Repository: "o/booster", Branch: "feat", Task: "feat"}
 	ends := func(at time.Time) {
 		t.Helper()
 		w.Ended(s, at)

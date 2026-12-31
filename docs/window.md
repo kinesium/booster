@@ -11,15 +11,27 @@ pill at the top, names the place and the session on the screen, with its state; 
 has the branch, the folder and how many agents work, and a click on it changes the
 Project. The amber bead beside it counts what asks you something, and a click on it opens
 [For you](#for-you), the list of it. The two lights at its other side say how this machine stands with your
-others ([The memory sync](machines.md#the-memory-sync)). A number beside booster's name is a
-new version: a click on it says what comes and has **Update now**
-([An update](command-line.md#an-update)). The island opens when an agent asks, with
-the question and the way to it, and for a moment when a worker's work has ended. What the
-Operator opens is in it too, from the search and a new note to the questions in red,
-whose yes cannot be taken back. At the top right are the buttons of the views at the
-right, then the search, a new note, a new session and Settings; the buttons of the other
-views are at the foot of the left side. A drag of a view's button moves the view to
-another slot, and a right click has the slots in a menu.
+others ([The memory sync](machines.md#the-memory-sync)).
+
+The small line under booster's name is the version that runs, such as `0.6.0 · stable`
+or `514c7a9 · dev`: the number of a release or the first seven signs of a commit, then
+its kind. **stable** is a release, **dev** a [build of
+develop](command-line.md#the-builds-of-develop) that the machine made, **try** a [try of
+a branch](command-line.md#a-try-of-a-branch), and **local** a build that was installed
+by hand or runs from a checkout. Its tip names the branch of a try, and says of a local
+build whether `develop` has its commit, where a look at `develop` found that out. A
+click on it opens **Settings, Updates**, whose first row says the same. In a narrow
+window the line goes with the name, and the tip is on the jellyfish. A number beside the
+name, in violet, is a new version: a click on it says what comes and has **Update now**
+([An update](command-line.md#an-update)).
+
+The island opens when an agent asks, with the question and the way to it, and for a
+moment when a worker's work has ended. What the Operator opens is in it too, from the
+search and a new note to the questions in red, whose yes cannot be taken back. At the
+top right are the buttons of the views at the right, then the search, a new note, a new
+session and Settings; the buttons of the other views are at the foot of the left side. A
+drag of a view's button moves the view to another slot, and a right click has the slots
+in a menu.
 
 On Linux the page draws the frame of the window. A drag of the strip at the top
 moves it, a double click and a right click there do what the desktop has for a
