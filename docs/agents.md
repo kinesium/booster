@@ -676,6 +676,41 @@ real core, the real kalfa and a stand-in for Claude Code. `leads-run.mjs` beside
 for a worker that leads a part and a request, and for what kalfa refuses in a thread. Its folder
 cannot be a temporary one, since kalfa leaves those free.
 
+## Parts and stuck work
+
+A part is a worker or a request session that was started by a session with work of its own
+that goes on: an orchestrator, a worker that leads, or a request session. That one is its
+owner. It gets the result of the part as a prompt, and also what the part asks:
+
+| A part | Its owner gets, as its next turn | You see |
+|---|---|---|
+| ends its turn with a question | `booster part <id> asks: …`, with the question and the way to answer | nothing, until the owner asks you |
+| ends its turn with its work open, and names nothing that it waits for | `booster part <id> stopped: …`, once for each stop, after a minute | nothing, until the owner rests too |
+| asks by its program, such as for a permission | nothing | the question, under the name of the part |
+
+The owner answers with `booster prompt`, or asks you in its own words and passes your answer on.
+Each prompt waits as [any other one](#prompts-that-wait) does. Each is one line of fewer
+than 800 characters: Claude Code puts a longer paste, or one of more lines, in a tag of its own,
+and kalfa knows these prompts by their first words. When the owner ends, or its
+program does, the question of the part comes to you after all.
+
+Work is stuck when its session has rested for a minute, the work is open and nothing says what
+it waits for. These say it: a [card](board.md#the-cards-for-agents) that it waits for, a part
+that goes on, a request on another machine, a background task, a planned wakeup and a prompt that
+waits. Nothing gets stuck while it is on your screen or in a pause of all work, and the minute
+begins anew with a start of the core. A request to an Agent of this machine is stuck when no
+session has worked on it for ten minutes. All of these stand [in For you](window.md#for-you).
+`booster core -stuck-after 10s` makes the minute shorter for a test.
+
+`GET /api/sessions` and `booster list -json` give a part an `owner`: `session`, and `question`
+while it waits for its answer. Its `shown` has no question then. The view of the window has
+`stuck`, and `POST /api/stuck/leave` with the `key` of one puts it away until its session has
+another turn; the window alone can do that. `owners.json` in the core's state folder keeps what
+the owners were told and what you left, so no restart tells it twice.
+
+`node frontend/scripts/stuck-run.mjs <empty folder> <kalfa.mjs>` runs one case of each with a real
+core, the real kalfa and a stand-in for Claude Code.
+
 ## Past sessions
 
 booster keeps every agent session that ended, with no limit in time. The clock in

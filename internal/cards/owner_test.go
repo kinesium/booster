@@ -113,6 +113,25 @@ func TestACardInWorkWaits(t *testing.T) {
 	}
 }
 
+func TestATaskWaitsForACard(t *testing.T) {
+	s, _ := newStore(t)
+	a, b := ready(t, s, "one"), ready(t, s, "two")
+	must(t)(s.Link(a.ID, Links{Task: &Task{ID: "feat-one", Project: "Harbor"}}))
+	if s.WaitsForCard("harbor", "feat-one") {
+		t.Error("a Task whose card waits for none")
+	}
+	must(t)(s.Wait(a.ID, b.ID, "the same files"))
+	for of, want := range map[[2]string]bool{{"harbor", "feat-one"}: true, {"ledger", "feat-one"}: false, {"harbor", "feat-two"}: false} {
+		if got := s.WaitsForCard(of[0], of[1]); got != want {
+			t.Errorf("%v waits: %v, want %v", of, got, want)
+		}
+	}
+	must(t)(s.Unwait(a.ID))
+	if s.WaitsForCard("harbor", "feat-one") {
+		t.Error("after the wait was taken back")
+	}
+}
+
 func TestWhoDecidedOnACard(t *testing.T) {
 	word, answer := Note{Text: "open the gate"}, Note{Text: "take the left one", First: "open-the-gate"}
 	for name, c := range map[string]struct {

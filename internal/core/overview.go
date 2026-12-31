@@ -16,6 +16,9 @@ type (
 	moveAgentRequest struct {
 		Before string `json:"before"` // the Agent it stands before then; "" for after all others
 	}
+	leaveRequest struct {
+		Key string `json:"key"` // of a feed.Stuck
+	}
 	hideAgentRequest struct {
 		Hidden bool `json:"hidden"`
 	}

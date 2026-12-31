@@ -57,6 +57,14 @@ describe("an agent at rest", () => {
     expect(goesOn({ session: rests }, undefined, { ...around, cards: waits(true) })).toEqual({ kind: "rests", says: "the piers are drawn" });
   });
 
+  test("a part that asks: the one that it asks, before its own words", () => {
+    const part = at("idle", { owner: { session: "lead", question: "Brass or iron?" }, brief: brief("the lamps are drawn", 1) });
+    const lead = { ...session("lead"), shortId: "b2n9" };
+    expect(goesOn({ session: part }, undefined, { ...around, live: [lead] })).toEqual({ kind: "waits", says: "asks b2n9" });
+    expect(goesOn({ session: part }, undefined, around).says).toBe("asks its owner");
+    expect(goesOn({ session: { ...part, owner: { session: "lead" } } }, undefined, around)).toEqual({ kind: "rests", says: "the lamps are drawn" });
+  });
+
   test("its parts, unless it names the wait itself", () => {
     const view = treeView(tree([agent("quay", { threads: [thread("t1", { to: "quay" })] })]), []);
     const says = (heads: TreeBranch, words = "the plan is drawn") => goesOn({ session: at("idle", { brief: brief(words, 1) }) }, heads, { ...around, view });

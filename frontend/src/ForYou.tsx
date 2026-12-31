@@ -22,6 +22,8 @@ interface Props {
   onReport(of: Wait): void;
   onSeen(of: Report): void;
   onStart(of: Report, next: NextCard): void;
+  /** Puts a stuck one away until it moves again. */
+  onLeave?(key: string): void;
   onDismiss(): void;
 }
 
@@ -32,7 +34,7 @@ const parts = [
 ] as const;
 
 /** For you: all that waits for the Operator, of every Agent and of the Desk, in one list, the oldest question first. */
-export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onReport, onSeen, onStart, onDismiss }: Props) {
+export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onReport, onSeen, onStart, onLeave, onDismiss }: Props) {
   /** By its key, so that a row that goes above it does not move the choice. */
   const [chosen, setChosen] = useState(() => rowsIn(list)[0]?.key ?? "");
   const [, drawAgain] = useReducer((n: number) => n + 1, 0);
@@ -65,6 +67,7 @@ export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onRep
         const next = moved(ev, isGone && ev.key === "ArrowUp" ? 0 : at, rows.length, "ArrowUp", "ArrowDown");
         if (next !== null) setChosen(rows[next].key);
         else if (ev.key === "Enter") open(rows[at]);
+        else if (ev.key.toLowerCase() === "l" && !ev.metaKey && !ev.ctrlKey && !(ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) && rows[at]?.leaves) onLeave?.(rows[at].leaves);
       }}
     >
       <h2>
@@ -88,7 +91,7 @@ export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onRep
                   read === w.key && w.report ? (
                     <ReportCard key={w.key} report={w.report} open now={now} sessions={sessions} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} onStart={(next) => onStart(w.report!, next)} onSession={onSession} />
                   ) : (
-                    <div key={w.key} className={w.asks && "asked"} onMouseMove={() => point(w)}>
+                    <div key={w.key} className={w.asks ? "asked" : w.leaves && "leaves"} onMouseMove={() => point(w)}>
                       <button type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onClick={() => open(w)}>
                         {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}
                         <span className="who">
@@ -101,6 +104,11 @@ export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onRep
                         </span>
                         <span className="does">{act}</span>
                       </button>
+                      {w.leaves && onLeave && (
+                        <button type="button" tabIndex={-1} className="leave" title="It goes from here until its session has another turn (L)" onClick={() => onLeave(w.leaves!)}>
+                          Leave it
+                        </button>
+                      )}
                       {w.asks && <TypedAnswer row={w} drafts={drafts} onAnswer={onAnswer} onFocus={() => setChosen(w.key)} onDraft={drawAgain} />}
                     </div>
                   ),

@@ -59,6 +59,8 @@ export interface SessionInfo {
   startedBy?: string;
   /** The end of the work that it was started for; none while that goes on. Whether it has a row says isOver (model.ts). */
   over?: Over;
+  /** The session that it asks in place of the Operator, and what it asks there; none for one that asks the Operator. */
+  owner?: { session: string; question?: string };
   /** What the agent runs on and how much of it is used, once it said so; pi does not. */
   usage?: Usage;
   /** The tool the agent runs now, or asks about. */
@@ -592,6 +594,15 @@ export interface PauseState {
   stopped: string[];
 }
 
+/** Work that stands still: that of a session, or a request to an Agent on which no session works. */
+export interface Stuck {
+  key: string;
+  session?: string;
+  agent?: string;
+  says: string;
+  since: string;
+}
+
 export interface Feed {
   projects: Project[];
   sessions: Session[];
@@ -599,6 +610,8 @@ export interface Feed {
   results?: WaitingResult[];
   /** What the Operator has not put away, the oldest first. None from a core older than the reports. */
   reports?: Report[];
+  /** The work that stands still while nothing says what it waits for, but for the sessions whose program ended. None from a core older than it. */
+  stuck?: Stuck[];
   /** The cards of the Board, in its order; the archive is apart. None from a core older than them, as the topics and the sort. */
   cards?: Card[];
   topics?: Topic[];
@@ -2065,6 +2078,11 @@ export class Core {
   /** Says that what a session's agent asks in its last text needs no answer. */
   dropQuestion(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}/question`);
+  }
+
+  /** Puts away what is stuck until it moves again. */
+  leaveStuck(key: string): Promise<void> {
+    return this.call("POST", "/api/stuck/leave", { key });
   }
 
   /** Says that the Operator looks at what a session is about; whether new words come, since those there are old. */

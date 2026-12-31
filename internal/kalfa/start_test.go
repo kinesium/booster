@@ -14,7 +14,7 @@ const startedDoc = `{"schema":2,"action":"start","note":"5876ef58","task":"feat-
 func TestStartOwner(t *testing.T) {
 	c := prints(t, "agents worker --note 5876ef58 --branch feat/boats --starter talk --json", startedDoc)
 	got, err := c.StartOwner(ctx, "/run/booster.sock", OwnerStart{Note: "5876ef58", Role: RoleWorker, Branch: "feat/boats", Starter: "talk"})
-	want := StartedOwner{Note: "5876ef58", Task: "feat-boats", ShortID: "m3e3", Role: RoleWorker, How: HowStarted, Session: HostSession{HostBooster, "1d6140c7"}, Notes: []string{"the worktree is new"}}
+	want := StartedOwner{Note: "5876ef58", Task: "feat-boats", ShortID: "m3e3", Role: RoleWorker, How: HowStarted, Session: HostSession{Host: HostBooster, ID: "1d6140c7", Machine: "desk"}, Notes: []string{"the worktree is new"}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%v\n got %+v\nwant %+v", err, got, want)
 	}

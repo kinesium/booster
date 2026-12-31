@@ -52,6 +52,7 @@ import (
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/owners"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
@@ -154,6 +155,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	kalfaFirst := flags.Duration("kalfa-first", kalfaFirst(e.inst), "where kalfa follows its develop, bring it up to date by itself, and how long the memory sync at the start, after a wake and at the return of the network waits for that, 0 for never (default: 5m in the main instance, never in any other, since the Operator's sessions run on that kalfa)")
 	temporaryAfter := flags.Duration("temporary-after", ptyhost.TemporaryAfter, "how long a temporary shell stays with no command that runs")
 	restAfter := flags.Duration("rest-after", over.After, "how long a session whose work is over rests before it sleeps, or ends where there is no report on it")
+	stuckAfter := flags.Duration("stuck-after", owners.Rest, "how long a session rests with its work open and nothing named that it waits for before it shows as stuck")
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, and at most each minute for a commit of develop on a machine that follows it, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
@@ -328,7 +330,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	ended := past.Open(filepath.Join(state, "past-sessions.jsonl"))
 	arranged := arrangement.New(filepath.Join(state, arrangedFile))
 	transcripts := transcript.New(environ)
-	live := func() []session.Info { return host.List() }
+	var parts *owners.Owners
+	live := func() []session.Info { return parts.Mark(host.List()) }
 	tasks = overview.New(overview.Sources{
 		Kalfa:    kalfaCLI,
 		Projects: projects.Overview,
@@ -372,12 +375,32 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if err != nil {
 		return nil, err
 	}
+	parts, err = owners.Open(filepath.Join(state, "owners.json"), owners.Sources{
+		Sessions:     func() []session.Info { return host.List() },
+		Works:        tasks.Works,
+		Over:         ends.Over,
+		Requests:     tasks.Requests,
+		Machine:      kept.Machine,
+		WaitsForCard: kept.WaitsForCard,
+		Paused:       func() bool { return pauses.Holds() },
+		Prompt:       func(id string, p session.Prompt) (session.Delivery, error) { return host.Prompt(id, p) },
+		Withdraw:     func(id, key string) (bool, error) { return host.Withdraw(id, key) },
+		DropQuestion: func(id string) error { return host.DropQuestion(id) },
+		AskAgain:     func(id string, q agentstate.Question) error { return host.AskAgain(id, q) },
+		ReadTasks:    tasks.ChangedIn,
+		ReadRequests: tasks.ThreadsChanged,
+		OnChange:     func() { feeds.Changed() },
+		Rest:         *stuckAfter,
+	})
+	if err != nil {
+		return nil, err
+	}
 	runs := programs(files)
 	var closesAfter time.Duration
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Over: func() map[string]session.Over { return ends.Over() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Pause: func() *pause.State { return pauses.State() }, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	feeds = feed.New(feed.Sources{Sessions: func() []session.Info { return host.List() }, Owned: parts.Mark, Stuck: parts.Stuck, Over: func() map[string]session.Over { return ends.Over() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Pause: func() *pause.State { return pauses.State() }, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -556,6 +579,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Results:   waiting,
 		Reports:   told,
 		Ends:      ends,
+		Owners:    parts,
 		Past:      ended,
 		Returns:   bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
 		Recent:    recents,
@@ -565,6 +589,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Focus: func(window any, id string) {
 			watcher.Focus(window, id)
 			ends.Focus(window, id)
+			parts.Focus(window, id)
 		},
 		PageOrigin:  window.PageOrigin,
 		Servers:     lsp.NewPool(lsp.Languages(), environ),
@@ -669,6 +694,9 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	atEnds, noMoreEnds := feeds.Subscribe()
 	defer noMoreEnds()
 	go ends.Run(ctx, atEnds) // after Restore
+	toOwners, noMoreOwners := feeds.Subscribe()
+	defer noMoreOwners()
+	go parts.Run(ctx, toOwners) // after Restore
 	sorted := make(chan struct{})
 	go func() {
 		defer close(sorted)
