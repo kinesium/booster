@@ -40,8 +40,9 @@ type logind struct {
 	sleep *os.File      // the inhibitor of the sleep; nil for none
 	lid   *os.File      // that of the lid; nil for none, as while it is closed
 	heard chan sign
-	// closed is the lid as the last sign had it, or the last take.
-	closed atomic.Bool
+	// closed is the lid as the last sign had it, or the last take. Each take puts a new
+	// pointer here, by which the watch knows that its own look is the older one.
+	closed atomic.Pointer[bool]
 	fault  string // why the lid could not be held, as the log has it
 }
 
@@ -50,7 +51,9 @@ func newMachine() machine {
 }
 
 func newLogind(dial func() (*dbus.Conn, error)) *logind {
-	return &logind{dial: dial, every: lookEvery, wait: callTimeout, heard: make(chan sign, queueSize)}
+	l := &logind{dial: dial, every: lookEvery, wait: callTimeout, heard: make(chan sign, queueSize)}
+	l.closed.Store(new(bool))
+	return l
 }
 
 // inOrder keeps a wake behind its sleep.
@@ -90,7 +93,7 @@ func (l *logind) take() (allowed time.Duration, err error) {
 func (l *logind) takeLid() {
 	closed := true
 	err := property(l.bus, "LidClosed", &closed)
-	l.closed.Store(closed)
+	l.closed.Store(&closed)
 	if !closed {
 		l.lid, err = l.inhibit("handle-lid-switch", "block")
 	}
@@ -194,7 +197,7 @@ func (l *logind) watchLid(bus *dbus.Conn) {
 			return
 		case <-tick.C:
 		}
-		var closed bool
+		was, closed := l.closed.Load(), false
 		if err := property(bus, "LidClosed", &closed); err != nil {
 			if !blind && bus.Connected() {
 				l.heard <- lost
@@ -203,10 +206,13 @@ func (l *logind) watchLid(bus *dbus.Conn) {
 			continue
 		}
 		blind = false
-		switch was := l.closed.Swap(closed); {
-		case closed && !was:
+		if !l.closed.CompareAndSwap(was, &closed) {
+			continue
+		}
+		switch {
+		case closed && !*was:
 			l.heard <- closes
-		case was && !closed:
+		case *was && !closed:
 			l.heard <- woke
 		}
 	}

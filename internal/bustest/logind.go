@@ -33,6 +33,7 @@ type Logind struct {
 	closed    bool            // the lid
 	refuses   map[string]bool // by what an inhibitor is for
 	late      time.Duration   // how long an inhibitor for the lid takes
+	look      chan struct{}   // of CatchLook; nil for none
 	held      map[string]int  // the same
 	taken     []string
 }
@@ -61,6 +62,17 @@ func (l *Logind) Late(by time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.late = by
+}
+
+// CatchLook waits for the next look at the lid, and keeps back what it saw until answer is
+// called. The looks after it are answered at once.
+func (l *Logind) CatchLook() (answer func()) {
+	look := make(chan struct{})
+	l.mu.Lock()
+	l.look = look
+	l.mu.Unlock()
+	look <- struct{}{}
+	return func() { close(look) }
 }
 
 // Held is how many inhibitors for what are held now.
@@ -145,7 +157,17 @@ func (m login) Get(iface, name string) (dbus.Variant, *dbus.Error) {
 	case iface == loginManager && name == "InhibitDelayMaxUSec":
 		return dbus.MakeVariant(uint64(m.l.most / time.Microsecond)), nil
 	case iface == loginManager && name == "LidClosed" && !m.l.refuses[name]:
-		return dbus.MakeVariant(m.l.closed), nil
+		closed, look := m.l.closed, m.l.look
+		if m.l.look = nil; look != nil {
+			m.l.mu.Unlock()
+			<-look
+			select {
+			case <-look:
+			case <-m.l.over:
+			}
+			m.l.mu.Lock()
+		}
+		return dbus.MakeVariant(closed), nil
 	}
 	return dbus.Variant{}, dbus.NewError("org.freedesktop.DBus.Error.UnknownProperty", nil)
 }
