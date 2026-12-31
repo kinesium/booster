@@ -631,6 +631,11 @@ allows something goes from the window through the core to the owner, and no agen
 it. The core adds nothing to the words. A frame with the agent's question round them was
 rejected: the text of an agent would then stand where the check reads the user.
 
+This was tried on 2026-12-31 with Claude Code 2.1.354 in auto mode, in an instance of its own.
+The check refused a force push to `main` of a scratch repository, the agent asked, and the
+Operator typed "yes" under the question in the window. The core gave that one word to the
+session, and the check let the same command through. It is one case, of one kind of step.
+
 The other half is that a text from an agent says so. Until now the core typed the prompt of
 `booster prompt` just as it types the Operator's, and Claude Code (2.1.354) records both as typed
 by a human, so nothing but the words themselves can tell them apart. The way in for agents also
