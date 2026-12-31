@@ -2,6 +2,7 @@ package cards
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,9 @@ const (
 	hereName = "cards-here.json"
 	// startsName has what became of the cards of Ready.
 	startsName = "cards-starts.json"
+	// holdsName has what holds the starts on this machine, in a file that no booster up
+	// to 0.5.0 writes again without it.
+	holdsName = "cards-holds.json"
 )
 
 // disk is where the cards are kept. It is the only part that knows in which
@@ -40,7 +44,7 @@ type disk struct {
 	files  map[string]*file                  // by their paths
 	closed map[string]error                  // the folders that cannot be read
 	here   hereFile
-	kept   []byte // here, as its file has it
+	kept   map[string][]byte // the files of this machine, by their names
 	starts Starts
 	kalfa  inKalfa
 	now    func() time.Time
@@ -89,12 +93,12 @@ type (
 		Given map[string]Given       `json:"given"`
 		Waits map[string]Wait        `json:"waits"`
 		From  map[string]StartedFrom `json:"from,omitempty"`
-
-		Paused *time.Time          `json:"paused,omitempty"`
-		Now    map[string]StartNow `json:"now,omitempty"`
-
-		Counted map[string]bool `json:"counted,omitempty"`
-		Ties    []Tie           `json:"ties,omitempty"`
+	}
+	holdsFile struct {
+		Paused  *time.Time          `json:"paused,omitempty"`
+		Now     map[string]StartNow `json:"now,omitempty"`
+		Counted map[string]bool     `json:"counted,omitempty"`
+		Ties    []Tie               `json:"ties,omitempty"`
 	}
 )
 
@@ -107,7 +111,7 @@ var (
 )
 
 func newDisk(dir string) disk {
-	return disk{dir: dir, put: jsonfile.PutBytesDurable, files: map[string]*file{}, closed: map[string]error{}, now: time.Now}
+	return disk{dir: dir, put: jsonfile.PutBytesDurable, files: map[string]*file{}, closed: map[string]error{}, kept: map[string][]byte{}, now: time.Now}
 }
 
 func (d *disk) path(name string) string { return filepath.Join(d.dir, name) }
@@ -119,10 +123,17 @@ func (f *file) path() string { return filepath.Join(f.folder.Dir, f.name) }
 // load reads what belongs to this machine. A file that cannot be read is kept
 // beside it, and what it has starts anew.
 func (d *disk) load() error {
-	var starts startsFile
-	err := errors.Join(d.read(hereName, &d.here), d.read(startsName, &starts), d.loadWaiting())
-	d.starts = Starts{Given: starts.Given, Waits: starts.Waits, From: starts.From, Paused: starts.Paused, Now: starts.Now, Counted: starts.Counted, Ties: starts.Ties}
-	d.kept, _ = indented(d.here)
+	var starts struct {
+		startsFile
+		holdsFile
+	}
+	var holds *holdsFile
+	err := errors.Join(d.read(hereName, &d.here), d.read(startsName, &starts), d.read(holdsName, &holds), d.loadWaiting())
+	d.kept[hereName], _ = indented(d.here)
+	d.kept[startsName], _ = indented(starts.startsFile)
+	d.kept[holdsName], _ = indented(cmp.Or(holds, &holdsFile{}))
+	holds = cmp.Or(holds, &starts.holdsFile)
+	d.starts = Starts{Given: starts.Given, Waits: starts.Waits, From: starts.From, Paused: holds.Paused, Now: holds.Now, Counted: holds.Counted, Ties: holds.Ties}
 	if d.here.Machine == "" {
 		d.here.Machine = machineName()
 	}
@@ -448,15 +459,8 @@ func (d *disk) save(base, next *state, how saving) error {
 	if err := d.saveHere(before); err != nil {
 		return err
 	}
-	if !reflect.DeepEqual(next.starts, d.starts) {
-		b, err := indented(startsFile{Given: next.starts.Given, Waits: next.starts.Waits, From: next.starts.From, Paused: next.starts.Paused, Now: next.starts.Now, Counted: next.starts.Counted, Ties: next.starts.Ties})
-		if err != nil {
-			return err
-		}
-		if err := d.writeOwn(startsName, b); err != nil {
-			return err
-		}
-		d.starts = next.starts.clone()
+	if err := d.saveStarts(next.starts.clone()); err != nil {
+		return err
 	}
 	if !asked && !how.tried && (movesFiles(base, next, entries) || d.kalfa.answers() && (d.movesByKey(base, next, notes) || d.movesByKey(base, next, own))) {
 		return errAskFirst
@@ -503,14 +507,34 @@ func (d *disk) save(base, next *state, how saving) error {
 func idsOf(set map[string]bool) []string { return slices.Sorted(maps.Keys(set)) }
 
 func (d *disk) saveHere(h hereFile) error {
-	b, err := indented(h)
-	if err != nil || bytes.Equal(b, d.kept) {
+	if err := d.saveOwn(hereName, h); err != nil {
 		return err
 	}
-	if err := d.writeOwn(hereName, b); err != nil {
+	d.here = h
+	return nil
+}
+
+func (d *disk) saveStarts(next Starts) error {
+	if err := d.saveOwn(holdsName, holdsFile{Paused: next.Paused, Now: next.Now, Counted: next.Counted, Ties: next.Ties}); err != nil {
 		return err
 	}
-	d.here, d.kept = h, b
+	d.starts.Paused, d.starts.Now, d.starts.Counted, d.starts.Ties = next.Paused, next.Now, next.Counted, next.Ties
+	if err := d.saveOwn(startsName, startsFile{Given: next.Given, Waits: next.Waits, From: next.From}); err != nil {
+		return err
+	}
+	d.starts = next
+	return nil
+}
+
+func (d *disk) saveOwn(name string, v any) error {
+	b, err := indented(v)
+	if err != nil || bytes.Equal(b, d.kept[name]) {
+		return err
+	}
+	if err := d.writeOwn(name, b); err != nil {
+		return err
+	}
+	d.kept[name] = b
 	return nil
 }
 
