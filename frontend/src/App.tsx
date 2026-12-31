@@ -777,6 +777,10 @@ function WindowPage() {
     void config.back();
     dispatch({ type: "settings", open: true, setting: key });
   };
+  const showVersions = () => {
+    void config.back();
+    dispatch({ type: "settings", open: true, group: "Updates" });
+  };
   const openNew = useCallback((groupName: string, dir?: string) => {
     events.current?.refresh(); // a worktree may be new
     dispatch({ type: "dialog", dialog: { kind: "new", group: groupName, dir } });
@@ -2197,7 +2201,7 @@ function WindowPage() {
             name={params.name}
             frame={frame}
             actions={wails}
-            version={update.view ? { short: versionHere(update.view), tip: `booster ${versionHere(update.view)}\n${originOf(update.view)}`, onOpen: () => showSetting("updates.auto") } : undefined}
+            version={update.view ? { short: versionHere(update.view), tip: `booster ${versionHere(update.view)}\n${originOf(update.view)}`, onOpen: showVersions } : undefined}
             update={newVersion ? { number: newVersion, onOpen: () => run({ do: "update" }) } : undefined}
             island={
               <Island

@@ -214,6 +214,7 @@ describe("Settings", () => {
     expect(second.setting).not.toBe(first.setting);
     expect(run(second, settings, settings).setting).toBeNull();
   });
+  test("shows a group that is asked for", () => expect(run(ui, { type: "settings", open: true, group: "Updates" }).setting).toEqual({ group: "Updates" }));
   test("gives way to the Overview, a session and a Project", () => {
     const open = run(ui, settings);
     expect(run(open, { type: "view", view: "overview" }).view).toBe("overview");

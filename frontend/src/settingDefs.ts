@@ -13,6 +13,8 @@ export interface Choice {
   label: string;
 }
 
+export type SettingsSpot = { key: string } | { group: string };
+
 export interface SettingDef {
   key: string;
   title: string;
