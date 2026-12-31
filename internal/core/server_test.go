@@ -151,7 +151,7 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	if err != nil {
 		t.Fatal(err)
 	}
-	f = feed.New(feed.Sources{Sessions: host.List, Owned: parts.Mark, Stuck: parts.Stuck, Over: ends.Over, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: host.Limits})
+	f = feed.New(feed.Sources{Sessions: host.List, Owned: parts.Mark, Stuck: parts.Stuck, Over: ends.Over, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: host.Limits, KalfaSaid: tasks.Said})
 	kalfas := kalfasetup.New(kalfasetup.Options{Kalfa: kalfaCLI, Projects: projects, Changed: tasks.AgentChanged})
 	steps, err := setup.Open(setup.Options{File: filepath.Join(dir, "setup.json"), Projects: projects, Offers: missing.List, Worked: func() bool { return len(host.List()) > 0 }, Tools: setup.NewTools(os.Environ(), nil), Kalfa: kalfas.State, Agents: tasks.Agents})
 	if err != nil {

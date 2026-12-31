@@ -158,8 +158,16 @@ func (c *Card) shapeMode(to *string) error {
 
 func (s *state) countMarked() {
 	for _, c := range s.board {
-		if c.Closed == nil && c.Mode != nil && c.Task != nil {
-			put(&s.starts.Counted, c.ID, true)
+		if c.Closed != nil || c.Task == nil || c.isFreed() {
+			continue
+		}
+		i := slices.IndexFunc(s.starts.Ties, func(t Tie) bool { return t.Card == c.ID && c.isTiedTo(t.Task) })
+		if c.Mode == nil && !s.starts.Counted[c.ID] && i < 0 {
+			continue
+		}
+		put(&s.starts.Counted, c.ID, true)
+		if i < 0 {
+			s.starts.Ties = append(s.starts.Ties, Tie{Card: c.ID, Project: c.Project, Task: *c.Task})
 		}
 	}
 }
@@ -173,6 +181,25 @@ func (s *state) dropCounted() {
 		return c.Task == nil || c.isFreed()
 	})
 }
+
+func (s *state) dropTies(before *state) {
+	s.starts.Ties = slices.DeleteFunc(s.starts.Ties, func(t Tie) bool {
+		if c, err := s.open(t.Card); err == nil && c.isTiedTo(t.Task) {
+			return c.isFreed()
+		}
+		was, err := before.open(t.Card)
+		return err == nil && was.isTiedTo(t.Task)
+	})
+}
+
+func (s *Store) TieIsOver(t Tie) error {
+	return s.changeHere(func(st *state) error {
+		st.starts.Ties = slices.DeleteFunc(st.starts.Ties, func(o Tie) bool { return o == t })
+		return nil
+	})
+}
+
+func (c Card) isTiedTo(t Task) bool { return c.Task != nil && *c.Task == t }
 
 func (c Card) isFreed() bool { return c.Freed && c.Mode == nil && c.Task != nil }
 

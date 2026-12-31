@@ -308,7 +308,7 @@ func TestPiExtension(t *testing.T) {
 	if want := []string{
 		`POST /api/sessions/s1/agent {"event":"started","agent":"i1"}`,
 		`POST /api/sessions/s1/work {"tool":{"event":"started","id":"c1","name":"Bash","detail":"go test ./..."}}`,
-		`POST /api/sessions/s1/work {"tool":{"event":"ended","id":"c1"}}`,
+		`POST /api/sessions/s1/work {"tool":{"event":"ended","id":"c1","detail":"go test ./..."}}`,
 		`POST /api/sessions/s1/work {"tool":{"event":"started","id":"c3","name":"Bash","detail":"sleep 9"}}`,
 		`POST /api/sessions/s1/work {"tool":{"event":"ended"}}`,
 		`POST /api/sessions/s1/agent {"event":"finished"}`,

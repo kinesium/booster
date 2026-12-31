@@ -208,6 +208,22 @@ func (i *installed) is(mark string) {
 	}
 }
 
+func (i *installed) goesSilent() {
+	i.t.Helper()
+	silent, err := core.ReadInfo(i.paths)
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(i.dir, fallNowFile), nil, 0o600); err != nil {
+		i.t.Fatal(err)
+	}
+	eventually(i.t, "the version before runs again", func() bool {
+		news, err := i.state().News()
+		now, unread := core.ReadInfo(i.paths)
+		return err == nil && news != nil && news.Is == versions.Fell && unread == nil && now.Token != silent.Token && i.client.Ping() == nil
+	})
+}
+
 func (i *installed) state() versions.Store {
 	return versions.In(filepath.Join(i.dir, ".local", "state", "booster-"+installedAs))
 }
@@ -376,13 +392,7 @@ func TestAVersionThatGoesSilentGivesTheSessionsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(i.dir, fallNowFile), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "the version before runs again", func() bool {
-		news, err := i.state().News()
-		return err == nil && news != nil && news.Is == versions.Fell && i.client.Ping() == nil
-	})
+	i.goesSilent()
 	if b, err := os.ReadFile(i.at); err != nil || strings.HasSuffix(string(b), hangsLater) {
 		t.Errorf("the version that went silent is still there (%v)", err)
 	}
@@ -392,6 +402,52 @@ func TestAVersionThatGoesSilentGivesTheSessionsBack(t *testing.T) {
 	list, err := i.client.List()
 	if err != nil || len(list) != 2 || !slices.ContainsFunc(list, func(s session.Info) bool { return s.ID == made.ID }) {
 		t.Errorf("the sessions are %+v, %v, want also the one that the fallen version made", list, err)
+	}
+}
+
+func TestAPromptThatASilentVersionTypedIsNotTypedAgain(t *testing.T) {
+	i := putInPlace(t)
+	i.args = []string{"-trial", "10m", "-silent", "2s"}
+	bin, turnEnds, log := filepath.Dir(i.at), filepath.Join(i.dir, "turn-ends"), filepath.Join(i.dir, "log")
+	for name, text := range map[string]string{
+		filepath.Join(bin, "claude"): standInClaude,
+		filepath.Join(i.dir, "acts"): "acts() { while [ ! -e " + turnEnds + " ]; do sleep 0.05; done; }",
+	} {
+		if err := os.WriteFile(name, []byte(text), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	i.environ = append(slices.DeleteFunc(i.environ, func(kv string) bool { return strings.HasPrefix(kv, "PATH=") }), "PATH="+bin+":"+os.Getenv("PATH"), "BOOSTER="+i.at)
+	got := func(prompt string) int {
+		b, _ := os.ReadFile(log)
+		return strings.Count(string(b), "got "+prompt+"\n")
+	}
+	i.start()
+	agent, err := i.client.Create(session.Spec{Kind: session.KindClaude, Dir: i.dir, Prompt: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the agent is in its turn", func() bool { return got("first") == 1 })
+	if d, err := i.client.Prompt(agent.ID, session.Prompt{Text: "second", Submit: true, WhenIdle: true}); err != nil || !d.Queued {
+		t.Fatalf("the second prompt does not wait: %+v, %v", d, err)
+	}
+	if out, err := i.run(i.build(hangsLater), "install", i.at); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if err := os.WriteFile(turnEnds, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the new version types the prompt that waited", func() bool { return got("second") == 1 })
+	i.goesSilent()
+	if _, err := i.client.Prompt(agent.ID, session.Prompt{Text: "third", Submit: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := i.client.Prompt(agent.ID, session.Prompt{Text: "fourth", Submit: true, WhenIdle: true}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the agent gets the prompts that come after", func() bool { return got("fourth") == 1 })
+	if n := got("second"); n != 1 {
+		t.Errorf("the agent got the prompt that waited %d times", n)
 	}
 }
 

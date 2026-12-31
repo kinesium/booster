@@ -174,7 +174,7 @@ export default function (pi: any) {
   // agent_end is not the end: pi may retry, compact or go on with a queued
   // message. It is the one that has the messages.
   let text = "";
-  const commands = new Set<string>();
+  const commands = new Map<string, string | undefined>();
   pi.on("agent_end", (event: any) => {
     text = lastText(event?.messages);
   });
@@ -187,12 +187,13 @@ export default function (pi: any) {
   });
   pi.on("tool_execution_start", (event: any) => {
     if (!shown || event?.toolName !== "bash" || event.parentToolCallId) return;
-    commands.add(event.toolCallId);
+    commands.set(event.toolCallId, event.args?.command);
     send("work", { tool: { event: "started", id: event.toolCallId, name: "Bash", detail: event.args?.command } });
   });
   pi.on("tool_execution_end", (event: any) => {
+    const detail = commands.get(event?.toolCallId);
     if (!commands.delete(event?.toolCallId)) return;
-    send("work", { tool: { event: "ended", id: event.toolCallId } });
+    send("work", { tool: { event: "ended", id: event.toolCallId, detail } });
   });
   pi.on("tool_result", (event: any, ctx: any) => {
     if (!shown || event?.isError || (event?.toolName !== "write" && event?.toolName !== "edit")) return;

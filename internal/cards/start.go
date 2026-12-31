@@ -102,6 +102,7 @@ type Starts struct {
 	Now    map[string]StartNow
 
 	Counted map[string]bool
+	Ties    []Tie
 	// Machine is the name of this one: what became of a card that got its yes on
 	// another one is known there alone.
 	Machine string
@@ -113,9 +114,15 @@ type Starts struct {
 	Unsure bool
 }
 
+type Tie struct {
+	Card    string `json:"card"`
+	Project string `json:"project"`
+	Task    Task   `json:"task"`
+}
+
 func (s Starts) clone() Starts {
 	s.Given, s.Waits, s.From, s.Now = maps.Clone(s.Given), maps.Clone(s.Waits), maps.Clone(s.From), maps.Clone(s.Now)
-	s.Counted = maps.Clone(s.Counted)
+	s.Counted, s.Ties = maps.Clone(s.Counted), slices.Clone(s.Ties)
 	return s
 }
 

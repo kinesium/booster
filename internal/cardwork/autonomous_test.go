@@ -166,7 +166,7 @@ func (h *noteHome) changed(n, set map[string]any, operator bool) (map[string]any
 	if n["state"] == "ready" && was["state"] != "ready" {
 		n["ready"] = map[string]any{"at": h.clock, "machine": "desk"}
 	}
-	if n["state"] == "done" {
+	if n["state"] == "done" || n["state"] == "dropped" {
 		n["closed"] = map[string]any{"at": h.clock}
 	} else {
 		delete(n, "closed")

@@ -260,6 +260,14 @@ agent works and every ten minutes at rest, since a read runs kalfa three times
 per Project. `GET /api/projects/<name>/changes?dir=` reads the
 changes of one checkout once, for a session's card.
 
+A request that a session sends does not wait for that minute. The core reads the request
+threads again when a `kalfa agents request` command ends in a session, and when a request
+session starts, ends or leaves its turn; the Tasks have signs of the same kind. The end of
+a command comes from the report of the agent's tool, since the feed gathers the tools of a
+second and would miss a shorter one. When kalfa then says something new, `kalfaSaid` in the
+feed gets another number, and the window asks for `?known=1`: the tree with the newest read of
+each part, which runs no kalfa.
+
 The same answer has `activity`, what the sessions of each Agent did, so the
 Activity view costs no read of its own. The core joins the starts it saw with
 the closed Sections and Tasks and the moves of the request threads, at most a

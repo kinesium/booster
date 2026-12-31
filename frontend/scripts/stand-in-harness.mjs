@@ -63,6 +63,13 @@ const finish = (more) => {
   hook("Stop", { last_assistant_message: "Done.", background_tasks: [], session_crons: [], ...more });
   state(false);
 };
+const does = (command) => {
+  const tool = { tool_name: "Bash", tool_use_id: `does ${command}`, tool_input: { command } };
+  hook("PreToolUse", tool);
+  const { status, stderr } = spawnSync("/bin/sh", ["-c", command], { env: { ...process.env, CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: id }, encoding: "utf8" });
+  if (status !== 0) appendFileSync(file, `${stderr}\n`);
+  hook(status === 0 ? "PostToolUse" : "PostToolUseFailure", tool);
+};
 let endsAtEsc = null;
 let acting = 0;
 const turn = async (typed) => {
@@ -96,7 +103,8 @@ const turn = async (typed) => {
       appendFileSync(file, "Interrupted\n");
       state(false);
     };
-  } else if (prompt === "work") {
+  } else if (prompt === "work" || prompt.startsWith("does: ")) {
+    if (prompt !== "work") does(prompt.slice("does: ".length));
     const look = setInterval(() => existsSync(`${home}/turn-ends`) && (clearInterval(look), finish()), 50);
   } else if (prompt === "ask" || prompt.startsWith("ask: ")) {
     const question = prompt.slice("ask: ".length);
