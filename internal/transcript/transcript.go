@@ -19,6 +19,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -86,10 +87,12 @@ type format interface {
 func New(environ []string) *Store {
 	home := shellenv.Get(environ, "HOME")
 	piDir := cmp.Or(expand(shellenv.Get(environ, "PI_CODING_AGENT_DIR"), home), filepath.Join(home, ".pi", "agent"))
+	castroDir := cmp.Or(expand(shellenv.Get(environ, "CASTRO_CODING_AGENT_DIR"), home), filepath.Join(home, ".castro", "agent"))
 	return &Store{
 		formats: map[session.Kind]format{
 			session.KindClaude: claude{projects: filepath.Join(cmp.Or(shellenv.Get(environ, "CLAUDE_CONFIG_DIR"), filepath.Join(home, ".claude")), "projects")},
 			session.KindPi:     pi{sessions: filepath.Join(piDir, "sessions"), own: expand(shellenv.Get(environ, "PI_CODING_AGENT_SESSION_DIR"), home)},
+			session.KindCastro: pi{sessions: filepath.Join(castroDir, "sessions"), own: expand(shellenv.Get(environ, "CASTRO_CODING_AGENT_SESSION_DIR"), home)},
 		},
 		gate: make(chan struct{}, readsAtOnce),
 	}
@@ -147,42 +150,63 @@ func (s *Store) End(ctx context.Context, kind session.Kind, id string) (End, err
 	return End{Turns: c.turns, Recap: c.recap, IsOld: c.recap != "" && len(c.turns) > c.summed}, err
 }
 
-// read reads a transcript, or its last bytes when last is not 0. The line that
-// this cuts is broken, so it tells nothing.
+// read reads a transcript, or its last bytes when last is not 0, together with
+// the conversations that it goes on from.
 func (s *Store) read(ctx context.Context, kind session.Kind, id string, last int64) (conversation, error) {
 	f, ok := s.formats[kind]
-	if !ok || !isID(id) {
+	if !ok {
 		return conversation{}, ErrNone
+	}
+	c, size, err := s.readOne(ctx, f, id, last)
+	left := last - size
+	for seen := []string{id}; err == nil && c.from != "" && !slices.Contains(seen, c.from) && (last == 0 || left > 0); left -= size {
+		seen = append(seen, c.from)
+		var before conversation
+		if before, size, err = s.readOne(ctx, f, c.from, left); errors.Is(err, ErrNone) {
+			return c, nil
+		}
+		c.goesOnFrom(before)
+	}
+	return c, err
+}
+
+// readOne reads one file. The line that last cuts is broken, so it tells
+// nothing.
+func (s *Store) readOne(ctx context.Context, f format, id string, last int64) (c conversation, size int64, err error) {
+	if !isID(id) {
+		return conversation{}, 0, ErrNone
 	}
 	path := newest(f.files(id))
 	if path == "" {
-		return conversation{}, ErrNone
+		return conversation{}, 0, ErrNone
 	}
 	select {
 	case s.gate <- struct{}{}:
 		defer func() { <-s.gate }()
 	case <-ctx.Done():
-		return conversation{}, ctx.Err()
+		return conversation{}, 0, ctx.Err()
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return conversation{}, err
+		return conversation{}, 0, err
 	}
 	defer file.Close()
+	st, err := file.Stat()
+	if err != nil {
+		return conversation{}, 0, err
+	}
 	if last > 0 {
-		if st, err := file.Stat(); err != nil {
-			return conversation{}, err
-		} else if _, err := file.Seek(max(0, st.Size()-last), io.SeekStart); err != nil {
-			return conversation{}, err
+		if _, err := file.Seek(max(0, st.Size()-last), io.SeekStart); err != nil {
+			return conversation{}, 0, err
 		}
 	}
-	c := conversation{turns: []Turn{}}
+	c = conversation{turns: []Turn{}}
 	err = eachLine(ctx, file, func(line []byte) {
 		if f.mayTell(line) {
 			f.take(&c, line)
 		}
 	})
-	return c, err
+	return c, st.Size(), err
 }
 
 func (s *Store) Has(kind session.Kind, id string) bool {
@@ -261,6 +285,15 @@ type conversation struct {
 	recap  string // the last one
 	summed int    // how many turns there were then
 	dir    string // where the agent runs, to which a tool's path is relative
+	from   string // the conversation that this one goes on from; "" for none
+	copies bool   // what comes next may be a copy of the last words of from
+}
+
+func (c *conversation) goesOnFrom(before conversation) {
+	c.turns = append(before.turns, c.turns...)
+	c.summed += len(before.turns)
+	c.recap = cmp.Or(c.recap, before.recap)
+	c.from = before.from
 }
 
 func (c *conversation) say(who Who, text string, at time.Time) {

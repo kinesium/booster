@@ -36,6 +36,8 @@ export function stepsBack(was: readonly Card[], now: readonly Card[], ready: rea
     // A topic takes a card out of Deferred, so that goes with it.
     if (before.later && (!after.later || place.topic !== undefined)) place.later = true;
     if (!before.later && after.later && place.topic === undefined) place.later = false;
+    const placed = (c: Card) => !!c.yours?.includes("place");
+    if (column === "inbox" && placed(after) && !placed(before)) place.mine = false;
     if (Object.keys(place).length > 0) steps.push({ card: before.id, place });
   }
   return steps;
@@ -51,7 +53,7 @@ export function undoStarts(n: number, all: number): string {
 }
 
 /** What an Undo started: n of the cards as they were, of which those of Ready are there again. */
-export const startedAgain = (n: number, was: readonly Card[]) => readyText(was.filter((c) => c.column === "ready" && !startsItself(c)).slice(0, n), true);
+export const startedAgain = (n: number, was: readonly Card[], paused = false) => readyText(was.filter((c) => c.column === "ready" && !startsItself(c)).slice(0, n), true, paused);
 
 /** What a card said that its new one does not say: the Operator's words as theirs, and an agent's as an agent's. */
 export function wordsBack(was: Card, now: Card): { yours: CardWords; agents: CardWords } {

@@ -435,7 +435,7 @@ pictures on 2026-12-29; statement 13 follows their decision of 2026-12-30 on rel
 
 - [x] (a) The thinnest way through, with kalfa's part in one request: the switch in the note box, the fifteen minutes, the start, and the brief in the card. Seen in an instance of its own with the real kalfa.
 - [x] (b) The answers: a decision refused, an undo, and a stopped card with its reason and its question; each goes on before new work. Seen with one card of each in that instance.
-- [ ] (c) What holds a card, and says so: two in work, five ends, a card that it depends on, the pause, the plan's limit; and Start now. Seen with six cards marked at once.
+- [x] (c) What holds a card, and says so: two in work, five ends, a card that it depends on, the pause, the plan's limit; and Start now. Seen with six cards marked at once, a stand-in agent and the real kalfa (`holds-run.mjs`); the five ends and the limit were made for it.
 - [ ] (d) The first real cards: the new kalfa on both machines, the changed words of the rules with the Operator's yes, booster opened. Seen when five small cards of the Board reach For you.
 - [ ] (e) Cards that are there already: the switch on the open card, what the sort writes for a marked one, what it asks, and a closed Project opened from the note box. Seen with a raw card of last week.
 - [ ] (f) Screen and structure work: the end Design, its brief with the pictures, and the same card that goes on after the yes. Seen with one real card of the kind screen.
@@ -597,7 +597,7 @@ while they had asked for work without questions, and wait for their look. Two of
 standing rules say the opposite of statement 2, that a next step waits as a card and that each
 step needs a yes; they change with the Operator's word, before step (b).
 
-- [ ] (a) booster: the row From agents, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys.
+- [x] (a) booster: the row From agents, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys. (PR #230)
 - [ ] (b) Both: a close names what comes next by its kind, a continuation starts by itself, and the card of the work stays and shows its steps. Seen with a card of three steps that needs one move by hand.
 - [ ] (c) Both: a continuation that waits, one that stops with a question, and one that the Operator stops. Seen with a card of each.
 - [ ] (d) Both: an idea on a report and in a session, with Now, Later and Not. Seen with one of each.

@@ -21,7 +21,7 @@ const whens: Record<RestartHold, string> = {
   program: "once its program is found",
 };
 
-const harnessNames: Record<string, string> = { claude: "Claude Code", pi: "pi" };
+const harnessNames: Record<string, string> = { claude: "Claude Code", pi: "pi", castro: "castro" };
 
 export const agentsOnly = (sessions: readonly Session[]) => sessions.filter((s) => s.kind !== "shell");
 

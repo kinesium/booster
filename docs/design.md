@@ -280,7 +280,7 @@ The selected Agent fills the window with one of two rooms, one key apart:
   in the same checkout. New session (Ctrl+Shift+T) opens in the
   [island](#the-look): the checkouts of the Agent's repositories, the one on the
   screen first, each with the marks of the agents that run in it, then what the
-  session should do, and what runs, Claude Code or pi. For a folder of no Project
+  session should do, and what runs, Claude Code, pi or castro. For a folder of no Project
   a folder field takes the place of the text and the checkouts, completed as it is
   typed and with the folders used before; a folder that holds a repository offers to
   become a Project. It was a menu before, chosen from
@@ -592,6 +592,48 @@ the agent reads it through kalfa when the talk turns to it. The guard that keeps
 from changing a repository comes last, since the main sessions changed no file of one in
 those two weeks. It holds only where an owner can be started: with no booster, the session
 that the Operator opened does the work itself.
+
+## castro and its handoffs
+
+castro is built on pi and moves a session to a new conversation by itself, also while nobody looks.
+Until 2026-12-31 booster knew that only as a cleared conversation: the results that waited counted as
+given, an open question in the text of the handoff marked the session as waiting for the Operator, and
+the transcript began anew. These statements hold since:
+
+A session runs one program, the program keeps a conversation, and castro moves its session to a new
+conversation by itself; booster's session follows it.
+
+1. The program of an agent's session is one of [Claude Code, pi, castro]. Each is a kind, and a
+   session keeps its kind for life.
+2. castro is built on pi, so booster speaks with it as with pi: the same extension, program status, first
+   prompt and set-aside key. Its own are the name of the program, the place of its conversations and its
+   version.
+3. The Operator chooses the kind where a session starts: [New session, the bar of a new tab, the
+   setting "New session starts", `booster new -kind castro`]. What starts by itself (a main session, what
+   kalfa starts) is Claude Code.
+4. A session has one current conversation. The next one comes in one of two ways, [cleared, handed off].
+   - cleared: a new talk begins, as after `/clear`.
+   - handed off: the first entry of the new conversation names the one that it goes on from, and that is
+     the one booster has for the session. Everything else is cleared.
+5. After a handoff the session is the same one: its id, place, name, short id, Task, sentences, files,
+   waiting prompts and waiting results. Only the conversation is new, and that one comes back after a
+   restart.
+6. The turn that writes the handoff is castro's own. No prompt began it, so it brings no result to the
+   agent, and its text asks the Operator nothing.
+7. The transcript of a session is its handed-off conversations one after the other, back to the first
+   that was not handed off.
+8. Without castro on the machine a start says that it is not installed, and "Set up booster" has a line
+   for it, never a needed one. A castro whose handoff has no such entry looks cleared.
+9. A first prompt that the system or the program does not take as an argument waits in the session and is
+   typed when the agent is ready. That holds for every kind.
+
+The entry `castro-handoff` in the conversation is read, and not castro's record of its open sessions,
+since the entry is there in every release and the record names the earlier conversation only from
+[a later one](https://github.com/kinesium/castro/pull/147) on. A handoff reaches the core as the
+report `renewed` with the new id, which a compaction of Claude Code uses too, so the core has no event for
+castro alone. Rejected was castro as pi under another program name: the versions, the transcripts and the
+choice would then be those of pi. The harness of the main sessions and of kalfa's workers stays Claude
+Code, because kalfa names it when it starts one.
 
 ## The Agents tree
 
@@ -1355,6 +1397,11 @@ call, and kalfa goes on with the Task of that name, or says that its session liv
 start runs at a time, answers before marked cards and those before the others, since
 kalfa puts the starts in a line in any case.
 
+The Operator can pause every start on the machine. A card that moves to Ready then stands
+there and says so, and one whose start was cut off before it had a Task does too; a start
+with a Task goes on, since its work has begun
+([what else holds an autonomous card](#what-is-there-of-the-autonomous-cards)).
+
 What kalfa refuses stands on the card in kalfa's words. Where the reason can pass,
 such as another start that is at work, the core tries again when a session starts or
 ends or the card changes, three times at most for one yes. Where it lasts, such as a
@@ -1371,7 +1418,7 @@ worker or an orchestrator, and tie the card to the Task. It goes through the que
 so it disturbs neither a turn nor a text that the Operator is typing. The rest of
 this part up to the machines is about that way.
 
-There is no limit on the cards in work and no setting for one. But a session has
+There is no limit on the guided cards in work and no setting for one. But a session has
 one card in its line at a time, and gets the next one when its agent took that.
 Ten cards that move together all arrive, one turn after the other, which is how a
 queue would hand them over in any case. What the one place gains is that their
@@ -1551,7 +1598,8 @@ mark in place of the machine of the move.
 work ends at the design first, because what is in doubt there is the form, and that is
 the Operator's. A card that cannot go on stops with one reason of a closed list, and what
 it did so far stays on its branch. In each of the three the same card goes on after the
-Operator's word, before any new one, so an answer never waits behind other work.
+Operator's word, before any new autonomous one, so no new work that starts by itself takes
+the place of an answer.
 
 **The decisions are a list**, each with its alternative, so that one of them can be
 refused alone. A refusal takes nothing back by itself: what is merged stays until the
@@ -1571,7 +1619,8 @@ each, how to see it, the proof with what is not proved, how to undo it, and the
 Operator's words. Change shows the other way and a field for more, and one Send gives
 all of it back. The pause stands beside the name of Ready. It is drawn in
 [`design/mockup/autonomous.html`](../design/mockup/autonomous.html), the picked form with
-its other states under `?sheet=a`.
+its other states under `?sheet=a`, and what was built of the holds beside it under
+`?sheet=holds`.
 
 **Releases.** An update reaches the Operator's running booster by itself, and each is a
 risk for the sessions at work. With agents that merge alone a release after each merge
@@ -1652,7 +1701,8 @@ finds it again. That first line is for the programs: booster shows it nowhere, n
 name, a sort or a prompt, and gives it back whole when it writes the words.
 
 An answered card stands in In work, since its work has begun, and its next owner starts at
-once and before every new card. With a kalfa that cannot start one, the card goes to the
+once: before every new autonomous card always, and before a guided one as long as nothing
+holds the answer. With a kalfa that cannot start one, the card goes to the
 main session instead: a new card that waits in the line there steps back behind it, and one
 whose prompt was typed already does not. Until the next Task has
 started an agent is refused the card's title, goal, Done when and kind, so that the Task
@@ -1666,8 +1716,50 @@ was undone is in Inbox again, guided and with no Task.
 A card that is made guided while an agent works on it keeps its Task. kalfa says what
 changes for that agent, and booster types it into the session of the Task.
 
-Not there yet are the limits, the pause and Start now, the switch on an open card, and a
-way to open a Project from the window.
+**One thing holds a card**, and the card names it. Several can hold it at once, so they have
+an order: the pause, the other card, the limit of the plan, five ends, the fifteen minutes,
+two in work. It begins with what the Operator can change or has to know, and ends with what
+passes by itself. A guided card is held by the pause alone, since the move to Ready is a yes
+to that work now.
+
+- *Two in work* counts the autonomous cards of the Project with an open Task or a start under
+  way, also one that asks something and one that a main session got and has not begun. It
+  counts what could change the same repository, not what is busy at the moment.
+- *Five ends* counts the results in For you of all Projects, since one person reads them.
+- *Another card* holds until that one is done or closed. A stopped card and a design have
+  nothing yet that the next one could build on.
+- *The limit of the plan* holds from 95 % on, as for every run that booster starts by itself,
+  until the limit begins anew. It is the limit of Claude Code, which the owners run in. A
+  harness that reports no limit is held by none.
+- *The pause* is kept with the starts of the machine, so it lasts over a restart of the core.
+  It holds each start and nothing else: an owner that waits is still woken, and an answer or
+  words that go back to a session still arrive.
+
+An answer is no new work, so an answered card waits neither for the five ends nor for the
+fifteen minutes. It takes the next place among the two before any new autonomous card, and a
+new card that waits in the line of a main session gives its place up for it. While the two
+places are taken a guided card can still start before it, since it takes none of them.
+
+Two owners could wait for two cards that are held because these two are in work, and all four
+would stand for ever. So a new card that one in work waits for, directly or over another one,
+starts in the place of the one that waits. Never more than two work at once, but In work can
+then show a third and a fourth card, which say what they wait for. The rule looks at one
+Project. Owners of two Projects that wait for held cards of each other still stand, and Start
+now is the way out.
+
+Who writes down that a card depends on another one is the sort, for a marked card alone and
+only where the note says so or the work needs what the other one makes, and any agent with
+`booster card wait`. Two cards about one subject do not wait for each other by that alone. The
+wait is kept from the moment the sort names it, also while the card still needs a goal.
+Rejected: a field in kalfa's Note, since the wait of today is kept beside the starts already
+and both would have to agree.
+
+Start now is a yes to one card as it stands. It passes every hold and lasts over a restart,
+and it ends when the words of the card change, as the mark's own time does. The window alone
+gives it, and the pause too: the socket refuses both, so no agent gets its work before its
+turn. On a guided card that waits for another one Give again does the same, as before.
+
+Not there yet are the switch on an open card and a way to open a Project from the window.
 
 ### The cards on more than one machine
 
@@ -2191,9 +2283,10 @@ with the way of the rest below it, which moves the whole Board when an agent ask
 
 ### Cards from agents
 
-This is a design of 2026-12-30 that is not built yet. Its statements and its steps stand in
+This is a design of 2026-12-30. Its statements and its steps stand in
 [part 19 of the Plan](plan.md#19-agents-go-on-and-inbox-is-the-operators); here are the
-reasons and the form in the window.
+reasons and the form in the window. The row From agents is built ([how it
+works](board.md#cards-from-agents)); that work goes on by itself, and the short form, are not.
 
 **What was wrong.** Inbox was made for the Operator's notes. In the last days of 2026 the
 agents wrote more cards than the Operator, since each next step and each fault that they came

@@ -23,6 +23,7 @@ export interface BoardSource {
   /** The Project that the Operator works in or came from, whose chip goes first. */
   current: string;
   answered: readonly string[];
+  paused: boolean;
 }
 
 /** What narrows the Board. */
@@ -56,9 +57,9 @@ export function inColumn(src: BoardSource, column: Column, f: Filter = noFilter)
 
 /** A group of cards, as a row that opens in place; or a card of Inbox that stands alone among them. */
 export interface CardGroup {
-  /** "new", "close", "later", "topic:<id>", or of Done "today", "week" and "before"; for a card that stands alone, its id. */
+  /** "new", "agents", "agents:later", "close", "later", "topic:<id>", or of Done "today", "week" and "before"; for a card that stands alone, its id. */
   id: string;
-  kind: "new" | "topic" | "close" | "later" | "alone" | "days";
+  kind: "new" | "agents" | "topic" | "close" | "later" | "alone" | "days";
   name: string;
   /** What stands under its name. */
   about: string;
@@ -78,16 +79,27 @@ export interface CardGroup {
 const written = (c: Card) => Date.parse(newestNote(c)?.written ?? c.added ?? "") || 0;
 const writtenOnADay = (c: Card) => !newestNote(c) && !!c.addedDay;
 export const topicGroup = (topic: string) => `topic:${topic}`;
+export const agentsGroup = "agents";
+export const agentsLater = "agents:later";
 
 /** The group that a card of Inbox stands in: a mark waits for a yes first, and what the Operator placed is never new. */
 export function groupOf(c: Card, src: Pick<BoardSource, "topics">): string {
   if (c.mark) return "close";
+  if (c.agents) return c.later ? agentsLater : agentsGroup;
   if (c.later) return "later";
   if (topicOf(c, src.topics)) return topicGroup(c.topic!);
   return c.fresh && !c.yours?.includes("place") ? "new" : "alone";
 }
 
-/** Inbox from top to foot: New, the topics and the cards that stand alone with the newest note first, To close, Deferred. A group with no card that passes the filter is not there. */
+export function byProject(cards: readonly Card[]): { project: string; cards: Card[] }[] {
+  return [...new Set(cards.map((c) => c.project))].map((project) => ({ project, cards: cards.filter((c) => c.project === project) }));
+}
+
+export const ownCards = (cards: readonly Card[]) => cards.filter((c) => !c.agents || !!c.mark);
+
+export const isUnseen = (c: Card, seen: string) => !!c.agents && !!seen && Date.parse(c.added ?? "") > Date.parse(seen);
+
+/** Inbox from top to foot: New, what agents wrote, the topics and the cards that stand alone with the newest note first, To close, Deferred. A group with no card that passes the filter is not there. */
 export function inboxGroups(src: BoardSource, f: Filter, now: Date): CardGroup[] {
   const every = src.cards.filter((c) => c.column === "inbox").sort((a, b) => written(b) - written(a));
   const group = (id: string, kind: CardGroup["kind"], name: string, about: string, more: Partial<CardGroup> = {}): CardGroup => {
@@ -98,14 +110,21 @@ export function inboxGroups(src: BoardSource, f: Filter, now: Date): CardGroup[]
   const alone = every
     .filter((c) => groupOf(c, src) === "alone")
     .map((c): CardGroup => ({ id: c.id, kind: "alone", name: nameOf(c), about: "", cards: passes(c, f, src.topics) ? [c] : [], all: 1, newest: written(c), newestDay: writtenOnADay(c) }));
+  const agents = group(agentsGroup, "agents", "From agents", "Faults that they found");
+  const putOff = group(agentsLater, "later", "Deferred by agents", "Not for now");
+  agents.cards = byProject(agents.cards).flatMap((p) => p.cards);
   const marked = (kind: "duplicate" | "built") => every.filter((c) => c.mark?.kind === kind).length;
   return [
     group("new", "new", "New", sortText(src.sort, now)),
+    agents,
+    putOff,
     ...[...topics, ...alone].sort((a, b) => b.newest - a.newest),
     group("close", "close", "To close", [marked("duplicate") > 0 && plural(marked("duplicate"), "duplicate", "duplicates"), marked("built") > 0 && `${marked("built")} already built`].filter(Boolean).join(", ")),
     group("later", "later", "Deferred", "Ideas, not for now"),
-  ].filter((g) => g.cards.length > 0);
+  ].filter((g) => g.cards.length > 0 || (g === agents && putOff.cards.length > 0));
 }
+
+export const shownGroups = (src: BoardSource, state: BoardState, now: Date) => inboxGroups(src, state, now).filter((g) => g.id !== agentsLater || isOpen(agentsGroup, state));
 
 /** When the new notes are sorted, or why they are not. */
 export function sortText(sort: SortState, now: Date): string {
@@ -177,16 +196,30 @@ export function aboutColumn(src: BoardSource, column: Column, list: readonly Car
         return [fresh > 0 && `${fresh} new`, last && `${fresh > 0 ? "last sorted" : "sorted"} ${last}`];
       }
       case "ready":
+        if (src.paused) return ["Paused, no card starts here"];
         return [some(list.filter(startsItself).length, "starts by itself", "start by themselves") || (list.length > 1 && "in your order")];
       case "work":
         return [some(working, "agent works", "agents work")];
       case "you":
-        return [some(list.filter((c) => c.work?.question).length, "question", "questions"), some(list.filter((c) => c.work?.result).length, "result", "results")];
+        return aboutYou(src, list);
       case "done":
         return [list.length > 0 && "14 days"];
     }
   };
   return words().filter(Boolean).join(", ");
+}
+
+const mostEnds = 5;
+
+function aboutYou(src: BoardSource, list: readonly Card[]): (string | false)[] {
+  const questions = list.filter((c) => c.work?.question).length;
+  const results = list.filter((c) => c.work?.result).length;
+  const ends = new Set(src.cards.filter((c) => c.mode && c.work?.result).map((c) => `${c.task?.project}/${c.task?.id}`)).size;
+  const asked = questions > 0 && plural(questions, "question", "questions");
+  const came = results > 0 && plural(results, "result", "results");
+  if (ends >= mostEnds) return [asked, `${ends} of ${mostEnds}, so no new one starts`];
+  const isAllOfThem = list.length > 0 && list.every((c) => c.mode && c.work?.result) && !src.cards.some((c) => c.mode && c.work?.result && !list.includes(c));
+  return isAllOfThem ? [`${ends} of ${mostEnds}, then no new one starts`] : [asked, came];
 }
 
 /** The Projects with a card that is not done, the current one first, and how many each has. */
@@ -231,12 +264,13 @@ export interface BoardState extends Filter {
   /** The card that is open beside its place, and what it is open for. */
   open: string | null;
   mode: CardMode;
+  agentsSeen: string;
 }
 
 /** The open card shows itself, takes changes, or asks what is missing in its result. */
 export type CardMode = "read" | "edit" | "back" | "answer" | "undo";
 
-export const firstBoard: BoardState = { ...noFilter, inbox: null, done: "today", shelf: null, flipped: [], hitsFit: true, picked: [], open: null, mode: "read" };
+export const firstBoard: BoardState = { ...noFilter, inbox: null, done: "today", shelf: null, flipped: [], hitsFit: true, picked: [], open: null, mode: "read", agentsSeen: "" };
 
 /** The archive's row in Done. */
 export const archiveGroup = "archive";
@@ -247,7 +281,7 @@ const inDone: readonly string[] = ["today", "week", "before", archiveGroup];
 /** With a filter each group with a hit is open, or closed where they would not fit, and a click turns one over; with none, one group is. */
 export function isOpen(group: string, state: BoardState): boolean {
   if (inDone.includes(group)) return state.done === group;
-  return isFiltered(state) ? state.hitsFit !== state.flipped.includes(group) : state.inbox === group;
+  return isFiltered(state) ? state.hitsFit !== state.flipped.includes(group) : state.inbox === group || (group === agentsGroup && state.inbox === agentsLater);
 }
 
 export type BoardChange =
@@ -259,6 +293,7 @@ export type BoardChange =
   | { do: "flip"; group: string }
   | { do: "shelf"; project: string }
   | { do: "pick"; card: string }
+  | { do: "pickAll"; cards: readonly string[] }
   | { do: "unpick" }
   /** Opens a card beside its place, or with null closes it. */
   | { do: "card"; card: string | null; mode?: CardMode }
@@ -272,13 +307,17 @@ export function changeBoard(state: BoardState, c: BoardChange, src: BoardSource,
     case "overflow":
       return { ...state, hitsFit: false };
     case "flip":
-      return flip(state, c.group);
+      return looked(state, flip(state, c.group), now);
     case "shelf":
       return { ...state, shelf: state.shelf === c.project ? null : c.project };
     case "pick": {
       const card = src.cards.find((x) => x.id === c.card);
       if (!card || !beforeWork(card)) return state;
       return { ...state, picked: state.picked.includes(c.card) ? state.picked.filter((id) => id !== c.card) : [...state.picked, c.card] };
+    }
+    case "pickAll": {
+      const all = c.cards.every((id) => state.picked.includes(id));
+      return { ...state, picked: [...state.picked.filter((id) => !c.cards.includes(id)), ...(all ? [] : c.cards)] };
     }
     case "unpick":
       return { ...state, picked: [] };
@@ -289,9 +328,11 @@ export function changeBoard(state: BoardState, c: BoardChange, src: BoardSource,
   }
 }
 
+const looked = (was: BoardState, state: BoardState, now: Date): BoardState => (!isFiltered(state) && isOpen(agentsGroup, was) && !isOpen(agentsGroup, state) ? { ...state, agentsSeen: now.toISOString() } : state);
+
 function flip(state: BoardState, group: string): BoardState {
   if (inDone.includes(group)) return { ...state, done: state.done === group ? null : group };
-  if (!isFiltered(state)) return { ...state, inbox: state.inbox === group ? null : group };
+  if (!isFiltered(state)) return { ...state, inbox: group === agentsLater && state.inbox === agentsLater ? agentsGroup : isOpen(group, state) ? null : group };
   if (state.flipped.includes(group)) return { ...state, flipped: state.flipped.filter((g) => g !== group) };
   return { ...state, flipped: state.hitsFit ? [...state.flipped, group] : [group] }; // closed ones open one at a time
 }
@@ -329,7 +370,7 @@ export function nextTo(ids: readonly string[], src: BoardSource, state: BoardSta
     return at < 0 ? undefined : [...list.slice(at + 1), ...list.slice(0, at).reverse()].find((x) => !ids.includes(x.id))?.id;
   };
   if (c.column !== "inbox") return beside(inColumn(src, c.column, state)) ?? null;
-  const groups = inboxGroups(src, state, now);
+  const groups = shownGroups(src, state, now);
   const at = groups.findIndex((g) => g.cards.some((x) => x.id === c.id));
   const near = groups[at + 1] ?? groups[at - 1];
   return beside(groups[at]?.cards ?? []) ?? (near ? (near.kind === "alone" ? near.id : rowKey(near.id)) : null);
@@ -341,7 +382,7 @@ export function stopsOf(src: BoardSource, state: BoardState, archive: readonly C
   const shown = (g: CardGroup) => (g.kind === "alone" ? [g.id] : [rowKey(g.id), ...(isOpen(g.id, state) ? ids(g.cards) : [])]);
   const shelves = archive && isOpen(archiveGroup, state) ? archiveShelves(archive, state, src.topics) : [];
   return [
-    ...inboxGroups(src, state, now).flatMap(shown),
+    ...shownGroups(src, state, now).flatMap(shown),
     ...(["ready", "work", "you"] as const).flatMap((id) => ids(inColumn(src, id, state))),
     ...doneGroups(src, state, now).flatMap(shown),
     rowKey(archiveGroup),
@@ -363,7 +404,7 @@ export const takes = (t: Topic, c: Card) => !t.of || (t.of === "shared") === !!c
 
 /** What a whole topic takes with it to Ready, and what of it stays in Inbox: the deferred cards, and those with a mark. */
 export function topicCards(topic: string, cards: readonly Card[]): { go: Card[]; later: number; marked: number } {
-  const all = cards.filter((c) => c.column === "inbox" && c.topic === topic);
+  const all = ownCards(cards).filter((c) => c.column === "inbox" && c.topic === topic);
   const marked = all.filter((c) => c.mark).length;
   return { go: all.filter((c) => !c.mark && !c.later), later: all.filter((c) => !c.mark && c.later).length, marked };
 }

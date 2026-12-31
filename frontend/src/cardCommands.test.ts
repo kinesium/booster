@@ -49,6 +49,13 @@ describe("the menu of a card", () => {
     expect(cardMenu(card("1@p", { ...joined("topic"), ...ready })).find((o) => o.command === "inbox")!.label).toBe("Back to Inbox as a topic");
     expect(cardMenu(card("1@p", joined("merge"))).find((o) => o.command === "split")!.label).toBe("Split into its 2 cards");
   });
+  test("a card that an agent wrote by itself is started, taken or closed", () => {
+    const agents: Partial<Card> = { agents: true, notes: [], title: "The tap" };
+    expect(menu(agents)).toBe("open ready take topic later send start edit pick hand drop");
+    expect(cardWays(card("1@p", agents)).map((w) => w.label)).toEqual(["Start", "Take", "Close", "Edit"]);
+    for (const more of [marked, ready, work, done]) expect(menu({ ...agents, ...more })).not.toMatch(/take|drop/);
+    expect(menu({})).not.toMatch(/take|drop/);
+  });
   test("no control sets In work or For you, and only a closed card is deleted", () => {
     for (const more of [{}, marked, ready, work, asks, result]) expect(menu(more)).not.toContain("delete");
     expect(menu({ ...work, made: true })).toBe("open session");
@@ -88,6 +95,7 @@ describe("the keys on a card", () => {
     expect([does("ctrl+Enter", work), does("ctrl+Enter", asks), does("ctrl+Enter")]).toEqual(["session", "session", null]);
     expect([does("F2", work), does("KeyT", ready), does("KeyL", marked), does("ctrl+KeyT"), does("KeyX")]).toEqual([null, null, null, null, null]);
   });
+  test("take what an agent wrote, and nothing else", () => expect([does("KeyM", { agents: true }), does("KeyM"), does("KeyM", { ...ready, agents: true }), does("ctrl+KeyM", { agents: true })]).toEqual(["take", null, null, null]));
   test("change no words of a whole topic", () => expect(does("F2", { ...joined("topic"), ...ready })).toBe(null));
   test("the letters hold with a Cyrillic layout", () => expect(cardKey({ ...key("KeyT"), key: "т" }, card("1@p"))).toBe("topic"));
   test("the menu key and Shift+F10 open the menu", () => expect([key("ContextMenu"), key("shift+F10"), key("F10")].map(asksMenu)).toEqual([true, true, false]));
@@ -97,6 +105,7 @@ test("a group's menu and its keys", () => {
   const src: BoardSource = {
     cards: [card("1@p", { fresh: true }), card("2@p", { topic: "t" }), card("3@p", { ...marked }), card("4@p", { later: true }), card("5@p", { topic: "t" })],
     topics: [{ id: "t", name: "Parsing" }], problems: [], sort: { running: false }, projects: ["p"], current: "p", answered: [],
+    paused: false,
   };
   const groups = inboxGroups(src, noFilter, new Date(2026, 11, 13));
   const of = (kind: string) => groups.find((g) => g.kind === kind)!;

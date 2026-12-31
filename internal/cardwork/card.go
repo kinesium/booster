@@ -85,6 +85,8 @@ type Result struct {
 	Before []kalfa.Earlier `json:"before,omitempty"`
 }
 
+func (r Result) goesOn() bool { return r.End != nil && r.End.Is != kalfa.EndDone }
+
 // madeID begins the id of a card that booster made. No id of a stored card has a
 // colon.
 const madeID = "task:"
@@ -113,6 +115,7 @@ type now struct {
 	troubles map[string]trouble
 	line     map[string]int
 	owned    map[string]bool
+	held     map[string]holding
 	clock    time.Time
 	after    time.Duration
 }

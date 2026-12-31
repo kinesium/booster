@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -35,6 +36,8 @@ type desk struct {
 	agents     []kalfa.Agent
 	startOwner func(context.Context, kalfa.OwnerStart) (kalfa.StartedOwner, error)
 	changed    []string
+	limits     *agentwork.Limits
+	isUnread   bool
 }
 
 func newDesk(t *testing.T) *desk {
@@ -48,12 +51,13 @@ func (d *desk) giver() {
 	d.g = NewGiver(d.Deck, GiverSources{
 		Owner: func(_ context.Context, project string) (string, error) {
 			d.asked++
+			d.isUnread = false
 			if a, ok := d.owners[project]; ok {
 				return a, nil
 			}
 			return "", fmt.Errorf("no Agent of kalfa's registry owns the Project %s", project)
 		},
-		KnownOwner: func(project string) (string, bool) { a, ok := d.owners[project]; return a, ok },
+		KnownOwner: func(project string) (string, bool) { a, ok := d.owners[project]; return a, ok && !d.isUnread },
 		Open: func(_ context.Context, agent string) (session.Info, error) {
 			if s, ok := mainOf(agent, d.sessions); ok {
 				return s, nil
@@ -96,10 +100,16 @@ func (d *desk) giver() {
 			d.lines[id] = slices.DeleteFunc(d.lines[id], func(p session.Prompt) bool { return p.Key == key })
 			return len(d.lines[id]) < before, nil
 		},
-		OnChange:   func() { d.changes++ },
-		Agents:     func() []kalfa.Agent { return d.agents },
+		OnChange: func() { d.changes++ },
+		Agents: func() []kalfa.Agent {
+			if d.isUnread {
+				return nil
+			}
+			return d.agents
+		},
 		StartOwner: d.startOwner,
 		Changed:    func(project string) { d.changed = append(d.changed, project) },
+		Limits:     func() *agentwork.Limits { return d.limits },
 	})
 }
 
@@ -768,7 +778,7 @@ func TestStopWaitsForTheLook(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Stop did not return")
 	}
-	if troubles, _, _ := d.book.read(); len(troubles) != 0 {
+	if troubles, _, _, _ := d.book.read(); len(troubles) != 0 {
 		t.Errorf("a stop counts as a failure: %+v", troubles)
 	}
 }

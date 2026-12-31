@@ -417,7 +417,7 @@ function Start({ project, size, state, onStart, onOpenAgent }: { project: string
 
 function SessionBody(p: BodyProps) {
   const { state, projects, now, onStart } = p;
-  if (!canStart(state)) return <p className="setup-names">Install Claude Code or pi first, under Tools.</p>;
+  if (!canStart(state)) return <p className="setup-names">Install Claude Code, pi or castro first, under Tools.</p>;
   return (
     <>
       <div className="setup-acts">

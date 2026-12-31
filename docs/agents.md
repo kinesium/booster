@@ -124,7 +124,7 @@ Operator (with what it asks) or idle (with the number of background tasks that
 run on). The reporting is added on the agent's command line, so nothing goes into the
 user's own settings, and an agent started elsewhere does not report. Claude
 Code gets `--settings` with hooks that run `booster hook claude`, beside the
-user's own hooks; pi gets an `--extension` and `PI_PROGRAM_STATUS=1`. The core
+user's own hooks; pi and [castro](#castro) get an `--extension` and `PI_PROGRAM_STATUS=1`. The core
 writes both files, `claude-settings.json` and `pi-agent-state.ts`, into its
 state folder at each start. A hook prints nothing, never fails and ends within two seconds, also
 when no core runs.
@@ -166,7 +166,7 @@ their first writes.
 `GET /api/output?text=&session=` (one `session` for each) gives the turns that
 hold a text, at most 200, the last said first, and
 `GET /api/sessions/<id>/transcript` a whole conversation. The core finds a
-transcript by the agent's own session id in the folders of Claude Code and pi,
+transcript by the agent's own session id in the folders of Claude Code, pi and castro,
 so a request names a session and never a path, and one that the core does not
 have is refused. It reads the file at each request, keeps no copy or index,
 and logs none of the text. Claude Code's format is not documented: a line the
@@ -220,6 +220,37 @@ a panel that stays open, such as pi-status's sidebar, counts as a prompt there
 and hides every real one. The question of rpiv-ask-user-question is not in the
 status, so the extension reports it.
 
+## castro
+
+[castro](https://github.com/kinesium/castro) is a coding agent built on pi, and a kind of session
+of its own beside Claude Code and pi. It is the third choice in New session and in the prompt
+bar of a tab, `booster new -kind castro` starts it, and "New session starts" in Settings can name
+it (`sessions.kind`). What starts by itself, a main session and what kalfa starts, is Claude Code.
+booster speaks with castro as with pi: the same extension reports its state, its draft and the
+files it writes.
+
+castro moves a session to a new conversation by itself: when the context grows large, before the
+prompt cache of an idle session expires, or at `/handoff`. The session in booster stays the
+same one, with its place, its name, its Task, its files, and the prompts and results that wait for
+it. Only the agent's own session id is new, and a restart goes on in the new conversation. The
+turn that writes the handoff brings the agent no result that waits, and a question in its text
+does not mark the session. The transcript shows all the conversations of such a session one
+after the other. After `/new` the session has another conversation with a transcript of
+its own, as after `/clear` in Claude Code. [docs/design.md](design.md#castro-and-its-handoffs) has
+the statements behind it.
+
+At its very first start castro asks whether its agents work with kalfa. booster shows a castro
+that reported nothing for ten seconds as waiting at its start, and the first prompt goes in after the
+answer. Its conversations are read from `~/.castro/agent`, or from the folders that
+`CASTRO_CODING_AGENT_DIR` and `CASTRO_CODING_AGENT_SESSION_DIR` name. Without castro on the `PATH`
+a start says that it is not installed, and "Set up booster" says how to get it. castro 0.12.0 is the
+version that this was tried with, and it installs on macOS only.
+
+`BOOSTER_TEST_KALFA=<kalfa.mjs> BOOSTER_TEST_CASTRO=<castro> go test -run WithARealCastro
+./internal/cli` runs a worker of kalfa in a real castro over a handoff and a restart of the core, with a
+scripted model that costs nothing and a home of its own. With `BOOSTER_TEST_PI=<pi>`,
+`-run WithARealPi` gives a real pi a first prompt that begins with `@`.
+
 ## The Desk
 
 The Desk is for work with an agent by hand: a row of tabs, each with one agent that does
@@ -230,7 +261,7 @@ macOS). On the Desk the left side and the views at the right are away. [Shells](
 opens below, in the folder of the tab.
 
 A new tab (Ctrl+Shift+T, or the + in the row) begins at the prompt bar: type what you
-want to talk about, Tab chooses Claude Code or pi, Shift+Tab the folder, and Enter starts
+want to talk about, Tab chooses Claude Code, pi or castro, Shift+Tab the folder, and Enter starts
 it. The words stay in the bar until the program takes them and then go to their line in the
 terminal. When the program first asks something by itself, or after Esc, the terminal shows
 at once. A start that does not work leaves the words in the bar, with the reason.
@@ -407,7 +438,9 @@ the prompt waits on and the window says why. `booster prompt -now` and Send to a
 session on the Board do the same with a text in the input, or fail and type
 nothing. `booster close -idle` waits for unsent text as well, also for one that
 was set aside. The first prompt of a new session is an argument of its program, so
-nothing can stand before it.
+nothing can stand before it. Two kinds of first prompt are no argument: one of 128 KiB or more
+on Linux, which the system refuses, and one that begins with `@` for pi and castro, which would read
+it as the name of a file. Such a prompt waits in the new session and is typed when the agent is ready.
 
 The prompts that wait are kept with the sessions and go on waiting after a core
 restart; a close that waits is not kept. When the program ends before they were
@@ -605,7 +638,7 @@ needs a short path, as for the setup's run.
 
 ## A new harness for every session
 
-An agent's session keeps the version of Claude Code or pi that it started with.
+An agent's session keeps the version of Claude Code, pi or castro that it started with.
 After an update, "Restart all Agent sessions" in Search Everywhere, or `booster
 restart`, brings every session back in its conversation on the version that is
 installed now. Shells run no harness and stay as they are, and booster installs no

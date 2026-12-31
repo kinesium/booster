@@ -315,6 +315,9 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 				return err
 			}
 		}
+		if p.Mine != nil {
+			give(&c.Yours, PartPlace, *p.Mine)
+		}
 		before := p.Before
 		if p.Column != nil && *p.Column == Inbox {
 			c.unmark()
@@ -393,6 +396,10 @@ func (s *Store) Close(id string, how Closing) (Card, error) {
 		case "":
 			how.How = ByHand
 		case ByHand:
+		case Dropped:
+			if !c.byAgent() {
+				return fmt.Errorf("%w: only what an agent wrote by itself is closed as not to be done", ErrInvalid)
+			}
 		case Duplicate, Built:
 			if c.Mark == nil || c.Mark.Kind != how.How {
 				return fmt.Errorf("%w: no agent marked it so", ErrInvalid)
@@ -779,6 +786,7 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 		next.follows = ""
 		next.settleMarks()
 		next.dropWaits()
+		next.dropStartsNow()
 		next.archiveDue(s.clock())
 		if c.edit != nil && !c.migrates {
 			share := next.leaving(base)

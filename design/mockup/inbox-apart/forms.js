@@ -23,7 +23,7 @@ const news = found.filter((f) => f.fresh).length;
 const tile = (f, at) => `<div class="board-card shaped found ${at ? "at" : ""}"><p class="board-name">${f.fresh ? '<i class="fresh"></i>' : ""}${f.title}</p><p class="wrong">${f.wrong}</p>${at ? `<div class="do">${act("Start", "main")}${act("Take")}${act("Close")}</div>` : ""}</div>`;
 const byProject = (at) => Object.keys(counts).map((p) => {
   const own = found.filter((f) => f.project === p);
-  return `<p class="of-project">${mark(p)}<span>${p}</span><span class="n">${counts[p]}</span>${act(`Start all ${counts[p]}`)}</p>`
+  return `<p class="of-project">${mark(p)}<span>${p}</span><span class="n">${counts[p]}</span>${act(`Pick all ${counts[p]}`)}</p>`
     + own.map((f) => tile(f, at && f === found[1])).join("")
     + `<p class="more-found">${counts[p] - own.length} more</p>`;
 }).join("") + `<section class="board-group later"><div class="board-row">${chevron}<div class="board-text"><p class="board-gname"><b>Deferred</b><span class="n">6</span></p><p class="board-about">4 wait for something that they name</p></div></div></section>`;

@@ -3,9 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEv
 import type { AgentKind, DeskFolder } from "./core";
 import { DeskFolders, type FolderCore } from "./DeskFolders";
 import { keepFocus, takeKey } from "./input";
-import { baseName, kindNames, shortDir } from "./model";
-
-const kinds: AgentKind[] = ["claude", "pi"];
+import { agentKinds as kinds, baseName, kindNames, shortDir } from "./model";
 
 /** What the window does with the bar. */
 export interface BarHandle {

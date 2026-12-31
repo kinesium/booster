@@ -334,7 +334,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	feeds = feed.New(feed.Sources{Sessions: live, Finished: did.Finished, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: waiting.Waiting, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
@@ -441,6 +441,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Changed:  tasks.Changed,
 		OnLooked: func() { putAwayStarted(told, kept, waiting, did, live(), projects.Overview) },
 		OnChange: feeds.Changed,
+		Limits:   func() *agentwork.Limits { return host.Limits() },
 	})
 	watcher := attention.New(notifications, func(id string) {
 		if err := waiting.Saw(id, host.List()); err != nil {
@@ -876,8 +877,10 @@ func anyAgent(live []session.Info, ended []past.Session) bool {
 // takes; pi takes --session-id for both. Each agent loads what makes it report
 // its state, and pi writes its program status without asking for support.
 // What stands in the input shows on Claude Code's screen, and pi reports it.
-// Both take a first prompt as their last argument; pi reads one that begins
-// with @ as a file unless -- comes before it. zsh reads booster's startup file
+// castro is built on pi and takes the same.
+// Both take a first prompt as their last argument. pi reads one that begins with
+// - as a flag unless -- comes before it, and one that begins with @ as a file
+// in any case. zsh reads booster's startup file
 // first, which marks its commands and gives the user's own ZDOTDIR back.
 func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 	shell := os.Getenv("SHELL")
@@ -893,9 +896,13 @@ func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 		}
 		shellEnv = append(shellEnv, "ZDOTDIR="+filepath.Dir(files.Zshenv))
 	}
+	onPi := func(name string, source agentstate.Source) ptyhost.Program {
+		return ptyhost.Program{Argv: []string{name, "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, FileMark: "@", Env: []string{"PI_PROGRAM_STATUS=1"}, Source: source, Input: ptyhost.InputReported, Aside: agents.PiAside}
+	}
 	return map[session.Kind]ptyhost.Program{
 		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles, Input: ptyhost.InputClaude, Aside: agents.ClaudeAside},
-		session.KindPi:     {Argv: []string{"pi", "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, Env: []string{"PI_PROGRAM_STATUS=1"}, Source: agentstate.Programs, Input: ptyhost.InputReported, Aside: agents.PiAside},
+		session.KindPi:     onPi("pi", agentstate.Programs),
+		session.KindCastro: onPi("castro", agentstate.ProgramsLate),
 		session.KindShell:  {Argv: []string{shell, "-l"}, Env: shellEnv, Marks: isZsh},
 	}
 }
@@ -953,7 +960,7 @@ func printSessions(w io.Writer, list []session.Info, now time.Time) {
 
 func runNew(e env, args []string) error {
 	flags := flag.NewFlagSet("new", flag.ContinueOnError)
-	kind := flags.String("kind", string(session.KindShell), "claude, pi or shell")
+	kind := flags.String("kind", string(session.KindShell), "claude, pi, castro or shell")
 	dir := flags.String("dir", homeDir(), "working folder; a conversation gets one of its own")
 	temporary := flags.Bool("temp", false, fmt.Sprintf("a shell that closes by itself %v after its last command; it needs zsh", ptyhost.TemporaryAfter))
 	agent := flags.String("agent", "", "the kalfa Agent the session works for")

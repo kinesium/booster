@@ -2,7 +2,8 @@ import { Ban, Check, Combine, Copy, Inbox, ListChecks, Navigation, PackageCheck,
 import { memo, type ReactNode } from "react";
 import { endWord, isAutonomous, isStopped, needsText } from "./autonomous";
 import { takesAnswer } from "./cardAnswer";
-import { answeredOf, closedVerdict, doingOf, endText, isRaw, markText, movedAt, movedOnADay, nameOf, newestNote, oneLine, ownerStarts, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { answeredOf, closedVerdict, doingOf, endText, isHeld, isRaw, markText, mayTake, movedAt, movedOnADay, nameOf, newestNote, oneLine, ownerStarts, projectName, sentence, sessionOf, startStuck, startText, verdictText, type Doing } from "./cards";
+import { isUnseen } from "./board";
 import type { Card, Session } from "./core";
 import { isPlan, isTopic, joinedText, partsOf, progressText, projectsIn } from "./joined";
 import { Meter } from "./Meter";
@@ -28,6 +29,7 @@ interface Props {
   /** The Tab key comes to it. */
   tab: boolean;
   answers: boolean;
+  unseen: boolean;
 }
 
 /** What a tile is made from. */
@@ -42,6 +44,7 @@ export interface TileOf {
   landed: ReadonlySet<string>;
   at: string | null;
   answered: readonly string[];
+  agentsSeen: string;
 }
 
 export function tileProps(card: Card, t: TileOf, turn?: number): Props {
@@ -57,6 +60,7 @@ export function tileProps(card: Card, t: TileOf, turn?: number): Props {
     landed: t.landed.has(card.id),
     tab: t.at === card.id,
     answers: takesAnswer(card, t.answered),
+    unseen: isUnseen(card, t.agentsSeen),
   };
 }
 
@@ -116,8 +120,8 @@ const Self = ({ card }: { card: Card }) =>
     </span>
   ) : null;
 
-const SelfLine = ({ text, needs, stuck }: { text: string; needs?: boolean; stuck?: boolean }) => (
-  <p className={["self-line", needs && "needs", stuck && "stuck"].filter(Boolean).join(" ")} title={text}>
+const SelfLine = ({ text, needs, stuck, held }: { text: string; needs?: boolean; stuck?: boolean; held?: boolean }) => (
+  <p className={["self-line", needs && "needs", stuck && "stuck", held && "held"].filter(Boolean).join(" ")} title={text}>
     <Navigation />
     <span>{text}</span>
   </p>
@@ -155,7 +159,30 @@ const bodies: Record<Card["column"], (p: Props, raw: boolean) => ReactNode> = {
   done: DoneBody,
 };
 
-function InboxBody({ card, owner, age, aside }: Props, raw: boolean) {
+const AgentsBody = ({ card, unseen }: Props) => (
+  <>
+    <p className="board-name">
+      {unseen && <i className="unseen" title="New since you looked" />}
+      {nameOf(card)}
+    </p>
+    {(card.goal || card.condition) && <p className="board-more">{card.later && card.condition ? `Waits for: ${card.condition}` : card.goal}</p>}
+    <div className="board-foot on-point">
+      <button className="board-do main" type="button" tabIndex={-1} data-do="ready" title={`An agent starts it now (${keyOf("moveRight")})`}>
+        Start
+      </button>
+      <button className="board-do" type="button" tabIndex={-1} data-do="take" title="It stands with your cards from now on (M)">
+        Take
+      </button>
+      <button className="board-do" type="button" tabIndex={-1} data-do="drop" title="Not to be done">
+        Close
+      </button>
+    </div>
+  </>
+);
+
+function InboxBody(p: Props, raw: boolean) {
+  const { card, owner, age, aside } = p;
+  if (mayTake(card)) return <AgentsBody {...p} />;
   const note = newestNote(card)?.text ?? "";
   return (
     <div className={aside || card.joined ? "board-top short" : "board-top"}>
@@ -228,9 +255,9 @@ function ReadyBody({ card, owner, turn, aside }: Props, raw: boolean) {
         <div className="board-foot">
           {owner && <Owner card={card} />}
           {isAutonomous(card) ? (
-            <SelfLine text={aside} stuck={startStuck(card)} />
+            <SelfLine text={aside} stuck={startStuck(card)} held={isHeld(card)} />
           ) : (
-            <span className={startStuck(card) ? "board-start stuck" : "board-start"} title={aside}>
+            <span className={startStuck(card) ? "board-start stuck" : isHeld(card) ? "board-start held" : "board-start"} title={aside}>
               {aside}
             </span>
           )}
@@ -276,7 +303,7 @@ const AnsweredBody = ({ card, owner, text }: { card: Card; owner: boolean; text:
         <p className="board-name">{nameOf(card)}</p>
         {owner && <Owner card={card} />}
       </div>
-      <SelfLine text={text} stuck={startStuck(card)} />
+      <SelfLine text={text} stuck={startStuck(card)} held={isHeld(card)} />
     </div>
   </div>
 );
@@ -330,7 +357,7 @@ function ForYouBody({ card, owner, age, answers }: Props) {
           </button>
         )}
         {result && answers && isStopped(result) && (
-          <button className="board-do asks" type="button" tabIndex={-1} data-do="answer" title="The card goes on with your answer, before every new card">
+          <button className="board-do asks" type="button" tabIndex={-1} data-do="answer" title="The card goes on with your answer, before every new autonomous card">
             Answer
           </button>
         )}

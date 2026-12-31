@@ -14,6 +14,7 @@ var pages = map[string]string{
 	toolRg:     "https://github.com/BurntSushi/ripgrep#installation",
 	toolGh:     "https://github.com/cli/cli#installation",
 	toolPi:     "https://www.npmjs.com/package/@earendil-works/pi-coding-agent",
+	toolCastro: "https://github.com/kinesium/castro",
 }
 
 var everywhere = map[string]string{
@@ -49,6 +50,9 @@ func getOn(system, id string, has func(program string) bool) *Get {
 	if system == "darwin" && id == toolGit {
 		get.Command = "xcode-select --install"
 		return get
+	}
+	if system == "darwin" && id == toolCastro {
+		get.Command = "curl -fsSL https://github.com/kinesium/castro/releases/latest/download/install.sh | sh"
 	}
 	packagers := linuxPackagers
 	if system == "darwin" {

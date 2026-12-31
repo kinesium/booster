@@ -1,6 +1,6 @@
 import { ChevronRight, Combine, Copy, Inbox, ListChecks, PackageCheck, Plus, SquareKanban } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { inboxGroups, inColumn, noFilter, type BoardSource, type CardGroup } from "./board";
+import { inboxGroups, inColumn, noFilter, ownCards, type BoardSource, type CardGroup } from "./board";
 import { ageEvery } from "./BoardPage";
 import { columnTitle, doingOf, isRaw, movedAt, movedOnADay, nameOf, sessionOf } from "./cards";
 import { asksMenu } from "./cardCommands";
@@ -118,7 +118,7 @@ export function CardsTool({ frame, board, project, sessions, shown, home, covere
         {sections.map((s) => (
           <section key={s.id} aria-label={columnTitle(s.id)}>
             <h3>
-              {columnTitle(s.id)} <span className="n">{s.cards.length}</span>
+              {columnTitle(s.id)} <span className="n">{s.id === "inbox" ? ownCards(s.cards).length : s.cards.length}</span>
             </h3>
             {s.id === "inbox" ? inboxGroups(source, filter, now).map(groupLine) : s.cards.map(line)}
           </section>

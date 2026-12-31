@@ -189,8 +189,8 @@ export type Action =
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
-export function initial(group: string, wanted: string, tab = ""): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: tab ? { [desk]: tab } : {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: firstBoard, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "", agentsSide: null };
+export function initial(group: string, wanted: string, tab = "", agentsSeen = ""): UI {
+  return { feed: null, shells: [], shell: null, group, chosen: tab ? { [desk]: tab } : {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: { ...firstBoard, agentsSeen }, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "", agentsSide: null };
 }
 
 export function groups(ui: UI): Group[] {
@@ -228,7 +228,7 @@ const unsorted: SortState = { running: false };
 
 /** The cards, with what the Board makes its groups from. */
 export function boardSource(feed: Feed | null, group: string, answered: readonly string[] = []): BoardSource {
-  return { cards: feed?.cards ?? [], topics: feed?.topics ?? [], problems: feed?.cardProblems ?? [], sort: feed?.sort ?? unsorted, projects: feed?.projects.map((p) => p.name) ?? [], current: group, answered };
+  return { cards: feed?.cards ?? [], topics: feed?.topics ?? [], problems: feed?.cardProblems ?? [], sort: feed?.sort ?? unsorted, projects: feed?.projects.map((p) => p.name) ?? [], current: group, answered, paused: !!feed?.startsPaused };
 }
 
 const sourceOf = (ui: UI) => boardSource(ui.feed, ui.group);

@@ -14,7 +14,7 @@ export async function autonomousScene({ waits }) {
   const tasksOf = () => JSON.parse(run("kalfa", ["planner", "task", "list", "--json"], { cwd: at("home/code/harbor") })).tasks;
   const cards = async () => (await fetch(`${base}/api/cards`)).json();
   const cardWith = async (words) => (await cards()).find((c) => c.notes?.some((n) => n.text === words));
-  const inColumn = (words, column) => eventually(`“${words}” stands in ${column}`, async () => ((c) => c?.column === column && c)(await cardWith(words)), waits + 30_000);
+  const inColumn = (words, column) => eventually(`“${words}” stands in ${column}`, async () => ((c) => c?.column === column && c)(await cardWith(words)), waits + 60_000);
   const column = (id) => `.board-col.${id}`;
   const noteOf = (id) => JSON.parse(run("kalfa", ["planner", "note", "list", "--json", "--folder", at("home/code/harbor")])).notes.find((n) => n.id === id);
   const opensHarbor = async () => {

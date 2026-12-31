@@ -155,6 +155,7 @@ const windowGlass = new WindowGlass(frame, wails.glass);
 /** Where the page keeps the selected group, for the next window. */
 const groupKey = "booster.group";
 const deskTabKey = "booster.deskTab";
+const agentsSeenKey = "booster.agentsCardsSeen";
 /** Where the page keeps the draft of a new note, and the Project of the last one. */
 const draftKey = "booster.noteDraft";
 const noteProjectKey = "booster.noteProject";
@@ -214,7 +215,7 @@ export function App() {
  * checkout. Closing the window leaves the sessions running in the core.
  */
 function WindowPage() {
-  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(deskTabKey)));
+  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(deskTabKey), stored(agentsSeenKey) || new Date().toISOString()));
   const [connected, setConnected] = useState(true);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [unreachable, setUnreachable] = useState("");
@@ -568,6 +569,7 @@ function WindowPage() {
   useEffect(() => {
     if (ui.feed) store(deskTabKey, deskTab);
   }, [ui.feed, deskTab]);
+  useEffect(() => store(agentsSeenKey, ui.board.agentsSeen), [ui.board.agentsSeen]);
 
   // The code room saves the checkout it leaves and looks at the one whose files the window shows.
   useLayoutEffect(() => code.show(treeAt && { project: treeAt.project, dir: treeAt.dir }), [code, treeAt?.project, treeAt?.dir]);

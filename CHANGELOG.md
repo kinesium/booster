@@ -14,6 +14,15 @@ menu of an Agent's header has one drawn, takes another one, or brings the letter
 Project keeps its letters. "Agents draw their own icons" in Settings has each of them do it by
 itself.
 
+Inbox is yours again. What agents wrote by themselves stands in one row under New,
+[From agents](docs/board.md#cards-from-agents), by Project, and does not count as yours. Start,
+Take or Close one card, several, or all of a Project.
+
+[castro](docs/agents.md#castro) is an agent of booster's own beside Claude Code and pi: in New
+session, in the bar of a new tab, in Settings and in the setup. When castro hands its session
+off to a new conversation, the session keeps its name, its Task and what waits for it, comes
+back in the new conversation after a restart, and shows one transcript.
+
 ## 0.5
 
 A card in Ready gets [an owner](docs/board.md#the-cards-for-agents): a new session that does

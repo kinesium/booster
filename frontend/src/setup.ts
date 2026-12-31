@@ -2,6 +2,7 @@
 
 import type { KalfaState, SetupState, SetupStep, SetupTool } from "./core";
 import { isOn } from "./kalfa";
+import { agentKinds } from "./model";
 import { plural } from "./overview";
 
 export type StepId = "tools" | "projects" | "repositories" | "agents" | "modules" | "session";
@@ -104,6 +105,7 @@ const toolWords: Record<string, ToolWords> = {
   gh: { name: "gh", gives: "The program of GitHub. New Agent makes a repository there with it, or clones one. It needs a login: gh auth login." },
   rg: { name: "ripgrep", gives: "Finds files by name and text in your code. Without it, booster cannot search in files." },
   pi: { name: "pi", gives: "Another coding agent, which you can use beside Claude Code or in its place.", needs: "Needs Node 22.19 or later." },
+  castro: { name: "castro", gives: "A coding agent built on pi, which hands long work off to a fresh conversation by itself.", page: "castro on GitHub" },
 };
 
 export const wordsOf = (id: string): ToolWords => toolWords[id] ?? { name: id, gives: "" };
@@ -124,8 +126,8 @@ const shellEvery = 5;
 /** Whether a look by itself asks the login shell too, which takes a moment: each one for a tool that is there and off its PATH, else each fifth. */
 export const asksShell = (state: SetupState | null, look: number): boolean => missingTools(state).some((t) => t.offPath) || look % shellEvery === 0;
 
-/** An agent can start: Claude Code or pi is there. */
-export const canStart = (state: SetupState): boolean => hasTool(state, "claude") || hasTool(state, "pi");
+/** An agent can start: the program of one is there. */
+export const canStart = (state: SetupState): boolean => agentKinds.some((k) => hasTool(state, k));
 
 /** How many Projects the last step names, each as a button. */
 export const projectsShown = 8;

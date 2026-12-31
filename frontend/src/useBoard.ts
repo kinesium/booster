@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
-import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, newestNote, quoted, readyText, startSession, startsElsewhere } from "./cards";
+import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, mayTake, newestNote, quoted, readyText, startSession, startsElsewhere } from "./cards";
 import { startsItself } from "./autonomous";
 import { noAnswer, takesAnswer, type CardAnswer } from "./cardAnswer";
 import type { CardCommand, GroupCommand } from "./cardCommands";
@@ -89,6 +89,7 @@ export interface BoardWays {
   undo(): boolean;
   /** Says why no hand moves a card. */
   refuseMove(card: Card): void;
+  pause(on: boolean): void;
   say(text: string): void;
   word: Word | null;
   /** The group of Inbox whose name is a field now. */
@@ -293,7 +294,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           const ids = was.map((c) => idNow(c.id));
           goTo(ids[0], byKeys.current);
           land(ids);
-          if (starts > 0) say(startedAgain(starts, was));
+          if (starts > 0) say(startedAgain(starts, was, now.current.source.paused));
         });
         if (after.reveals) change({ do: "reveal", card: done[0] });
       }
@@ -321,7 +322,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
       const one = list.length === 1;
       switch (to) {
         case "ready":
-          return void changeCards(list, (c) => put(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), (done) => readyText(done));
+          return void changeCards(list, (c) => put(c.id, { column: "ready", ...(before === undefined ? {} : { before }) }), (done) => readyText(done, false, now.current.source.paused));
         case "inbox": {
           const text = one && isTopic(list[0]) ? `${topicAgain(list[0])}: no agent starts it.` : one ? `${quoted(list[0])} is back in Inbox: no agent starts it.` : `${list.length} cards are back in Inbox.`;
           return void changeCards(list, (c) => put(c.id, { column: "inbox" }), () => text, { reveals: !isTopic(list[0]), keyOf: keyInInbox });
@@ -354,7 +355,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             await goBack(stepsBack(list.map((c) => ({ ...c, id: idNow(c.id) })), parts, ready.map(idNow)));
             goTo(parts[0].id, byKeys.current);
             land(parts.map((c) => c.id));
-            if (starts > 0) say(startedAgain(starts, list));
+            if (starts > 0) say(startedAgain(starts, list, now.current.source.paused));
           });
           say(`${list.length} cards are one ${plan ? "Plan" : "card"} in Inbox, with every note.${undoStarts(starts, list.length)}`, true);
         },
@@ -404,7 +405,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             await goBack(stepsBack([card], [{ ...made, id: card.id }], ready));
             goTo(made.id, byKeys.current);
             land([made.id]);
-            if (card.column === "ready") say(startedAgain(1, [card]));
+            if (card.column === "ready") say(startedAgain(1, [card], now.current.source.paused));
           });
           const starts = readyIn(parts);
           const started = starts > 0 ? ` ${starts === 1 ? "One of them is" : `${starts} of them are`} in Ready again, where an agent starts ${starts === 1 ? "it" : "them"}.` : "";
@@ -457,6 +458,26 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     [put, changeCards],
   );
 
+  const take = useCallback(
+    (cards: readonly Card[]) => {
+      const list = cards.filter(mayTake);
+      const { source, state } = now.current;
+      const [only] = list;
+      const topic = list.length === 1 && !only.later ? source.topics.find((t) => t.id === only.topic) : undefined;
+      const text = list.length > 1 ? `${cardsText(list.length)} are yours now, and stand with your cards.` : only && `${quoted(only)} is yours now${only.later ? ", in Deferred" : topic ? `, in “${topic.name}”` : ", on its own"}.`;
+      const group = only?.later ? "later" : topic && topicGroup(topic.id);
+      void changeCards(list, (c) => put(c.id, { mine: true }), () => text, list.length === 1 && group && !isOpen(group, state) ? { lands: group } : {});
+    },
+    [put, changeCards],
+  );
+  const drop = useCallback(
+    (cards: readonly Card[]) => {
+      const list = cards.filter(mayTake);
+      void changeCards(list, (c) => core.closeCard(c.id, "dropped"), () => (list.length > 1 ? `${cardsText(list.length)} are closed as not to be done.` : `${quoted(list[0])} is closed as not to be done.`));
+    },
+    [core, changeCards],
+  );
+
   /** One step up or down in Ready. */
   const shift = useCallback(
     (card: Card, by: 1 | -1) => {
@@ -475,6 +496,15 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   const refuseMove = useCallback((card: Card) => sayOf(card, `${quoted(card)} does not move by hand. ${card.made ? "booster made it from a Task, and it goes with the Task." : fixedWhy(card, now.current.source.answered)}`), [sayOf]);
+
+  const pause = useCallback(
+    (on: boolean) =>
+      void core.pauseStarts(on).then(
+        () => say(on ? "Starts are paused on this machine. What runs goes on." : "Cards start on this machine again."),
+        (e: unknown) => say(`${on ? "Starts are not paused" : "Starts stay paused"}: ${why(e)}`),
+      ),
+    [core, say],
+  );
 
   const run = useCallback(
     (command: CardCommand, card: Card, at?: Point) => {
@@ -528,10 +558,19 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             () => sayOf(card, startsElsewhere(card) ? `${quoted(card)} starts on this machine now.` : `${quoted(card)} is given again.`),
             (e: unknown) => sayOf(card, `${quoted(card)} is not given again: ${why(e)}`),
           );
+        case "now":
+          return void core.startNow(card.id).then(
+            () => sayOf(card, `${quoted(card)} starts now.`),
+            (e: unknown) => sayOf(card, `${quoted(card)} does not start now: ${why(e)}`),
+          );
         case "topic":
           return dialog({ kind: "topics", cards: several, ...point });
         case "later":
           return place(several, { to: "later", name: "Deferred" });
+        case "take":
+          return take(cardsOf(several));
+        case "drop":
+          return drop(cardsOf(several));
         case "outOfLater":
           return outOfLater(cardsOf(several).filter((c) => c.later));
         case "split":
@@ -555,7 +594,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
         }
       }
     },
-    [core, change, dialog, dispatch, move, shift, place, outOfLater, split, confirm, changeCards, cardsOf, putBack, replies, goTo, sayOf, byKeys],
+    [core, change, dialog, dispatch, move, shift, place, take, drop, outOfLater, split, confirm, changeCards, cardsOf, putBack, replies, goTo, sayOf, byKeys],
   );
 
   const runGroup = useCallback(
@@ -670,7 +709,7 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
             goTo(card.id, byKeys.current);
           }
           land([card.id]);
-          say(is === "undo" ? `An agent takes the work of ${quoted(card)} back, before every new card.` : `${quoted(card)} goes on with your answer, before every new card.`);
+          say(is === "undo" ? `An agent takes the work of ${quoted(card)} back, before every new autonomous card.` : `${quoted(card)} goes on with your answer, before every new autonomous card.`);
         },
         (e: unknown) => sayOf(card, `${quoted(card)} stays as it was: ${why(e)}`),
       );
@@ -712,8 +751,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, root, sheet, fieldKeys, takeKeys, focus }),
-    [state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, say, word, renames, landed, at, goTo, edits, answers, replies, focus],
+    () => ({ state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, pause, say, word, renames, landed, at, goTo, edits, answers, replies, root, sheet, fieldKeys, takeKeys, focus }),
+    [state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, pause, say, word, renames, landed, at, goTo, edits, answers, replies, focus],
   );
 }
 

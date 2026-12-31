@@ -1,9 +1,9 @@
-import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, Laptop, Navigation, PackageCheck, Pencil, PenLine, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, Laptop, Navigation, PackageCheck, Pause, Pencil, PenLine, Play, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { endWord, isAutonomous, needsSays } from "./autonomous";
 import { askOf, takesAnswer } from "./cardAnswer";
 import { Decisions, EarlierTasks, UndoForm, useAnswering, type Answering } from "./AnswerForm";
-import { groupOf, topicOf, type BoardSource, type CardMode } from "./board";
+import { agentsGroup, agentsLater, groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand, type Way } from "./cardCommands";
 import { draftOf, editOf, fieldNames, isChanged, mayKeep, type FieldName } from "./cardDraft";
 import { beforeWork, cardsText, closedText, closedVerdict, columnTitle, doingOf, endText, isRaw, markWhy, mayPlace, nameOf, noteFoot, oneLine, projectName, sentence, sessionOf, ownerRole, startSays, waitsSays, startsElsewhere, verdictText } from "./cards";
@@ -156,7 +156,7 @@ const pointUnder = (el: HTMLElement): Point => {
 };
 
 const wayIcons: Partial<Record<CardCommand, LucideIcon>> = {
-  ready: ArrowRight, inbox: Undo2, split: Split, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, again: RotateCcw, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, change: Reply, answer: Reply, undoWork: Undo2, edit: Pencil, session: SquareTerminal, start: SquarePlus,
+  ready: ArrowRight, inbox: Undo2, split: Split, putBack: Undo2, outOfLater: Undo2, refuse: Undo2, again: RotateCcw, now: Play, later: Hourglass, hand: CircleCheck, confirm: Check, accept: Check, sendBack: Reply, change: Reply, answer: Reply, undoWork: Undo2, edit: Pencil, session: SquareTerminal, start: SquarePlus,
 };
 
 /** Whose card it is and where it stands: buttons where the Operator may change it. */
@@ -210,7 +210,7 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
 
 /** The group of Inbox that a card stands in, by name. */
 function placeName(card: Card, source: BoardSource): string {
-  const names: Record<string, string> = { new: "New", close: "To close", later: "Deferred", alone: "On its own" };
+  const names: Record<string, string> = { new: "New", close: "To close", later: "Deferred", alone: "On its own", [agentsGroup]: "From agents", [agentsLater]: "Deferred by agents" };
   return names[groupOf(card, source)] ?? topicOf(card, source.topics)?.name ?? "";
 }
 
@@ -483,7 +483,7 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
   }
   const start = startSays(card, sessions, now);
   if (start) {
-    const Icon = start.bad ? CircleAlert : startsElsewhere(card) ? Laptop : card.start?.state === "timed" ? Navigation : card.start?.state === "waits" ? Hourglass : SendHorizontal;
+    const Icon = start.bad ? CircleAlert : startsElsewhere(card) ? Laptop : card.start?.state === "timed" ? Navigation : card.start?.hold === "pause" ? Pause : card.start?.hold ? Hourglass : SendHorizontal;
     return (
       <div className={card.start?.state === "timed" ? "board-lead self" : "board-lead"}>
         <Icon />

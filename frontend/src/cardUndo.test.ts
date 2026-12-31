@@ -20,6 +20,14 @@ describe("the way back", () => {
     expect(back({ topic: "t", later: true }, { topic: "u" })).toEqual([{ place: { topic: "t", later: true } }]);
     expect(back({ later: true }, { column: "ready" })).toEqual([{ place: { column: "inbox", later: true } }]);
   });
+  test("to the agent that wrote it, also from a topic and from Deferred", () => {
+    const taken: Partial<Card> = { yours: ["place"] };
+    expect(back({}, taken)).toEqual([{ place: { mine: false } }]);
+    expect(back({}, { ...taken, topic: "u" })).toEqual([{ place: { topic: "", mine: false } }]);
+    expect(back({}, { ...taken, later: true })).toEqual([{ place: { later: false, mine: false } }]);
+    expect(back(taken, { ...taken, topic: "u" })).toEqual([{ place: { topic: "" } }]);
+    expect(back({ agents: true }, { agents: true, column: "ready" })).toEqual([{ place: { column: "inbox" } }]);
+  });
   test("a closed card is put back first", () => {
     expect(back({}, done)).toEqual([{ putBack: true }]);
     expect(back({ column: "ready" }, done)).toEqual([{ putBack: true }, { place: { column: "ready", before: "c" } }]);
