@@ -689,7 +689,9 @@ owner. It gets the result of the part as a prompt, and also what the part asks:
 | asks by its program, such as for a permission | nothing | the question, under the name of the part |
 
 The owner answers with `booster prompt`, or asks you in its own words and passes your answer on.
-Each prompt waits as [any other one](#prompts-that-wait) does. When the owner ends, or its
+Each prompt waits as [any other one](#prompts-that-wait) does. Each is one line of fewer
+than 800 characters: Claude Code puts a longer paste, or one of more lines, in a tag of its own,
+and kalfa knows these prompts by their first words. When the owner ends, or its
 program does, the question of the part comes to you after all.
 
 Work is stuck when its session has rested for a minute, the work is open and nothing says what

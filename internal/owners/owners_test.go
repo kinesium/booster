@@ -469,3 +469,15 @@ func TestAnOwnerWaitsForItsRequestOnTheOtherMachine(t *testing.T) {
 	w.after(time.Hour)
 	w.stuck("o: " + silent)
 }
+
+func TestClaudeCodeDoesNotWrapThePrompts(t *testing.T) {
+	const wrapsFrom = 800
+	part := session.Info{ID: "8dfe7651", ShortID: "k6t9", Name: strings.Repeat("The lamps of the pier ", 10)}
+	work := overview.SessionWork{Task: strings.Repeat("feat-lamps-", 6)}
+	for name, st := range map[string]stop{"stopped": {}, "asks": {Question: agentstate.Question{Text: strings.Repeat("brass or ", 33) + "?"}}} {
+		text := promptOf(part, work, st)
+		if n := len([]rune(text)); n >= wrapsFrom || strings.Contains(text, "\n") || !strings.HasPrefix(text, "booster part 8dfe7651 "+name+": ") {
+			t.Errorf("%s: %d characters: %q", name, n, text)
+		}
+	}
+}

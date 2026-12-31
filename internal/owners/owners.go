@@ -30,6 +30,7 @@ const (
 	trustsAfter  = 10 * time.Minute
 	lookEvery    = 10 * time.Minute
 	tryAgain     = time.Minute
+	longestName  = 60
 )
 
 type Sources struct {

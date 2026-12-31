@@ -8,6 +8,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/oneline"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -186,7 +187,7 @@ func (v view) whyOf(id string, stops map[string]stop) string {
 }
 
 func promptOf(part session.Info, w overview.SessionWork, st stop) string {
-	name := part.Label()
+	name := oneline.Of(part.Label(), longestName)
 	if part.ShortID != "" {
 		name += " (" + part.ShortID + ")"
 	}
@@ -195,13 +196,7 @@ func promptOf(part session.Info, w overview.SessionWork, st stop) string {
 		work = "Task " + w.Task
 	}
 	if st.Question.Text == "" {
-		return fmt.Sprintf(`booster part %[1]s stopped: “%[2]s”, a part of your Task, ended its turn. Its work is open, and it names nothing that it waits for.
-
-Its work is %[3]s. Its last words: booster transcript %[1]s. Have it go on with booster prompt %[1]s '<what to do>', or do what it needs. When it waits for something that neither of you can bring about, leave it and end your turn: booster tells the Operator that your Task stands still.`, part.ID, name, work)
+		return fmt.Sprintf("booster part %[1]s stopped: “%[2]s”, a part of your Task, ended its turn. Its work, %[3]s, is open, and it names nothing that it waits for. Its last words: booster transcript %[1]s. Have it go on with booster prompt %[1]s '<what to do>', or do what it needs. When it waits for something that neither of you can bring about, leave it and end your turn: booster tells the Operator that your Task stands still.", part.ID, name, work)
 	}
-	return fmt.Sprintf(`booster part %[1]s asks: “%[2]s”, a part of your Task, ended its turn with a question. You are its owner, so the answer is yours to give, and the Operator does not see the question.
-
-It asks: %[4]s
-
-Its work is %[3]s. All that it said: booster transcript %[1]s. Answer from the goal and the decisions of your Task: booster prompt %[1]s '<the answer>'. When only the Operator can answer, ask them here, in your own words and with what is at stake, and give the part their answer after that. A step that needs the Operator's own yes, such as a release or an install, you do yourself after that yes.`, part.ID, name, work, st.Question.Text)
+	return fmt.Sprintf("booster part %[1]s asks: “%[2]s”, a part of your Task, asks you, its owner, and the Operator does not see it: “%[3]s” All that it said: booster transcript %[1]s. Answer from the goal and the decisions of your Task: booster prompt %[1]s '<the answer>'. When only the Operator can answer, ask them here in your own words, and give the part their answer. A step that needs their own yes, such as a release, you do yourself after it.", part.ID, name, st.Question.Text)
 }
