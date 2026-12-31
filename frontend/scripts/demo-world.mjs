@@ -127,9 +127,10 @@ export function aboutOf({ name, state, asks, goal, prompts, said }) {
   const last = prompts.at(-1);
   const typed = last && !Object.values(talks).flat().some((line) => line.text === last) ? last : "";
   const known = words[goal || name]; // the goal of a Task is the title here
-  if (known && !typed) return { task: known.task, status: known[state] ?? known.status };
+  const with5 = (about) => ({ ...about, now: about.status.split(/\s+/).slice(0, 5).join(" ").replace(/[,;:]$/, "") });
+  if (known && !typed) return with5({ task: known.task, status: known[state] ?? known.status });
   const first = (text = "") => text.split(/(?<=[.!?])\s/)[0].replace(/\.$/, "");
-  return { task: first(typed || goal || name), status: asks || (state === "works" ? "It works on that now" : first(said.at(-1))) };
+  return with5({ task: first(typed || goal || name), status: asks || (state === "works" ? "It works on that now" : first(said.at(-1))) });
 }
 
 /** The files of every Project's repository. */

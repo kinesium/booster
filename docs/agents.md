@@ -427,7 +427,9 @@ long it has been so. Claude Code's `haiku` writes them, in a run with no tool, w
 a turn ends, when the agent asks something, and once in the first turn, a minute
 after it began. When the card opens on words that are older than the agent's state,
 or older than two minutes while it works, new ones come while you look, in some 4
-seconds.
+seconds. The same run writes the line below the name in the [Agents
+tree](window.md#the-agents-tree), so a row that you can see gets a run every five minutes while
+its agent works.
 
 A run gets what kalfa says of the work, the end of the conversation and the present
 sentence on the task, which stays the same while it fits. It takes some 3,000 tokens
@@ -436,8 +438,8 @@ the account stands at 95 % or more. "Say what each session is about" in Settings
 turns it off (`sessions.briefs`). The card then has the first sentence of the Task's
 goal, or the session's name, and what the agent does at the moment. An instance other
 than the main one writes the sentences only with `booster core -brief-sessions`. The
-core's log has a line for each run, with its time and tokens and without the
-sentences. `booster list -json` has them as `brief`, and a past session
+core's log has a line for each run, with its cause (a turn, a card or a row), its time and its
+tokens, and without the sentences. `booster list -json` has them as `brief`, and a past session
 keeps the last ones.
 
 ## Prompts that wait

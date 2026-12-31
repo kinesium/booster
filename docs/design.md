@@ -964,7 +964,7 @@ the same with more lines. Rejected: one fold over all of them, which hides a ses
 The tree is dense, so that ten Agents need little scrolling. A header with a
 main session is 42 px high, one line for the name and one for what the session
 does, and an Agent with no session at all is one line of 27 px. A session's row
-and a heading are 24 px, and nothing that takes a click is lower than 22 px.
+has two lines too and 39 px; a past one and a heading are 24 px, and nothing that takes a click is lower than 22 px.
 What tells one Agent from the next is its mark, with no rule or box, and 9 px of
 space; the Agents of one line read as a list, with none. The heights stand once,
 at the top of the tree's styles, because the lines, the mark and the lights are
@@ -1104,8 +1104,27 @@ brief](#what-a-session-is-about) gives these words as well, since the brief has 
 sentences, of which a row shows half. A turn can last an hour, so the words of a row in
 sight are made anew every five minutes while its agent works. With three such rows in sight
 for eight hours that is some 290 runs a day, where the briefs take about 116: an estimate,
-to be measured when it is built. With no run, the words are those of the agent's program,
-such as the command that it runs.
+to be measured in a day of real work. The 116 are old by now: on 2026-12-30, before any row had
+such words, the core's log had 948 briefs. With no run, the words are those of the agent's
+program, such as the command that it runs.
+
+A question of ten words does not fit in five, and its first five say little ("Do you want a
+list…"), so the model says what is asked ("a list of old tours?"). The whole question is in the
+card, in Activity and in For you. What a row waits for is taken from what is certain first: the card
+that its own card waits for, by the short id of the session that works on it. Then come the
+agent's own words, when they name a wait, and then its parts: the one worker, the Agent that has
+the request, or how many there are. The words at the end of a row, "asks" and "prompt waits", went,
+since the line below says more.
+
+The window says which rows it shows, once a minute and when another Agent opens, and the core
+decides which of them get a run. So a window that is hidden, a group that is shut, a tree under
+the map and a row below the edge cost nothing. In the first minute of a turn there is no run, so a
+short one costs one run, at its end, and not two. The words carry the state that they were
+written in, and a new prompt clears them. A comparison of times did not do: of some 50 live
+sessions ten had a brief some tenths of a second older than their state, since the report of the end
+comes before the state, and a new version of the core sets that moment anew for all.
+`node frontend/scripts/second-line-run.mjs <empty folder>` shows the line in headless Chrome after
+`make build`, first with no run and then with a stand-in for the model.
 
 **The mark of a row says what type of session it is.** The tree told an orchestrator only by
 a bold name and a worker by nothing, and the Operator asked for a difference that the eye
