@@ -560,8 +560,9 @@ does not either.
 An agent names the next step as cards: `kalfa planner task close --next-card <note>`, once
 for each. The report shows them by their names, and Start is the Operator's move of one to
 Ready. Once a card was started from the report and none of the others is left to start, the
-core takes the report away as by "Seen". The report of a card that was started from another
-one comes back to the same session.
+core takes the report away as by "Seen". Undo the work of a card does so with the report on
+that work. The report of a card that was started from another one comes back to the same
+session.
 
 The session that did the work has [no row](#finished-sessions) any more, so the report has the
 way to it: "Ask it" shows it while it lives. It ends when the report goes.
@@ -607,9 +608,15 @@ the Tasks again before it ends the session.
 
 | When it ends | Which session |
 |---|---|
-| Its report is gone: by "Seen", by a yes to the card on the Board, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
+| Its report is gone: by "Seen", by a yes to the card on the Board, by Undo the work there, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
 | Together with the session that got its result as a prompt | A part: a worker of an orchestrator, of a worker that leads or of a request session, and a request session on a thread that one of them sent |
 | After an hour at rest | One with neither, such as after a close that reached no session |
+
+[Undo the work](board.md#autonomous-cards) of an autonomous card takes the report on that
+work away with the click. The session that did the work ends then, while the Task that takes
+it back may still wait for its turn. That Task has a session and a report of its own. Both
+stay until "Seen", also once the card is in Inbox again, since the report says how the Undo
+went.
 
 A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
 Enter in its terminal starts it again in its conversation, with its Agent, its role and its

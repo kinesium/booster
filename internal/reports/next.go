@@ -2,6 +2,7 @@ package reports
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
@@ -49,6 +50,12 @@ func (s Sources) Find(id string, sessions []session.Info, projects []project.Det
 		return Report{}, false
 	}
 	return list[i], true
+}
+
+func (s Sources) On(task cards.Task, sessions []session.Info, projects []project.Detail) []Report {
+	return slices.DeleteFunc(s.Reports(sessions, projects), func(r Report) bool {
+		return r.Task != task.ID || !strings.EqualFold(r.Project, task.Project)
+	})
 }
 
 func (r Report) HasNext(card string) bool {
