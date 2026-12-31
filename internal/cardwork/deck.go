@@ -3,6 +3,8 @@ package cardwork
 import (
 	"errors"
 	"fmt"
+	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +42,7 @@ type Sources struct {
 	Spell func(command string) string
 	// StartAfter is how long a card waits that starts by itself.
 	StartAfter time.Duration
+	Settle     func(session string) error
 }
 
 const StartAfter = 15 * time.Minute
@@ -272,7 +275,24 @@ func (d *Deck) Close(id string, how cards.Closing) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
-	return d.shown(d.Store.Accept(id, c.Work.Result.Result))
+	return d.settled(c, func() (cards.Card, error) { return d.Store.Accept(id, c.Work.Result.Result) })
+}
+
+func (d *Deck) settled(c Card, answer func() (cards.Card, error)) (Card, error) {
+	now, err := answer()
+	if err == nil {
+		d.settle(c.Work.Session)
+	}
+	return d.shown(now, err)
+}
+
+func (d *Deck) settle(id string) {
+	if d.src.Settle == nil || !slices.ContainsFunc(d.src.Sessions(), func(s session.Info) bool { return s.ID == id && s.HasOwnWork() }) {
+		return
+	}
+	if err := d.src.Settle(id); err != nil && !errors.Is(err, session.ErrNoSession) {
+		log.Printf("cards: session %s asks on, though the Operator answered its card: %v", id, err)
+	}
 }
 
 // withResult gives a card that shows a result.
@@ -347,7 +367,7 @@ func (d *Deck) Reply(id string, a Answer) (Card, error) {
 	case c.Work.Result.End.Is == kalfa.EndDesign:
 		return Card{}, fmt.Errorf("%w: a design is accepted or sent back", cards.ErrInvalid)
 	}
-	return d.shown(d.Store.Reply(id, a.Is, a.Text, *c.Task))
+	return d.settled(c, func() (cards.Card, error) { return d.Store.Reply(id, a.Is, a.Text, *c.Task) })
 }
 
 func (d *Deck) MakeAutonomous(id string) (Card, error) {
@@ -372,10 +392,11 @@ func (d *Deck) Guide(id string) (Card, error) {
 }
 
 func (d *Deck) Leave(id string) (Card, error) {
-	if _, err := d.withResult(id); err != nil {
+	c, err := d.withResult(id)
+	if err != nil {
 		return Card{}, err
 	}
-	return d.shown(d.Store.Leave(id))
+	return d.settled(c, func() (cards.Card, error) { return d.Store.Leave(id) })
 }
 
 // Shape changes a card as an agent asks. A card whose work has begun takes no

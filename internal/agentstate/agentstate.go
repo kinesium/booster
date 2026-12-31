@@ -160,6 +160,7 @@ type Tracker struct {
 	// What only the Operator is shown (see Shown); no prompt waits for it.
 	shown    Shown
 	question Question
+	settled  bool
 	dialog   Question // what the last dialog asks, see Unanswered
 	programs int      // of background
 	ended    int      // of programs: those that the system shows no more
@@ -282,9 +283,10 @@ func (t *Tracker) Report(r Report) (own bool) {
 		if !r.Subagents {
 			t.asks = 0
 		}
-		if asks := asksIn(r.Text, t.last); asks != (Question{}) {
+		if asks := asksIn(r.Text, t.last); asks != (Question{}) && !t.settled {
 			t.question = asks // else one that stands stays: this text does not answer it
 		}
+		t.settled = false
 	}
 	t.changed()
 	return own

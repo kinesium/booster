@@ -75,9 +75,10 @@ const turn = async (typed) => {
   const goesOn = acts?.(prompt, id);
   if (goesOn) {
     acting++;
-    await goesOn;
+    const lastWords = await goesOn;
     const cameIntoAnotherTurn = --acting > 0;
     if (cameIntoAnotherTurn) return;
+    if (lastWords) return finish({ last_assistant_message: lastWords });
   }
   if (prompt === "think" || prompt.startsWith("run: ")) {
     const command = prompt.slice("run: ".length);

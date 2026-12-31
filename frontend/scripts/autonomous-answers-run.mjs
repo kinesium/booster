@@ -37,6 +37,9 @@ const sessionOf = (task) => lines().find((l) => l.kind === "work" && l.task === 
 const lives = async (task) => (await (await fetch(`${base}/api/sessions`)).json()).some((s) => s.id === sessionOf(task));
 const hasReport = (task) => JSON.parse(readFileSync(at("home/.local/state/booster-self/results.json"), "utf8")).reports.some((r) => r.text.startsWith(`Task ${task} `));
 const isLeft = async (task) => hasReport(task) && (await lives(task));
+const shownOf = async (task) => (await (await fetch(`${base}/api/sessions`)).json()).find((s) => s.id === sessionOf(task))?.shown;
+const hasRow = (task) => evaluate(`!!document.querySelector('.atree [data-session="${sessionOf(task)}"]')`);
+const asksInTree = async (task) => (await shownOf(task))?.state === "waiting" && (await hasRow(task));
 const standsOver = (text) => `(() => { const word = document.querySelector(".board-word"); if (!word?.innerText.includes(${JSON.stringify(text)}) || !document.querySelector(".board-sheet")) return false; const r = word.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((x) => word.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2))); })()`;
 const doubleClick = async (name) => {
   const p = await evaluate(`(() => { const r = [...document.querySelectorAll(".board-sheet button")].find((b) => b.innerText.trim() === "${name}").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
@@ -104,11 +107,15 @@ await steps(async () => {
   await isIn("work", change.id);
   await until("it left For you", `!document.querySelector('${column("you")} ${tile(change.id)}')`);
 
+  const [answered, unanswered] = [first.stop.task.id, first.guide.task.id];
+  await eventually("the sessions of both stopped cards ask, each in its row", async () => (await asksInTree(answered)) && (await asksInTree(unanswered)));
   await click("Answer", { within: tile(stop.id) });
   await until("the field has the keys", `document.activeElement?.matches(".board-sheet .answer-field")`);
   await type("Yes, take it.");
   await click("Answer", { within: ".board-sheet .board-ways" });
   await isIn("work", stop.id);
+  await eventually("the old session of the answered card has no row", async () => !(await hasRow(answered)));
+  isTrue("the old session of an answered card asks nothing and lives with its report, that of the other one asks on", (await shownOf(answered)).state === "idle" && (await isLeft(answered)) && (await asksInTree(unanswered)));
   await eventually("the first answer waits for its turn", async () => (await startOf(change.id)).state === inLine);
   isTrue("both wait for their next Task, and no new card has started", [change, stop].every(({ id }) => startsOf(id) === 1) && startsOf(ready.id) === 0 && startsOf(marked.id) === 0);
   isTrue("In work counts no agent for a card that waits in line", (await textOf(`${column("work")} .n`)) === (startsOwners ? "3" : "2") && (await textOf(`${column("work")} .sub`)) === "");

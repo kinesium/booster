@@ -731,6 +731,19 @@ func (h *Host) DropQuestion(id string) error {
 	return nil
 }
 
+func (h *Host) Settle(id string) error {
+	s, err := h.get(id)
+	if err != nil {
+		return err
+	}
+	if s.agent == nil {
+		return session.ErrNoQuestion
+	}
+	s.agent.Settle()
+	h.save()
+	return nil
+}
+
 func (h *Host) AskAgain(id string, q agentstate.Question) error {
 	s, err := h.get(id)
 	if err != nil {

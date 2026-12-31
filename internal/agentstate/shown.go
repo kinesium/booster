@@ -122,6 +122,13 @@ func (t *Tracker) SetQuestion(q Question) {
 	t.changed()
 }
 
+func (t *Tracker) Settle() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.question, t.settled = Question{}, t.turn
+	t.changed()
+}
+
 // Typed says that the core types a prompt and submits it now, or gives it to the
 // agent at its start, so the turn or the conversation that begins next is not
 // the Operator's answer.
@@ -164,6 +171,7 @@ func (t *Tracker) running() int { return t.background - t.ended }
 // Operator's own, and so their answer: it is, unless the program gave it to
 // itself or the core typed it.
 func (t *Tracker) began(untyped bool) (own bool) {
+	t.settled = false
 	if untyped {
 		return false
 	}

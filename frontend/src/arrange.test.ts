@@ -150,6 +150,7 @@ describe("the counts of a shut group", () => {
   test("have no session whose work is over, and take a held prompt and an ended program for a question", () => {
     const of = (s: Session) => rowCounts(groups(tree([agent("infra", { workers: [node("w")] })]), [s])[0]);
     expect(of(over("w@infra:idle"))).toEqual({ asks: 0, works: 0 });
+    expect(of(over("w@infra:asks"))).toEqual({ asks: 1, works: 0 });
     expect(of({ ...session("w@infra:working"), waiting: { count: 1, reason: "draft", first: "x" } })).toEqual({ asks: 1, works: 0 });
     expect(of({ ...session("w@infra:idle"), stopped: { at: "2026-12-31T09:00:00Z" } })).toEqual({ asks: 1, works: 0 });
   });

@@ -2932,6 +2932,13 @@ leaves the mark, since an Operator who reads a question and goes on to the next
 session would lose it otherwise. The question also outlives a restart of the core, which does
 not notify of it again.
 
+The worker of a stopped card asks twice: on the card, and in its last words. The Operator
+answers the card, and a new session goes on with that answer, so the answer settles the old
+session too. The agent closes its Task before its turn ends, and the answer can come between
+the two. So it also covers the question with which that turn ends, and no later one. Only a
+session that was started for the work is settled: a main session that closed a Task itself may
+ask about something else.
+
 A dialog, such as Claude Code's question with its options or a permission, does
 not outlive its program: the resumed agent stands at an empty input, in the
 middle of a turn that never ended, and asks nothing. Such a session looked idle,
