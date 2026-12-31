@@ -54,7 +54,7 @@ export function SleepStrip({ handle, session, words, onWords }: Props) {
   return (
     <section className="sleep-strip" aria-label="This session sleeps">
       <StateMark state="asleep" />
-      <div className="field">
+      <div className="next-words">
         <textarea
           ref={field}
           rows={1}

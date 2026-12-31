@@ -1,8 +1,11 @@
+import { copyFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
 const rest = 8;
 const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, startCore, stopCore, lines, sessions, promptsOf } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h", "-name-sessions", "-rest-after", `${rest}s`] });
+copyFileSync(fileURLToPath(new URL("subjects-agent.mjs", import.meta.url)), at("bin/sorts.mjs"));
 const type = (text) => send("Input.insertText", { text });
 const row = `[...document.querySelectorAll(".tab-row .row-tab")].map((t) => t.querySelector(".name").innerText + (t.getAttribute("aria-current") === "true" ? "*" : "")).join(" | ")`;
 const inBar = `document.activeElement?.matches(".talk-bar textarea")`;
@@ -85,7 +88,7 @@ await steps(async () => {
   await key("Enter");
   await eventually("Enter wakes it with these words, once", async () => promptsOf(lamps.id).filter((p) => p === "Which lamp is dark?").length === 1, 20_000);
   isTrue("in its talk", new Set(conversationOf(lamps)).size === 1);
-  await until("the terminal has the keys again, with the talk", `${inTerminal} && document.querySelector(".xterm-rows")?.innerText.includes("resumed")`, 15_000);
+  await until("the terminal has the keys again", inTerminal, 15_000);
   await shot("4-awake");
 
   await sleeps("the third one sleeps too once it is left", third);

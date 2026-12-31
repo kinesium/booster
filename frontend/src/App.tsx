@@ -716,6 +716,12 @@ function WindowPage() {
     if (settled && inShells.current && shellsOpen && document.activeElement === document.body) keysBack();
   }, [shownShell?.id, settled, shellsOpen, keysBack]);
 
+  // A session that woke takes the keys from the field that woke it.
+  const sleepsHere = !!shown?.stopped?.asleep;
+  useEffect(() => {
+    if (!sleepsHere && document.activeElement === document.body) keysBack();
+  }, [sleepsHere, keysBack]);
+
   // The search is of one shell.
   useEffect(() => setShellSearch(false), [shownShell?.id, shellsOpen]);
 

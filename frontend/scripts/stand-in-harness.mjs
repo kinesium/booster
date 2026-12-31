@@ -11,13 +11,6 @@ if (args[0] === "--version") {
   console.log(version);
   process.exit();
 }
-if (args[0] === "-p") {
-  const { subject, prompt = "" } = JSON.parse(readFileSync(0, "utf8"));
-  const other = prompt.match(/^Another thing, (.+?):/)?.[1];
-  const result = subject !== undefined && other ? `the talk / ${other}\n+ ${other}` : "=";
-  console.log(JSON.stringify({ type: "result", subtype: "success", result }));
-  process.exit();
-}
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 const resumed = after("--resume");
 const id = resumed ?? after("--session-id");
