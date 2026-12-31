@@ -42,7 +42,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/icon` | The icon that an agent draws for its Project: the style (`prompt/`), the check that turns the SVG into tones and numbers, its picture, and the run |
 | `internal/voice` | The voice of a walk: the program of the voice's folder with no network, the pauses by their meaning, and when each beat begins; `hear/` has the source of the recogniser for macOS |
 | `internal/headless` | A headless, read-only run of Claude Code, as Ask about code, the sort and the names of the sessions use it |
-| `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts |
+| `internal/naming` | The name of the work that a session does now: from its card, Task or thread, else by a short run of a small model over the Operator's last prompts; and the short form of a long one |
 | `internal/notes` | The form of a note as a booster from before the cards keeps it in its file |
 | `internal/feed` | What is open now, the Projects, the sessions in them, the cards and the results that wait, pushed at each change |
 | `internal/activity` | What the Activity feed needs and nothing else keeps: the sessions that ended and the moves of the request threads |

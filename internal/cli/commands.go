@@ -147,7 +147,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
 	startAfter := flags.Duration("autonomous-after", cardwork.StartAfter, "how long an autonomous card waits before it starts by itself; only an instance that is not main takes another time")
-	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
+	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, and shorten the long titles of the others, each with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
@@ -381,7 +381,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
-		Set:       func(id, name string) { host.SetWorkName(id, name) },
+		Set:       func(id, name, title string) { host.SetWorkName(id, name, title) },
 		On:        func() bool { return *nameSessions && settings.Get[bool](prefs, "sessions.names") },
 		Limits:    func() *agentwork.Limits { return host.Limits() },
 		Env:       environ,

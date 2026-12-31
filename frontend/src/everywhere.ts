@@ -150,11 +150,11 @@ export function sectionsOf(src: Sources, query: string, scope: Scope, now = new 
     );
   }
   const projectOf = (s: { project?: string }) => s.project ?? "Desk";
-  const withShortId = (s: Session) => [s.shortId, projectOf(s)].filter(Boolean).join(", "); // it stands beside the name, and finds the session
+  const aboutSession = (s: Session) => [s.shortId, projectOf(s), s.workTitle].filter(Boolean).join(", ");
   add("sessions", "Sessions", () =>
-    rows(src.sessions, "sessions", (s) => ({ label: tabTitle(s), description: withShortId(s) }), (s) => ({
+    rows(src.sessions, "sessions", (s) => ({ label: tabTitle(s), description: aboutSession(s) }), (s) => ({
       ...base, kind: "session", id: `session:${s.id}`, session: s.id, project: s.project, state: sessionState(s), label: tabTitle(s),
-      where: [withShortId(s), said[sessionState(s)]].filter(Boolean).join(", "),
+      where: [aboutSession(s), said[sessionState(s)]].filter(Boolean).join(", "),
     })),
   );
   add("cards", "Cards", () => {

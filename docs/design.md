@@ -1240,6 +1240,23 @@ until there is room again. A run that fails leaves the name as it is and says
 nothing, since the next prompt brings the next one. The names are made from the
 Operator's prompts, so the core's log has neither.
 
+A name has at most 20 characters, which is what a line of the [Activity
+feed](#the-activity-feed) shows whole beside what happened. The titles that kalfa gives are
+sentences: of 162 sessions that had ended, 114 had a longer name, and half had 29 characters
+or more. So a longer title gets a short form, "Stuck work shows" for "Threads, step (e):
+stuck work shows itself", from one more run for each title, and that is the session's name in
+every place. The whole title stays beside it: Search Everywhere finds a session by both, and
+the card, the report and the Board have it as before. A small model miscounts characters.
+Asked for one name of 18, it gave a longer one for 15 titles of 32. Asked for three, each
+shorter than the one before, it gave one that fits for all of them, and the core takes the
+first that does. Until the run has ended, and while the switch is off or a limit is near, the
+session goes by its whole title. A run that gave no name is tried again after ten minutes,
+then after twenty, and so on.
+
+Rejected: a short name for Activity alone, since the Operator would have to match two names
+of one session; the title cut at a word, which leaves "The calm Agents tree" for each of its
+steps; and the short id in the place of the name, which does not say what the work is.
+
 ### The short id of a session's work
 
 A name says what a session does, but it is long and it changes, so it is a poor word
@@ -1394,8 +1411,12 @@ amber with its question or its command. Every event under them has one
 line of 26 px: a sign for its kind, what happened, then who did it, and the time.
 What happened comes first and in bold, because it is what the Operator looks for:
 the title of the Section or the Task, the name of the new session, or "harbour
-asked ledger". Who did it follows where some words of it fit, and the whole
-sentence is in the line's tip. An event that comes opens its line at the top of
+asked ledger". Who did it keeps its width, for which the names of the sessions
+[are short](#the-name-of-a-session), and a long title gives way. Only a name that
+the Operator gave, or a title with no short form yet, can be too long for that. The
+whole sentence is in the line's tip. `node frontend/scripts/short-names-run.mjs <empty folder>
+<kalfa.mjs>` measures this in headless Chrome after a `make build`, at the 340 px
+of the right side and the 276 px of the left one. An event that comes opens its line at the top of
 the day, and the card of a question that is answered closes. One button in the
 view's head narrows the feed to what waits, Sections, Tasks or threads; it stays
 pressed, and the title names the kind.
@@ -1404,7 +1425,9 @@ At first each line was a sentence ("main started a worker in harbour: Reminders"
 that ran over two or three lines, so most words on the screen were the same, and
 a row of chips stood over them. Rejected: the same events on two lines each, with
 what happened over who did it, and those two lines on a line of time like the
-tree's. Both say who did it in full, and show about half as many events.
+tree's. Both say who did it in full, and show about half as many events. Until
+2026-12-31 the title had the room first and who did it showed only where some
+words of it fitted, so most lines did not say it.
 
 An orchestrator goes by its name, and by its role as well in the tip, since an
 Agent may have several. Where kalfa names the session of a Task, an

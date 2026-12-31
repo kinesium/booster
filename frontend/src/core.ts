@@ -40,6 +40,7 @@ export interface SessionInfo {
   name?: string;
   /** What the core calls it by the work that it does now. */
   workName?: string;
+  workTitle?: string;
   /** What kalfa calls its work by, as m3e3, for a worker, an orchestrator and a request session. No key: two can have the same one. None from an older kalfa. */
   shortId?: string;
   /** What it is about; none while the core has no words for it. Read it through aboutOf (about.ts). */

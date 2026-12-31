@@ -27,6 +27,14 @@ var model = headless.Choice{Model: "haiku", Effort: "low"}
 //go:embed instruction.txt
 var instruction string
 
+//go:embed shorten.txt
+var shortenInstruction string
+
+type longTitle struct {
+	Title      string `json:"title"`
+	Repository string `json:"repository"`
+}
+
 // question is what a run gets to read.
 type question struct {
 	Repository string   `json:"repository"`
@@ -45,7 +53,7 @@ func questionOf(s session.Info, t *talk, projects []project.Detail) question {
 	}
 }
 
-func (n *Namer) ask(ctx context.Context, q question) (headless.Answer, string) {
+func (n *Namer) ask(ctx context.Context, instruction string, q any) (headless.Answer, string) {
 	input, err := json.Marshal(q)
 	if err != nil {
 		return headless.Answer{}, "its question cannot be written"
@@ -60,9 +68,11 @@ func (n *Namer) ask(ctx context.Context, q question) (headless.Answer, string) {
 	})
 }
 
-// maxName is how many characters a name may have. The run is asked for 32, which
-// is what the side bar shows; a little more is cut there.
+// maxName is how many characters a name from the Operator's prompts may have. The
+// run is asked for 32; one longer than maxShort then gets a short form.
 const maxName = 48
+
+const maxShort = 20
 
 // lead is what a small model sometimes writes before the name.
 var lead = regexp.MustCompile(`(?i)^(=+\s*|(session\s+)?name\s*:\s*)+`)
@@ -75,8 +85,21 @@ func nameIn(answer string) (name string, ok bool) {
 	if line != "" && strings.Trim(line, "=-") == "" {
 		return "", true
 	}
-	name = session.CleanName(strings.Trim(lead.ReplaceAllString(line, ""), " .\"'`*“”"))
-	if name == "" || utf8.RuneCountInString(name) > maxName {
+	return nameOn(line, maxName)
+}
+
+func shortIn(answer string) (name string, ok bool) {
+	for line := range strings.Lines(answer) {
+		if name, ok = nameOn(line, maxShort); ok {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+func nameOn(line string, most int) (name string, ok bool) {
+	name = session.CleanName(strings.Trim(lead.ReplaceAllString(strings.TrimSpace(line), ""), " .\"'`*“”"))
+	if name == "" || !isShort(name, most) {
 		return "", false
 	}
 	if plainFirst.MatchString(name) {
@@ -85,6 +108,8 @@ func nameIn(answer string) (name string, ok bool) {
 	}
 	return name, true
 }
+
+func isShort(name string, most int) bool { return utf8.RuneCountInString(name) <= most }
 
 // plainFirst is a first word that takes a capital; "iOS" and "ts1-wk1" do not.
 var plainFirst = regexp.MustCompile(`^\p{Ll}+( |$)`)

@@ -391,14 +391,18 @@ one run of Claude Code's `haiku` with no tool, which keeps the present name whil
 it fits. It uses the Claude subscription as [the sort](board.md#the-cards-for-agents)
 does, some 1,500 tokens a run, and none starts while the 5-hour or the 7-day
 limit of the account stands at 95 % or more. "Name sessions by your prompts" in
-Settings turns it off, and such a session has its program's title again. An
-instance other than the main one names them only with `booster core
+Settings turns both runs off: such a session has its program's title again, and the others
+their whole title. An instance other than the main one names them only with `booster core
 -name-sessions`. The core's log has a line for each run, with its time and
 tokens and without the name.
 
+A name of more than 20 characters, from any of the first three, gets [a short
+form](design.md#the-name-of-a-session). One more run for each title makes it, some 1,100
+tokens, and until it is there the session has the title, its first 60 characters.
+
 The name is the same after a restart of the core. `booster list` shows it, and
-`booster list -json` has it as `workName`, beside the Operator's `name` and the
-program's `title`.
+`booster list -json` has it as `workName`, with the title that it shortens as `workTitle`,
+beside the Operator's `name` and the program's `title`.
 
 ## The short id of a session's work
 
