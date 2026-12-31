@@ -93,10 +93,11 @@ export interface Over {
   holds?: string;
 }
 
-/** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment. */
+/** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment, and what goes on in it in at most five words. */
 export interface Brief {
   task?: string;
   status?: string;
+  now?: string;
   at: string;
 }
 
@@ -2054,6 +2055,11 @@ export class Core {
   /** Says that the Operator looks at what a session is about; whether new words come, since those there are old. */
   async look(id: string): Promise<boolean> {
     return (await this.call<{ come: boolean }>("POST", `/api/sessions/${id}/brief`)).come;
+  }
+
+  /** Says whose rows the Operator sees: those whose agent works get new words when theirs are five minutes old. */
+  seesRows(sessions: string[]): Promise<void> {
+    return this.call("POST", "/api/briefs/rows", { sessions });
   }
 
   /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */

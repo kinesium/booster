@@ -31,7 +31,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type DeskFolder, type HeldCode, type KalfaBuildsView, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type Card, type DeskFolder, type HeldCode, type KalfaBuildsView, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -175,6 +175,7 @@ const columnKey = "booster.column";
 
 const noProjects: Project[] = [];
 const noResults: WaitingResult[] = [];
+const noCards: Card[] = [];
 const noReports: Report[] = [];
 
 /** The least width of the main area with the column in it, in px: the terminal keeps some 60 letters in a line. */
@@ -1505,6 +1506,7 @@ function WindowPage() {
     rising: rising.current,
     live: everySession,
     results: ui.feed?.results ?? noResults,
+    cards: ui.feed?.cards ?? noCards,
     pause: ui.feed?.pause,
     home: params.home,
     current: shown?.id ?? null,
