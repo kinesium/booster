@@ -385,3 +385,56 @@ func TestTheFirstPromptIsKeptUntilTheAgentTakesIt(t *testing.T) {
 		})
 	}
 }
+
+func (r *talker) thread() session.Info {
+	r.t.Helper()
+	info, err := r.h.Create(session.Spec{Kind: kindAgent, Dir: r.t.TempDir(), Size: testSize, KalfaAgent: "harbor", KalfaRole: kalfa.RoleMain, Prompt: openingWords})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.shows(info.ID, "args:start "+info.Agent)
+	r.says(info, agentstate.Started, agentstate.Prompted)
+	r.finishes(info, agentstate.Report{Text: "Shall I send it to kluster?"})
+	return info
+}
+
+func TestTheOperatorsWordsWakeAThreadAndAnswerIt(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		prompt session.Prompt
+		asks   string
+	}{
+		"the Operator's words": {session.Prompt{Operator: true, Words: true}, ""},
+		"a program's prompt":   {session.Prompt{}, "Shall I send it to kluster?"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTalker(t)
+			info := r.thread()
+			r.fallsAsleepAsking(info)
+			r.nextCore()
+			if got := infoOf(t, r.h, info.ID); !got.IsAsleep() || !got.IsThread() {
+				t.Fatalf("after the next core it is %+v", got)
+			}
+			c.prompt.Text, c.prompt.Submit, c.prompt.WhenIdle = "go on", true, true
+			if d, err := r.h.Prompt(info.ID, c.prompt); err != nil || !d.Queued {
+				t.Fatalf("%+v, %v", d, err)
+			}
+			r.shows(info.ID, "args:resume "+info.Agent)
+			r.says(info, agentstate.Started)
+			r.shows(info.ID, "got:go on")
+			r.says(info, agentstate.Prompted, agentstate.Finished)
+			if got := shownOf(t, r.h, info.ID).Question; got != c.asks {
+				t.Errorf("then it asks %q, want %q", got, c.asks)
+			}
+		})
+	}
+}
+
+func (r *talker) fallsAsleepAsking(info session.Info) {
+	r.t.Helper()
+	eventually(r.t, "it falls asleep", func() bool { return r.h.Rest(info.ID) == nil })
+	if got := shownOf(r.t, r.h, info.ID); got.State != agentstate.Waiting {
+		r.t.Errorf("asleep it shows %+v", got)
+	}
+}

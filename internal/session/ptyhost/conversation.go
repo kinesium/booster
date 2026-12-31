@@ -43,8 +43,8 @@ func (h *Host) conversationFolder(spec session.Spec) (string, error) {
 
 func (h *Host) Sleep(id string) error {
 	return h.on(id, func(s *ptySession) error {
-		if !s.info.IsConversation() {
-			return fmt.Errorf("%w: only a conversation sleeps, and session %s is none", session.ErrBadConversation, id)
+		if !s.info.IsConversation() && !s.info.IsThread() {
+			return fmt.Errorf("%w: only a conversation or a thread sleeps, and session %s is neither", session.ErrBadConversation, id)
 		}
 		return h.layToSleep(s)
 	})
@@ -110,8 +110,11 @@ func (h *Host) fallAsleep(s *ptySession) {
 
 func (s *ptySession) rests(since time.Time) {
 	what := "session"
-	if s.info.IsConversation() {
+	switch {
+	case s.info.IsConversation():
 		what = "conversation"
+	case s.info.IsThread():
+		what = "thread"
 	}
 	s.mu.Lock()
 	s.scr.write(fmt.Appendf(nil, sleepNotice, what))

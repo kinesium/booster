@@ -12,6 +12,8 @@
 // kalfa says that the work is over with a call of its own, else the result that it
 // leaves says so, else its list of the Tasks and the requests. Where a later read of that
 // list has the work open again, nothing ends.
+//
+// A thread, which has no such end, sleeps after the same rest.
 package over
 
 import (
@@ -319,6 +321,17 @@ func (e *Ends) stepsOf(v view, now time.Time) (steps []step, wait time.Duration)
 			wait = min(wait, max(e.src.After-rest, 0)+time.Millisecond)
 		}
 	}
+	for _, id := range slices.Sorted(maps.Keys(v.live)) {
+		s := v.live[id]
+		if !s.IsThread() || !isQuiet(s) || slices.Contains(slices.Collect(maps.Values(e.looks)), id) {
+			continue
+		}
+		if rest := now.Sub(e.lastStir(s, time.Time{})); rest >= e.src.After {
+			steps = append(steps, step{id: id, does: sleeps})
+		} else {
+			wait = min(wait, e.src.After-rest+time.Millisecond)
+		}
+	}
 	for _, times := range []map[string]time.Time{e.leftAt, e.readOf} {
 		maps.DeleteFunc(times, func(id string, _ time.Time) bool { _, lives := v.live[id]; return !lives })
 	}
@@ -330,13 +343,24 @@ func (e *Ends) restOf(m mark, s session.Info, now time.Time) (rest time.Duration
 	if s.Waiting != nil || s.Stopped == nil && (s.Shown == nil || s.Shown.State != agentstate.Idle || s.Shown.Background > 0) {
 		return 0, false
 	}
-	since := m.At
+	return now.Sub(e.lastStir(s, m.At)), true
+}
+
+// isQuiet says that nothing runs in a thread. A question at the end of its last answer
+// stays there while it sleeps, so unlike in a finished session it keeps no thread awake.
+func isQuiet(s session.Info) bool {
+	return s.Stopped == nil && s.Waiting == nil && s.Status != nil && s.Status.State == agentstate.Idle && (s.Shown == nil || s.Shown.Background == 0)
+}
+
+// lastStir is the last moment after since at which something changed in a session or it
+// was on a screen.
+func (e *Ends) lastStir(s session.Info, since time.Time) time.Time {
 	for _, at := range []time.Time{stateSince(s), e.leftAt[s.ID]} {
 		if at.After(since) {
 			since = at
 		}
 	}
-	return now.Sub(since), true
+	return since
 }
 
 func stateSince(s session.Info) time.Time {

@@ -142,7 +142,7 @@ func (k *Keeper) Begin(ctx context.Context, agent string, spec session.Spec) (se
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	info, err := k.start(session.Spec{Kind: spec.Kind, Dir: dir, Size: spec.Size, Prompt: spec.Prompt, KalfaAgent: agent}, "the Operator began a new one")
+	info, err := k.start(session.Spec{Kind: spec.Kind, Dir: dir, Size: spec.Size, Prompt: spec.Prompt, Words: true, KalfaAgent: agent}, "the Operator began a new one")
 	if err != nil {
 		return session.Info{}, notStarted(agent, err)
 	}

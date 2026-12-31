@@ -469,3 +469,47 @@ func TestAFileThatCannotBeReadIsKeptAside(t *testing.T) {
 		t.Errorf("the files: %s", fmt.Sprint(files))
 	}
 }
+
+func thread(id string) session.Info {
+	s := worker(id, "")
+	s.KalfaRole = kalfa.RoleMain
+	return s
+}
+
+func TestAThreadSleepsAfterItsRest(t *testing.T) {
+	w := newWorld(t, thread("a"), thread("b"), worker("w", "a"))
+	w.at("a").Shown = &agentstate.Shown{State: agentstate.Waiting, Question: "Shall I send it?"}
+	w.turn("b", agentstate.Working)
+	w.after(After - 2*time.Minute)
+	w.after(time.Minute, "sleep a")
+	w.after(After)
+	w.turn("b", agentstate.Idle)
+	w.after(After - time.Second)
+	w.after(time.Second, "sleep b")
+	w.after(After)
+	w.over()
+}
+
+func TestWhatKeepsAThreadAwake(t *testing.T) {
+	for name, holds := range map[string]func(*session.Info){
+		"a question of its program": func(s *session.Info) { s.Status.State = agentstate.Waiting },
+		"a background task":         func(s *session.Info) { s.Shown.Background = 1 },
+		"a prompt that waits":       func(s *session.Info) { s.Waiting = &session.Waiting{} },
+		"an end by itself":          func(s *session.Info) { s.Stopped = &session.Stop{At: noon} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, thread("a"))
+			holds(w.at("a"))
+			w.after(3 * After)
+		})
+	}
+}
+
+func TestTheThreadOnTheScreenStaysAwake(t *testing.T) {
+	w := newWorld(t, thread("a"))
+	w.ends.Focus("window", "a")
+	w.after(3 * After)
+	w.ends.Focus("window", "")
+	w.after(After - time.Second)
+	w.after(time.Second, "sleep a")
+}

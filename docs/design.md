@@ -507,8 +507,8 @@ question whether a next step may begin, and none began one. So the chat was a qu
 questions with a yes or a no, between which the talk had to find its way. The design of
 2026-12-30 takes the two apart. Its statements and its steps stand in
 [plan.md](plan.md#17-threads-owners-and-reports). Built are the report that starts no turn, the
-column with its plate, For you with what is stuck, the threads with their tabs, and the owner
-that alone asks; the sleep of a thread comes next. The mockup
+column with its plate, For you with what is stuck, the threads with their tabs, their sleep and
+the offer of a new one, and the owner that alone asks. The mockup
 [`design/mockup/threads.html`](../design/mockup/threads.html) has the three forms that were
 drawn, and with `?picked` the one that the Operator chose.
 
@@ -520,10 +520,38 @@ context stays mixed. A thread that was idle for an hour goes to sleep: its progr
 gives back the 130 to 190 MB that Claude Code takes, and the next message starts it again in
 its talk. After an hour the prompt cache is gone too, so the new start costs no more tokens
 than the message would. A background task, a planned wakeup, text that is not sent and a
-question of the program itself keep it awake. This sleep was built for Conversations. A thread
+question of the program itself keep it awake, and so does the window while the thread stands in
+it with the keys, since a program that stops under the eyes looks like a fault. An open question
+at the end of an answer does not: the question is still there after the sleep, and a thread
+would else stay awake for days over one that nobody means to answer. A thread
 and a tab of [the Desk](#the-desk) look the same and begin in the same prompt bar. The
 difference is what they may do: a thread gives work to owners, and the agent on the Desk does
 the work itself while the Operator watches.
+
+**The words that wake a thread** go into a field under its terminal. The terminal itself cannot
+take them: its program is gone, and what is typed there would reach the new one while it still
+starts. booster holds the words of the field until the agent can take them, and they count as
+typed by the Operator, so the thread is named and judged by them as by any others. The field
+stands under every session that sleeps, also under a worker whose work is over, because the way
+back is the same.
+
+**The offer of a new thread** comes from booster and not from the agent in the thread. After
+each longer prompt of the Operator a small model says whether it opens another subject. It
+first has to write in a few words what the talk and the prompt are about, and then judges. Over
+16 real prompts, asked twice, this form found 13 of 14 new subjects and offered one thread too
+many; forms that asked for the verdict alone offered two to five too many. The prompts that
+measure it are the ones that shaped it, so the true share is lower. Rejected: an instruction
+in each agent to offer a thread by itself, which costs every turn a part of its attention, needs
+a form for each harness, and is forgotten in a long talk, the one place where it is needed.
+
+The offer comes some three seconds after the words, when the agent has them already. Holding each
+prompt back until it is judged would delay all of them for the few that open a subject. So a
+yes begins the new thread with the same words and stops the turn that they began in the old one,
+since two agents would else do the same work. What the old agent did in these seconds stays in
+its talk. The offer names the subject and stands in the bar over the terminal, in the place of
+the plain button for a new thread; it takes no keys and moves nobody. The [global
+session](#the-global-session) is to use the same offer. There its agent asks booster for one,
+because that session holds no subject from which a small model could tell a new one.
 
 **An owner** holds one Task from its start to its report, so there is one session to ask and
 one that asks. An orchestrator for every Task was the first idea. It does not remove the

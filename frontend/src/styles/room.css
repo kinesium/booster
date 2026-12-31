@@ -28,6 +28,7 @@
    Operator when only they can let those go on. */
 .held-prompt { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--space-2xs); min-width: 0; color: var(--color-muted); font-size: var(--text-xs); }
 .held-prompt.yours { color: var(--color-waiting); }
+.held-prompt.offer { flex-shrink: 0; max-width: 78%; color: var(--color-ink-2); }
 .held-prompt.asks { max-width: 50%; } /* a question can be long, and the session keeps its name */
 .held-prompt svg { flex: none; width: 13px; height: 13px; }
 .held-prompt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -52,6 +53,15 @@
 .ended-strip strong { font-weight: 600; }
 .ended-strip .says > span { color: var(--color-muted); font-size: var(--text-xs); }
 .ended-strip .btn { flex: none; }
+
+/* The field under a session that sleeps, whose words wake it. */
+.sleep-strip { display: flex; align-items: flex-start; gap: var(--space-xs); flex: none; min-width: 0; padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); background: var(--color-paper-2); }
+.sleep-strip > .state { flex: none; margin: 10px var(--space-3xs) 0; }
+.sleep-strip .next-words { flex: 1; min-width: 0; }
+.sleep-strip textarea { display: block; width: 100%; min-height: 32px; max-height: 200px; padding: 6px 11px; border: 0; border-radius: 9px; background: color-mix(in oklab, var(--color-ink) 8%, transparent); color: var(--color-ink); font: inherit; line-height: 20px; resize: none; overflow-y: auto; }
+.sleep-strip textarea::placeholder { color: var(--color-muted); }
+.sleep-strip p { margin: 5px 0 0; color: var(--color-stop); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.sleep-strip kbd { flex: none; margin-top: 7px; color: var(--color-faint); }
 
 /* A session's transcript, read-only, in the place of its terminal. */
 .transcript { display: flex; flex-direction: column; flex: 1; min-height: 0; }

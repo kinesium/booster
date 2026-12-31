@@ -91,6 +91,13 @@
       "default": true,
       "x-group": "Agents"
     },
+    "threads.offers": {
+      "title": "Offer a new thread for another subject",
+      "description": "When your words in a thread of an Agent open another subject, the bar over the terminal offers a new thread for them. You take it or go on; nothing moves by itself. A small model reads your last prompts for that, once per longer prompt and for very little of your Claude plan; none runs while a limit of the plan is nearly used.",
+      "type": "boolean",
+      "default": true,
+      "x-group": "Agents"
+    },
     "sessions.briefs": {
       "title": "Say what each session is about",
       "description": "Rest on an agent's row, and a small box says in two sentences what its work is for and where it stands. A small model writes them after each turn of an agent, from its Task and its last words, for very little of your Claude plan; none runs while a limit of the plan is nearly used. Off: the box has the first words of the Task, and what the agent does or asks.",

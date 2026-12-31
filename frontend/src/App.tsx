@@ -38,6 +38,7 @@ import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
 import { canGoOn, clickKey, countWords, workKey, worksThere } from "./elsewhere";
 import { EndedStrip } from "./EndedStrip";
+import { SleepStrip, type SleepHandle } from "./SleepStrip";
 import { Events } from "./events";
 import type { Row, SettingHit } from "./everywhere";
 import { FilesTool } from "./FilesTool";
@@ -681,6 +682,9 @@ function WindowPage() {
   }, [usagesId]);
 
   const walkKeys = useRef<{ focus(): void } | null>(null);
+  const sleepField = useRef<SleepHandle | null>(null);
+  /** What the Operator typed for sessions that sleep, by their ids. */
+  const sleepWords = useRef(new Map<string, string>());
   /** Gives the keys to the place: to the map over it, to its session's program, to the editor, or to the Board. */
   const keysToRoom = useCallback(() => {
     if (ui.map) mapFocus.current?.();
@@ -692,6 +696,7 @@ function WindowPage() {
     else if (editingConfig) config.room.focus();
     else if (transcript) transcriptList.current?.focus();
     else if (talk.bar.current) talk.bar.current.focus();
+    else if (sleepField.current) sleepField.current.focus();
     else pool.current?.shown()?.focus();
   }, [talk.bar, ui.map, pastShown, inCode, code, onBoard, board.focus, onSetup, editingConfig, config.room, transcript]);
   /** Gives the keys back to what had them: the open card, the shell, or the room. */
@@ -711,6 +716,12 @@ function WindowPage() {
   useEffect(() => {
     if (settled && inShells.current && shellsOpen && document.activeElement === document.body) keysBack();
   }, [shownShell?.id, settled, shellsOpen, keysBack]);
+
+  // A session that woke takes the keys from the field that woke it.
+  const sleepsHere = !!shown?.stopped?.asleep;
+  useEffect(() => {
+    if (!sleepsHere && document.activeElement === document.body) keysBack();
+  }, [sleepsHere, keysBack]);
 
   // The search is of one shell.
   useEffect(() => setShellSearch(false), [shownShell?.id, shellsOpen]);
@@ -2388,6 +2399,7 @@ function WindowPage() {
                   session={shown}
                   plate={!showsColumn && <ReportPlate {...reportsHere} open={openPlate === shown.id} onOpen={(open) => setOpenPlate(open ? shown.id : "")} />}
                   onThread={atThread && !showsTabs ? newThread : undefined}
+                  onOffer={(take) => attempt(take ? core.takeProposal(shown.id, measure()).then((s) => showSession(s.id)) : core.leaveProposal(shown.id))}
                   onColumn={atThread && columnFits && columnFolded ? () => foldColumn(false) : undefined}
                   home={params.home}
                   renaming={renaming === shown.id && !renamedInTree && !renamedInTabs}
@@ -2429,6 +2441,7 @@ function WindowPage() {
                 <MovedStrip session={shown} moved={movedRow.moved} closed={movedRow.node.task?.status === "closed"} now={now} onContinue={movedWork && (() => openElsewhere(movedWork))} onClose={() => close(shown)} />
               )}
               {shown && isEnded(shown) && !movedRow?.moved && room === "agents" && !transcript && !past && <EndedStrip session={shown} taskOpen={hasOpenTask(tree, shown.id)} onBack={() => attempt(bringBack(shown.id))} onClose={() => close(shown)} />}
+              {shown?.stopped?.asleep && !movedRow?.moved && room === "agents" && !transcript && !past && <SleepStrip key={`sleeps ${shown.id}`} handle={sleepField} session={shown} words={sleepWords.current} onWords={(text) => core.words(shown.id, text)} />}
               <section className={walk.showing ? "code-room walking" : "code-room"} aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
                 {walk.showing && <WalkView key={walk.showing.commit} ref={walkKeys} showing={walk.showing} core={core} room={code} seen={inCode && !ui.map} onLeave={leaveWalk} />}
                 <CodeView

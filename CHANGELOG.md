@@ -26,6 +26,11 @@ you, without a way to its session. The agent gets your words as you typed them, 
 question that you answered. No agent can send such an answer, and a prompt from another agent
 [says who sent it](docs/agents.md#prompts-that-wait).
 
+A [thread](docs/agents.md#several-threads) sleeps when you leave it for an hour, and gives its memory
+back. Your next words wake it, in the talk where you left it: type them in the field under its
+terminal. When your words open another subject, booster offers a new thread for them in the bar over
+the terminal. New thread takes them there, and Stay here goes on. Nothing moves by itself.
+
 Inbox is yours again. What agents wrote by themselves stands in one row under New,
 [From agents](docs/board.md#cards-from-agents), by Project, and does not count as yours. Start,
 Take or Close one card, several, or all of a Project.
