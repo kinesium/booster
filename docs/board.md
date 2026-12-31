@@ -67,7 +67,9 @@ depends on, where the words of the note or the work itself need it, and an agent
 place among the two in work, and the next free place is its own before that of any new
 autonomous card. A guided card goes behind it only while nothing holds the answer. A new card
 that one in work waits for starts in the place of the one that waits, so In work can show
-more than two while two work; until a place is free again, that wait is not taken back.
+more than two while two work; until a place is free again, that wait is not taken back. An
+autonomous card also keeps its Task until that has a result, so `booster card link` cannot
+free its place while its owner works.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the

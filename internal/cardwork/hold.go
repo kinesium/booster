@@ -1,6 +1,7 @@
 package cardwork
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -221,6 +222,32 @@ func (n now) checkWait(id, other, calling string) error {
 		}
 	}
 	return fmt.Errorf("%w by %s, so this card still waits for %s: leave your Task open and end your turn. booster wakes you with a prompt when %[4]s has its result or is closed", ErrPlaceTaken, strings.Join(by, " and "), n.named(was.For), was.For)
+}
+
+func (d *Deck) checkTie(id string, to cards.Task) error {
+	c, err := d.Store.Get(id)
+	if err != nil || !isMarkedAndOpen(c) || !c.HasWork() {
+		return nil
+	}
+	n, err := d.now()
+	if err != nil {
+		return err
+	}
+	return n.checkTie(c, to)
+}
+
+func (n now) checkTie(c cards.Card, to cards.Task) error {
+	isSame := to.ID == c.Task.ID && strings.EqualFold(cmp.Or(to.Project, c.Project), c.Task.Project)
+	isNext := to.ID != "" && n.hasClosedTask(c)
+	if atWork, _ := n.standsAt(c, ""); !atWork || isSame || isNext || n.isTiedToNothing(c) {
+		return nil
+	}
+	return fmt.Errorf("%w: its owner works on the Task %s, so the card keeps that one until it has a result", ErrBegun, c.Task.ID)
+}
+
+func (n now) isTiedToNothing(c cards.Card) bool {
+	_, err := n.tasks.Find(c.Task.Project, c.Task.ID)
+	return errors.Is(err, overview.ErrNoTask) && !n.starts.Given[c.ID].MadeWork(c) && !n.starts.Elsewhere(c)
 }
 
 func (n now) named(id string) string {
