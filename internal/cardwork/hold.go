@@ -104,8 +104,23 @@ func (n now) holds(limitedUntil time.Time, calling string) holds {
 			n.eachAwaited(c.ID, func(id string) { put(h.awaited, c.Project, id, true) })
 		}
 	}
+	for _, t := range n.starts.Ties {
+		if place := placeOfTask(t.Task); n.isInWork(t) && h.inWork[strings.ToLower(t.Project)][place] == "" {
+			put(h.inWork, t.Project, place, place)
+		}
+	}
 	h.ends = len(ends)
 	return h
+}
+
+func (n now) isInWork(t cards.Tie) bool {
+	task, err := n.tasks.Find(t.Task.Project, t.Task.ID)
+	return err != nil && !errors.Is(err, overview.ErrNoTask) || err == nil && task.Status == kalfa.StatusOpen
+}
+
+func (n now) isLoose(t cards.Tie) bool {
+	c, ok := n.cardWith(t.Card)
+	return !ok || c.Closed != nil || c.Task == nil || *c.Task != t.Task
 }
 
 func (n now) standsAt(c cards.Card, calling string) (atWork, isEnd bool) {
@@ -165,10 +180,12 @@ func (h holds) isFullFor(c cards.Card) bool {
 
 func placeOf(c cards.Card) string {
 	if c.HasWork() {
-		return madeID + strings.ToLower(c.Task.Project) + ":" + c.Task.ID
+		return placeOfTask(*c.Task)
 	}
 	return c.ID
 }
+
+func placeOfTask(t cards.Task) string { return madeID + strings.ToLower(t.Project) + ":" + t.ID }
 
 func (h holds) takesPlace(c cards.Card) {
 	if !h.keepsPlace(c) {
@@ -272,6 +289,11 @@ func (h holds) mostAtOnce(project string) []string {
 			behind[ahead] = append(behind[ahead], place)
 		}
 	}
+	for _, place := range slices.Sorted(maps.Keys(h.inWork[project])) {
+		if h.inWork[project][place] == place && isMade(place) {
+			behind[""] = append(behind[""], place)
+		}
+	}
 	return mostBehind("", behind)
 }
 
@@ -302,7 +324,7 @@ func (n now) keepsPlace(c cards.Card) bool {
 
 func (d *Deck) boardNow(projects ProjectsRead) (now, error) {
 	n := d.started(d.src.Sessions())
-	if !slices.ContainsFunc(n.stored, n.keepsPlace) {
+	if len(n.starts.Ties) == 0 && !slices.ContainsFunc(n.stored, n.keepsPlace) {
 		return n, nil
 	}
 	return d.nowIn(projects)

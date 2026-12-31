@@ -192,6 +192,7 @@ func (g *Giver) look(ctx context.Context) {
 		}
 	}
 	g.release(typed)
+	g.dropTies()
 	g.give(ctx)
 	if g.src.OnLooked != nil {
 		g.src.OnLooked(g.projects)
@@ -386,6 +387,22 @@ func (g *Giver) release(typed map[string]bool) {
 			if w.Task != "" {
 				g.Wake()
 			}
+		}
+	}
+}
+
+func (g *Giver) dropTies() {
+	list, starts := g.deck.Store.Board()
+	if !slices.ContainsFunc(starts.Ties, now{stored: list}.isLoose) {
+		return
+	}
+	n, err := g.deck.nowIn(g.projects)
+	if err != nil {
+		return
+	}
+	for _, t := range n.starts.Ties {
+		if n.isLoose(t) && !n.isInWork(t) {
+			logged(t.Card, g.deck.Store.TieIsOver(t))
 		}
 	}
 }

@@ -84,7 +84,8 @@ autonomous card also keeps its Task until you have answered its result, so `boos
 can neither free its place while its owner works nor take the result out of For you. A card
 that is made guided once its work has begun, with `booster card shape` or with kalfa, keeps all
 of this: its place, its Task, and its result among the five. Only what you do with the result
-takes it out of them.
+takes it out of them. When kalfa's own command takes the Task off a card in work, or closes the
+card, the place stays taken until that Task has a result.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the

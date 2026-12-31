@@ -1513,6 +1513,84 @@ func TestACardMadeGuidedInWorkWithARealKalfa(t *testing.T) {
 	}
 }
 
+func TestATaskThatARealKalfaTakesOffItsCardKeepsItsPlace(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.kalfa("ledger", "", "agents", "add", ".", "--name", "clerk")
+	agents, _, err := h.client.Agents(t.Context(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || agents[0].Autonomous == nil {
+		t.Skip("this kalfa knows no autonomous work")
+	}
+	h.kalfa("", "", "agents", "change", "clerk", "--autonomous", "open")
+
+	const (
+		open = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"
+		done = "status: closed\nclosed: 2026-01-06\nclosed-at: 2026-01-06T10:00:00.000Z\nupdated: 2026-01-06T10:00:00.000Z\n"
+	)
+	s := h.store()
+	var ids []string
+	for _, name := range []string{"month-one", "month-two", "month-three"} {
+		c := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for " + name, Autonomous: true}))(t)
+		must(s.Shape(c.ID, cards.Shape{Goal: new("Show each month."), DoneWhen: new("A test shows twelve."), Kind: new("small")}))(t)
+		ids = append(ids, c.ID)
+		if name != "month-three" {
+			h.task(c.ID, name, open)
+			must(s.Link(c.ID, cards.Links{Task: &cards.Task{ID: name}}))(t)
+		}
+	}
+	closed, err := closings.Open(filepath.Join(h.dir, "card-results.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ledger := h.projects[slices.IndexFunc(h.projects, func(p project.Project) bool { return p.Name == "ledger" })]
+	projects := func() (project.Overview, error) {
+		return project.Overview{Projects: []project.Detail{{Project: ledger}}}, nil
+	}
+	sessions := func() []session.Info { return nil }
+	var started []string
+	startsAfterALook := func() []string {
+		t.Helper()
+		s := h.store()
+		read := make(chan struct{}, 1)
+		o := overview.New(overview.Sources{Closed: closed, Kalfa: h.client, Projects: projects, Sessions: sessions, Linked: s.Linked, OnTasks: func() { read <- struct{}{} }})
+		d := New(s, Sources{Sessions: sessions, Projects: projects, Tasks: o.Tasks})
+		if _, err := o.View(t.Context(), true); err != nil {
+			t.Fatal(err)
+		}
+		<-read
+		g := NewGiver(d, GiverSources{
+			Owner:      func(context.Context, []project.Detail, string) (string, error) { return "clerk", nil },
+			KnownOwner: func([]project.Detail, string) (string, bool) { return "clerk", true },
+			Sessions:   sessions,
+			Agents:     func() []kalfa.Agent { return []kalfa.Agent{{Name: "clerk", Starts: []string{kalfa.ModeAutonomous}}} },
+			StartOwner: func(_ context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
+				started = append(started, s.Note)
+				return kalfa.StartedOwner{}, &kalfa.Refusal{Reason: "not-ready", Message: "the test starts nothing"}
+			},
+			Changed: func(string) {},
+		})
+		g.look(t.Context())
+		g.Stop()
+		return started
+	}
+	if got := startsAfterALook(); len(got) > 0 {
+		t.Fatalf("with two in work %v started", got)
+	}
+	h.kalfa("ledger", "", "planner", "note", "change", ids[0], "--task", "")
+	if n := h.note(ids[0]); n["task"] != nil || n["mode"] != nil {
+		t.Fatalf("kalfa left the Task or the mark: %v", n)
+	}
+	if got := startsAfterALook(); len(got) > 0 {
+		t.Errorf("with one of the two untied %v started", got)
+	}
+	h.task(ids[0], "month-one", done)
+	if got := startsAfterALook(); !slices.Equal(got, ids[2:]) {
+		t.Errorf("once that Task has a result %v started, want %v", got, ids[2:])
+	}
+}
+
 func TestAnAnswerWithARealKalfa(t *testing.T) {
 	const (
 		open    = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"

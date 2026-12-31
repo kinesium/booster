@@ -37,7 +37,11 @@ func (d *ownerDesk) atWork() (ids []string) {
 
 func (d *ownerDesk) finish(id string, end *kalfa.End) {
 	d.t.Helper()
-	task := d.get(id).Task.ID
+	d.finishTask(d.get(id).Task.ID, end)
+}
+
+func (d *ownerDesk) finishTask(task string, end *kalfa.End) {
+	d.t.Helper()
 	i := slices.IndexFunc(d.kalfa.tasks, func(t kalfa.Task) bool { return t.ID == task })
 	at := d.home.clock
 	d.kalfa.tasks[i].Status, d.kalfa.tasks[i].ClosedAt, d.kalfa.tasks[i].Mode, d.kalfa.tasks[i].End = kalfa.StatusClosed, &at, kalfa.ModeAutonomous, end
@@ -1116,16 +1120,26 @@ func TestAResultThatTheOperatorTakesOutOfTheFiveCountsNoMore(t *testing.T) {
 	}
 }
 
-func (d *ownerDesk) guidedByKalfa(id string) {
+func (d *ownerDesk) byKalfa(id string, change kalfa.Change) {
 	d.t.Helper()
-	was := d.get(id)
-	if _, err := d.home.ApplyNotes(d.t.Context(), false, []kalfa.Change{{"change": id, "set": map[string]any{"mode": nil}}}); err != nil {
+	if _, err := d.home.ApplyNotes(d.t.Context(), false, []kalfa.Change{change}); err != nil {
 		d.t.Fatal(err)
 	}
 	d.sign(id)
 	if err := d.Store.Told("", cards.Wait{}); err != nil {
 		d.t.Fatal(err)
 	}
+}
+
+func (d *ownerDesk) changedByKalfa(id string, set map[string]any) {
+	d.t.Helper()
+	d.byKalfa(id, kalfa.Change{"change": id, "set": set})
+}
+
+func (d *ownerDesk) guidedByKalfa(id string) {
+	d.t.Helper()
+	was := d.get(id)
+	d.changedByKalfa(id, map[string]any{"mode": nil})
 	if c := d.get(id); c.Mode != nil || c.Task == nil || *c.Task != *was.Task || c.Column != was.Column {
 		d.t.Fatalf("made guided with kalfa: %+v", c)
 	}
@@ -1231,5 +1245,118 @@ func TestAGuidedCardWithTheTaskOfAnAutonomousOneTakesNoPlace(t *testing.T) {
 	d.looks()
 	if c, err := d.Link(guided, cards.Links{Task: &cards.Task{}}); err != nil || c.Task != nil {
 		t.Errorf("a wrong link stays: %+v, %v", c.Task, err)
+	}
+}
+
+func TestATaskThatKalfaTakesOffItsCardKeepsItsPlace(t *testing.T) {
+	for how, take := range map[string]func(d *ownerDesk, id string){
+		"untied": func(d *ownerDesk, id string) { d.changedByKalfa(id, map[string]any{"task": nil}) },
+		"untied while the core is down": func(d *ownerDesk, id string) {
+			d.home.edit(id, func(n map[string]any) { delete(n, "task"); delete(n, "mode") })
+			d.core()
+		},
+		"made guided, then untied": func(d *ownerDesk, id string) {
+			d.guidedByKalfa(id)
+			d.changedByKalfa(id, map[string]any{"task": nil})
+		},
+		"tied to a closed Task": func(d *ownerDesk, id string) {
+			closed := noon
+			d.kalfa.tasks = append(d.kalfa.tasks, kalfa.Task{ID: "feat-done", Status: kalfa.StatusClosed, ClosedAt: &closed})
+			d.changedByKalfa(id, map[string]any{"task": map[string]any{"id": "feat-done"}})
+			d.overviewAnew()
+			d.reread()
+		},
+		"closed":  func(d *ownerDesk, id string) { d.changedByKalfa(id, map[string]any{"state": "dropped"}) },
+		"removed": func(d *ownerDesk, id string) { d.byKalfa(id, kalfa.Change{"remove": id}) },
+	} {
+		t.Run(how, func(t *testing.T) {
+			d := newOwnerDesk(t)
+			ids := d.several(3, "a berth")
+			d.due()
+			d.workWithGuided("before", ids[0], ids[1])
+			task := *d.get(ids[0]).Task
+			take(d, ids[0])
+			if c, err := d.Store.Get(ids[0]); err == nil && c.Closed == nil && c.Task != nil && *c.Task == task {
+				t.Fatalf("the card is still tied to %+v", task)
+			}
+			isKept := func(when string) {
+				t.Helper()
+				d.looks()
+				d.called(when, 2)
+				d.held(when, ids[2], HoldWork, heldByWork)
+			}
+			isKept("off its card")
+			d.core()
+			isKept("after a restart")
+			d.end("w1")
+			d.reread()
+			isKept("with its session gone")
+			d.finishTask(task.ID, nil)
+			d.looks()
+			if call := d.called("once it has a result", 3); call.Note != ids[2] {
+				t.Errorf("%s started, want %s", call.Note, ids[2])
+			}
+			if ties := d.startsOf().Ties; slices.ContainsFunc(ties, func(o cards.Tie) bool { return o.Task == task }) {
+				t.Errorf("its tie is still kept: %+v", ties)
+			}
+		})
+	}
+}
+
+func TestACardThatKalfaTiesAgainCountsAsBefore(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	task := d.get(ids[0]).Task.ID
+	d.changedByKalfa(ids[0], map[string]any{"task": nil})
+	d.changedByKalfa(ids[0], map[string]any{"task": map[string]any{"id": task}})
+	d.looks()
+	d.workWithGuided("tied again", ids[0], ids[1])
+	d.held("tied again", ids[2], HoldWork, heldByWork)
+	if _, err := d.Link(ids[0], cards.Links{Task: &cards.Task{}}); !errors.Is(err, ErrBegun) {
+		t.Errorf("untied with booster: %v", err)
+	}
+	d.finish(ids[0], nil)
+	d.looks()
+	d.called("once it has a result", 3)
+	if c := d.get(ids[0]); c.Column != ForYou || !c.Work.Result.Counted {
+		t.Errorf("its result: in %s, %+v", c.Column, c.Work)
+	}
+}
+
+func TestAWaitIsNotTakenBackWhileATaskWithNoCardHasAPlace(t *testing.T) {
+	d := newOwnerDesk(t)
+	a, b, x := d.placeGiven()
+	task := d.get(b).Task.ID
+	d.changedByKalfa(b, map[string]any{"task": nil})
+	d.looks()
+	_, err := d.Unwait(a)
+	d.isRefused("with a Task that has no card", err, x, task, x)
+	d.finishTask(task, nil)
+	if _, err := d.Unwait(a); err != nil {
+		t.Errorf("once that Task has a result: %v", err)
+	}
+}
+
+func TestWhatBoosterTakesOffACardKeepsNoPlace(t *testing.T) {
+	for how, take := range map[string]func(d *ownerDesk, id string) error{
+		"deleted in the window": func(d *ownerDesk, id string) error { return d.Delete(id) },
+		"made guided in the window and untied": func(d *ownerDesk, id string) error {
+			if _, err := d.Guide(id); err != nil {
+				return err
+			}
+			return second(d.Link(id, cards.Links{Task: &cards.Task{}}))
+		},
+	} {
+		t.Run(how, func(t *testing.T) {
+			d := newOwnerDesk(t)
+			ids := d.several(3, "a berth")
+			d.due()
+			if err := take(d, ids[0]); err != nil {
+				t.Fatal(err)
+			}
+			d.looks()
+			d.called(how, 3)
+		})
 	}
 }
