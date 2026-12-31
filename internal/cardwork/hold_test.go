@@ -1,6 +1,7 @@
 package cardwork
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -694,11 +695,17 @@ func TestAWaitIsNotTakenBackBesideAStart(t *testing.T) {
 	ids := d.several(3, "a berth")
 	d.due()
 	d.waitFor(ids[0], ids[2])
+	goesOn, starts := make(chan struct{}), d.g.src.StartOwner
+	d.g.src.StartOwner = func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
+		<-goesOn
+		return starts(ctx, s)
+	}
 	d.look()
 	if d.g.calling != ids[2] {
 		t.Fatalf("under way is %q", d.g.calling)
 	}
 	_, err := d.Unwait(ids[0])
+	close(goesOn)
 	d.isRefused("while the other one starts", err, ids[2], ids[1], ids[2])
 	d.looks()
 	d.work("after the start", ids[1], ids[2])
