@@ -15,7 +15,7 @@ func TestGoOnKnowsAll(t *testing.T) {
 	before := newTracker(Titles, nil, func() time.Time { return now })
 	before.launched, before.heard, before.glyph = now.Add(-2*time.Hour), true, still
 	before.program = programStatus{state: programBlocked, detail: "a permission"}
-	before.turn, before.asks, before.detail = true, 2, "Bash"
+	before.turn, before.turnAt, before.asks, before.detail = true, now.Add(-2*time.Minute), 2, "Bash"
 	before.background, before.wakeups, before.planned, before.down = 3, 4, 5, "it ended"
 	before.begun, before.last = 5, now.Add(-time.Minute)
 	before.question, before.settled, before.dialog = question, true, Question{Text: "Go on?", Asked: now}

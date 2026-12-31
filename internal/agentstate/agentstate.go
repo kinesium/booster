@@ -147,7 +147,8 @@ type Tracker struct {
 	glyph      glyph
 	program    programStatus
 	turn       bool // the reports say a turn runs
-	asks       int  // open questions
+	turnAt     time.Time
+	asks       int // open questions
 	detail     string
 	background int
 	wakeups    int
@@ -254,14 +255,14 @@ func (t *Tracker) Report(r Report) (own bool) {
 	t.last = t.now()
 	switch r.Event {
 	case Started:
-		t.turn, t.asks = false, 0
+		t.turn, t.turnAt, t.asks = false, t.last, 0
 		t.leaves(0, 0)
 		t.began(t.begun == 0) // the first is the start of the program
 		t.begun++
 	case Renewed:
 		// The session id may be new; the state goes on.
 	case Prompted:
-		t.turn = true
+		t.turn, t.turnAt = true, t.last
 		t.leaves(0, 0)
 		own = t.began(r.Woken || r.Untyped)
 		t.begun++
@@ -283,7 +284,7 @@ func (t *Tracker) Report(r Report) (own bool) {
 		if !r.Subagents {
 			t.asks = 0
 		}
-		if asks := asksIn(r.Text, t.last); asks != (Question{}) && !t.settled {
+		if asks := asksIn(r.Text, t.last, t.turnAt); asks != (Question{}) && !t.settled {
 			t.question = asks // else one that stands stays: this text does not answer it
 		}
 		t.settled = false

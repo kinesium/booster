@@ -410,3 +410,72 @@ func TestAMarkedCardStaysInWorkUntilItsTaskIsRead(t *testing.T) {
 		t.Errorf("with a Task that is not read yet: %s, %+v", c.Column, c.Work)
 	}
 }
+
+func TestAnAnswerFromTheOtherMachineSettlesTheOldSession(t *testing.T) {
+	answered := noon.Add(3 * time.Hour)
+	reply := func(line string) func(map[string]any) {
+		return func(n map[string]any) {
+			n["words"] = append([]map[string]any{{"text": line + "\nYes, take it.", "written": answered}}, wordsOf(n)...)
+			n["mode"] = map[string]any{"is": kalfa.ModeAutonomous, "at": answered, "machine": "laptop", "changed": answered}
+		}
+	}
+	closed := func(n map[string]any) {
+		n["state"], n["closed"] = "done", map[string]any{"at": answered}
+		delete(n, "mode")
+	}
+	for name, one := range map[string]struct {
+		edit    func(map[string]any)
+		role    string
+		isOpen  bool
+		settles bool
+	}{
+		"answered": {edit: reply("[go-on gate]"), settles: true},
+		"undone, and its next Task has started": {edit: func(n map[string]any) {
+			reply("[undo gate]")(n)
+			n["task"] = map[string]any{"id": "gate-two"}
+		}, settles: true},
+		"accepted": {edit: func(n map[string]any) {
+			closed(n)
+			n["booster"] = map[string]any{"schema": 1, "closed": map[string]any{"how": string(cards.Accepted)}}
+		}, settles: true},
+		"closed in kalfa":             {edit: closed},
+		"an answer to another Task":   {edit: reply("[go-on gate-old]")},
+		"new words with no answer":    {edit: reply("Also the lamp.")},
+		"the Task is open again":      {edit: reply("[go-on gate]"), isOpen: true},
+		"a main session did the work": {edit: reply("[go-on gate]"), role: kalfa.RoleMain},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newAutonomousDesk(t)
+			id := d.ended("the gate", "gate", stopped)
+			old := inState(worker("w", "", ""), agentstate.Status{State: agentstate.Idle, Since: noon}, agentstate.Question{Text: "May I buy it?", Asked: noon})
+			if one.role != "" {
+				old.KalfaRole = one.role
+				d.kalfa.tasks[0].Session = &kalfa.HostSession{Host: kalfa.HostBooster, ID: old.ID}
+			}
+			if one.isOpen {
+				d.kalfa.tasks[0].Status, d.kalfa.tasks[0].ClosedAt = kalfa.StatusOpen, nil
+			}
+			d.reread()
+			d.sessions = append(d.sessions, old)
+			var settled []string
+			d.src.Settle = func(id string, at time.Time) error {
+				settled = append(settled, id+" "+at.UTC().Format(time.RFC3339))
+				return nil
+			}
+			d.look()
+			if len(settled) != 0 {
+				t.Fatalf("before the answer: %v", settled)
+			}
+			d.home.edit(id, one.edit)
+			d.core()
+			d.look()
+			var want []string
+			if one.settles {
+				want = []string{"w " + answered.Format(time.RFC3339)}
+			}
+			if !slices.Equal(settled, want) {
+				t.Errorf("settled: %v, want %v", settled, want)
+			}
+		})
+	}
+}

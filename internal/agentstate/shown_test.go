@@ -45,7 +45,16 @@ func shownScript(t *testing.T, steps ...string) *Tracker {
 		case "needs":
 			tr.SetQuestion(Question{})
 		case "settled":
-			tr.Settle()
+			tr.Settle(now)
+		case "answered":
+			ago, err := time.ParseDuration(arg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tr.Settle(now.Add(-ago))
+			if tr.Settle(now.Add(-ago)) {
+				t.Errorf("step %d, %s: the same answer is new a second time", i+1, do)
+			}
 		default:
 			perform(t, tr, do, &now)
 		}
@@ -141,6 +150,32 @@ func TestAnAnswerThatWasGivenElsewhere(t *testing.T) {
 		"while nothing runs":                 {"report started => idle", "settled => idle", works, "ends Merge? => waiting ?Merge | idle"},
 	} {
 		t.Run(name, func(t *testing.T) { shownScript(t, steps...) })
+	}
+}
+
+func TestAnAnswerThatComesLate(t *testing.T) {
+	const works, asks = "report prompted => working", "ends Merge? => waiting ?Merge | idle"
+	for name, steps := range map[string][]string{
+		"to a question that stands":           {works, asks, "wait 10s => waiting ?Merge | idle", "answered 5s => idle"},
+		"while its turn runs":                 {works, "wait 10s => working", "answered 5s => working", "ends Merge? => idle"},
+		"once its turn has ended":             {works, "wait 10s => working", asks, "answered 5s => idle"},
+		"after a prompt of the Operator's":    {works, asks, "wait 10s => waiting ?Merge | idle", works, "answered 5s => working", "ends Which one? => waiting ?Which one | idle"},
+		"after a new question":                {works, asks, "wait 10s => waiting ?Merge | idle", works, "ends Which one? => waiting ?Which one | idle", "answered 5s => waiting ?Which one | idle"},
+		"again, once there is a new question": {works, asks, "answered 0s => idle", works, "ends Which one? => waiting ?Which one | idle", "answered 3s => waiting ?Which one | idle"},
+	} {
+		t.Run(name, func(t *testing.T) { shownScript(t, steps...) })
+	}
+}
+
+func TestAnAnswerToAQuestionOfTheLastCore(t *testing.T) {
+	tr := newTracker(Titles, nil, func() time.Time { return t0.Add(time.Hour) })
+	asked := Question{Text: "Merge?", Asked: t0}
+	tr.SetQuestion(asked)
+	if tr.Settle(t0.Add(-time.Second)); !tr.Question().Is(asked) {
+		t.Error("an answer from before the question takes it away")
+	}
+	if tr.Settle(t0.Add(time.Second)); !tr.Question().IsNone() {
+		t.Error("the question outlives its answer")
 	}
 }
 

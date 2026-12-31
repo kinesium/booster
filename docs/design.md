@@ -2978,6 +2978,14 @@ the two. So it also covers the question with which that turn ends, and no later 
 session that was started for the work is settled: a main session that closed a Task itself may
 ask about something else.
 
+An answer that was given on another machine settles the old session here too. No click tells this
+core of it, but the card does: kalfa keeps each answer in its words, with the Task that it is for
+and its time, also once the next Task is tied to the card. So the core compares that time with
+the begin of the turn that asked, at each look at the cards. Such a look can come late, after a
+restart, or twice, and gives the same. Rejected: to settle once when a new answer shows, which
+would miss one that came while no core ran, and would take away a question that is newer than an
+answer whose sync was late.
+
 A dialog, such as Claude Code's question with its options or a permission, does
 not outlive its program: the resumed agent stands at an empty input, in the
 middle of a turn that never ended, and asks nothing. Such a session looked idle,

@@ -45,6 +45,38 @@ func (s *Store) Reply(id, is, text string, of Task) (Card, error) {
 	})
 }
 
+func (s *Store) Answered(project, task string) (last time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, list := range [][]Card{s.state.board, s.state.archive} {
+		for _, c := range list {
+			if at := c.answered(project, task); at.After(last) {
+				last = at
+			}
+		}
+	}
+	return last
+}
+
+func (c Card) answered(project, task string) (last time.Time) {
+	of := c.Project
+	if c.Task != nil {
+		of = c.Task.Project
+	}
+	if !strings.EqualFold(of, project) {
+		return last
+	}
+	if c.Closed != nil && c.Closed.How == Accepted && c.Task != nil && c.Task.ID == task {
+		last = c.Closed.At
+	}
+	for _, n := range c.Notes {
+		if kalfa.IsReplyTo(n.First, task) && n.Written.After(last) {
+			last = n.Written
+		}
+	}
+	return last
+}
+
 func (s *Store) Guide(id string) (Card, error) {
 	return s.changeOne(Operator, id, func(st *state) error {
 		c, err := st.open(id)

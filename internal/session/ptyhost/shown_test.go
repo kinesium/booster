@@ -136,14 +136,14 @@ func TestAQuestionThatNeedsNoAnswer(t *testing.T) {
 func TestAQuestionThatWasAnsweredElsewhere(t *testing.T) {
 	h, id, _ := deliveryHost(t, fastTiming)
 	report(t, h, id, restsWith["a question"])
-	if err := h.Settle(id); err != nil {
+	if err := h.Settle(id, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	shows(t, h, id, agentstate.Idle, agentstate.Idle, "")
-	if err := h.Settle("none"); !errors.Is(err, session.ErrNoSession) {
+	if err := h.Settle("none", time.Now()); !errors.Is(err, session.ErrNoSession) {
 		t.Errorf("no session: %v, want %v", err, session.ErrNoSession)
 	}
-	if err := h.Settle(create(t, h, kindShell, t.TempDir()).ID); !errors.Is(err, session.ErrNoQuestion) {
+	if err := h.Settle(create(t, h, kindShell, t.TempDir()).ID, time.Now()); !errors.Is(err, session.ErrNoQuestion) {
 		t.Errorf("a shell: %v, want %v", err, session.ErrNoQuestion)
 	}
 }

@@ -2,6 +2,7 @@ package kalfa
 
 import (
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -135,6 +136,11 @@ var replyLine = regexp.MustCompile(`^\[(?:go-on|undo) \S+\](?:\n|$)`)
 func SplitReply(words string) (first, text string) {
 	first = replyLine.FindString(words)
 	return first, words[len(first):]
+}
+
+func IsReplyTo(first, task string) bool {
+	line := strings.TrimSuffix(first, "\n")
+	return line == "["+ReplyGoOn+" "+task+"]" || line == "["+ReplyUndo+" "+task+"]"
 }
 
 type Tell struct {
