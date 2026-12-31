@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
+import { guidedSays } from "./autonomous";
 import { firstBoard, type BoardSource, type CardMode } from "./board";
 import { BoardLayer } from "./BoardLayer";
 import { answeredProjects, askOf, awaitsAnswer, changesOf, goOnText, mayGoOn, noAnswer, sendLabel, takesAnswer, turned, written, type CardAnswer } from "./cardAnswer";
@@ -116,6 +117,30 @@ test("the form of an undo goes with the card, once it is sent", () => {
   const html = sheet(sent, { mode: "undo" });
   expect(html).not.toContain("<textarea");
   expect(waysOf(html)).toEqual(["Make it guided"]);
+});
+
+describe("a card in work", () => {
+  const work = (more: Partial<Card> = {}, of: Partial<Card["work"]> = {}) => card("m1@harbor", { title: "The map", goal: "g", column: "work", mode: { at, changed: at }, task: { project: "harbor", id: "map-one" }, work: { status: "open", session: "s", counted: true, ...of }, ...more });
+
+  test("can be made guided, beside the way to its session", () => {
+    expect(waysOf(sheet(work()))).toEqual(["Go to its session", "Make it guided"]);
+    expect(cardMenu(work()).map((o) => o.command)).toEqual(["open", "session", "guided"]);
+    expect(cardWays(work()).map((w) => !!w.primary)).toEqual([true, false]);
+    const asks = work({ column: "you" }, { question: { words: "Which pier?", since: at } });
+    expect(waysOf(sheet(asks))).toEqual(["Answer in its session", "Make it guided"]);
+    expect(guidedSays(work()).done).toContain("takes no place among the two in work");
+  });
+
+  test("that is guided already and still counts gives its place free", () => {
+    const counts = work({ mode: undefined });
+    expect(waysOf(sheet(counts))).toEqual(["Go to its session", "Free its place"]);
+    expect(cardWays(counts)[1].command).toBe("guided");
+    expect(guidedSays(counts)).toEqual({ done: "takes no place among the two in work any more.", failed: "keeps its place among the two in work" });
+  });
+
+  test("that is guided and does not count has its session alone", () => {
+    expect(waysOf(sheet(work({ mode: undefined }, { counted: undefined })))).toEqual(["Go to its session"]);
+  });
 });
 
 describe("a stopped card", () => {
