@@ -299,6 +299,18 @@ not by the history: a merge has the tree of its pull request when nothing else c
 `develop` meanwhile, so it is good at once, while one with a tree of its own waits for its
 own run. The same comparison of trees finds that only pages changed.
 
+Both looks, that for booster and that for kalfa, go on with no window open, each ten minutes
+instead of each minute. They once stopped with the last window, and a window can be open and
+still not count: WebKit on macOS suspends the process of a page that nobody sees, some ten
+seconds after another window covers it. Its socket lives in another process and stays, until
+a takeover closes it, and a suspended page does not connect again. So the machine stood on
+one version for as long as the window stayed covered. The window now asks WebKit for the
+policy that slows a hidden page and does not suspend it (`inactiveSchedulingPolicy`, macOS
+14). WebKit reads it only from the configuration that a view is made with, and Wails makes
+that itself, so booster sets it in the call that makes the view (`internal/window`). A
+hidden page then follows a new core, says that the hands rest, and opens again as the new
+version.
+
 An install and the way back are takeovers with files around them
 (`internal/versions`). The version before lies in the state folder, and the mark of a
 trial is written before the new version is in place, so none runs without a way back.

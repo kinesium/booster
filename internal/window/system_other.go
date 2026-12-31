@@ -4,6 +4,8 @@ package window
 
 import "github.com/wailsapp/wails/v3/pkg/application"
 
+func keepHiddenPagesAwake() {}
+
 // shouldQuit is nil: the app ends with its window, whose close waits for the
 // page.
 func shouldQuit(*closeGate) func() bool { return nil }
