@@ -3,31 +3,32 @@ import type { KalfaBuilds, KalfaBuildsView } from "./core";
 import { kalfaNewsWords, kalfaRows } from "./kalfaBuilds";
 
 const now = new Date("2026-12-31T10:00:00Z");
+const home = "/home/pier";
 const release = { kind: "release", version: "0.4.0", since: "2026-12-30T09:00:00Z", program: "/k/0.4.0/dist/kalfa" } as const;
 const live = { kind: "dev", version: "0.4.0", commit: "abcdef1234567", since: "2026-12-31T09:00:00Z", program: "/k/dev/dist/kalfa" } as const;
 const view = (more: Partial<KalfaBuilds> = {}, rest: Partial<KalfaBuildsView> = {}): KalfaBuildsView => ({ builds: { follows: "dev", state: "newest", live, before: release, looked: "2026-12-31T09:59:00Z", ...more }, runs: false, news: [], ...rest });
-const rows = (v: KalfaBuildsView, update: Parameters<typeof kalfaRows>[1] = null, back: Parameters<typeof kalfaRows>[2] = null) => kalfaRows(v, update, back, now);
+const rows = (v: KalfaBuildsView, update: Parameters<typeof kalfaRows>[1] = null, back: Parameters<typeof kalfaRows>[2] = null) => kalfaRows(v, update, back, now, home);
 
 describe("what the island tells of kalfa", () => {
   test("a block with its way out", () => {
     const block = { kind: "program", reason: "npm is not there", wayOut: "install Node 24", since: "2026-12-31T09:00:00Z" };
-    expect(kalfaNewsWords(view({ state: "blocked", block }), { is: "blocked", key: "k" })).toEqual({ title: "kalfa cannot bring itself up to date", why: ["npm is not there.", "install Node 24."], passes: false });
+    expect(kalfaNewsWords(view({ state: "blocked", block }), { is: "blocked", key: "k" }, home)).toEqual({ title: "kalfa cannot bring itself up to date", why: ["Npm is not there.", "Install Node 24."], passes: false });
   });
 
   test("a fall, with the reason and the kalfa that runs on", () => {
-    const fell = { commit: "fffffff7654321", at: "2026-12-31T09:30:00Z", step: "memory", reason: "it wrote" };
-    expect(kalfaNewsWords(view({ state: "held", fell }), { is: "fell", key: "k" })).toEqual({ title: "kalfa fffffff did not hold", why: ["kalfa abcdef1 runs on. fffffff does not come again by itself."], fault: "it wrote", passes: false });
+    const fell = { commit: "fffffff7654321", at: "2026-12-31T09:30:00Z", step: "memory", reason: "it wrote to /home/pier/.claude" };
+    expect(kalfaNewsWords(view({ state: "held", fell }), { is: "fell", key: "k" }, home)).toEqual({ title: "kalfa fffffff did not hold", why: ["kalfa abcdef1 runs on. fffffff does not come again by itself."], fault: "It wrote to ~/.claude.", passes: false });
   });
 
   test("what was installed, as a word that passes", () => {
-    const installed = [{ name: "claude", changes: ["skills: link recall", "hooks: add Stop"] }];
-    expect(kalfaNewsWords(view({ live: { ...live, installed } }), { is: "installed", key: "k" })).toEqual({ title: "kalfa abcdef1 is here", why: ["It changed the settings of claude: skills: link recall, hooks: add Stop."], passes: true });
+    const installed = [{ name: "claude", changes: ["skills: link /home/pier/.claude/skills/recall", "hooks: add Stop"] }];
+    expect(kalfaNewsWords(view({ live: { ...live, installed } }), { is: "installed", key: "k" }, home)).toEqual({ title: "kalfa abcdef1 is here", why: ["It changed the settings of claude: skills: link ~/.claude/skills/recall, hooks: add Stop."], passes: true });
   });
 
   test("nothing where the document no longer has it", () => {
     for (const is of ["blocked", "fell", "installed"] as const) {
-      expect(kalfaNewsWords(view(), { is, key: "k" })).toBeNull();
-      expect(kalfaNewsWords({ runs: false, news: [] }, { is, key: "k" })).toBeNull();
+      expect(kalfaNewsWords(view(), { is, key: "k" }, home)).toBeNull();
+      expect(kalfaNewsWords({ runs: false, news: [] }, { is, key: "k" }, home)).toBeNull();
     }
   });
 });
@@ -53,11 +54,13 @@ describe("kalfa in Settings", () => {
 
   test("says what went wrong", () => {
     const fell = { commit: "fffffff7654321", at: "2026-12-31T09:30:00Z", step: "build", reason: "tsc failed" };
-    expect(rows(view({ state: "held", fell }))[0].fault).toBe("fffffff: tsc failed");
-    expect(rows(view({ state: "held", fell: { ...fell, step: "back" } }))[0].fault).toBeUndefined();
-    expect(rows(view({}, { fault: "no document" }))[0].fault).toBe("kalfa gave no answer: no document");
-    expect(rows(view(), { is: "refused", why: "GitHub did not answer" })[0].fault).toBe("GitHub did not answer");
-    expect(rows(view(), null, { is: "refused", why: "a build goes on" })[1].fault).toBe("a build goes on");
+    expect(rows(view({ state: "held", fell }))[0].fault).toBe("Tsc failed.");
+    expect(rows(view({ state: "held", fell }))[0].says).toContain("The commit fffffff did not hold, so it does not come again by itself.");
+    const [back] = rows(view({ state: "held", fell: { ...fell, step: "back" } }));
+    expect([back.fault, back.says.startsWith("The commit fffffff was taken back, so")]).toEqual([undefined, true]);
+    expect(rows(view({}, { fault: "no document" }))[0].fault).toBe("kalfa gave no answer: no document.");
+    expect(rows(view(), { is: "refused", why: "GitHub did not answer" })[0].fault).toBe("GitHub did not answer.");
+    expect(rows(view(), null, { is: "refused", why: "a build goes on" })[1].fault).toBe("A build goes on.");
   });
 
   test("takes no second click while one goes on, and the way back stays open while it looks", () => {

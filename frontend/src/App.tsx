@@ -1768,12 +1768,12 @@ function WindowPage() {
   const updateRows = (
     <>
       {update.view && <UpdateRows view={update.view} now={now} onDo={(what) => (what === "look" ? attempt(core.lookForUpdate()) : update.start(what))} onPage={openPage} />}
-      {kalfaHere.view && <KalfaRows rows={kalfaRows(kalfaHere.view, kalfa.update, kalfaHere.back, now)} onDo={(what) => (what === "look" ? kalfa.start() : kalfaHere.goBack())} />}
+      {kalfaHere.view && <KalfaRows rows={kalfaRows(kalfaHere.view, kalfa.update, kalfaHere.back, now, params.home)} onDo={(what) => (what === "look" ? kalfa.start() : kalfaHere.goBack())} />}
     </>
   );
   const kalfaNews = (view: KalfaBuildsView): Open | null => {
     const [news] = view.news;
-    const words = news && kalfaNewsWords(view, news);
+    const words = news && kalfaNewsWords(view, news, params.home);
     if (!words) return null;
     const told = () => kalfaHere.told(news);
     return { key: `kalfa ${news.is} ${news.key}`, action: news.is === "installed" ? "done" : "update", face: <KalfaBuildFace words={words} onLeave={told} />, ...(words.passes && { leaves: { after: stays.end, onLeave: told } }) };
