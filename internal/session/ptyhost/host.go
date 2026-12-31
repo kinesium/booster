@@ -72,6 +72,10 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// OnStaleAnswer, when set, runs after an answer of the Operator's that waited was
+	// dropped, since the agent does not ask that any more. It must not block or call
+	// the Host.
+	OnStaleAnswer func(info session.Info, answer string)
 	// Paused, when set, reports whether the Operator paused all work: then what
 	// others than the Operator send waits. Passes, when set, runs before a prompt
 	// of the Operator's is typed, and at an Enter of theirs. Neither may block or call the Host.
@@ -211,22 +215,23 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 		r.Agent = newAgentID()
 	}
 	isConversation := known && spec.KalfaRole == kalfa.RoleConversation
+	first := spec.Prompt + spec.Signature
 	switch {
 	case spec.Desk:
 		if err := checkTab(spec); err != nil {
 			return session.Info{}, err
 		}
-		r.Desk, r.First = true, spec.Prompt
+		r.Desk, r.First = true, first
 	case isConversation:
 		dir, err := h.conversationFolder(spec)
 		if err != nil {
 			return session.Info{}, err
 		}
-		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, spec.Prompt
+		r.Dir, r.KalfaPlace, r.First = dir, kalfa.PlaceShared, first
 	case r.info().IsThread():
-		r.First = spec.Prompt
+		r.First = first
 	}
-	info, err := h.start(r, launch{prompt: spec.Prompt})
+	info, err := h.start(r, launch{prompt: first})
 	switch {
 	case err == nil:
 		h.save()
@@ -382,6 +387,9 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 	}
 	if h.opts.OnTyped != nil {
 		s.delivery.told = func(key string) { h.opts.OnTyped(r.ID, key) }
+	}
+	if h.opts.OnStaleAnswer != nil {
+		s.delivery.stale = func(answer string) { h.opts.OnStaleAnswer(s.snapshotInfo(), answer) }
 	}
 	if r.Temporary {
 		s.expiry = newExpiry(cmp.Or(h.opts.TemporaryAfter, TemporaryAfter), s.closeQuiet)

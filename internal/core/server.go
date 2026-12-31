@@ -337,6 +337,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/sessions/{id}/name", s.handleRename)
 	mux.HandleFunc("PUT /api/tabs", s.handleArrange)
 	mux.HandleFunc("POST /api/sessions/{id}/prompt", s.handlePrompt)
+	mux.HandleFunc("POST /api/sessions/{id}/answer", s.operatorOnly(s.handleAnswer))
 	mux.HandleFunc("POST /api/sessions/{id}/sleep", func(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.backend.Sleep(r.PathValue("id")), nil)
 	})
@@ -457,6 +458,9 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, err, info)
 		return
 	}
+	if askedBy(r) != cards.Operator && req.Prompt != "" {
+		req.Signature = s.signatureOf(req.StartedBy, req.Prompt)
+	}
 	info, err := s.backend.Create(req.Spec)
 	if err == nil && !info.IsConversation() && !info.Temporary {
 		if err := s.recent.Folder(info.Dir); err != nil {
@@ -494,8 +498,12 @@ func (s *Server) handlePrompt(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	id := r.PathValue("id")
 	req.Operator = askedBy(r) == cards.Operator
-	delivery, err := s.backend.Prompt(r.PathValue("id"), req)
+	if !req.Operator && s.runsAgent(id) {
+		req.Text += s.signatureOf(req.From, req.Text)
+	}
+	delivery, err := s.backend.Prompt(id, req)
 	s.reply(w, err, delivery)
 }
 
@@ -549,13 +557,13 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		_ = json.NewEncoder(w).Encode(shareReply{Error: err.Error(), Share: share.Share})
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, arrangement.ErrNoAgent), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, session.ErrBadThread), errors.Is(err, errFolder), errors.Is(err, errNoShell),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, errNoAnswer), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, session.ErrBadThread), errors.Is(err, errFolder), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, arrangement.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours), errors.Is(err, cards.ErrMode):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, project.ErrConflict), errors.Is(err, cards.ErrClosed), errors.Is(err, cards.ErrAnswered), errors.Is(err, cards.ErrWaits), errors.Is(err, cards.ErrNotReady), errors.Is(err, cards.ErrOnItsWay), errors.Is(err, cardwork.ErrBegun), errors.Is(err, cardwork.ErrMade), errors.Is(err, cardwork.ErrPart), errors.Is(err, cardwork.ErrNoResult), errors.Is(err, cardwork.ErrPlaceTaken), errors.Is(err, sorter.ErrRunning), errors.Is(err, sorter.ErrNothing), errors.Is(err, settings.ErrFaulty), errors.Is(err, session.ErrQueueFull),
-		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput), errors.Is(err, session.ErrAwake), errors.Is(err, bringback.ErrNoWay), errors.Is(err, errOwned), errors.Is(err, pause.ErrNotPaused):
+		errors.Is(err, session.ErrNoneWaits), errors.Is(err, session.ErrNoQuestion), errors.Is(err, session.ErrOtherQuestion), errors.Is(err, session.ErrStopping), errors.Is(err, session.ErrDraft), errors.Is(err, session.ErrNoInput), errors.Is(err, session.ErrAwake), errors.Is(err, bringback.ErrNoWay), errors.Is(err, errOwned), errors.Is(err, pause.ErrNotPaused):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
@@ -623,7 +631,7 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 
 	go func() {
 		defer cancel()
-		s.readInput(ctx, conn, id)
+		s.readInput(ctx, conn, id, askedBy(r) == cards.Operator)
 	}()
 
 	hello, _ := json.Marshal(helloMessage{Type: "hello", Size: a.Size()})
@@ -655,10 +663,15 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) readInput(ctx context.Context, conn *websocket.Conn, id string) {
+func (s *Server) readInput(ctx context.Context, conn *websocket.Conn, id string, takesKeys bool) {
 	for {
 		typ, data, err := conn.Read(ctx)
 		if err != nil {
+			return
+		}
+		if typ == websocket.MessageBinary && !takesKeys {
+			log.Printf("session %s: refused the keys of a program that is not the window", id)
+			conn.Close(websocket.StatusPolicyViolation, errOperator.Error())
 			return
 		}
 		if typ == websocket.MessageBinary {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/stevetosak/booster/internal/agents"
+	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
@@ -133,7 +134,11 @@ func (r *realCastroRun) presses(id, keys string) {
 	r.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, "ws://core/api/sessions/"+id+"/attach", &websocket.DialOptions{HTTPClient: r.overSocket()})
+	window, err := core.ReadInfo(r.paths)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	conn, _, err := websocket.Dial(ctx, "ws://"+window.Addr+"/api/sessions/"+id+"/attach?token="+window.Token, nil)
 	if err != nil {
 		r.t.Fatal(err)
 	}

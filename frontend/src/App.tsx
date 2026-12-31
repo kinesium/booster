@@ -7,6 +7,7 @@ import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { arranged, beforeStep, hiddenAgent, movedAgent, placeOfAgent } from "./arrange";
 import { AskDrawer } from "./AskDrawer";
 import { modeOf } from "./autonomous";
+import type { AnswerDrafts } from "./answerDraft";
 import { answeredProjects, awaitsAnswer } from "./cardAnswer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
@@ -1112,6 +1113,7 @@ function WindowPage() {
   const deliver = useCallback((id: string) => attempt(core.deliverNow(id)), [attempt]);
 
   /** Takes the mark off a session whose question needs no answer. */
+  const answerDrafts = useRef<AnswerDrafts>(new Map());
   const dropQuestion = useCallback((id: string) => attempt(core.dropQuestion(id)), [attempt]);
 
   const pill = useRef<HTMLDivElement>(null);
@@ -2015,6 +2017,8 @@ function WindowPage() {
             list={waits}
             now={now}
             onSession={(id) => dispatch({ type: "session", id })}
+            drafts={answerDrafts.current}
+            onAnswer={(w, draft) => core.answer(w.session!, draft.asks, draft.text)}
             onReport={(w) => {
               setChosenReport(w.report!.id);
               setOpenPlate(w.session!);

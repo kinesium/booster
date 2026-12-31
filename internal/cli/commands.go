@@ -460,8 +460,9 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			briefs.Heard(id, r)
 			pauses.Heard(id, r)
 		},
-		Paused: func() bool { return pauses.Holds() },
-		Passes: func(id string) { pauses.Passes(id) },
+		OnStaleAnswer: func(info session.Info, answer string) { notifications.Show(attention.NotAnswered(info, answer)) },
+		Paused:        func() bool { return pauses.Holds() },
+		Passes:        func(id string) { pauses.Passes(id) },
 	})
 	pauses, err = pause.Open(filepath.Join(state, "pause.json"), pause.Sources{Sessions: host.List, Interrupt: host.Interrupt, StopSubagents: host.StopSubagents, Prompt: host.Prompt, PauseStarts: deck.Pause, OnChange: feeds.Changed})
 	if err != nil {
@@ -1090,7 +1091,7 @@ func runPrompt(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	delivery, err := e.client().Prompt(flags.Arg(0), session.Prompt{Text: text, Submit: *submit, WhenIdle: !*now, IfReady: *ifReady})
+	delivery, err := e.client().Prompt(flags.Arg(0), session.Prompt{Text: text, Submit: *submit, WhenIdle: !*now, IfReady: *ifReady, From: e.callingSession()})
 	switch {
 	case err != nil:
 		return err

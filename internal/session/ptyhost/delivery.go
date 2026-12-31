@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/session"
@@ -53,6 +54,8 @@ type delivery struct {
 	changed func(queue bool)
 	// told, when set, runs after a waiting prompt with a key was typed.
 	told func(key string)
+	// stale, when set, runs after an answer was dropped (see session.Prompt.Answers).
+	stale func(answer string)
 	// paused reports whether the Operator paused all work, and passes, which runs
 	// before a prompt of theirs is typed, that the turn it begins is theirs.
 	paused func() bool
@@ -83,6 +86,19 @@ type waitingPrompt struct {
 	key      string // see session.Prompt.Key
 	operator bool   // see session.Prompt.Operator
 	close    bool   // ends the program in place of typing a prompt
+	answers  agentstate.Question
+}
+
+func waitingOf(p session.Prompt) waitingPrompt {
+	return waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator, answers: p.Answers}
+}
+
+func (p waitingPrompt) saved() savedPrompt {
+	return savedPrompt{Text: p.text, Submit: p.submit, Key: p.key, Operator: p.operator, Answers: p.answers}
+}
+
+func (p savedPrompt) waiting() waitingPrompt {
+	return waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator, answers: p.Answers}
 }
 
 type typedPrompt struct {
@@ -114,12 +130,15 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 		d.dropCloses()
 	}
 	if p.Key != "" {
-		return s.wait(waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator})
+		return s.wait(waitingOf(p))
 	}
 	held := !p.Operator && d.paused()
 	if !p.WhenIdle && !p.IfReady && !held {
+		if !p.Operator && s.takesNoInput() {
+			return session.Delivery{}, session.ErrNoInput
+		}
 		d.passesOf(p.Operator)
-		return session.Delivery{}, s.typeNow(p.Text, p.Submit)
+		return session.Delivery{}, s.typeNow(waitingOf(p))
 	}
 	switch reason := s.notReady(time.Now()); {
 	case held && p.IfReady:
@@ -127,11 +146,11 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 	case held:
 	case reason == "":
 		d.passesOf(p.Operator)
-		return session.Delivery{}, s.typePrompt(p.Text, p.Submit)
+		return session.Delivery{}, s.typePrompt(waitingOf(p))
 	case p.IfReady:
 		return session.Delivery{NotReady: reason}, nil
 	}
-	return s.wait(waitingPrompt{text: p.Text, submit: p.Submit, operator: p.Operator})
+	return s.wait(waitingOf(p))
 }
 
 func (d *delivery) passesOf(operator bool) {
@@ -294,12 +313,12 @@ func (s *ptySession) standing(now time.Time) (stands standing, still bool) {
 // typeNow types a prompt whatever the agent does. One that submits leaves the
 // Operator's unsent text out: the agent sets it aside and puts it back after
 // the Enter. The caller holds d.typing.
-func (s *ptySession) typeNow(text string, submit bool) error {
+func (s *ptySession) typeNow(p waitingPrompt) error {
 	if s.down.Load() {
 		return session.ErrNoInput
 	}
-	if !submit {
-		return s.typePrompt(text, submit)
+	if !p.submit {
+		return s.typePrompt(p)
 	}
 	switch stands, _ := s.settled(func(now standing) bool { return now != standsMaybe }); stands {
 	case standsMaybe:
@@ -309,9 +328,9 @@ func (s *ptySession) typeNow(text string, submit bool) error {
 			return err
 		}
 	default:
-		return s.typePrompt(text, submit)
+		return s.typePrompt(p)
 	}
-	if err := s.typePrompt(text, submit); err != nil {
+	if err := s.typePrompt(p); err != nil {
 		return err
 	}
 	if _, back := s.settled(func(now standing) bool { return now == standsDraft }); back {
@@ -359,27 +378,81 @@ func (s *ptySession) settled(ok func(standing) bool) (standing, bool) {
 // typePrompt types a prompt; one that submits starts a turn, which the agent
 // must take before a waiting prompt follows, and one that does not is unsent
 // text. The caller holds d.typing.
-func (s *ptySession) typePrompt(text string, submit bool) error {
+func (s *ptySession) typePrompt(p waitingPrompt) error {
 	before := s.agent.Activity()
-	paste, err := s.pasteOf(text)
+	paste, err := s.pasteOf(withoutKeys(p.text))
 	if err != nil {
 		return err
 	}
-	if !submit {
+	switch {
+	case !p.submit:
 		s.input.typed(paste, before, time.Now())
-	}
-	if submit {
+	case p.answers.IsNone():
 		s.agent.Typed()
+	default:
+		s.agent.TypedAnswer()
 	}
-	if err := s.typePaste(paste, submit); err != nil {
+	if err := s.typePaste(paste, p.submit); err != nil {
 		return err
 	}
-	if submit {
+	if p.submit {
 		s.delivery.mu.Lock()
 		s.delivery.typed = &typedPrompt{at: time.Now(), begun: before.Begun}
 		s.delivery.mu.Unlock()
 	}
 	return nil
+}
+
+// withoutKeys leaves out what a terminal takes as keys: the end of a paste among
+// them, after which the rest of a text would be typed.
+func withoutKeys(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
+			return -1
+		}
+		return r
+	}, text)
+}
+
+func (s *ptySession) stillAsks(q agentstate.Question) bool {
+	return s.agent != nil && s.agent.Question().Is(q)
+}
+
+// takesNoInput reports whether an Enter would answer a question or a menu.
+func (s *ptySession) takesNoInput() bool {
+	if s.agent.MayAsk() {
+		return true
+	}
+	stands, _ := s.settled(func(now standing) bool { return now != standsElse })
+	return stands == standsElse
+}
+
+// dropStale takes the answers off the line whose question the agent does not ask
+// any more, and gives their texts.
+func (s *ptySession) dropStale() (texts []string) {
+	d, asks := &s.delivery, s.agent.Question()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.waiting = slices.DeleteFunc(d.waiting, func(p waitingPrompt) bool {
+		isStale := !p.answers.IsNone() && !p.answers.Is(asks)
+		if isStale {
+			texts = append(texts, p.text)
+		}
+		return isStale
+	})
+	return texts
+}
+
+func (d *delivery) tellStale(texts []string) {
+	if len(texts) == 0 {
+		return
+	}
+	d.tell(true)
+	for _, text := range texts {
+		if d.stale != nil {
+			d.stale(text)
+		}
+	}
 }
 
 // deliverNow types the first waiting prompt, unless it would answer a
@@ -391,6 +464,7 @@ func (s *ptySession) deliverNow() error {
 	d := &s.delivery
 	d.typing.Lock()
 	defer d.typing.Unlock()
+	defer d.tellStale(s.dropStale())
 	next, ok := d.first()
 	switch {
 	case d.moved.Load():
@@ -400,14 +474,11 @@ func (s *ptySession) deliverNow() error {
 	case !ok || next.close:
 		return session.ErrNoneWaits
 	}
-	if s.agent.Activity().Status.State == agentstate.Waiting {
-		return session.ErrNoInput
-	}
-	if stands, _ := s.settled(func(now standing) bool { return now != standsElse }); stands == standsElse {
+	if s.takesNoInput() {
 		return session.ErrNoInput
 	}
 	d.passes()
-	if err := s.typeNow(next.text, next.submit); err != nil {
+	if err := s.typeNow(next); err != nil {
 		return err
 	}
 	d.drop()
@@ -515,6 +586,7 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 	if s.hasEnded() || d.halted || d.moved.Load() {
 		return false // what waits stays for Host.ended, or for the next core
 	}
+	defer d.tellStale(s.dropStale())
 	next, ok := d.first()
 	switch {
 	case !ok:
@@ -530,7 +602,7 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 		log.Printf("session %s: the close when idle failed: %v", s.info.ID, err)
 	case s.holds(next, now) == "":
 		d.passesOf(next.operator)
-		if err := s.typePrompt(next.text, next.submit); err != nil {
+		if err := s.typePrompt(next); err != nil {
 			// It waits on: an editor that the agent opened takes no paste.
 			d.fails(s.info.ID, err)
 			break
@@ -579,7 +651,7 @@ func (s *ptySession) look(now time.Time) bool {
 // restore puts back the prompts that waited when the last core stopped.
 func (d *delivery) restore(prompts []savedPrompt) {
 	for _, p := range prompts {
-		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator})
+		d.waiting = append(d.waiting, p.waiting())
 	}
 	d.reason = session.WaitTurn
 }
@@ -600,7 +672,7 @@ func (d *delivery) prompts() []savedPrompt {
 	var out []savedPrompt
 	for _, p := range d.waiting {
 		if !p.close {
-			out = append(out, savedPrompt{Text: p.text, Submit: p.submit, Key: p.key, Operator: p.operator})
+			out = append(out, p.saved())
 		}
 	}
 	return out
