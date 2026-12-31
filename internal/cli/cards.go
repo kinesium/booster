@@ -53,8 +53,9 @@ answered one, from its start: pause (the Operator paused every start on this mac
 card (it waits for another card), limit (the limit of the Operator's plan is nearly
 used), ends (five results of autonomous cards wait for the Operator), time (its time
 has not come) or work (two autonomous cards of its Project are in work). An autonomous
-card that a card in work waits for starts all the same. The Operator alone pauses the
-starts and starts a held card now, in the window.
+card that a card in work waits for starts in the place of that one, which cannot take
+its wait back while two others work. The Operator alone pauses the starts and starts a
+held card now, in the window.
 
 A card may be made of others, which the Operator merged, or be a whole topic that
 is one Plan: they are under "joined", each as it was. The Plan of such a card is

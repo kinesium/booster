@@ -565,3 +565,204 @@ func TestAnAnswerThatNothingHoldsGoesBeforeAGuidedCard(t *testing.T) {
 		t.Errorf("the starts: %+v", d.calls)
 	}
 }
+
+func (d *ownerDesk) working() (ids []string) {
+	d.t.Helper()
+	for _, id := range d.atWork() {
+		if c := d.get(id); c.Mode != nil && (c.Work.Waits == nil || c.Work.Waits.Over) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func (d *ownerDesk) work(when string, want ...string) {
+	d.t.Helper()
+	got := d.working()
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		d.t.Errorf("%s: at work are %v, want %v", when, got, want)
+	}
+}
+
+func (d *ownerDesk) isRefused(when string, err error, awaited string, by ...string) {
+	d.t.Helper()
+	if err == nil {
+		d.t.Errorf("%s: it is taken", when)
+		return
+	}
+	for _, want := range append(by, "leave your Task open and end your turn", "booster wakes you with a prompt when "+awaited) {
+		if !strings.Contains(err.Error(), want) {
+			d.t.Errorf("%s: %q does not say %q", when, err, want)
+		}
+	}
+}
+
+func (d *ownerDesk) placeGiven() (a, b, x string) {
+	d.t.Helper()
+	ids := d.several(3, "a berth")
+	d.due()
+	d.waitFor(ids[0], ids[2])
+	d.looks()
+	d.work("in the place of the one that waits", ids[1], ids[2])
+	return ids[0], ids[1], ids[2]
+}
+
+func TestAWaitIsNotTakenBackWhileItsPlaceIsTaken(t *testing.T) {
+	d := newOwnerDesk(t)
+	a, b, x := d.placeGiven()
+	_, err := d.Unwait(a)
+	d.isRefused("while two others work", err, x, b+" (a berth 2)", x+" (a berth 3)")
+	d.looks()
+	d.work("after the refusal", b, x)
+	if c := d.get(a); c.Work.Waits == nil || c.Work.Waits.For != x {
+		t.Errorf("it waits for %+v", c.Work.Waits)
+	}
+	d.finish(x, nil)
+	d.looks()
+	d.looks()
+	d.waiting("the owner once the other one has its result", "w1", 1)
+	d.work("then", a, b)
+}
+
+func TestAWaitIsTakenBackWithAPlaceFree(t *testing.T) {
+	d := newOwnerDesk(t)
+	a, b, x := d.placeGiven()
+	d.finish(b, nil)
+	if c, err := d.Unwait(a); err != nil || c.Work.Waits != nil {
+		t.Fatalf("%+v, %v", c.Work, err)
+	}
+	other := d.shaped("one more")
+	d.due()
+	d.work("both of them", a, x)
+	d.held("a new one", other, HoldWork, heldByWork)
+}
+
+func TestAWaitIsAimedAtNothingThatLetsAThirdWork(t *testing.T) {
+	d := newOwnerDesk(t)
+	a, b, x := d.placeGiven()
+	guided, y := d.titled("Open the gate"), d.shaped("one more")
+	d.due()
+	d.inWork("a guided card", guided, "w4")
+	for what, other := range map[string]string{"a held card": y, "a card that ends soon": guided} {
+		_, err := d.Wait(a, other, "it changes the gate")
+		d.isRefused(what, err, x, b, x)
+		d.looks()
+		d.work("aimed at "+what, b, x)
+	}
+	d.held("nobody waits for it", y, HoldWork, heldByWork)
+	d.waitFor(a, b)
+	d.looks()
+	d.finish(b, nil)
+	d.looks()
+	d.work("aimed at one of the two that work", a, x)
+}
+
+func TestAWaitForAnotherKindOfCardKeepsItsPlace(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids, guided := d.several(3, "a berth"), d.titled("Open the gate")
+	d.due()
+	d.waitFor(ids[0], guided)
+	d.waitFor(ids[1], ids[2])
+	d.looks()
+	d.work("one waits for a guided card, the other one for a held card", ids[2])
+	_, err := d.Unwait(ids[1])
+	d.isRefused("while the other one can go on at any time", err, ids[2], ids[0], ids[2])
+	d.finish(guided, nil)
+	d.looks()
+	d.work("once the guided one is done", ids[0], ids[2])
+}
+
+func TestAnAwaitedCardIsHeldWhileTwoOthersWork(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(4, "a berth")
+	d.due()
+	d.startNow(ids[2])
+	d.looks()
+	d.waitFor(ids[0], ids[3])
+	d.looks()
+	d.work("with one more by the Operator", ids[1], ids[2])
+	d.held("while two others work", ids[3], HoldWork, heldByWork)
+	d.finish(ids[1], nil)
+	d.looks()
+	d.work("once one of them is done", ids[2], ids[3])
+}
+
+func TestAWaitIsNotTakenBackBesideAStart(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	d.waitFor(ids[0], ids[2])
+	d.look()
+	if d.g.calling != ids[2] {
+		t.Fatalf("under way is %q", d.g.calling)
+	}
+	_, err := d.Unwait(ids[0])
+	d.isRefused("while the other one starts", err, ids[2], ids[1], ids[2])
+	d.looks()
+	d.work("after the start", ids[1], ids[2])
+}
+
+func TestAStartLooksAgainAtThePlaces(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	d.waitFor(ids[0], ids[2])
+	isBack := false
+	d.g.src.Limits = func() *agentwork.Limits {
+		if !isBack {
+			isBack = true
+			if _, err := d.Unwait(ids[0]); err != nil {
+				t.Errorf("before the start: %v", err)
+			}
+		}
+		return nil
+	}
+	d.looks()
+	d.looks()
+	d.work("taken back after the look at the places", ids[0], ids[1])
+	d.held("the one that it waited for", ids[2], HoldWork, heldByWork)
+	d.called("no third start", 2)
+}
+
+func TestAStartThatFailedTakesNoPlace(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	d.waitFor(ids[0], ids[2])
+	d.cut = cutBeforeTheTie
+	d.looks()
+	if _, err := d.Unwait(ids[0]); err != nil {
+		t.Errorf("the other one did not start: %v", err)
+	}
+}
+
+func TestAGuidedCardTakesItsWaitBackWhileTwoWork(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids, guided := d.several(2, "a berth"), d.titled("Open the gate")
+	d.due()
+	d.waitFor(guided, ids[0])
+	if c, err := d.Unwait(guided); err != nil || c.Work.Waits != nil {
+		t.Errorf("%+v, %v", c.Work, err)
+	}
+}
+
+func TestOneTaskOnTwoCardsTakesOnePlace(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(4, "a berth")
+	d.due()
+	if _, err := d.Link(ids[2], cards.Links{Task: d.get(ids[0]).Task}); err != nil {
+		t.Fatal(err)
+	}
+	d.finish(ids[1], nil)
+	d.looks()
+	if got := d.atWork(); len(got) != 3 || !slices.Contains(got, ids[3]) {
+		t.Errorf("in work are %v of %v, want the two of one Task and the last one", got, ids)
+	}
+	d.waitFor(ids[0], d.shaped("one more"))
+	d.due()
+	d.called("in the place of the Task that waits", 4)
+	_, err := d.Unwait(ids[0])
+	d.isRefused("for its other card too", err, "", ids[3])
+}

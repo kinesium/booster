@@ -323,6 +323,9 @@ func (d *Deck) Wait(id, other, reason string) (Card, error) {
 	if n.isThere(other) {
 		return Card{}, fmt.Errorf("%w: %s has its result or is closed, so there is nothing to wait for", cards.ErrInvalid, other)
 	}
+	if err := n.checkWait(id, other, d.calling()); err != nil {
+		return Card{}, err
+	}
 	return d.shown(d.Store.Wait(id, other, reason))
 }
 
@@ -363,6 +366,15 @@ func (n now) waitsFor(id, end string) bool {
 // Unwait takes back that a card waits for another one.
 func (d *Deck) Unwait(id string) (Card, error) {
 	if err := d.own(id); err != nil {
+		return Card{}, err
+	}
+	d.waiting.Lock()
+	defer d.waiting.Unlock()
+	n, err := d.boardNow()
+	if err == nil {
+		err = n.checkWait(id, "", d.calling())
+	}
+	if err != nil {
 		return Card{}, err
 	}
 	return d.shown(d.Store.Unwait(id))
