@@ -97,6 +97,7 @@ func commands() []command {
 		{"statusline", "claude", "pass a status line's input on to the core, then run the Operator's own (Claude Code runs it)", runStatusLine},
 		{"overview", "[-refresh] [-json]", "print the Tasks, Plans and deferred items of every Project", runOverview},
 		{"board", "[-refresh] [-json]", "the same as overview, which had this name before", runOverview},
+		{"icon", "<command> ...", "the icon of the Project around the folder, for agents: how one is drawn, its check, and the way in (booster icon help)", runIcon},
 		{"card", "<command> ...", "list, read, shape and link the cards of the Operator's Board, for agents (booster card help)", runCard},
 		{"project", "<command> ...", "manage the Projects (booster project help)", runProject},
 	}

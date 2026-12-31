@@ -82,6 +82,7 @@ type Card struct {
 	// time of the close, and no file has it.
 	Archived *time.Time `json:"archived,omitempty"`
 
+	Agents bool `json:"agents,omitempty"`
 	// Fresh says that no sort has read the card, and Shared that its file goes to
 	// the Operator's other machines. They follow from the others too.
 	Fresh  bool `json:"fresh,omitempty"`
@@ -277,6 +278,7 @@ type Place struct {
 	Before *string `json:"before"`
 	Topic  *string `json:"topic"` // a topic's id, "" for none
 	Later  *bool   `json:"later"`
+	Mine   *bool   `json:"mine"`
 	Share  string  `json:"share"` // see Edit
 
 	From *StartedFrom `json:"-"`
@@ -412,6 +414,10 @@ func (c *Card) setWords(by By, title, goal, doneWhen *string) error {
 		}
 	}
 	return nil
+}
+
+func (c Card) byAgent() bool {
+	return len(c.own()) == 0 && !slices.ContainsFunc(c.Yours, func(p Part) bool { return p != PartMark && p != PartKind })
 }
 
 // setText changes the words of a card with one note. Those of a card with

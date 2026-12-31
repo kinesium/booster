@@ -31,6 +31,7 @@ export type Dialog =
   | { kind: "agentMenu"; agent: string; x: number; y: number }
   | { kind: "makeAgent"; project: string }
   | { kind: "removeAgent"; agent: string }
+  | { kind: "icon"; project: string }
   | { kind: "restart" }
   /** The work of the other machines, with the chosen one by its key. */
   | { kind: "elsewhere"; work: string }
@@ -188,8 +189,8 @@ export type Action =
   | { type: "dialog"; dialog: Dialog | null; only?: Dialog["kind"] };
 
 /** The window's state before the first feed: the Board, or the wanted session. */
-export function initial(group: string, wanted: string, tab = ""): UI {
-  return { feed: null, shells: [], shell: null, group, chosen: tab ? { [desk]: tab } : {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: firstBoard, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "", agentsSide: null };
+export function initial(group: string, wanted: string, tab = "", agentsSeen = ""): UI {
+  return { feed: null, shells: [], shell: null, group, chosen: tab ? { [desk]: tab } : {}, view: wanted ? "sessions" : "board", back: "board", setting: null, room: "agents", at: null, lastPicked: null, board: { ...firstBoard, agentsSeen }, search: false, transcript: null, past: null, map: false, dialog: null, wanted, main: "", agentsSide: null };
 }
 
 export function groups(ui: UI): Group[] {

@@ -18,7 +18,7 @@ const whole = { title: "The map opens at the harbor", goal: "Show every pier.", 
 const timed = card("m1@harbor", { ...whole, column: "ready", start: { state: "timed", starts: inMinutes(11), hold: "time" } });
 const guided = card("g1@harbor", { title: "The tides", goal: "g", column: "ready", start: { state: "line" } });
 
-const tile = (c: Card) => renderToStaticMarkup(<CardTile {...tileProps(c, { cards: [c], sessions: [], home: "", now, project: "", picked: [], open: null, landed: new Set(), at: null, answered: [] }, 1)} />);
+const tile = (c: Card) => renderToStaticMarkup(<CardTile {...tileProps(c, { cards: [c], sessions: [], home: "", now, project: "", picked: [], open: null, landed: new Set(), at: null, answered: [], agentsSeen: "" }, 1)} />);
 const sheet = (c: Card) => renderToStaticMarkup(<CardGlance card={c} source={source([c])} cards={[c]} sessions={[]} home="" now={now} beside={() => null} sheet={{ current: null }} />);
 const textOf = (html: string) => html.replace(/<[^>]*>/g, "|").replace(/\|+/g, "|");
 

@@ -72,6 +72,7 @@ const entries: Entry[] = [
   { name: "Clone or add repositories of your Agents that are not here", keys: "", command: { do: "offers" }, when: (p) => p.offers },
   { name: "Make this Project an Agent", keys: "", command: { do: "makeAgent" }, when: (p) => p.owner === "none" },
   { name: "Remove this Project's Agent", keys: "", command: { do: "removeAgent" }, when: (p) => p.owner === "agent" },
+  { name: "The icon of this Project", keys: "", command: { do: "icon" }, when: (p) => p.owner !== undefined },
   { name: "Set up booster", keys: "", command: { do: "setup" } },
   { name: "The Board of cards", keys: keyOf("board"), command: { do: "board" } },
   { name: "The Overview of every Project", keys: keyOf("overview"), command: { do: "overview" } },

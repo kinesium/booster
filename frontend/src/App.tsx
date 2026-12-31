@@ -103,6 +103,7 @@ import { UpdatedFace, UpdateFace } from "./UpdateFace";
 import { UpdateRows } from "./UpdateRows";
 import { AddProject } from "./AddProject";
 import { MakeAgent, RemoveAgent } from "./AgentDialogs";
+import { IconDialog } from "./IconDialog";
 import { DeleteCard } from "./DeleteCard";
 import { Paper } from "./CardWays";
 import { Bringing, type BringingDone } from "./bringing";
@@ -154,6 +155,7 @@ const windowGlass = new WindowGlass(frame, wails.glass);
 /** Where the page keeps the selected group, for the next window. */
 const groupKey = "booster.group";
 const deskTabKey = "booster.deskTab";
+const agentsSeenKey = "booster.agentsCardsSeen";
 /** Where the page keeps the draft of a new note, and the Project of the last one. */
 const draftKey = "booster.noteDraft";
 const noteProjectKey = "booster.noteProject";
@@ -213,7 +215,7 @@ export function App() {
  * checkout. Closing the window leaves the sessions running in the core.
  */
 function WindowPage() {
-  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(deskTabKey)));
+  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(deskTabKey), stored(agentsSeenKey) || new Date().toISOString()));
   const [connected, setConnected] = useState(true);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [unreachable, setUnreachable] = useState("");
@@ -333,6 +335,10 @@ function WindowPage() {
   );
   const agentCame = useCallback((change: AgentChange) => agentChanged(change, false), [agentChanged]);
   const groupProject = ui.feed?.projects.find((p) => p.name === ui.group);
+  const projectOfNamed = (name: string) => {
+    const agent = agents.tree?.agents.find((a) => a.name === name);
+    return agent && projectOfAgent(agent);
+  };
   const groupOwner = agents.tree && groupProject ? ownerOf(agents.tree, groupProject) : undefined;
   const setupFocus = useRef<() => void>(null);
   const isNew = ui.feed?.projects.length === 0;
@@ -563,6 +569,7 @@ function WindowPage() {
   useEffect(() => {
     if (ui.feed) store(deskTabKey, deskTab);
   }, [ui.feed, deskTab]);
+  useEffect(() => store(agentsSeenKey, ui.board.agentsSeen), [ui.board.agentsSeen]);
 
   // The code room saves the checkout it leaves and looks at the one whose files the window shows.
   useLayoutEffect(() => code.show(treeAt && { project: treeAt.project, dir: treeAt.dir }), [code, treeAt?.project, treeAt?.dir]);
@@ -861,6 +868,8 @@ function WindowPage() {
         return s.project ? openNew(s.project, s.worktree) : attempt(core.deskFolder(s.dir).then(newTab));
       case "removeAgent":
         return s.kalfaAgent && dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: s.kalfaAgent } });
+      case "icon":
+        return s.project && dispatch({ type: "dialog", dialog: { kind: "icon", project: s.project } });
     }
   };
 
@@ -1226,6 +1235,8 @@ function WindowPage() {
           return groupProject && dispatch({ type: "dialog", dialog: { kind: "makeAgent", project: groupProject.name } });
         case "removeAgent":
           return groupOwner && dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: groupOwner.name } });
+        case "icon":
+          return groupProject && dispatch({ type: "dialog", dialog: { kind: "icon", project: groupProject.name } });
         case "restart":
           return dispatch({ type: "dialog", dialog: { kind: "restart" } });
         case "elsewhere":
@@ -1996,7 +2007,7 @@ function WindowPage() {
           <RemoveAgent
             core={core}
             agent={dialog.agent}
-            project={agents.tree?.agents.find((a) => a.name === dialog.agent)?.repositories.find((r) => r.project)?.project}
+            project={projectOfNamed(dialog.agent)}
             onRemoved={(change) => {
               dismiss();
               agentChanged(change, true);
@@ -2025,6 +2036,8 @@ function WindowPage() {
         return own("add", <ImportProjects core={core} home={params.home} first={dialog.first} onAdded={(names) => bringing.current.added(names)} onAgent={agentCame} onDismiss={dismiss} />);
       case "offers":
         return own("add", <OffersDialog core={core} home={params.home} offers={offers} first={dialog.key} onDismiss={dismiss} />);
+      case "icon":
+        return own("agent", <IconDialog key={dialog.project} core={core} project={dialog.project} onDismiss={dismiss} />);
       case "makeAgent":
         return own(
           "agent",
@@ -2431,11 +2444,13 @@ function WindowPage() {
           <Menu
             label={`The Agent ${dialog.agent}`}
             at={{ x: dialog.x, y: dialog.y }}
-            items={agentMenu(dialog.agent).map(({ command, ...entry }): MenuItem => ({
+            items={agentMenu(dialog.agent, projectOfNamed(dialog.agent)).map(({ command, ...entry }): MenuItem => ({
               ...entry,
               run: () => {
                 dismiss();
+                const project = projectOfNamed(dialog.agent);
                 if (command === "open") openAgent(dialog.agent);
+                else if (command === "icon") project && dispatch({ type: "dialog", dialog: { kind: "icon", project } });
                 else dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: dialog.agent } });
               },
             }))}

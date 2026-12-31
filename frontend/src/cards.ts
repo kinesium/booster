@@ -95,6 +95,8 @@ export const beforeWork = (c: Card) => !c.made && (c.column === "inbox" || c.col
 /** A hand may put it in another group of Inbox. */
 export const mayPlace = (c: Card) => c.column === "inbox" && !c.mark;
 
+export const mayTake = (c: Card) => mayPlace(c) && !!c.agents;
+
 /** The columns that a hand may put it in. */
 export function mayGo(c: Card, answered: readonly string[] = []): Column[] {
   if (c.column === "inbox") return c.mark ? ["done"] : ["ready", "done"];

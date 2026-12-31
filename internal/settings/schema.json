@@ -98,6 +98,13 @@
       "default": true,
       "x-group": "Agents"
     },
+    "agents.icons": {
+      "title": "Agents draw their own icons",
+      "description": "Each Agent whose Project is established, with 20 commits on 5 days, draws an icon that shows what the Project is, in the place of its two letters. booster runs Claude Code for that once per Project, one after another, for a little of your Claude plan; none runs while a limit of the plan is nearly used, nor for a Project that you gave its letters back. Off: an Agent draws one only when you ask for it, with Icon… in the menu of its header.",
+      "type": "boolean",
+      "default": false,
+      "x-group": "Agents"
+    },
     "sessions.memoryLimit": {
       "title": "Memory of a session",
       "description": "On Linux: how much of the machine's memory all that one session runs may take together. A command that needs more is ended, alone; the session and the others go on. Running sessions take a change too. At 100 there is no limit, and on macOS there is none.",

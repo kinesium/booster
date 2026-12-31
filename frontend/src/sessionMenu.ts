@@ -4,14 +4,14 @@ import type { FinishedSession, Session } from "./core";
 import { isEnded } from "./ended";
 import { keyOf } from "./keys";
 
-export type SessionCommand = "bringBack" | "copyId" | "rename" | "moveLeft" | "moveRight" | "close" | "new" | "removeAgent";
+export type SessionCommand = "bringBack" | "copyId" | "rename" | "moveLeft" | "moveRight" | "close" | "new" | "icon" | "removeAgent";
 
 export interface TabPlace {
   at: number;
   of: number;
 }
 
-export type AgentCommand = "open" | "removeAgent";
+export type AgentCommand = "open" | "icon" | "removeAgent";
 
 export type FinishedCommand = "open" | "copyId" | "takeAway";
 
@@ -31,15 +31,17 @@ export function sessionMenu(session: Session, tab?: TabPlace): SessionMenuEntry[
     ...(tab && tab.at < tab.of - 1 ? [{ command: "moveRight" as const, label: "Move right" }] : []),
     { command: "close", label: "Close", keys: keyOf("close"), ruleAbove: true },
     ...(session.kalfaRole === "conversation" ? [] : [{ command: "new" as const, label: session.project ? "New session in this checkout" : "New tab in this folder", ruleAbove: true }]),
-    ...(session.kalfaAgent && session.kalfaRole === "main" ? [removal(session.kalfaAgent)] : []),
+    ...(session.kalfaAgent && session.kalfaRole === "main" ? [...icon(session.project, true), removal(session.kalfaAgent)] : []),
   ];
 }
 
 const copyId = ({ shortId }: Session) => (shortId ? [{ command: "copyId" as const, label: `Copy ${shortId}` }] : []);
 
+const icon = (project: string | undefined, ruleAbove: boolean) => (project ? [{ command: "icon" as const, label: "Icon…", ruleAbove }] : []);
+
 const removal = (agent: string) => ({ command: "removeAgent" as const, label: `Remove the Agent ${agent}…`, ruleAbove: true });
 
-export const agentMenu = (agent: string): SessionMenuEntry<AgentCommand>[] => [{ command: "open", label: "Start its main session" }, removal(agent)];
+export const agentMenu = (agent: string, project?: string): SessionMenuEntry<AgentCommand>[] => [{ command: "open", label: "Start its main session" }, ...icon(project, false), removal(agent)];
 
 /** The menu of a finished session: there is no session to act on, only its result and its row. */
 export function finishedMenu(f: FinishedSession): SessionMenuEntry<FinishedCommand>[] {

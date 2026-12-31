@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/stevetosak/booster/internal/icon"
 	"github.com/stevetosak/booster/internal/jsonfile"
 )
 
@@ -35,6 +36,7 @@ type Project struct {
 type Detail struct {
 	Project
 	Mark      *Mark      `json:"mark,omitempty"` // none when the marks cannot be read or stored
+	Icon      *icon.Icon `json:"icon,omitempty"` // what stands in the place of the mark's letters
 	Worktrees []Worktree `json:"worktrees"`
 	Error     string     `json:"error,omitempty"` // why git could not list the worktrees
 }
@@ -69,6 +71,7 @@ type Registry struct {
 	mu         sync.Mutex // one change at a time in this process
 	now        func() time.Time
 	marksFault string // why the marks could not be read or stored the last time
+	iconsFault string // the same of the icons
 }
 
 func NewRegistry(path string) *Registry {
@@ -84,20 +87,20 @@ func (r *Registry) List() ([]Project, error) {
 }
 
 func (r *Registry) Overview() (Overview, error) {
-	f, marks, err := r.loadMarked()
+	f, marks, icons, err := r.loadMarked()
 	if err != nil {
 		return Overview{}, err
 	}
 	o := Overview{Projects: make([]Detail, 0, len(f.Projects)), Import: f.Import}
 	for i, p := range f.Projects {
-		o.Projects = append(o.Projects, describe(p, marks[i]))
+		o.Projects = append(o.Projects, describe(p, marks[i], icons[i]))
 	}
 	return o, nil
 }
 
 // Get finds a Project by its name, ignoring case.
 func (r *Registry) Get(name string) (Detail, error) {
-	f, marks, err := r.loadMarked()
+	f, marks, icons, err := r.loadMarked()
 	if err != nil {
 		return Detail{}, err
 	}
@@ -105,7 +108,7 @@ func (r *Registry) Get(name string) (Detail, error) {
 	if i < 0 {
 		return Detail{}, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
-	return describe(f.Projects[i], marks[i]), nil
+	return describe(f.Projects[i], marks[i], icons[i]), nil
 }
 
 // Add registers the repository around dir, an absolute path, by its main
@@ -180,15 +183,16 @@ func (r *Registry) change(edit func(*registryFile) error) error {
 }
 
 // loadMarked gives the list and each Project's mark, also for one that came
-// with an edit by hand or from an older booster.
-func (r *Registry) loadMarked() (registryFile, []*Mark, error) {
+// with an edit by hand or from an older booster, and the icon that it shows.
+func (r *Registry) loadMarked() (registryFile, []*Mark, []*icon.Icon, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	f, err := r.load()
 	if err != nil {
-		return f, nil, err
+		return f, nil, nil, err
 	}
-	return f, r.marks(f.Projects), nil
+	marks := r.marks(f.Projects)
+	return f, marks, r.icons(marks), nil
 }
 
 func (r *Registry) load() (registryFile, error) {
@@ -235,8 +239,8 @@ func checkName(name string) error {
 	return nil
 }
 
-func describe(p Project, mark *Mark) Detail {
-	d := Detail{Project: p, Mark: mark, Worktrees: []Worktree{}}
+func describe(p Project, mark *Mark, shown *icon.Icon) Detail {
+	d := Detail{Project: p, Mark: mark, Icon: shown, Worktrees: []Worktree{}}
 	list, err := Worktrees(p.Dir)
 	if err != nil {
 		d.Error = err.Error()
@@ -247,9 +251,10 @@ func describe(p Project, mark *Mark) Detail {
 }
 
 // CanRead says whether this booster can read the Projects that another one keeps at
-// path, and their marks.
+// path, their marks and their icons.
 func CanRead(path string) error {
 	var f registryFile
 	var m marksFile
-	return errors.Join(form.CanRead(path, &f, &f.Version), marksForm.CanRead(filepath.Join(filepath.Dir(path), marksName), &m, &m.Version))
+	var i iconsFile
+	return errors.Join(form.CanRead(path, &f, &f.Version), marksForm.CanRead(filepath.Join(filepath.Dir(path), marksName), &m, &m.Version), iconsForm.CanRead(filepath.Join(filepath.Dir(path), iconsName), &i, &i.Version))
 }

@@ -88,6 +88,35 @@ stand-in for gh and for the host (`internal/github/testdata`). They share
 `BOOSTER_TEST_KALFA=<kalfa.mjs> go test ./internal/newagent` checks the words of kalfa
 that booster reads there.
 
+## The icon of an Agent
+
+booster has [the icon of a Project](window.md#the-icon-of-a-project) drawn by a run of its own:
+Claude Code with no screen in the Project's main checkout, which reads files, changes nothing
+and is in no session. An agent in a session draws one only when the Operator asks for it there:
+
+```sh
+booster icon help                         # the style, and the form that is checked
+booster icon check -picture out.png new.svg   # what is wrong with it, and how the window shows it
+booster icon set new.svg                  # the icon of the Project around the folder
+booster icon show                         # the icon that it keeps, as set takes it
+```
+
+`check` needs no core. `set` exits with 1 and says why when the drawing does not pass, when
+the Project is new, and when the Operator has taken the letters back. An icon stays on this
+machine: `show` on one and `set` on another one carry it over.
+
+| Route | What it does |
+|---|---|
+| `GET /api/projects/{name}/icon` | The icon, the one before, whether the letters show, the commits and days, and how a run stands |
+| `POST /api/projects/{name}/icon` | Have one drawn, with `words` of the Operator; the window alone |
+| `PUT /api/projects/{name}/icon` | Hand one in, as `svg` |
+| `POST /api/projects/{name}/icon/look` | Show the `letters`, the `icon` or the one `before`; the window alone |
+
+`node frontend/scripts/icon-run.mjs <empty folder>` shows all of it in headless Chrome after
+`make build`, with a stand-in for Claude Code; the path of the real `claude` after the folder
+has that one draw. `BOOSTER_TEST_DRAW=<folder of repositories> go test -run ARealRunDraws
+./internal/icon` draws one for each repository there and leaves the pictures beside them.
+
 ## What the agents report
 
 Each agent reports its state to the core: starting, working, waiting for the
