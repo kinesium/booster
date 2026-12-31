@@ -238,8 +238,14 @@ func (d *Deck) checkTie(id string, to cards.Task) error {
 
 func (n now) checkTie(c cards.Card, to cards.Task) error {
 	isSame := to.ID == c.Task.ID && strings.EqualFold(cmp.Or(to.Project, c.Project), c.Task.Project)
-	isNext := to.ID != "" && n.hasClosedTask(c)
-	if atWork, _ := n.standsAt(c, ""); !atWork || isSame || isNext || n.isTiedToNothing(c) {
+	if isSame || n.isTiedToNothing(c) {
+		return nil
+	}
+	if atWork, _ := n.standsAt(c, ""); !atWork {
+		return fmt.Errorf("%w: the result of its Task %s waits in For you, so the card keeps that one until the Operator answers it", ErrBegun, c.Task.ID)
+	}
+	isSentBack := c.SentBack != nil && c.SentBack.Task == *c.Task
+	if to.ID != "" && isSentBack && n.hasClosedTask(c) {
 		return nil
 	}
 	return fmt.Errorf("%w: its owner works on the Task %s, so the card keeps that one until it has a result", ErrBegun, c.Task.ID)
