@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -772,4 +773,96 @@ func TestOneTaskOnTwoCardsTakesOnePlace(t *testing.T) {
 	d.called("in the place of the Task that waits", 4)
 	_, err := d.Unwait(ids[0])
 	d.isRefused("for its other card too", err, "", ids[3])
+}
+
+func (d *ownerDesk) keepsItsTask(when, id string, to cards.Task) {
+	d.t.Helper()
+	was := d.get(id)
+	if _, err := d.Link(id, cards.Links{Task: &to}); !errors.Is(err, ErrBegun) || !strings.Contains(err.Error(), was.Task.ID) {
+		d.t.Errorf("%s, tied to %q: %v", when, to.ID, err)
+	}
+	if c := d.get(id); c.Mode == nil || c.Task == nil || *c.Task != *was.Task || c.Column != was.Column {
+		d.t.Errorf("%s, tied to %q: in %s with the mark %+v and the Task %+v", when, to.ID, c.Column, c.Mode, c.Task)
+	}
+}
+
+func TestAnAgentTakesNoTaskFromAnOwnerAtWork(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	closed := noon
+	d.kalfa.tasks = append(d.kalfa.tasks, kalfa.Task{ID: "feat-done", Status: kalfa.StatusClosed, ClosedAt: &closed})
+	d.reread()
+	task := *d.get(ids[0]).Task
+	isKept := func(when string) {
+		t.Helper()
+		for _, to := range []cards.Task{{}, *d.get(ids[1]).Task, {ID: "feat-done"}, {ID: "feat-nothing"}} {
+			d.keepsItsTask(when, ids[0], to)
+		}
+		d.looks()
+		d.called(when, 2)
+		d.held(when, ids[2], HoldWork, heldByWork)
+	}
+	isKept("while its owner works")
+	d.sessions[0] = inState(d.sessions[0], agentstate.Status{State: agentstate.Waiting}, agentstate.Question{})
+	isKept("while its owner asks")
+	d.end("w1")
+	d.reread()
+	isKept("with its Task open and its session gone")
+	if c, err := d.Link(ids[0], cards.Links{Task: &cards.Task{ID: task.ID}, PullRequest: new("https://github.com/harbor/app/pull/4")}); err != nil || *c.Task != task || c.Mode == nil || c.PullRequest == "" {
+		t.Errorf("the same Task with a pull request: %+v, %v", c, err)
+	}
+}
+
+func TestAWrongLinkIsTakenBack(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(4, "a berth")
+	d.due()
+	guided := d.inInbox("Open the gate")
+	d.link(guided, d.get(ids[0]).Task.ID)
+	if c := d.get(guided); c.Column != InWork {
+		t.Fatalf("tied to a Task in work: %s", c.Column)
+	}
+	if c, err := d.Link(guided, cards.Links{Task: &cards.Task{}}); err != nil || c.Task != nil || c.Column != cards.Inbox {
+		t.Errorf("a guided card: in %s with %+v, %v", c.Column, c.Task, err)
+	}
+	d.link(ids[3], "feat-nothing")
+	if c, err := d.Link(ids[3], cards.Links{Task: &cards.Task{}}); err != nil || c.Task != nil {
+		t.Errorf("a marked card with a Task that kalfa does not know: %+v, %v", c.Task, err)
+	}
+	d.looks()
+	d.work("after both", ids[0], ids[1])
+	d.called("after both", 2)
+	d.held("after both", ids[2], HoldWork, heldByWork)
+}
+
+func TestACardThatWasSentBackTakesOnlyItsNextTask(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(3, "a berth")
+	d.due()
+	d.finish(ids[0], nil)
+	d.home.clock = d.home.clock.Add(time.Minute)
+	if _, err := d.SendBack(ids[0], "it squeaks", func(Card, string) (cards.Session, error) { return cards.Session{ID: "w1"}, nil }); err != nil {
+		t.Fatal(err)
+	}
+	d.keepsItsTask("sent back", ids[0], cards.Task{})
+	d.kalfa.tasks = append(d.kalfa.tasks, kalfa.Task{ID: "feat-again", Status: kalfa.StatusOpen, StartedAt: at(9)})
+	d.reread()
+	if c, err := d.Link(ids[0], cards.Links{Task: &cards.Task{ID: "feat-again"}}); err != nil || c.Task.ID != "feat-again" || c.Column != InWork || c.Mode == nil {
+		t.Errorf("tied to its next Task: %+v, %v", c, err)
+	}
+	d.keepsItsTask("with its next Task", ids[0], cards.Task{})
+}
+
+func TestAnUnreadTaskIsNotTakenAway(t *testing.T) {
+	d := newOwnerDesk(t)
+	id := d.several(1, "a berth")[0]
+	d.due()
+	d.kalfa.tasks = nil
+	d.overviewAnew()
+	d.reread()
+	if c := d.get(id); c.Work == nil || c.Work.Problem != "its Task is not read yet" {
+		t.Fatalf("its work is %+v", c.Work)
+	}
+	d.keepsItsTask("before kalfa names its Task", id, cards.Task{})
 }

@@ -474,7 +474,11 @@ func TestWhatTakesTheMarkAway(t *testing.T) {
 		"closed and back": func(id string) error {
 			return errors.Join(second(d.Close(id, cards.Closing{})), second(d.PutBack(id, cards.Back{})))
 		},
-		"a Task taken away": func(id string) error { d.task(id, "gone"); return second(d.Link(id, cards.Links{Task: &cards.Task{}})) },
+		"a Task taken away": func(id string) error {
+			d.task(id, "gone")
+			d.reread()
+			return second(d.Link(id, cards.Links{Task: &cards.Task{}}))
+		},
 		"merged and split":  func(id string) error { return d.mergeAndSplit(id) },
 		"taken by an agent": func(id string) error { return second(d.Shape(id, cards.Shape{Mode: new("guided")})) },
 		"deferred by one":   func(id string) error { return second(d.Shape(id, cards.Shape{Later: new(true)})) },

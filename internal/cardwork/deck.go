@@ -373,6 +373,11 @@ func (d *Deck) Link(id string, l cards.Links) (Card, error) {
 	if err := d.own(id); err != nil {
 		return Card{}, err
 	}
+	if l.Task != nil {
+		if err := d.checkTie(id, *l.Task); err != nil {
+			return Card{}, err
+		}
+	}
 	return d.shown(d.Store.Link(id, l))
 }
 

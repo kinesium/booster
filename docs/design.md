@@ -1801,7 +1801,11 @@ starts in the place of the one that waits, while fewer than two others work. Nev
 two work at once, but In work can then show a third and a fourth card, which say what they
 wait for. So an autonomous card whose place is taken cannot take its wait back or aim it at
 another card where three could then work: booster names the cards that have the places, and
-the owner leaves its Task open until it is woken. The rule looks at one Project. Owners of two Projects that wait for held cards of each other still stand, and Start
+the owner leaves its Task open until it is woken. For the same reason no agent unties an
+autonomous card from its Task, or ties it to another one, before that Task has a result: the
+place would be free while the owner still works. A Task that kalfa does not know is a wrong
+link and can be taken back, and so can any link of a guided card. The rule of the wait looks
+at one Project. Owners of two Projects that wait for held cards of each other still stand, and Start
 now is the way out.
 
 Who writes down that a card depends on another one is the sort, for a marked card alone and
