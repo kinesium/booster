@@ -37,11 +37,21 @@ describe("what the sessions did", () => {
       "# Day not known", "Long ago > -",
     ]);
     expect(tips(a)).toEqual([
-      "DMARC reports closed its Task: Read the reports", "DMARC reports closed the Section The mailbox\nTask: Read the reports", "main started a worker in infra: DMARC reports",
+      "DMARC reports closed its Task: Read the reports\nbooster does not know yet whether its Done when holds.", "DMARC reports closed the Section The mailbox\nTask: Read the reports", "main started a worker in infra: DMARC reports",
       "Old work closed the Section The end\nIts session ended", "Old work closed the Section The start\nIts session ended",
       "main started in infra: Mail",
       "a session closed the Section Long ago\nIts session ended",
     ]);
+  });
+
+  test("a closed Task has the check only where its Done when holds", () => {
+    const closed = (verdict?: ActivityEvent["verdict"]): ActivityEvent => ({ kind: "task", at: at(12, 9, 0), session: { id: "w" }, task: "Read the reports", verdict });
+    const a = of([closed("holds"), closed("not met"), closed("not answered"), closed()]);
+    expect(signs(a)).toBe("done unmet closed closed");
+    expect(tips(a).map((t) => t.split("\n")[1])).toEqual([
+      "Its Done when holds.", "Its Done when does not hold yet.", "Its close does not say whether its Done when holds.", "booster does not know yet whether its Done when holds.",
+    ]);
+    expect(lines(narrowed(a, "task"))).toHaveLength(5);
   });
 
   test("a line keeps its key when another one comes before it", () => {
@@ -81,7 +91,7 @@ describe("what the sessions did", () => {
       "# Today", "14:00 The mail moves (Move the mail) > -", "13:00 The parts (Move the mail) > -",
       "12:00 The mailbox (by Move the mail) > -", "11:00 Move the mail (by main) > -",
     ]);
-    expect(signs(a)).toBe("task section start lead");
+    expect(signs(a)).toBe("closed section start lead");
     expect(tips(a)[2]).toBe("orchestrator Move the mail started a worker in infra: The mailbox\nIts session ended");
     expect(tips(a)[3]).toBe("main started an orchestrator in infra: Move the mail\nIts session ended");
     expect(a.waiting.map((l) => [l.title, l.by, l.tip])).toEqual([["Move the mail", "waits for you", "orchestrator Move the mail waits for you"]]);

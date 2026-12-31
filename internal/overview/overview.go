@@ -164,7 +164,8 @@ type Overview struct {
 	answers      map[string]answer  // of Sources.Reported, by the thread's id; never changed
 	asked        map[string]*asking // by the Project's name in lower case
 
-	settling sync.Mutex // held while SettlePast runs
+	settling sync.Mutex               // held while SettlePast or SettleActivity runs
+	unread   map[closedTask]time.Time // the closes that kalfa did not give, for SettleActivity
 }
 
 // projectReads are the reads of one Project.
@@ -213,7 +214,7 @@ func New(src Sources) *Overview {
 	if src.Closed == nil {
 		src.Closed = &closings.Store{}
 	}
-	return &Overview{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), settle: settle, gap: gap, projects: map[string]*projectReads{}, asked: map[string]*asking{}}
+	return &Overview{src: src, now: time.Now, runs: make(chan struct{}, maxRuns), settle: settle, gap: gap, projects: map[string]*projectReads{}, asked: map[string]*asking{}, unread: map[closedTask]time.Time{}}
 }
 
 // View is the Overview; force reads every Project again, whatever its age. It
