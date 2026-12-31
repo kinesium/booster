@@ -10,9 +10,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/creack/pty"
 
@@ -22,11 +24,13 @@ import (
 	"github.com/stevetosak/booster/internal/session"
 )
 
+const runsStarter = "TEST_RUN_STARTER"
+
 // startCoreAndWait is a program that starts a core as the window does, says its
 // pid and waits to be ended. The core is this test's own binary, as booster.
 func startCoreAndWait() {
-	environ := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "TEST_RUN_STARTER=") })
-	info, err := core.Ensure(env{inst: instance.Instance{Name: instance.Dev}}.paths(), core.Launch{Self: os.Args[0], Env: append(environ, "TEST_RUN_BOOSTER=1")})
+	environ := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, runsStarter+"=") })
+	info, err := core.Ensure(env{inst: instance.Instance{Name: instance.Dev}}.paths(), core.Launch{Self: os.Args[0], Env: append(environ, runsBooster+"="+os.Getenv(runsStarter))})
 	if err != nil {
 		fmt.Println("failed:", err)
 		os.Exit(1)
@@ -41,7 +45,7 @@ func startCoreAndWait() {
 func starter(t *testing.T, environ []string) (pid int, end func()) {
 	t.Helper()
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(slices.Clone(environ), "TEST_RUN_STARTER=1")
+	cmd.Env = append(slices.Clone(environ), runsStarter+"="+strconv.Itoa(os.Getpid()))
 	terminal, err := pty.Start(cmd)
 	if err != nil {
 		t.Fatal(err)
@@ -136,4 +140,26 @@ func runs(t *testing.T, paths core.Paths, id, command string) bool {
 		t.Fatal(err)
 	}
 	return slices.Equal(got.Commands, []session.Command{{Line: command, State: session.CommandForeground}})
+}
+
+func TestACoreEndsWithItsTest(t *testing.T) {
+	dir, environ := scratchHome(t)
+	test := exec.Command("sleep", "60")
+	if err := test.Start(); err != nil {
+		t.Fatal(err)
+	}
+	environ[slices.Index(environ, asBooster())] = runsBooster + "=" + strconv.Itoa(test.Process.Pid)
+	paths, client := runningCore(t, dir, instance.Dev, environ)
+	info, err := core.ReadInfo(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.TakeOver(copyOf(t, filepath.Join(dir, "booster-next")), nil); err != nil {
+		t.Fatal(err)
+	}
+	_ = test.Process.Kill()
+	_ = test.Wait()
+	if !proctest.Gone(t, info.PID, 15*time.Second) {
+		t.Error("the core outlives its test")
+	}
 }

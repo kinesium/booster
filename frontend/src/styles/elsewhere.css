@@ -21,6 +21,11 @@
 .work-list .starts > .lit { color: var(--color-ink); }
 .work-list .starts > .lit::before { border-color: var(--color-accent); }
 
+/* Code that no work has: a branch in place of a title. */
+.work-list .starts > .code { color: var(--color-ink-2); }
+.work-list .starts > .code[aria-pressed="true"] { color: var(--color-ink); }
+.work-list .of-branch { flex: none; width: 13px; height: 13px; margin-right: -3px; color: var(--color-muted); }
+
 /* What the Operator has to know before the click, a line each. */
 .facts { display: grid; gap: 5px; margin: 10px 0 0; padding: 0; color: var(--color-muted); font-size: 12.5px; line-height: 17px; list-style: none; }
 .facts li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 9px; }
@@ -36,6 +41,7 @@
 .facts svg { width: 14px; height: 14px; margin-top: 1.5px; }
 .facts .state { justify-self: center; margin-top: 4.5px; }
 .facts .state.idle { opacity: 0.8; }
+.facts .whole > code { padding: 6px 9px; border-radius: 7px; background: var(--color-paper-3); font-size: 12px; line-height: 17px; }
 .facts .busy { color: var(--color-working); }
 .facts .no { color: var(--color-stop); }
 .facts b { color: var(--color-ink-2); font-weight: 600; }

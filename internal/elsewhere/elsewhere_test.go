@@ -115,7 +115,7 @@ func TestTheListIsAsNewAsTheLastSync(t *testing.T) {
 		defer stop()
 		go syncs.Run(ctx)
 		go e.Follow(ctx, syncs)
-		if v := e.View(); v.Stand != memsync.Asking || v.Works == nil || v.Clicks == nil {
+		if v := e.View(); v.Stand != memsync.Asking || v.Works == nil || v.Code == nil || v.Clicks == nil {
 			t.Errorf("before the first sync: %+v", v)
 		}
 		m.after(10 * time.Second)
@@ -170,6 +170,28 @@ func TestAListThatDoesNotCome(t *testing.T) {
 		}
 		m.err, m.list = nil, kalfa.Elsewhere{}
 		if v := look(); v.Stand != memsync.Off || len(v.Works) != 0 {
+			t.Errorf("it syncs no more: %+v", v)
+		}
+	})
+}
+
+// TestCodeBesideTheWorks comes and goes with the list; an older kalfa does not tell of it.
+func TestCodeBesideTheWorks(t *testing.T) {
+	inBubble(t, func(t *testing.T, m *machine, e *Elsewhere) {
+		look := func() View { e.Look(); m.after(time.Second); return e.View() }
+		if v := look(); v.Code == nil || len(v.Code) != 0 {
+			t.Errorf("an older kalfa: %+v", v.Code)
+		}
+		m.list.Code = []kalfa.OtherCode{{Project: harbor, Branch: "main", From: kalfa.MachineOfWork{Machine: "macbook"}, Command: "kalfa sync pickup main"}}
+		if v := look(); !reflect.DeepEqual(v.Code, m.list.Code) || len(v.Works) != 2 {
+			t.Errorf("code came: %+v", v)
+		}
+		m.err = errors.New("the disk is full")
+		if v := look(); len(v.Code) != 1 {
+			t.Errorf("a fault: %+v", v)
+		}
+		m.err, m.list = nil, kalfa.Elsewhere{}
+		if v := look(); v.Code == nil || len(v.Code) != 0 {
 			t.Errorf("it syncs no more: %+v", v)
 		}
 	})

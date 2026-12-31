@@ -7,7 +7,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -19,7 +21,8 @@ import (
 // tests when a test asks for it, so that its exit status and output are the
 // process's own.
 func TestMain(m *testing.M) {
-	if os.Getenv("TEST_RUN_BOOSTER") != "" {
+	if test := os.Getenv(runsBooster); test != "" {
+		go endAfter(test)
 		runFaults()
 		asRelease()
 		os.Exit(Main(os.Args[1:], nil))
@@ -37,10 +40,28 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	if os.Getenv("TEST_RUN_STARTER") != "" {
+	if os.Getenv(runsStarter) != "" {
 		startCoreAndWait()
 	}
 	os.Exit(m.Run())
+}
+
+const runsBooster = "TEST_RUN_BOOSTER"
+
+func asBooster() string { return runsBooster + "=" + strconv.Itoa(os.Getpid()) }
+
+func endAfter(test string) {
+	pid, err := strconv.Atoi(test)
+	if err != nil || pid <= 1 {
+		fmt.Fprintf(os.Stderr, "%s is %q, want the pid of the test\n", runsBooster, test)
+		os.Exit(1)
+	}
+	for syscall.Kill(pid, 0) == nil {
+		time.Sleep(200 * time.Millisecond)
+	}
+	_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+	time.Sleep(10 * time.Second)
+	os.Exit(1)
 }
 
 const promptInput = `{"hook_event_name":"UserPromptSubmit","session_id":"x","prompt":"hi"}`

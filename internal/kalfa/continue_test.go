@@ -22,13 +22,16 @@ func TestElsewhere(t *testing.T) {
 {"id":"feat-lamp","project":"github.com/pier/light","role":"worker","goal":"The lamp at noon","branch":"feat/lamp","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook","inWork":false},"code":{"state":"held","why":"the secret scan stopped it"}},
 {"id":"feat-rope","project":"github.com/pier/light","role":"worker","goal":"The rope","branch":"feat/rope","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook"},"code":{"state":"none","same":true}},
 {"id":"feat-knot","project":"github.com/pier/light","role":"worker","goal":"The knot","branch":"feat/knot","updated":"2026-12-26T13:37:22.800Z","from":{"machine":"macbook"},"code":{"state":"none"}}
+],"code":[
+{"project":"github.com/pier/light","branch":"main","folder":"/src/light","from":{"machine":"macbook","said":"2026-12-26T13:37:23.000Z"},"code":{"state":"comes","commits":0,"edits":true,"files":2,"untracked":1,"leftOut":0,"made":"2026-12-26T13:37:22.000Z"},"command":"kalfa sync pickup main --project github.com/pier/light"},
+{"project":"github.com/pier/light","from":{"machine":"macbook"},"code":{"state":"held","why":"it is on no branch"},"refused":{"reason":"code-held","message":"it did not go out"}}
 ],"problems":["a record that cannot be read"]}`
 	got, err := prints(t, "agents continue --json", list).Elsewhere(ctx)
 	want := Elsewhere{Syncs: true, Machine: "desk", Problems: []string{"a record that cannot be read"}, Works: []WorkElsewhere{
 		{
 			ID: "feat-tides", Project: "github.com/pier/harbor", Agent: "harbor", Role: RoleWorker, Goal: "The tide table on a phone", Branch: "feat/tides", Next: "the hour of now", Folder: "/src/harbor", PartOf: "winter",
 			From:    MachineOfWork{Machine: "macbook", Synced: at(22), Said: at(23), InWork: ptr(true), Session: &SessionOfWork{HostSession{Host: HostBooster, ID: "aaaa1111", Machine: "macbook"}, "idle"}},
-			Code:    &CodeElsewhere{State: CodeComes, Commits: 3, Edits: true, Files: ptr(4), Untracked: 2, LeftOut: 1},
+			Code:    &CodeElsewhere{State: CodeComes, Commits: 3, Edits: true, Files: ptr(4), Untracked: 2, LeftOut: 1, Made: ptr(time.Date(2026, 12, 26, 13, 37, 23, 9e6, time.UTC))},
 			Session: &SessionOfWork{HostSession{Host: HostBooster, ID: "bbbb2222", Machine: "desk"}, "asking"},
 			Refused: &Refusal{Reason: "asks", Message: "it asks you something"},
 		},
@@ -36,6 +39,9 @@ func TestElsewhere(t *testing.T) {
 		{ID: "feat-lamp", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The lamp at noon", Branch: "feat/lamp", From: MachineOfWork{Machine: "macbook", InWork: ptr(false)}, Code: &CodeElsewhere{State: CodeHeld, Why: "the secret scan stopped it"}},
 		{ID: "feat-rope", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The rope", Branch: "feat/rope", From: MachineOfWork{Machine: "macbook"}, Code: &CodeElsewhere{State: CodeNone, Same: true}},
 		{ID: "feat-knot", Project: "github.com/pier/light", Role: RoleWorker, Goal: "The knot", Branch: "feat/knot", From: MachineOfWork{Machine: "macbook"}, Code: &CodeElsewhere{State: CodeNone}}, // not known, as from an older kalfa
+	}, Code: []OtherCode{
+		{Project: "github.com/pier/light", Branch: "main", Folder: "/src/light", From: MachineOfWork{Machine: "macbook", Said: at(23)}, Code: CodeElsewhere{State: CodeComes, Edits: true, Files: ptr(2), Untracked: 1, Made: at(22)}, Command: "kalfa sync pickup main --project github.com/pier/light"},
+		{Project: "github.com/pier/light", From: MachineOfWork{Machine: "macbook"}, Code: CodeElsewhere{State: CodeHeld, Why: "it is on no branch"}, Refused: &Refusal{Reason: "code-held", Message: "it did not go out"}},
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%v\n got %+v\nwant %+v", err, got, want)

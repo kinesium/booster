@@ -1,7 +1,7 @@
 /** What the tests share: what they make the feed from, and how they reach an element of a component. */
 
 import { isValidElement, type ReactNode } from "react";
-import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, CodeElsewhere, OverviewTask, PastSession, Project, Report, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult, WorkElsewhere } from "./core";
+import type { AgentsTree, AgentStatus, Card, CardClosed, CardJoined, CodeElsewhere, OtherCode, OverviewTask, PastSession, Project, Report, Session, TreeAgent, TreeNode, TreeOrchestrator, TreeThread, WaitingResult, WorkElsewhere } from "./core";
 
 /** What two states show of an idle agent: "asks" for one whose last text asks "Merge it?", "background" for one that left a task running. */
 const shownStates: Record<string, Pick<Session, "status" | "shown">> = {
@@ -90,6 +90,11 @@ export const codeThere = (more: Partial<CodeElsewhere> = {}): CodeElsewhere => (
 /** A Task of the Project harbor that macbook has, last heard of at 20:00 UTC on 26 December 2026 with no session in work on it. */
 export const work = (id: string, more: Partial<WorkElsewhere> = {}): WorkElsewhere => ({
   id, project: "github.com/pier/harbor", role: "worker", goal: `goal ${id}`, folder: "/p/harbor", from: { machine: "macbook", said: "2026-12-26T20:00:00Z", inWork: false }, code: codeThere(), ...more,
+});
+
+/** Code of the Project harbor on macbook that no work shows, with the command that brings it. */
+export const otherCode = (branch: string, more: Partial<OtherCode> = {}): OtherCode => ({
+  project: "github.com/pier/harbor", branch, folder: "/p/harbor", from: { machine: "macbook", said: "2026-12-26T20:00:00Z" }, code: codeThere({ commits: 0, made: "2026-12-26T18:04:00Z" }), command: `kalfa sync pickup ${branch}`, ...more,
 });
 
 /** The props of the first element of a tree that has a class; a component's own elements are not in it. */

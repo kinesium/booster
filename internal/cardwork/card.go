@@ -74,6 +74,8 @@ type Work struct {
 	Problem  string   `json:"problem,omitempty"`
 	Waits    *Waiting `json:"waits,omitempty"`
 	Starting bool     `json:"starting,omitempty"`
+
+	lacksOwner bool
 }
 
 // Result is what a closed Task gave.
@@ -185,7 +187,7 @@ func (n now) addStart(c cards.Card, w *Work) {
 	}
 	w.Starting, w.Problem = true, ""
 	if t, ok := n.troubles[c.ID]; ok {
-		w.Starting, w.Problem = false, t.reason
+		w.Starting, w.Problem, w.lacksOwner = false, t.reason, true
 	}
 }
 

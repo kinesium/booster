@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Core, Elsewhere, Session, WorkClick } from "./core";
-import { clickKey, goesOn, newEnd, workKey } from "./elsewhere";
+import { clickKey, firstRow, goesOn, newEnd, workKey } from "./elsewhere";
 import { agentMoves } from "./tree";
 
 const nothing: Elsewhere = { stand: "asking", works: [], clicks: [], problems: [] };
@@ -56,7 +56,7 @@ export function useElsewhere({ core, open, sessions, onClose }: At): ElsewhereNe
   }, [isOpen]);
 
   const shown = useMemo(() => state.clicks.find((c) => workKey(c.work) === open && !goesOn(c) && !told.has(clickKey(c))), [state, open, told]);
-  const isEmpty = state.works.length === 0;
+  const isEmpty = !firstRow(state);
   useEffect(() => {
     if (shown?.refused) tell(shown); // it stands beside the work
     if (isOpen && (isEmpty || (shown?.came && !before.current.has(clickKey(shown))))) onClose();

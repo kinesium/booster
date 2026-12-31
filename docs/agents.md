@@ -614,9 +614,9 @@ does not either.
 An agent names the next step as cards: `kalfa planner task close --next-card <note>`, once
 for each. The report shows them by their names, and Start is the Operator's move of one to
 Ready. Once a card was started from the report and none of the others is left to start, the
-core takes the report away as by "Seen". Undo the work of a card does so with the report on
-that work. The report of a card that was started from another one comes back to the same
-session.
+core takes the report away as by "Seen". So does [an answer to the
+card](#finished-sessions) with the report on its last Task. The report of a card that was
+started from another one comes back to the same session.
 
 The session that did the work has [no row](#finished-sessions) any more, so the report has the
 way to it: "Ask it" shows it while it lives. It ends when the report goes.
@@ -662,21 +662,27 @@ the Tasks again before it ends the session.
 
 | When it ends | Which session |
 |---|---|
-| Its report is gone: by "Seen", by a yes to the card on the Board, by Undo the work there, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
+| Its report is gone: by "Seen", by an answer to the card on the Board, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
 | Together with the session that got its result as a prompt | A part: a worker of an orchestrator, of a worker that leads or of a request session, and a request session on a thread that one of them sent |
 | After an hour at rest | One with neither, such as after a close that reached no session |
 
-[Undo the work](board.md#autonomous-cards) of an autonomous card takes the report on that
-work away with the click. The session that did the work ends then, while the Task that takes
-it back may still wait for its turn. That Task has a session and a report of its own. Both
-stay until "Seen", also once the card is in Inbox again, since the report says how the Undo
-went.
+What you do with the result of a [card](board.md#autonomous-cards) says whether you are done
+with its last Task:
 
-An answer to the card of a closed Task also answers what the session of that Task asks: Answer,
-Change, Undo the work, Put it back and Accept take its question away, so it has no row and is
-in no count. That holds as well for the last words of a turn that still runs at that moment. A
-question that it asks after a later prompt counts again. Make it guided answers nothing, so the
-question stands.
+| On the card | The report on its last Task | The session of that Task |
+|---|---|---|
+| Accept, Change, Answer, Undo the work, Put it back | Goes with the click | Asks nothing any more, and ends |
+| Send back | Stays until "Seen" | Gets your words as its next prompt while it lives, and goes on |
+| Make it guided | Stays until "Seen" | Stays, and so does its question |
+
+After Change, Answer and Undo the work the card gets a new Task, which may still wait for its
+turn when the old session ends. That Task has a session and a report of its own, and its brief
+on the card names the Task before it. Both stay until "Seen", also when an undone card is in
+Inbox again, since the report says how the Undo went. The next cards of a report that goes stay
+on the Board.
+
+An answer that comes while the last turn of the old session still runs also covers the question
+with which that turn ends. A question that it asks after a later prompt counts again.
 
 A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
 Enter in its terminal starts it again in its conversation, with its Agent, its role and its

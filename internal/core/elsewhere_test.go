@@ -13,7 +13,7 @@ func TestNoAgentGoesOnWithTheWorkOfAnotherMachine(t *testing.T) {
 	p, _, info := startCore(t)
 	listen(t, info).until("the work of the other machines", func(e event) bool { return e.Type == "elsewhere" })
 	var v elsewhere.View
-	if code := call(t, p, http.MethodGet, "/api/elsewhere", nil, &v); code != http.StatusOK || v.Stand != "off" || v.Works == nil || v.Clicks == nil {
+	if code := call(t, p, http.MethodGet, "/api/elsewhere", nil, &v); code != http.StatusOK || v.Stand != "off" || v.Works == nil || v.Code == nil || v.Clicks == nil {
 		t.Errorf("the list: %d, %+v", code, v)
 	}
 	click := continueRequest{Project: "github.com/pier/harbor", Task: "feat-tides"}
