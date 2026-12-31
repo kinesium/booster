@@ -1,4 +1,4 @@
-import { Moon } from "lucide-react";
+import { Moon, Pause } from "lucide-react";
 
 const said: Record<string, string> = {
   waiting: "waits for you",
@@ -7,6 +7,7 @@ const said: Record<string, string> = {
   starting: "starts",
   idle: "idle",
   asleep: "asleep",
+  paused: "paused",
   shell: "a shell",
   none: "no agent",
   off: "no session runs",
@@ -18,6 +19,6 @@ export const stateText = (state: string) => said[state] ?? state;
 /** An agent's state in the shape of the state, the same in the tree, on the rail, the island and the Overview. Bare, it has no tip, for what says the state beside it. */
 export function StateMark({ state, bare }: { state: string; bare?: boolean }) {
   const text = stateText(state);
-  const sign = state === "asleep" ? <Moon /> : null;
+  const sign = state === "asleep" ? <Moon /> : state === "paused" ? <Pause /> : null;
   return bare ? <span className={`state ${state}`} role="img" aria-label={text}>{sign}</span> : <span className={`state ${state}`} title={text}>{sign}</span>;
 }

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { AgentsTool, hasRow } from "./AgentsTool";
 import type { TreeLook } from "./arrange";
-import type { AgentsTree, Core, Offer, Project, Session, WaitingResult } from "./core";
+import type { AgentsTree, Core, Offer, PauseState, Project, Session, WaitingResult } from "./core";
 import { agent, over, overviewTask, past, project, result, session, shell, tree as shown } from "./fixtures";
 import type { FrameOf } from "./Slots";
 import { ProjectMarks } from "./ProjectMark";
@@ -30,7 +30,7 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; look?: Partial<TreeLook> };
+type More = { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; look?: Partial<TreeLook>; pause?: PauseState };
 const allOpenBut = (t: AgentsTree | null, shut: string[] = [], projects: Project[] = []): TreeLook => ({
   turnedByHand: new Set([...(t?.agents.map((a) => a.name) ?? []), ...projects.map((p) => projectGroup(p.name))].filter((group) => !shut.includes(group))),
   resting: new Set(),
@@ -38,7 +38,7 @@ const allOpenBut = (t: AgentsTree | null, shut: string[] = [], projects: Project
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} look={{ ...allOpenBut(t, folded, more.projects), ...more.look }} onTurned={nothing} onFoot={nothing} onMoveAgent={nothing} onHideAgent={nothing} rising={new Map()} covered={false} onMap={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} pause={more.pause} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} look={{ ...allOpenBut(t, folded, more.projects), ...more.look }} onTurned={nothing} onFoot={nothing} onMoveAgent={nothing} onHideAgent={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
@@ -59,6 +59,18 @@ describe("the Agents tree", () => {
     const text = says(html(tree));
     expect(text.slice(text.indexOf("infra"), text.indexOf("finki"))).toEqual(["infra", "Mail reports", "DMARC reports", "asks", "work", "raise the limit", "Yours", "Old grafana", "doma", "infra", "charts"]);
     expect(text.slice(text.indexOf("finki"))).toEqual(["finki", "no store", "a thread file is bad", "Read again"]);
+  });
+
+  test("in a pause a stopped session has two bars, and one that still ends a command names it", () => {
+    const [main, worker] = live;
+    const at = (s: Session, state: string, more: Partial<Session> = {}): Session => ({ ...s, shown: undefined, status: { state, since: "" } as Session["status"], ...more });
+    const now = [at(main, "idle"), at(worker, "working", { tool: { name: "Bash", detail: "npm test", since: "" } }), ...live.slice(2)];
+    const paused = html(tree, [], null, "", { live: now, pause: { since: "", stopped: [main.id, worker.id] } });
+    expect(paused.match(/class="state paused"/g)).toHaveLength(1);
+    expect(says(paused)).toContain("ends npm test");
+    const goesOn = html(tree, [], null, "", { live: now });
+    expect(goesOn).not.toContain("state paused");
+    expect(says(goesOn)).not.toContain("ends npm test");
   });
 
   test("a session of no Project and no Agent is no part of it", () => {

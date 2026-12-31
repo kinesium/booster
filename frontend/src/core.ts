@@ -1804,6 +1804,10 @@ export class Core {
     return this.call("POST", "/api/pause", { paused });
   }
 
+  cutOff(session: string): Promise<void> {
+    return this.call("POST", "/api/pause/cut", { session });
+  }
+
   pauseStarts(paused: boolean): Promise<void> {
     return this.call("POST", "/api/cards/pause", { paused });
   }
