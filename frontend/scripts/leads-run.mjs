@@ -4,7 +4,7 @@ import { threadScene } from "./thread-scene.mjs";
 
 if (/^(\/private)?(\/var)?\/tmp\//.test(resolve(process.argv[2] ?? ""))) throw new Error("kalfa's guard leaves the temporary folders free: take a folder outside them");
 
-const { at, run, eventually, send, evaluate, shot, until, click, isTrue, steps, harbor, get, sessions, startsSession, promptsOf, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
+const { at, run, eventually, send, evaluate, shot, until, click, isTrue, steps, harbor, get, sessions, startsSession, promptsOf, kalfaAs, gives, closes, hasAgent, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
 
 const slow = 40_000;
 const atOnce = 10_000;
@@ -55,7 +55,7 @@ await steps(async () => {
   for (const name of ["harbor", "ledger"]) run("booster", ["project", "add", "-name", name, at("home/code", name)]);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", `!!document.querySelector('[aria-label="The Agent harbor"]')`);
+  await until("the page has the Agents", hasAgent("harbor"));
   const id = startsSession("-dir", harbor, "-agent", "harbor", "-role", "main", "-prompt", "Good morning");
   const main = { id, dir: harbor, kalfaAgent: "harbor", kalfaRole: "main" };
   await eventually("the thread has its first words", async () => promptsOf(id).length === 1);

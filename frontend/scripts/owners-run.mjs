@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
-const { at, run, eventually, send, evaluate, shot, until, click, says, isTrue, steps, startCore, stopCore, holdsNewSessions, isHeld, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
+const { at, run, eventually, send, evaluate, shot, until, click, says, isTrue, steps, startCore, stopCore, holdsNewSessions, isHeld, startsOwners, harbor, get, post, sessions, startsSession, promptsOf, runAs, kalfaAs, gives, closes, hasAgent, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
 
 const writes = (text) => post("/api/cards", { project: "harbor", text });
 const toReady = (card) => post(`/api/cards/${card.id}/place`, { column: "ready" });
@@ -52,7 +52,7 @@ await steps(async () => {
   await eventually("the main session had its prompt", async () => promptsOf(main.id).length === 1);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"));
+  await until("the page has the Agents", hasAgent("harbor"));
   await click("ha", { within: `[aria-label="The Agent harbor"]` });
   await get("/api/agents?refresh=1");
   if (!startsOwners) return goesToTheMainSession(main);

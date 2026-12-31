@@ -4,7 +4,7 @@ import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
 const rest = 8;
-const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, startCore, stopCore, lines, sessions, promptsOf } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h", "-name-sessions", "-rest-after", `${rest}s`] });
+const { at, run, eventually, send, evaluate, shot, until, click, key, isTrue, steps, startCore, stopCore, lines, sessions, promptsOf, hasAgent, opensAgent } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h", "-name-sessions", "-rest-after", `${rest}s`] });
 copyFileSync(fileURLToPath(new URL("subjects-agent.mjs", import.meta.url)), at("bin/sorts.mjs"));
 const type = (text) => send("Input.insertText", { text });
 const row = `[...document.querySelectorAll(".tab-row .row-tab")].map((t) => t.querySelector(".name").innerText + (t.getAttribute("aria-current") === "true" ? "*" : "")).join(" | ")`;
@@ -37,8 +37,8 @@ await steps(async () => {
   run("booster", ["project", "add", "-name", "harbor", at("home/code/harbor")]);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"));
-  await click("ha", { within: '[aria-label="The Agent harbor"]' });
+  await until("the page has the Agents", hasAgent("harbor"));
+  await opensAgent("harbor");
   const lamps = await eventually("the first thread starts", async () => (await threads())[0]);
   await saysInTerminal(lamps, "How many lamps has the pier, and which of them are dark?");
   await eventually("it has the words", async () => promptsOf(lamps.id).length === 1);

@@ -1,7 +1,7 @@
 import { wait } from "./scratch.mjs";
 import { threadScene } from "./thread-scene.mjs";
 
-const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, harbor, sessions, startsSession, promptsOf, kalfaAs, gives, closes, reportsIn } = await threadScene();
+const { at, run, eventually, send, evaluate, shot, until, click, key, says, isTrue, steps, harbor, sessions, startsSession, promptsOf, kalfaAs, gives, closes, hasAgent, reportsIn } = await threadScene();
 const type = (text) => send("Input.insertText", { text });
 const bead = `document.querySelector(".bead")?.innerText ?? ""`;
 const waits = `[...document.querySelectorAll(".for-you section")].map((s) => s.getAttribute("aria-label") + ": " + [...s.querySelectorAll(".who b")].map((b) => b.innerText).join(", ")).join(" | ")`;
@@ -18,7 +18,7 @@ await steps(async () => {
   await eventually("both main sessions had their prompt", async () => promptsOf(main.id).length === 1 && promptsOf(ledger).length === 1);
   await isWide(1500);
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"));
+  await until("the page has the Agents", hasAgent("harbor"));
   await evaluate(`localStorage.clear()`);
   await opensHarbor();
   await until("the column stands open beside the main session at first", says("Nothing runs.", ".thread-column"));

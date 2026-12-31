@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { threadScene } from "./thread-scene.mjs";
 
-const { at, run, eventually, send, evaluate, shot, until, click, says, isTrue, steps, harbor, get, sessions, startsSession, promptsOf, kalfaAs, gives, closes } = await threadScene({ args: ["-name-sessions", "-kalfa-places", "-sort-after", "1h"] });
+const { at, run, eventually, send, evaluate, shot, until, click, isTrue, steps, harbor, get, sessions, startsSession, promptsOf, kalfaAs, gives, closes, hasAgent } = await threadScene({ args: ["-name-sessions", "-kalfa-places", "-sort-after", "1h"] });
 
 const slow = 40_000;
 const answers = { "Lamps on the rail": "Lamps on the rail of the pier\nLamps on every rail\nLamps", Reminder: "Reminder for evening\nReminder\nBell" };
@@ -30,7 +30,7 @@ await steps(async () => {
   await eventually("the main session had its prompt", async () => promptsOf(main.id).length === 1, slow);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"), slow);
+  await until("the page has the Agents", hasAgent("harbor"), slow);
   await click("ha", { within: `[aria-label="The Agent harbor"]` });
 
   const lamps = await gives(main, "feat/lamps-on-the-rail-that-show-the-way-at-night", "Lamps on the rail that show the way when a boat comes in at night");
