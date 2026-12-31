@@ -46,6 +46,8 @@ function guard(main, worker) {
   isTrue("so is what only reads", ["git log --grep merge", "git fetch origin", "git diff"].every((c) => shell(main, c) === ""));
   const note = `kalfa planner note add --title "Paint the pier" --goal "The pier is green." --done-when "A picture shows it." --kind small`;
   isTrue("and a card", shell(main, note) === "" && /[0-9a-f]{8}/.test(kalfaAs(main, ["planner", "note", "add", "--title", "Paint the pier", "--goal", "The pier is green.", "--done-when", "A picture shows it.", "--kind", "small"])));
+  const fact = ["memory", "add", "--type", "fact", "--layer", "project", "--summary", "The pier is green", "--id", "pier-is-green"];
+  isTrue("and a Memory record", shell(main, `kalfa ${fact.slice(0, 6).join(" ")} --summary "The pier is green" --id pier-is-green`) === "" && kalfaAs(main, fact, "").includes("pier-is-green"));
 }
 
 await steps(async () => {

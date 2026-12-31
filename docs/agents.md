@@ -644,7 +644,9 @@ after a restart of the core and after an update. `GET /api/sessions` gives such 
 /api/sessions/{id}/over` takes `task` and `text`, or `thread`.
 
 `node frontend/scripts/calm-rows-run.mjs <empty folder> <kalfa.mjs>` runs all of it with a
-real core, the real kalfa and a stand-in for Claude Code.
+real core, the real kalfa and a stand-in for Claude Code. `leads-run.mjs` beside it does the same
+for a worker that leads a part and a request, and for what kalfa refuses in a thread. Its folder
+cannot be a temporary one, since kalfa leaves those free.
 
 ## Past sessions
 
