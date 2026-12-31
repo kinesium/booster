@@ -71,8 +71,13 @@ const isDrawn = (name) => `${marks(name)}.length > 0 && ${marks(name)}.every((m)
 const hasLetters = (name) => `${marks(name)}.length > 0 && ${marks(name)}.every((m) => !m.querySelector(".drawn") && m.innerText.trim().length === 2)`;
 const iconOf = async (name) => (await fetch(`${base}/api/projects/${name}/icon`)).json();
 const dialog = `[role=dialog]`;
+const headerOf = (name) => evaluate(`(() => { const r = [...document.querySelectorAll(".atree .gh")].find((h) => h.innerText.includes("${name}")).getBoundingClientRect(); return { x: r.x + 90, y: r.y + r.height / 2 }; })()`);
+async function press(letter) {
+  const modifiers = (process.platform === "darwin" ? 4 : 2) | 8;
+  for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: letter, code: `Key${letter.toUpperCase()}`, modifiers, windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0) });
+}
 async function openIcon(name) {
-  const p = await evaluate(`(() => { const r = [...document.querySelectorAll(".atree .gh")].find((h) => h.innerText.includes("${name}")).getBoundingClientRect(); return { x: r.x + 90, y: r.y + r.height / 2 }; })()`);
+  const p = await headerOf(name);
   for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...p, button: "right", clickCount: 1 });
   await click("Icon…");
   await until("the dialog says how the icon stands", `document.querySelector("${dialog} [role=status][aria-busy=false]")?.innerText.length > 20`);
@@ -134,11 +139,24 @@ await run(async () => {
   isTrue("and the new one keeps its letters", await evaluate(hasLetters("sprout")));
   console.log(`     kiln shows ${(await iconOf("kiln")).icon.shows}`);
 
-  await shot("5-tree");
-  await click("Overview");
-  await until("the Overview shows them", `!!document.querySelector(".overview .drawn")`);
-  await shot("6-overview");
+  await fetch(`${base}/api/cards`, { method: "POST", body: JSON.stringify({ project: "ledger", text: "The month does not close when a bill has no date" }) });
+  const drawnIn = (place, name) => `[...document.querySelectorAll('${place} .pmark[title="${name}"]:not(.atree *)')].some((m) => m.querySelector(".drawn"))`;
+  await until("a card on the Board has the icon", drawnIn("body", "ledger"));
+  await shot("5-board");
+  await press("p");
+  await until("Switch Project has the icons, and the letters of the new one", `${drawnIn(dialog, "kiln")} && ${hasLetters("sprout")}`);
+  await shot("6-switch");
+  await key("Escape");
+  await click("Map");
+  await until("the Map has them", ["harbor", "ledger", "kiln"].map((name) => drawnIn(".map-names", name)).join(" && "));
+  await shot("7-map");
+  await key("Escape");
   await set("theme", "frost");
   await until("the light theme is on", `document.documentElement.dataset.ground === "light"`);
-  await shot("7-light");
+  await shot("8-light");
+  await set("theme", "deep-water");
+  const p = await headerOf("harbor");
+  for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...p, button: "left", clickCount: 1 });
+  await until("the state of its main session stands on the icon", `!!document.querySelector('.tile.lit .pmark[title="harbor"] .drawn')`, 20_000);
+  await shot("9-state");
 });
