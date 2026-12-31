@@ -43,7 +43,8 @@ Autonomous, and each new note begins as Guided. A guided card goes the way above
 autonomous one needs no move to Ready: the sort gives it a goal, a Done when and a kind
 of work, and once it has all three it stands in Ready with a small arrow and the time of
 its start, fifteen minutes after its last change. Until then Back to Inbox takes it back,
-and the mark goes with it. In Inbox the card names what it still needs.
+and the mark goes with it. In Inbox the card names what it still needs. A payment that
+the work needs keeps nothing back here: its agent stops before that step and asks.
 
 Its agent asks nothing on the way. The card comes to For you with its end in a word: done,
 design ready, or stopped with the reason, and only a stopped one is amber. The open card
@@ -231,6 +232,10 @@ It uses the Claude subscription that `claude` is logged in with, never an API
 key. Settings, Inbox switches it off and sets its model and effort. Another
 instance sorts by itself only with `booster core -sort-after 5m`. When a sort
 fails, the core's log says why, with no text of a card.
+
+`BOOSTER_TEST_SORT=3 go test -run ARealSort -v ./internal/sorter` has the real Claude Code
+sort each of three invented autonomous notes that often, for a change of the words in
+`internal/sorter/autonomous.md`. It takes some of the plan.
 
 ## The files of the cards
 
