@@ -495,7 +495,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if askedBy(r) != cards.Operator && req.Prompt != "" {
-		req.Prompt += s.signatureOfFirst(req.Spec)
+		req.Signature = s.signatureOfFirst(req.Spec)
 	}
 	info, err := s.backend.Create(req.Spec)
 	if err == nil && !info.IsConversation() && !info.Temporary {

@@ -368,14 +368,17 @@ func TestTheFirstPromptIsKeptUntilTheAgentTakesIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newTalker(t)
-			info, err := r.h.Create(session.Spec{Kind: kindAgent, Size: testSize, KalfaRole: kalfa.RoleConversation, Prompt: openingWords})
+			info, err := r.h.Create(session.Spec{Kind: kindAgent, Size: testSize, KalfaRole: kalfa.RoleConversation, Prompt: openingWords, Signature: "\n\nSent by an agent."})
 			if err != nil {
 				t.Fatal(err)
 			}
 			r.shows(info.ID, "args:start "+info.Agent)
+			if got := infoOf(t, r.h, info.ID).First; got != openingWords {
+				t.Errorf("before its agent took the first prompt it says %q", got)
+			}
 			next(r, info)
 			eventually(t, "it starts new with its first prompt", func() bool {
-				return len(r.lines("start start ")) == 2 && len(r.lines("got "+openingWords)) == 2
+				return len(r.lines("start start ")) == 2 && len(r.lines("got "+openingWords)) == 2 && len(r.lines("Sent by an agent.")) == 2
 			})
 			r.says(info, agentstate.Started, agentstate.Prompted, agentstate.Finished)
 			r.nextCore()

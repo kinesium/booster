@@ -39,6 +39,9 @@ type Spec struct {
 	// so an agent resumed after a core restart does not get it again; that of a
 	// conversation, a tab of the Desk and a thread it keeps until the agent takes it.
 	Prompt string `json:"prompt,omitempty"`
+	// Signature is what stands below the first prompt and says who sent it, which only
+	// the core writes. A folder or a name that comes from the prompt leaves it out.
+	Signature string `json:"-"`
 	// Words says that the Operator typed the first prompt in the window, so the first
 	// turn is theirs. No request can say it of itself.
 	Words bool `json:"-"`

@@ -20,6 +20,7 @@ import (
 	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/overview"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
@@ -1569,6 +1570,7 @@ func TestATaskThatARealKalfaTakesOffItsCardKeepsItsPlace(t *testing.T) {
 				started = append(started, s.Note)
 				return kalfa.StartedOwner{}, &kalfa.Refusal{Reason: "not-ready", Message: "the test starts nothing"}
 			},
+			Starts:  ownstart.New(),
 			Changed: func(string) {},
 		})
 		g.look(t.Context())

@@ -34,6 +34,12 @@ note "start $how $talk agent=${KALFA_AGENT-none} role=$KALFA_AGENT_ROLE place=$K
 note "pid $BOOSTER_SESSION_ID $$"
 begins
 says SessionStart
+case "$first" in
+*$'\n\nSent by '*)
+	note "signed Sent by ${first##*$'\n\n'Sent by }"
+	first=${first%$'\n\nSent by '*}
+	;;
+esac
 [ -n "$first" ] && answers "$first"
 while IFS= read -r line; do
 	line=${line//$'\033[200~'/}
@@ -159,6 +165,9 @@ func TestAConversationFromItsStartToItsClose(t *testing.T) {
 	r.starts()
 	id, _ := r.runs(0, "new", "-kind", "claude", "-role", "conversation", "-prompt", "Why does the fan run at night?")
 	eventually(t, "the first prompt comes", func() bool { return len(r.log("got Why does the fan")) == 1 })
+	if signed := r.log("signed "); !slices.Equal(signed, []string{"signed Sent by a program outside booster's sessions, not by the user in booster's window."}) {
+		t.Errorf("below it stands %q", signed)
+	}
 	info := r.session(id)
 	if !strings.HasSuffix(info.Dir, "-why-does-the-fan-run-at-night") || filepath.Base(filepath.Dir(info.Dir)) != "Talks" {
 		t.Errorf("its folder is %s", info.Dir)
@@ -194,8 +203,8 @@ func TestAConversationFromItsStartToItsClose(t *testing.T) {
 			t.Errorf("start %d is %q, want %s%s", i, line, how, same)
 		}
 	}
-	if got, signed := r.log("got "), r.log("signed "); len(starts) != 5 || len(got) != 5 || len(signed) != 4 {
-		t.Errorf("%d starts, the prompts %q and the senders %q, want 5, each one once, and a sender for all but the first", len(starts), got, signed)
+	if got, signed := r.log("got "), r.log("signed "); len(starts) != 5 || len(got) != 5 || len(signed) != 5 {
+		t.Errorf("%d starts, the prompts %q and the senders %q, want 5, each one once, and a sender for each", len(starts), got, signed)
 	}
 
 	r.runs(0, "result", "-session", id, "an answer that was refused")
