@@ -1,8 +1,8 @@
 import { ArrowUpRight, BotMessageSquare, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CloudDownload, CornerDownRight, Eye, EyeOff, FolderGit2, History, Inbox, Laptop, Maximize2, Plus, RotateCw } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { clockOf } from "./activity";
-import { arranged, beforeStep, isAtFoot } from "./arrange";
+import { askedText, clockOf } from "./activity";
+import { arranged, beforeStep, holdsPrompt, isAtFoot, isOpenIn, isProjectAtFoot, projectCounts, rowCounts, wantsYou, type Counts, type TreeLook } from "./arrange";
 import { useToday } from "./clock";
 import type { AgentsTree, Core, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { isEnded } from "./ended";
@@ -22,7 +22,7 @@ import { ShortId } from "./ShortId";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, headerState, isHeld, listedProjects, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, sessionsIn, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, headerState, isHeld, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, sessionsIn, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { Tile } from "./Tile";
 import { TreeCard } from "./TreeCard";
 import { TreeFoot } from "./TreeFoot";
@@ -31,23 +31,12 @@ import { useHoverCard } from "./useHoverCard";
 import { usePlate } from "./usePlate";
 import { useRowDrag } from "./useRowDrag";
 import { useTreeMotion, type Rising } from "./useTreeMotion";
-import { heldOf } from "./waiting";
-
-/** What the tree leaves out of the screen, and what it brings back. */
-export interface TreeLook {
-  /** The folded groups, by their Agents' names. */
-  folded: ReadonlySet<string>;
-  /** The Agent on the screen, which stands in its place also when it is hidden. */
-  agent?: string;
-  /** The foot shows the hidden Agents as groups. */
-  foot?: boolean;
-}
 
 /** The session has a row or a header on the screen, where its name can be a field; one on a thread has only the thread's heading. */
-export function hasRow(view: TreeView | null, { folded, agent, foot }: TreeLook, id: string): boolean {
+export function hasRow(view: TreeView | null, look: TreeLook, id: string): boolean {
   const among = (rows: readonly TreeRow[]) => rows.some((r) => r.session.id === id);
-  const inGroup = (g: TreeGroup) => (foot || !isAtFoot(g, agent)) && (g.main?.session.id === id || (!folded.has(g.agent.name) && (among(g.line) || g.branches.some((b) => among(rowsOf(b))))));
-  const inProject = ({ project, rows }: ProjectGroup) => !folded.has(projectGroup(project.name)) && among(rows);
+  const inGroup = (g: TreeGroup) => (look.footOpen || !isAtFoot(g, look)) && (g.main?.session.id === id || (isOpenIn(look, g.agent.name) && (among(g.line) || g.branches.some((b) => among(rowsOf(b))))));
+  const inProject = ({ project, rows }: ProjectGroup) => isOpenIn(look, projectGroup(project.name)) && among(rows);
   return !!view && (view.groups.some(inGroup) || view.projects.some(inProject));
 }
 
@@ -75,7 +64,7 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   /** The Project on the screen, in either room. */
   onScreen: string | null;
   look: TreeLook;
-  onFolded(groups: ReadonlySet<string>): void;
+  onTurned(groups: ReadonlySet<string>): void;
   onFoot(open: boolean): void;
   /** The Operator puts an Agent before another one, or with "" after all. */
   onMoveAgent(name: string, before: string): void;
@@ -123,14 +112,15 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
  * or starts one when the Agent has none; with no session at all the Agent is
  * that one line. The mark of the Agent's Project stands in the header with the
  * state of the main session in its corner, and becomes the arrow that folds the
- * group under the pointer, where there is something to fold. A folded group says
- * how many of its sessions wait or work; in an open one their rows do.
+ * group under the pointer, where there is something to fold. The group on the
+ * screen is open, and each other one is its header, which says how many of its
+ * rows ask or work, until its arrow opens it too.
  * A line runs from the mark to each session that the main one started; each
  * orchestrator with its workers and the threads it sent, each thread the Agent
  * received and the Operator's own sessions branch off at their heading.
  * A group ends with the Agent's repositories when they are several. The Agents
  * stand in the Operator's order, which a drag of a header or the keys change,
- * and those that the Operator hid are at the foot. After the
+ * and those that the Operator hid or that are at rest are marks at the foot. After the
  * Agents come the Projects that no Agent owns. A repository that is no Project here leads to its offer, as
  * does the header of an Agent whose store is one: no session can start in it.
  * What a row does not say is in its card, on hover and on focus. A click leaves the
@@ -139,7 +129,8 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
  */
 export function AgentsTool(p: AgentsToolProps) {
   const { frame, tree, view, live, results, current, onScreen, renaming } = p;
-  const { folded, agent: agentOnScreen, foot: footOpen = false } = p.look;
+  const { look } = p;
+  const { agentOnScreen, footOpen = false } = look;
   const root = useRef<HTMLDivElement>(null);
   const lights = useRef<SVGSVGElement>(null);
   const onPress = usePlate(root);
@@ -147,18 +138,21 @@ export function AgentsTool(p: AgentsToolProps) {
   const cardId = useId();
   const card = useHoverCard(root);
   const today = useToday();
-  const [everyProject, setEveryProject] = useState(false);
-  const { stand, foot } = arranged(view?.groups ?? [], agentOnScreen);
+  const { stand, foot } = arranged(view?.groups ?? [], look);
+  const projects = view?.projects.filter((g) => !isProjectAtFoot(g, look)) ?? [];
+  const projectsAtFoot = view?.projects.filter((g) => isProjectAtFoot(g, look)) ?? [];
   const standing = stand.map((g) => g.agent.name);
   const drag = useRowDrag(
     () => [...(root.current?.querySelectorAll<HTMLElement>("[data-stands]") ?? [])],
     (from, { before }) => p.onMoveAgent(standing[from], standing[before] ?? ""),
     root,
   );
-  /** What the keys moved, hid or brought back leaves its place in the page, so the focus goes after it. */
   const refocus = useRef("");
+  const keysAt = useRef<{ el: Element; group?: string } | null>(null);
   useLayoutEffect(() => {
-    if (refocus.current) root.current?.querySelector<HTMLElement>(refocus.current)?.focus();
+    const lost = keysAt.current && !keysAt.current.el.isConnected && document.activeElement === document.body ? groupAt(keysAt.current.group) : "";
+    const to = refocus.current || lost;
+    if (to) root.current?.querySelector<HTMLElement>(to)?.focus();
     refocus.current = "";
   });
 
@@ -169,26 +163,27 @@ export function AgentsTool(p: AgentsToolProps) {
     onKeysTaken();
   }, [wantsKeys, onKeysTaken]);
 
-  const fold = (group: string, yes = !folded.has(group)) => {
-    const next = new Set(folded);
-    if (yes) next.add(group);
-    else next.delete(group);
-    p.onFolded(next);
+  const turn = (group: string) => {
+    const next = new Set(look.turnedByHand);
+    if (!next.delete(group)) next.add(group);
+    p.onTurned(next);
   };
-  const keys = [...(view?.groups.map((g) => g.agent.name) ?? []), ...(view?.projects.filter((g) => g.rows.length > 0).map((g) => projectGroup(g.project.name)) ?? [])];
-  const allFolded = keys.length > 0 && keys.every((k) => folded.has(k));
+  const hasGroups = !!view && (view.groups.length > 0 || view.projects.some((g) => g.rows.length > 0));
+  const turnable = [...stand.filter(hasInside).map((g) => g.agent.name), ...projects.filter((g) => g.rows.length > 0).map((g) => projectGroup(g.project.name))];
+  const others = turnable.filter((group) => group !== look.lastOnScreen);
+  const allOpen = turnable.every((group) => isOpenIn(look, group));
+  const turnsAll = allOpen ? "Shut every group but the one on the screen" : "Open every group";
 
-  const headerOf = (name: string | undefined) => (name ? `.to-main[data-agent="${CSS.escape(name)}"]` : "[data-foot]");
   const moveByKeys = (name: string, step: -1 | 1) => {
     const before = beforeStep(standing, name, step);
     if (before === null) return;
-    refocus.current = headerOf(name);
+    refocus.current = groupAt(name);
     p.onMoveAgent(name, before);
   };
   const hideByKeys = (name: string) => {
     const hides = !view?.groups.find((g) => g.agent.name === name)?.agent.hidden;
     const at = standing.indexOf(name);
-    refocus.current = headerOf(hides && name !== agentOnScreen ? (standing[at + 1] ?? standing[at - 1]) : name);
+    refocus.current = groupAt(hides && at >= 0 && name !== agentOnScreen ? (standing[at + 1] ?? standing[at - 1]) : name);
     p.onHideAgent(name, hides);
   };
 
@@ -226,13 +221,13 @@ export function AgentsTool(p: AgentsToolProps) {
         else if (target.matches(".foot-mark")) go(all.indexOf(target) - 1);
         else if (header && target !== header) (acts[acts.indexOf(target) - 1] ?? header).focus();
         else if (group) {
-          if (open === "true") fold(group, true);
+          if (open === "true") turn(group);
         } else at?.closest(".ag-group")?.querySelector<HTMLElement>("[data-group]")?.focus(); // from a row to its header
         break;
       case "ArrowRight":
         if (target.matches("[data-foot]")) p.onFoot(true);
         else if (target.matches(".foot-mark")) go(all.indexOf(target) + 1);
-        else if (group && open === "false") fold(group, false);
+        else if (group && open === "false") turn(group);
         else if (header) acts[acts.indexOf(target) + 1]?.focus();
         break;
       case "h":
@@ -410,48 +405,51 @@ export function AgentsTool(p: AgentsToolProps) {
     );
   };
 
-  /** The header of a group: open is null where there is nothing to fold, and main is its second line. A folded group counts what its rows would say. */
+  /** The header of a group: open is null where there is nothing to fold, and main is its second line. A shut group counts what its rows would say. */
   const header = (
-    { group, name, mark, open, count, waiting = null, main, hidden, moves }: { group: string; name: string; mark: ReactNode; open: boolean | null; count: Count | null; waiting?: Results | null; main?: ReactNode; hidden?: boolean; moves?: ReturnType<typeof drag.handlers> },
+    { group, name, mark, open, counts, waiting = null, main, hidden, moves }: { group: string; name: string; mark: ReactNode; open: boolean | null; counts: Counts; waiting?: Results | null; main?: ReactNode; hidden?: boolean; moves?: ReturnType<typeof drag.handlers> },
     button: { agent?: string; session?: string; card?: string; here?: boolean; onMenu?(ev: MouseEvent): void; none?: { says: string; word: string }; says?: string; field?: ReactNode; onClick(): void },
     end?: ReactNode,
-  ) => (
-    <div className={words("gh", !main && "single", open !== null && "folds", !!end && "leads", button.none && "quiet", button.here && "here", hidden && "hidden")} data-session={button.session} onContextMenu={button.onMenu} {...moves} onClickCapture={(ev) => drag.endsDrag(ev) && ev.stopPropagation()}>
-      <button
-        type="button"
-        className="to-main"
-        data-nav
-        data-group={group}
-        data-agent={button.agent}
-        data-card={button.card}
-        aria-current={button.here ?? false}
-        aria-expanded={open ?? undefined}
-        aria-describedby={button.card && card.at?.key === button.card ? cardId : undefined}
-        onClick={button.onClick}
-      >
-        {mark}
-        <span className="gname">{name}</span>
-        {(button.none?.says ?? button.says) && <span className="visually-hidden">{button.none?.says ?? button.says}</span>}
-        {(waiting || (count && open === false) || button.none?.word || hidden) && (
-          <span className="gside">
-            <ResultMark of={waiting} />
-            {hidden && <span className="gsum">hidden</span>}
-            {button.none?.word && <span className="gsum">{button.none.word}</span>}
-            {count && open === false && <span className={count.kind === "waits" ? "gwaits" : "gsum"}>{count.text}</span>}
-          </span>
-        )}
-        {!button.field && main}
-      </button>
-      {button.field && <div className="gfield">{button.field}</div>}
-      {open !== null && (
-        <button type="button" className="gfold" tabIndex={-1} title={`${open ? "Fold" : "Open"} ${name}`} onClick={() => fold(group)}>
-          {open ? <ChevronDown /> : <ChevronRight />}
-          <span className="visually-hidden">{`${open ? "Fold" : "Open"} ${name}`}</span>
+  ) => {
+    const showsCounts = open === false && counts.asks + counts.works > 0;
+    return (
+      <div className={words("gh", !main && "single", open !== null && "folds", !!end && "leads", button.none && "quiet", button.here && "here", hidden && "hidden")} data-session={button.session} onContextMenu={button.onMenu} {...moves} onClickCapture={(ev) => drag.endsDrag(ev) && ev.stopPropagation()}>
+        <button
+          type="button"
+          className="to-main"
+          data-nav
+          data-group={group}
+          data-agent={button.agent}
+          data-card={button.card}
+          aria-current={button.here ?? false}
+          aria-expanded={open ?? undefined}
+          aria-describedby={button.card && card.at?.key === button.card ? cardId : undefined}
+          onClick={button.onClick}
+        >
+          {mark}
+          <span className="gname">{name}</span>
+          {(button.none?.says ?? button.says) && <span className="visually-hidden">{button.none?.says ?? button.says}</span>}
+          {(waiting || showsCounts || button.none?.word || hidden) && (
+            <span className="gside">
+              <ResultMark of={waiting} />
+              {hidden && <span className="gsum">hidden</span>}
+              {button.none?.word && <span className="gsum">{button.none.word}</span>}
+              {showsCounts && <Counted {...counts} />}
+            </span>
+          )}
+          {!button.field && main}
         </button>
-      )}
-      {!button.field && end}
-    </div>
-  );
+        {button.field && <div className="gfield">{button.field}</div>}
+        {open !== null && (
+          <button type="button" className="gfold" tabIndex={-1} title={`${open ? "Fold" : "Open"} ${name}`} onClick={() => turn(group)}>
+            {open ? <ChevronDown /> : <ChevronRight />}
+            <span className="visually-hidden">{`${open ? "Fold" : "Open"} ${name}`}</span>
+          </button>
+        )}
+        {!button.field && end}
+      </div>
+    );
+  };
 
   const openAgent = ({ agent: { name, store }, main }: TreeGroup, noStore: () => void) => {
     if (main) p.onSession(main.session.id);
@@ -461,6 +459,22 @@ export function AgentsTool(p: AgentsToolProps) {
   };
   const agentsMenu = ({ agent, main }: TreeGroup) => (main ? menu(main.session.id) : menu(agent.name, p.onAgentMenu));
 
+  const topic = ({ agent, main, threads }: TreeGroup): ReactNode => {
+    if (!main) return secondLine("off", none(agent).says);
+    const sessions = sessionsIn(threads);
+    const asking = sessions.find(asksNow);
+    if (asking) {
+      const question = (
+        <>
+          <span className="visually-hidden">asks: </span>
+          {askedText(asking, p.home)}
+        </>
+      );
+      return secondLine("asks", question);
+    }
+    return secondLine("", tabTitle(main.session), endWord(sessions.find(wantsYou) ?? main.session));
+  };
+
   /** An Agent's group, in its place or, with none, at the foot. */
   const group = (g: TreeGroup, place?: number): ReactNode => {
     const { agent, main, line, branches } = g;
@@ -468,27 +482,23 @@ export function AgentsTool(p: AgentsToolProps) {
     const runs = line.length + branches.length > 0;
     const only = onlyRepository(agent);
     const foot = agent.repositories.length > 1;
-    const open = runs || foot || past.length > 0 ? !folded.has(agent.name) : null;
+    const isOpen = isOpenIn(look, agent.name);
+    const open = hasInside(g) ? isOpen : null;
     const quiet = !main && !runs;
     const hides = agent.hidden ? `Show ${agent.name} again (H)` : `Hide ${agent.name} at the foot of the tree (H)`;
     return (
-      <section key={agent.name} className={words("ag-group", open !== null && (open ? "open" : "folded"), !runs && "bare", place !== undefined && drag.classAt(place))} data-stands={place} aria-label={`The Agent ${agent.name}`}>
+      <section key={agent.name} className={words("ag-group", open ? "open" : !isOpen && "shut", !runs && "bare", place !== undefined && drag.classAt(place))} data-stands={place} aria-label={`The Agent ${agent.name}`}>
         {header(
           {
             group: agent.name,
             name: agent.name,
             mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={headerState(g)} />,
             open,
-            count: g.count,
+            counts: rowCounts(g),
             waiting: newOf(results, agent.name),
             hidden: agent.hidden && place !== undefined,
             moves: place === undefined ? undefined : drag.handlers(place),
-            main: !quiet && (
-              <span className={main ? "gtopic" : "gtopic off"}>
-                <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
-                {main && endWord(sessionsIn(g.threads).find(wantsYou) ?? main.session)}
-              </span>
-            ),
+            main: !quiet && topic(g),
           },
           {
             agent: agent.name,
@@ -498,7 +508,7 @@ export function AgentsTool(p: AgentsToolProps) {
             onMenu: agentsMenu(g),
             none: quiet ? none(agent) : undefined,
             field: main && main.session.id === renaming && field(main.session),
-            onClick: () => openAgent(g, () => open !== null && fold(agent.name)),
+            onClick: () => openAgent(g, () => open !== null && turn(agent.name)),
           },
           <span className="gacts">
             <button className={words("grepo ghide", agent.hidden && "shows")} type="button" title={hides} aria-label={hides} onClick={() => p.onHideAgent(agent.name, !agent.hidden)}>
@@ -519,17 +529,19 @@ export function AgentsTool(p: AgentsToolProps) {
     );
   };
 
-  const projectSection = ({ project, rows, count }: ProjectGroup): ReactNode => {
+  const projectSection = (g: ProjectGroup): ReactNode => {
+    const { project, rows } = g;
     const { name, dir } = project;
     const key = projectGroup(name);
-    const open = rows.length > 0 ? !folded.has(key) : null;
+    const isOpen = isOpenIn(look, key);
+    const open = rows.length > 0 ? isOpen : null;
     const says = "no Agent";
     const starts = `New session in ${name}`;
     const makes = `Make ${name} an Agent`;
     return (
-      <section key={key} className={words("ag-group plain", open !== null && (open ? "open" : "folded"))} aria-label={`The Project ${name}, which has no Agent`}>
+      <section key={key} className={words("ag-group plain", open ? "open" : !isOpen && "shut")} aria-label={`The Project ${name}, which has no Agent`}>
         {header(
-          { group: key, name, mark: <Tile name={name} project={name} />, open, count },
+          { group: key, name, mark: <Tile name={name} project={name} />, open, counts: projectCounts(g) },
           { card: `g:${name}`, here: name === onScreen && !current, none: open === null ? { says, word: "" } : undefined, says, onClick: () => p.onProject(name) },
           <span className="gacts three">
             <button className="grepo" type="button" title={makes} aria-label={makes} onClick={() => p.onMakeAgent(name)}>
@@ -546,30 +558,13 @@ export function AgentsTool(p: AgentsToolProps) {
     );
   };
 
-  const projects = (view: TreeView): ReactNode => {
-    const { shown, more } = listedProjects(view, onScreen, everyProject);
-    return (
-      shown.length > 0 && (
-        <>
-          <h3 className="gpart">Projects with no Agent</h3>
-          {shown.map(projectSection)}
-          {(more > 0 || everyProject) && (
-            <button type="button" className="gmore" data-nav aria-expanded={everyProject} onClick={() => setEveryProject(!everyProject)}>
-              {everyProject ? "Fewer Projects" : `${more} more Projects`}
-            </button>
-          )}
-        </>
-      )
-    );
-  };
-
   return (
     <ViewFrame
       view="agents"
       frame={frame}
       className="agents-tool"
       strip={
-        keys.length > 0 && (
+        hasGroups && (
           <button className="map-key" type="button" title={`The map: every Agent at once (${keyOf("map")})`} onClick={p.onMap}>
             <Maximize2 />
             Map
@@ -582,17 +577,17 @@ export function AgentsTool(p: AgentsToolProps) {
             <Plus />
             <span className="visually-hidden">New Agent</span>
           </button>
-          {keys.length > 0 && (
-            <>
-              <button className="icon-btn" type="button" aria-pressed={p.past} title={`${p.past ? "Hide" : "Show"} the recent past sessions (P)`} onClick={() => p.onPast(!p.past)}>
-                <History />
-                <span className="visually-hidden">Show the recent past sessions</span>
-              </button>
-              <button className="icon-btn" type="button" title={allFolded ? "Open every group" : "Fold every group"} onClick={() => p.onFolded(new Set(allFolded ? [] : keys))}>
-                {allFolded ? <ChevronsUpDown /> : <ChevronsDownUp />}
-                <span className="visually-hidden">{allFolded ? "Open every group" : "Fold every group"}</span>
-              </button>
-            </>
+          {hasGroups && (
+            <button className="icon-btn" type="button" aria-pressed={p.past} title={`${p.past ? "Hide" : "Show"} the recent past sessions (P)`} onClick={() => p.onPast(!p.past)}>
+              <History />
+              <span className="visually-hidden">Show the recent past sessions</span>
+            </button>
+          )}
+          {others.length > 0 && (
+            <button className="icon-btn" type="button" title={turnsAll} onClick={() => p.onTurned(new Set(allOpen ? [] : others))}>
+              {allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
+              <span className="visually-hidden">{turnsAll}</span>
+            </button>
           )}
         </>
       }
@@ -606,6 +601,14 @@ export function AgentsTool(p: AgentsToolProps) {
         onPointerDown={(ev) => {
           card.handlers.onPointerDown();
           onPress(ev);
+        }}
+        onFocus={(ev) => {
+          card.handlers.onFocus(ev);
+          keysAt.current = { el: ev.target, group: groupWith(ev.target) };
+        }}
+        onBlur={() => {
+          card.handlers.onBlur();
+          keysAt.current = null;
         }}
       >
         <PlaceRows place={p.place} forYou={p.forYou} onPlace={p.onPlace} past={p.past} />
@@ -623,12 +626,23 @@ export function AgentsTool(p: AgentsToolProps) {
             </button>
           </div>
         )}
-        {view && view.projects.length + keys.length > 0 && (
+        {view && view.groups.length + view.projects.length > 0 && (
           <div className={drag.on ? "ag-groups dragging" : "ag-groups"}>
             {stand.map(group)}
-            {projects(view)}
-            <TreeFoot groups={foot} open={footOpen} onOpen={p.onFoot} onAgent={(g) => openAgent(g, () => p.onFoot(true))} onMenu={(g, ev) => agentsMenu(g)(ev)}>
-              {(g) => group(g)}
+            {projects.length > 0 && <h3 className="gpart">Projects with no Agent</h3>}
+            {projects.map(projectSection)}
+            <TreeFoot
+              agents={foot}
+              projects={projectsAtFoot}
+              open={footOpen}
+              onOpen={p.onFoot}
+              whyNoMain={(agent) => none(agent).says}
+              onAgent={(g) => openAgent(g, () => p.onFoot(true))}
+              onProject={p.onProject}
+              onMenu={(g, ev) => agentsMenu(g)(ev)}
+            >
+              {foot.map((g) => group(g))}
+              {projectsAtFoot.map(projectSection)}
             </TreeFoot>
           </div>
         )}
@@ -650,20 +664,49 @@ export function AgentsTool(p: AgentsToolProps) {
   );
 }
 
-/** A prompt waits in the session until the Operator sends or clears their text, or closes a menu. */
-const isStuck = (s: Session) => !!heldOf(s)?.yours;
+const groupAt = (group: string | undefined) => (group ? `[data-group="${CSS.escape(group)}"]` : "[data-foot]");
+const groupWith = (el: HTMLElement) => el.dataset.group ?? el.closest(".ag-group")?.querySelector<HTMLElement>("[data-group]")?.dataset.group;
+const hasInside = (g: TreeGroup) => g.line.length + g.branches.length + (g.past?.rows.length ?? 0) > 0 || g.agent.repositories.length > 1;
+
+const secondLine = (kind: string, says: ReactNode, end?: ReactNode) => (
+  <span className={words("gtopic", kind)}>
+    <span className="name">{says}</span>
+    {end}
+  </span>
+);
+
 const yours = (word: string) => <span className="end held">{word}</span>;
-const wantsYou = (s: Session) => isEnded(s) || isStuck(s) || sessionState(s) === "waiting";
+const asksNow = (s: Session) => !isEnded(s) && !holdsPrompt(s) && sessionState(s) === "waiting";
 /** A thread waits for the Operator's release. */
 const held = yours("waits");
 
 /** The one word at the end of a session's row that its mark does not say alone: what it wants of the Operator, or how many tasks run on after its agent's turn. */
 function endWord(s: Session): ReactNode {
   if (isEnded(s)) return yours("ended");
-  if (isStuck(s)) return yours("prompt waits");
+  if (holdsPrompt(s)) return yours("prompt waits");
   const state = sessionState(s);
   if (state === "waiting") return yours("asks");
   return state === "background" ? <span className="end">{plural(shownOf(s)!.background!, "task", "tasks")}</span> : null;
+}
+
+function Counted({ asks, works }: Counts) {
+  const says = [asks > 0 && plural(asks, "asks", "ask"), works > 0 && plural(works, "works", "work")].filter(Boolean).join(", ");
+  return (
+    <span className="counts" role="img" aria-label={says} title={says}>
+      {asks > 0 && (
+        <span>
+          <i className="state waiting" />
+          {asks}
+        </span>
+      )}
+      {works > 0 && (
+        <span>
+          <i className="state working" />
+          {works}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Results that the Operator has not seen, with their number when there are more. */
