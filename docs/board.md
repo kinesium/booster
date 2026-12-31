@@ -39,13 +39,23 @@ by keys, and Undo at the foot takes the last change back:
 
 ## Autonomous cards
 
-For a Project that is open to them in kalfa, the note box has a switch, Guided or
-Autonomous, and each new note begins as Guided. A guided card goes the way above. An
+The note box has a switch, Guided or Autonomous, and each new note begins as Guided. A card
+that is there already has the same switch under its name when it is open, in Inbox and in
+Ready, until it is on its way to an agent. A guided card goes the way above. An
 autonomous one needs no move to Ready: the sort gives it a goal, a Done when and a kind
 of work, and once it has all three it stands in Ready with a small arrow and the time of
 its start, fifteen minutes after its last change. Until then Back to Inbox takes it back,
 and the mark goes with it. In Inbox the card names what it still needs. A payment that
 the work needs keeps nothing back here: its agent stops before that step and asks.
+
+Where the words do not say what is wanted, the sort asks one question, and the card says
+"Needs from you" with it. The open card has a field for the answer, which joins your words
+on the card, and the next sort reads both.
+
+A Project is closed to autonomous cards until you open it. For a closed one the switch
+stays at Guided, and Open beside it opens the Project in kalfa after one question, for all
+your machines. A Project that no Agent owns cannot be opened, and a deferred card, one that
+an agent marked to close and a whole topic have no switch.
 
 Its agent asks nothing on the way. The card comes to For you with its end in a word: done,
 design ready, or stopped with the reason, and only a stopped one is amber. The open card
@@ -86,12 +96,12 @@ Work that needs a payment, a change of infrastructure, an install or a secret st
 the same: its agent does what it can without that yes, and the card comes back as stopped
 with the question.
 
-Without an open Project there is no switch, and of all this only the pause is there. What
-the design has beyond it, such as the switch on an open card, is not built yet
-([docs/design.md](design.md#what-is-there-of-the-autonomous-cards)). `node
+With a kalfa that knows no such cards there is no switch, and of all this only the pause is
+there. What is there and what is still to come is in
+[docs/design.md](design.md#what-is-there-of-the-autonomous-cards). `node
 frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the way from the
-mark to the brief in headless Chrome after a `make build`, `autonomous-answers-run.mjs`
-beside it the three answers, `finds-run.mjs` where the finds of a worker stand, and
+mark to the brief in headless Chrome after a `make build`, `autonomous-later-run.mjs`
+beside it the way of a card that was there, `autonomous-answers-run.mjs` the three answers, `finds-run.mjs` where the finds of a worker stand, and
 `holds-run.mjs` what holds a card, in three parts side by side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
 Claude Code. The folder needs a short path, since a socket lies in it.
 
@@ -239,7 +249,7 @@ instance sorts by itself only with `booster core -sort-after 5m`. When a sort
 fails, the core's log says why, with no text of a card.
 
 `BOOSTER_TEST_SORT=3 go test -run ARealSort -v ./internal/sorter` has the real Claude Code
-sort each of three invented autonomous notes that often, for a change of the words in
+sort each of some invented autonomous notes that often, for a change of the words in
 `internal/sorter/autonomous.md`. It takes some of the plan.
 
 ## The files of the cards

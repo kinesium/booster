@@ -1881,9 +1881,9 @@ its read-only tools.
 
 ### Autonomous cards
 
-This is a design with the Operator's yes (2026-12-29), and the first three of its steps
-are built: the switch in the note box, the fifteen minutes, the start and the brief, then
-the answers to a card that came back, and then what holds a card ([what is
+This is a design with the Operator's yes (2026-12-29), and most of it is built: the switch
+in the note box, the fifteen minutes, the start and the brief, the answers to a card that
+came back, what holds a card, and the mark on a card that is there already ([what is
 there](#what-is-there-of-the-autonomous-cards)). The rest of this section says how it is
 to be. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
 here are the form in the window and the reasons.
@@ -1967,10 +1967,11 @@ tested; and the word supervised for the guided mode, which means that the Operat
 #### What is there of the autonomous cards
 
 booster reads from kalfa's list of Agents which Projects are open. With a kalfa that does
-not say it, or while every Project is closed, the note box has no switch and everything
-is as it was before. Once one is open, the switch is there, and for a closed Project it
-cannot be chosen. A Project is opened with kalfa only
-(`kalfa agents change <name> --autonomous open`, by the Operator).
+not say it there is no switch, and everything is as it was before. For a closed Project the
+switch is there and cannot be chosen, with the way to open it beside it. That opens the
+Agent in kalfa, with every Project it owns, so it asks once and names them all. Only the
+window can do it, as with the mark; `kalfa agents change <name> --autonomous open` does the
+same in a terminal.
 
 A marked card stands in Ready by booster's own reading: it has the mark, a goal, a Done
 when and a kind, and no Task. Nothing is written for it, so a booster without the mode
@@ -1991,6 +1992,19 @@ own, is no such refusal. A main session that sees the need in the repository wou
 question in its own conversation, where the card has no field for the answer, so the prompt
 has it start the work all the same. The session of the Task stops there and brings the
 question to the card.
+
+A card that is there already gets the mark on the open card. A card of Ready leaves the
+Operator's own order and stands there by the mark alone, so a way back to Guided puts it in
+Inbox: the earlier yes is not kept beside the mark. The mark makes an old card new for the
+sort, which else passes over what it has read, and the sort writes only what is missing.
+
+What the words leave open the sort asks: one question, with the goal and the kind written
+already where it could. The question lies in booster's part of the Note, so every machine
+shows it, and it goes when nothing is missing any more. The answer is one more note of the
+Operator's with the question as its context, and not a field of its own: the next sort and
+the agent of the work both find it among the Operator's words. Rejected: a guess of the
+sort that the brief then shows as a decision, since the work would be judged by a finish
+line that nobody chose.
 
 Only the machine of the mark writes the words of a marked card. kalfa keeps the time of
 their last change in the mark, so two machines that change them would both write it, and
@@ -2091,11 +2105,10 @@ and it ends when the words of the card change, as the mark's own time does. The 
 gives it, and the pause too: the socket refuses both, so no agent gets its work before its
 turn. On a guided card that waits for another one Give again does the same, as before.
 
-Not there yet are the switch on an open card and a way to open a Project from the window.
-Until then the Operator does both with kalfa, in a terminal that is no agent's: `kalfa agents
-change <name> --autonomous open`, and `kalfa planner note change <card> --mode autonomous
---operator` for a card that is there already. booster takes such a mark as one of the window,
-and the order of the marks is the order of the starts.
+The mark can be given with kalfa too, in a terminal that is no agent's: `kalfa planner note
+change <card> --mode autonomous --operator`. booster takes it as one of the window, and the
+order of the marks is the order of the starts. Not there yet are the pictures in the brief of
+a design, the card that goes on after the yes to one, and what a release says of the cards.
 
 ### The cards on more than one machine
 

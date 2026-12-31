@@ -6,6 +6,14 @@ small improvements need none, since they raise only the patch.
 
 ## 0.6
 
+A card can start by itself. Mark a note as [Autonomous](docs/board.md#autonomous-cards), a new
+one or one that lies in Inbox since last week, and the sort gives it a goal and a Done when, or
+asks you the one thing that it cannot know. Fifteen minutes later an agent begins, decides on
+its own, and brings the card back once: with what changed, what it decided for you and what else
+was possible, the proof, and how to undo it. Change a decision, answer a stop, or have the work
+taken back in the card. Two work at a time in a Project, and five results that wait for you hold
+the next one. A Project is closed to such cards until you open it.
+
 An icon for each Agent. In the place of its two letters an Agent can have [an
 icon](docs/window.md#the-icon-of-a-project) that shows what its Project is: a ship for a
 harbour, an owl for sounds in the night. An agent draws it from what the repository says, and
