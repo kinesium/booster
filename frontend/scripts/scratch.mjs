@@ -177,5 +177,5 @@ export async function openPage({ at, env, args = [] }) {
       chrome.stderr.destroy(); // Google's updater, which Chrome starts on macOS, holds the other end
     }
   };
-  return { base, send, evaluate, shot, until, click, key, says, isTrue, run, startCore, stopCore: () => stop(core) };
+  return { base, send, evaluate, shot, until, click, key, says, isTrue, run, startCore, stopCore: () => stop(core), coreLog: () => log };
 }

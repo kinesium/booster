@@ -32,6 +32,26 @@ type Given struct {
 	// Begun says that the card was tied to a Task since, so the yes was used.
 	Begun  bool   `json:"begun,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	Call   *Call  `json:"call,omitempty"`
+}
+
+type Call struct {
+	Owner   string `json:"owner"`
+	Branch  string `json:"branch,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Starter string `json:"starter,omitempty"`
+	After   string `json:"after,omitempty"`
+}
+
+func (g Given) IsCallToMake() bool { return g.Call != nil && g.State == Sending }
+
+func (g Given) MadeWork(c Card) bool {
+	return g.Call != nil && c.HasWork() && c.Task.ID != g.Call.After
+}
+
+type StartedFrom struct {
+	Report  string `json:"report"`
+	Session string `json:"session,omitempty"`
 }
 
 // GiveState is how far a prompt came.
@@ -64,6 +84,10 @@ type Wait struct {
 	// Over says that the other one has its result or is closed: the card is to be
 	// given again.
 	Over bool `json:"over,omitempty"`
+
+	Task    string    `json:"task,omitempty"`
+	Told    GiveState `json:"told,omitempty"`
+	Session string    `json:"session,omitempty"`
 }
 
 // Starts is what became of the cards of Ready, by their ids. A Given stays after
@@ -71,6 +95,8 @@ type Wait struct {
 type Starts struct {
 	Given map[string]Given
 	Waits map[string]Wait
+	From  map[string]StartedFrom
+	Notes map[string]bool
 	// Machine is the name of this one: what became of a card that got its yes on
 	// another one is known there alone.
 	Machine string
@@ -83,7 +109,7 @@ type Starts struct {
 }
 
 func (s Starts) clone() Starts {
-	s.Given, s.Waits = maps.Clone(s.Given), maps.Clone(s.Waits)
+	s.Given, s.Waits, s.From = maps.Clone(s.Given), maps.Clone(s.Waits), maps.Clone(s.From)
 	return s
 }
 
@@ -111,10 +137,39 @@ func (s *state) startable(id string) (*Card, error) {
 
 // dropWaits forgets the waits of the cards that do not stand in Ready any more.
 func (s *state) dropWaits() {
-	maps.DeleteFunc(s.starts.Waits, func(id string, _ Wait) bool {
-		_, err := s.startable(id)
+	maps.DeleteFunc(s.starts.Waits, func(id string, w Wait) bool {
+		_, err := s.waitable(id, w.Task)
 		return err != nil && !(s.unsure && errors.Is(err, ErrNotFound))
 	})
+	maps.DeleteFunc(s.starts.From, func(id string, _ StartedFrom) bool {
+		c, err := s.open(id)
+		if err != nil {
+			return !(s.unsure && errors.Is(err, ErrNotFound))
+		}
+		return c.Column != Ready && !c.HasWork()
+	})
+}
+
+func (s *state) waitable(id, task string) (*Card, error) {
+	if task == "" {
+		return s.startable(id)
+	}
+	c, err := s.open(id)
+	if err == nil && (!c.HasWork() || c.Task.ID != task) {
+		err = ErrNotReady
+	}
+	return c, err
+}
+
+func (s *state) startsFrom(c *Card, from *StartedFrom) {
+	if from == nil || c.Column != Ready {
+		delete(s.starts.From, c.ID)
+		return
+	}
+	if s.starts.From == nil {
+		s.starts.From = map[string]StartedFrom{}
+	}
+	s.starts.From[c.ID] = *from
 }
 
 // moveWaits has what waited for one of the cards wait for the one that they
@@ -135,13 +190,27 @@ func (s *Store) Board() ([]Card, Starts) {
 	defer s.mu.Unlock()
 	starts := s.state.starts.clone()
 	starts.Machine, starts.Unsure, starts.Waiting = s.state.machine, s.state.unsure, s.state.waits
-	return s.state.listed(), starts
+	list := s.state.listed()
+	starts.Notes = map[string]bool{}
+	for _, c := range list {
+		if s.state.where.isNote(s.state.folderOf(c)) {
+			starts.Notes[c.ID] = true
+		}
+	}
+	return list, starts
 }
 
 // Give writes down that a session is to get a card, before it does. It is refused
 // once the card has another yes than the caller read, or none.
 func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
-	var g Given
+	return s.give(id, yes, Given{Session: to})
+}
+
+func (s *Store) GiveToOwner(id string, yes time.Time, call Call) (Given, error) {
+	return s.give(id, yes, Given{Call: &call})
+}
+
+func (s *Store) give(id string, yes time.Time, g Given) (Given, error) {
 	err := s.changeHere(func(st *state) error {
 		c, err := st.startable(id)
 		if err != nil {
@@ -154,7 +223,7 @@ func (s *Store) Give(id string, yes time.Time, to Session) (Given, error) {
 		if _, waits := st.starts.WaitsOn(id); waits || st.waits[id] || c.StartsOn() != st.machine || !ok || !now.Equal(yes) {
 			return ErrNotReady
 		}
-		g = Given{Session: to, Project: c.Project, Yes: yes, At: s.clock(), State: Sending}
+		g.Project, g.Yes, g.At, g.State = c.Project, yes, s.clock(), Sending
 		if st.starts.Given == nil {
 			st.starts.Given = map[string]Given{}
 		}
@@ -209,7 +278,11 @@ func (s *Store) GiveAgain(id string) (c Card, ended *Wait, err error) {
 		default:
 			c.ReadyOn = st.machine
 		}
-		if g, ok := st.starts.Given[id]; ok && g.State != Taken && g.State != Refused {
+		g, given := st.starts.Given[id]
+		if given && g.IsCallToMake() {
+			return nil
+		}
+		if given && g.State != Taken && g.State != Refused {
 			return fmt.Errorf("%w: it waits for its turn in the session %s", ErrOnItsWay, g.Session.ID)
 		}
 		if w, ok := st.starts.WaitsOn(id); ok {
@@ -228,7 +301,7 @@ func (s *Store) Wait(id, other, reason string) (Card, error) {
 		return Card{}, fmt.Errorf("%w: it does not say why the card waits", ErrInvalid)
 	}
 	return s.waitOne(id, func(st *state) error {
-		c, err := st.startable(id)
+		c, err := st.waitable(id, st.taskAtWork(id))
 		if err != nil {
 			return err
 		}
@@ -250,7 +323,7 @@ func (s *Store) Wait(id, other, reason string) (Card, error) {
 		if st.starts.Waits == nil {
 			st.starts.Waits = map[string]Wait{}
 		}
-		st.starts.Waits[id] = Wait{For: other, Reason: reason, Since: s.clock()}
+		st.starts.Waits[id] = Wait{For: other, Reason: reason, Since: s.clock(), Task: st.taskAtWork(id)}
 		return nil
 	})
 }
@@ -258,7 +331,7 @@ func (s *Store) Wait(id, other, reason string) (Card, error) {
 // Unwait takes back that a card waits; the session that has it goes on with it.
 func (s *Store) Unwait(id string) (Card, error) {
 	return s.waitOne(id, func(st *state) error {
-		if _, err := st.startable(id); err != nil {
+		if _, err := st.waitable(id, st.taskAtWork(id)); err != nil {
 			return err
 		}
 		delete(st.starts.Waits, id)
@@ -276,7 +349,51 @@ func (s *Store) WaitIsOver(id string, w Wait) error {
 		}
 		now.Over = true
 		st.starts.Waits[id] = now
-		delete(st.starts.Given, id)
+		if w.Task == "" {
+			delete(st.starts.Given, id)
+		}
+		return nil
+	})
+}
+
+func (s *state) taskAtWork(id string) string {
+	if c, err := s.open(id); err == nil && c.HasWork() {
+		return c.Task.ID
+	}
+	return ""
+}
+
+func (s *Store) Telling(id string, w Wait, session string, far GiveState) (Wait, error) {
+	told := w
+	told.Session, told.Told = session, far
+	return told, s.changeHere(func(st *state) error {
+		if now, ok := st.starts.Waits[id]; ok && now == w {
+			st.starts.Waits[id] = told
+		}
+		return nil
+	})
+}
+
+func (s *Store) Told(id string, w Wait) error {
+	return s.changeHere(func(st *state) error {
+		if now, ok := st.starts.Waits[id]; ok && now == w {
+			delete(st.starts.Waits, id)
+		}
+		return nil
+	})
+}
+
+func (s *Store) OwnerStarted(id string, g Given, by Session, begun bool) error {
+	return s.changeHere(func(st *state) error {
+		now, ok := st.starts.Given[id]
+		if !ok || !now.same(g) {
+			return nil
+		}
+		now.State, now.Session, now.Begun = Taken, by, begun
+		st.starts.Given[id] = now
+		if w := st.starts.Waits[id]; w.Over && w.Task == "" {
+			delete(st.starts.Waits, id)
+		}
 		return nil
 	})
 }

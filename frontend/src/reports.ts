@@ -1,6 +1,7 @@
 /** What came of the work that a session gave away, in words. No DOM, no React. */
 
-import type { FinishedSession, Report } from "./core";
+import { startText } from "./cards";
+import type { FinishedSession, NextCard, Report, Session } from "./core";
 
 /** "Evening reminder is done", as the name and what follows it. */
 export function endWords(r: Pick<Report, "end">): string {
@@ -34,8 +35,22 @@ export function factsOf(r: Report): Fact[] {
   const proof = r.to ? "Answer" : r.end === "not-done" ? "Why" : "Proof";
   return [
     ...(r.proof ? [{ name: proof, text: r.proof }] : []),
-    ...(r.next ? [{ name: "Next step", text: r.next }] : []),
+    ...(r.notChecked ? [{ name: "Not checked", text: r.notChecked }] : []),
+    ...(r.next && !r.nextCards?.length ? [{ name: "Next step", text: r.next }] : []),
   ];
+}
+
+export function nextText(c: NextCard, sessions: readonly Session[], now: Date): string {
+  switch (c.state) {
+    case "open":
+      return "";
+    case "ready":
+      return startText(c, sessions, now) || "In Ready";
+    case "begun":
+      return "Started";
+    default:
+      return "Deleted";
+  }
 }
 
 /** The worker of a report that ended and still waits in the tree for the same look. */

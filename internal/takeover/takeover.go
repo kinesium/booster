@@ -233,6 +233,36 @@ func (t *Taken) GiveOn(next Next) Next {
 	return next
 }
 
+// Copy is the same with files of its own: they stay open when those of t are closed.
+// No child gets them.
+func (t *Taken) Copy() (_ *Taken, err error) {
+	c := &Taken{state: t.state, bytes: t.bytes, files: map[string]*os.File{}}
+	defer func() {
+		if err != nil {
+			c.Close()
+		}
+	}()
+	for name, f := range t.files {
+		fd, err := descriptor(f)
+		if err != nil {
+			return nil, fmt.Errorf("the file %s: %w", name, err)
+		}
+		twin, err := unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 3)
+		if err != nil {
+			return nil, fmt.Errorf("the file %s: %w", name, err)
+		}
+		c.files[name] = os.NewFile(uintptr(twin), name)
+	}
+	return c, nil
+}
+
+// Close closes the files.
+func (t *Taken) Close() {
+	for _, f := range t.files {
+		_ = f.Close()
+	}
+}
+
 // State reads the state into v.
 func (t *Taken) State(v any) error { return json.Unmarshal(t.state, v) }
 

@@ -80,7 +80,7 @@ _Avoid_: Operator (the person), kalfa Agent (which owns a repository), assignee
 
 **Report**:
 What an Owner gives back at the end of a Task: whether it is done, the proof, what nobody checked, what is left, and the next step as a Card. It lies beside the Thread that started the Task and starts no turn there.
-_Avoid_: result (what comes as a prompt today), notification, Brief (what an autonomous Card brings)
+_Avoid_: result (what the agent gets, with the next prompt), notification, Brief (what an autonomous Card brings)
 
 **For you**:
 Everything that waits for the Operator, of all kalfa Agents and of the Desk, in one list: questions, stuck Tasks and Reports. On the Board it is the column of the Cards among them.
@@ -107,7 +107,7 @@ An Agent session that ended and left its place, however it ended, as booster kee
 _Avoid_: history, old session, closed session
 
 **Waiting result**:
-The result of a worker, an orchestrator or a request that no Agent session took. A result normally comes as a prompt of its own to the session that started the work, else to the kalfa Agent's main session; when none lives or the prompt is refused, kalfa keeps it and gives it with the Operator's next prompt there. booster keeps one line of it, to say that it waits.
+The result of a worker, an orchestrator or a request, for an Agent session that the Operator talks to. It starts no turn there: kalfa keeps it and gives it with the Operator's next prompt in the session that started the work, else in the kalfa Agent's main session. A session that goes on by itself, as an orchestrator and a request session do, gets the result as a prompt instead, and none waits there. booster keeps one line of it, to say that it waits.
 _Avoid_: notification (which only tells of it), prompt that waits (a text the agent has not got yet)
 
 **Agent state**:

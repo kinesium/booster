@@ -125,6 +125,7 @@ func runCore(e env, args []string) error {
 	}
 	var trial trial
 	next, err := serveCore(e, args, taken, &trial)
+	trial.leaves()
 	if trial.failed(err) {
 		return trial.back(e, args, taken, err)
 	}
@@ -149,6 +150,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
+	silent := flags.Duration("silent", silentTime, "how long a new version may give no answer before the version before takes its place")
 	if err := parse(flags, args); err != nil {
 		return nil, err
 	}
@@ -181,9 +183,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if err != nil {
 		return nil, err
 	}
-	if err := trial.begin(state, self); err != nil {
+	if err := trial.begin(state, self, taken); err != nil {
 		return nil, err
 	}
+	go trial.watch(e, args, *trialTime, *silent)
 	resolved := taken.environ(originalEnviron())
 	environ := childEnviron(e.inst, resolved)
 	files, err := agents.Write(state, self, environ)
@@ -322,7 +325,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Past:     ended,
 	})
 	deck := cardwork.New(kept, cardwork.Sources{Sessions: live, Projects: projects.Overview, Tasks: tasks.Tasks, Spell: kalfaCLI.Spell, StartAfter: *startAfter})
-	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied}
+	told := reports.Sources{Results: waiting.Reports, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
 	runs := programs(files)
 	var closesAfter time.Duration
 	if runs[session.KindShell].Marks {
@@ -428,6 +431,12 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Sessions: host.List,
 		Prompt:   host.Prompt,
 		Withdraw: host.Withdraw,
+		Agents:   tasks.KnownAgents,
+		StartOwner: func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
+			return kalfaCLI.StartOwner(ctx, e.paths().Socket, s)
+		},
+		Changed:  tasks.Changed,
+		OnLooked: func() { putAwayStarted(told, kept, waiting, did, live(), projects.Overview) },
 		OnChange: feeds.Changed,
 	})
 	watcher := attention.New(notifications, func(id string) {
@@ -479,6 +488,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Cards:       deck,
 		Sorter:      sorts,
 		Results:     waiting,
+		Reports:     told,
 		Activity:    did,
 		Past:        ended,
 		Returns:     bringback.New(bringback.Sources{Past: ended.Find, Sessions: live, Projects: projects.Overview, HasConversation: transcripts.Has, Start: host.BringBack}),
@@ -620,8 +630,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			}
 		}
 	})
-	trial.passAfter(*trialTime)
 	desktop.Main(srv.Serve)
+	trial.leaves()
 	endOwnWork()
 	if err := trial.running.Pause(); err != nil { // to stop is no fall
 		log.Printf("the trial of this version: %v", err)
@@ -1068,4 +1078,26 @@ func homeDir() string {
 		return "/"
 	}
 	return realpath.Or(home)
+}
+
+func putAwayStarted(told reports.Sources, kept *cards.Store, waiting *results.Store, did *activity.Log, live []session.Info, known func() (project.Overview, error)) {
+	_, starts := kept.Board()
+	if len(starts.From) == 0 || starts.Unsure {
+		return
+	}
+	all, err := known()
+	if err != nil {
+		return
+	}
+	for _, r := range told.Started(live, all.Projects, starts.From) {
+		if err := waiting.PutAway(r.ID); err != nil {
+			log.Printf("reports: one whose next cards all started stays: %v", err)
+			continue
+		}
+		for _, row := range did.Finished(live) {
+			if row.Finished.Task == r.Task && row.KalfaAgent == r.Agent {
+				did.TakeAway(row.ID)
+			}
+		}
+	}
 }

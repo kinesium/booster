@@ -8,12 +8,15 @@
 # part that is added to `check` in the Makefile needs a place in one of them.
 #
 # A change of only docs, Markdown or the design mockup starts no run. That is
-# right while main requires no check. If main gets required checks, take the
+# right while develop requires no check. If develop gets required checks, take the
 # paths-ignore of pull_request away, since a required check that never starts
 # blocks the merge, and let a first job say which files changed and give each
 # job an `if` on its answer: GitHub takes a skipped job for a passed one.
 #
-# The run on main is a full one, also when the same tree passed in its pull
+# The commit of a release needs a full run also when its last change was only docs:
+# `go run ./internal/release checks` then starts one by hand (docs/releases.md).
+#
+# The run on develop is a full one, also when the same tree passed in its pull
 # request: no merge waits for it, and it writes the caches that the pull
 # requests read.
 name: ci
@@ -21,8 +24,9 @@ on:
   pull_request:
     paths-ignore: ["docs/**", "design/**", "**/*.md"]
   push:
-    branches: [main]
+    branches: [develop]
     paths-ignore: ["docs/**", "design/**", "**/*.md"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

@@ -68,10 +68,11 @@ no separate Herdr or ttt window.
 | 45 | Supervised work | The Operator writes the code and an agent helps, for topics that they do not know yet: the scope and its parts in the session, two keys and a helper beside the code in the editor ([supervised.md](supervised.md), 2026-12-18, after a trial on a real card). Rejected: a tree of intents to read after an agent wrote the code, and a fresh agent for each question |
 | 46 | The look of the window | The island: one pane of glass, a dark well for what is read, and a black pill that says where the window is and becomes what it asks; six themes with Deep water as the standard one, a light one among them; glass on Linux too, which the window draws below its page from the desktop's picture and, on X11, the windows behind it; and motion that shows what came from where ([design.md](design.md#the-look), `design/mockup/whole-ui.html`). It ends 29's tosak theme, dark only and with magenta for the current place, the title, top and status bars, and 36's three presets, and it takes up the light theme that 36 rejected. Rejected: One line, The working model (too near the Operator's home page) and a solid window on Linux (2026-12-22) |
 | 47 | An update of a booster that runs | A takeover: the core becomes the new build in the same process and gives it the terminals, so no program ends and nobody waits until the agents are quiet, which with many sessions almost never comes ([stack.md](stack.md#another-build-takes-over)). Rejected: a holder process for each session, which survives a crash of the core too but adds a process and a second program to update; to wait for quiet agents; and the restart, which cuts off each turn (2026-12-28) |
-| 48 | How a release is made | By a workflow on GitHub, started by hand after the Operator's yes to a proposal, from the newest commit of `main` that passed its checks, for Linux and macOS together ([development.md](development.md#releases)). The app for macOS is built on a Mac of GitHub, and the checks stay on Linux. When no Mac is free GitHub cancels the job after some 15 minutes, and whoever started the run starts it again. The build for Linux runs in Ubuntu 22.04. Rejected: a release each time the checks of `main` pass, the way until 2026-12-30, which made too many and too much CI; a release for Linux alone, with the Mac building its source (slower there, and it needs the build tools), and one that gets its app for macOS later (nothing can be added to a release that nobody can change) (2026-12-28) |
+| 48 | How a release is made | By the merge of a pull request from `release/<number>` into `main`, which GitHub blocks until the full checks and a review of all changes since the last release are good on exactly its commit ([releases.md](releases.md)). A workflow on GitHub proves that, makes the tag, and builds and publishes for Linux and macOS together; it has no start by hand. The app for macOS is built on a Mac of GitHub, and the full checks for macOS run on the Mac of whoever makes the release. The build for Linux runs in Ubuntu 22.04. Rejected: a release each time the checks of `main` pass, the way until 2026-12-30, which made too many and too much CI; a start by hand that took the newest commit with green checks, for some hours of that day, since it could take another commit than the proposed one and nothing held it back without the checks on a Mac; a release for Linux alone, with the Mac building its source (slower there, and it needs the build tools), and one that gets its app for macOS later (nothing can be added to a release that nobody can change) (2026-12-28, the pull request 2026-12-30) |
 | 49 | How booster gets a release | By code of its own (`internal/updates`): GitHub's API names the newest release and the SHA-256 of its file, and the program that came puts itself in place. Rejected: `creativeprojects/go-selfupdate`, which takes one file out of an archive, so no app of macOS, and brings the clients of GitLab and Gitea; and the updater of Wails, which ends the application for the exchange, against 47, and does not read the SHA-256 that GitHub gives (2026-12-28) |
 | 50 | The Desk | The second way of work beside the Agents: tabs that the Operator arranges, each with an agent that does what is typed there and nothing else, for talks of no repository and for code that they want to supervise ([design.md](design.md#the-desk), 2026-12-30). It takes the place of Conversations (2026-12-28), whose list, plates and switches were clutter in use. Rejected: one long session for all subjects, an Agent with no repository, workers that a talk starts, the list of the talks beside the tree, and for now groups of tabs, splits and a tab with a plain shell. A pause of all work is a switch of booster's and no part of this |
 | 51 | The walkthrough | Agents write the code, and one of them shows it to the Operator: a walk that plays by itself like a video, told by a voice, with a drawing and the code beside it, which only a question stops ([walkthrough.md](walkthrough.md), 2026-12-29, after a trial on two real pieces of code). It comes in place of the two keys and the helper of 45, which are not built, since writing the code by hand was too slow for what it taught. Rejected: explanations to read, the session that wrote the code as the one who tells it, and a speech service on the network |
+| 52 | The calm Agents tree | The tree shows work that goes on or needs the Operator, and not each session that lives: the Agent on the screen is open and each other one is its header, a row goes when its Task closes, its second line says what goes on, and its mark says the type of the session and the Agent that the work is for ([design.md](design.md#the-calm-tree), 2026-12-30). It changes 37, whose tree had a row for each session. Rejected: all Agents open, a list by state, a row that stays until its result is seen, headings and words for the types, and five other sets of marks |
 
 ## 1. Platform spike
 
@@ -325,7 +326,7 @@ pictures before a step with a screen is built.
 - [x] (a) The syncs start by themselves: at the core's start, a wake, the network, the focus and a card, and every two minutes while a window is open ([design.md](design.md#the-memory-sync)). Seen in `GET /api/sync`, with a stopped core in place of a sleep (2026-12-26, PR #137).
 - [x] (b) The state in the island: in step, syncing, offline, or blocked with its reason; one notification for each block, and "Update kalfa" with one click ([design.md](design.md#what-the-operator-is-told)). Seen with an old kalfa in an instance of its own (2026-12-26, PR #141).
 - [x] (c) Continue here: the work that a session on the other machine holds, with what comes and what stays behind, and one click that goes on with it ([the picked form](design.md#continue-here)). Seen in both directions between two scratch homes with a real core and the real kalfa on each (2026-12-26, PR #143).
-- [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine.
+- [ ] (d) Before sleep: the machine's signal starts a run that takes unfinished code too, and holds the sleep until it ends. Seen by closing the lid of each machine: the Mac did it (2026-12-30), the Linux laptop is open.
 
 ## 13. Releases, updates and the takeover
 
@@ -334,11 +335,11 @@ updates itself from it, by a command and by itself, with a way back; a restart a
 local build is one action that waits for nobody and ends no program; and what nobody saw
 on a Mac is named.
 
-`main → its checks pass → the Operator's yes → release → this machine gets it → the running booster takes it over → it stays, or the version before comes back`
+`develop → release pull request → the Operator's yes → checks and review → main → release → this machine gets it → the running booster takes it over → it stays, or the version before comes back`
 
 1. A version is one build of booster, window, core and command together, and names its commit.
 2. It comes from one of `[release, local]`: the pipeline made it from `main`, for Linux and for macOS together, or `make install` built it on the machine from any branch.
-3. A release is made only after the Operator's yes to a proposal, from the newest commit of `main` that passed its checks, and nobody changes it later. Its number is `major.minor.patch`: a patch for a fault or a small improvement, which the pipeline raises by itself; a minor for a new feature, which the change that completes it raises on purpose; a major for a large change, on the Operator's word.
+3. A release is made only after the Operator's yes to its pull request, from exactly the commit whose full checks and review are good, and nobody changes it later. Its number is `major.minor.patch`: a patch for a fault or a small improvement, which the pipeline raises by itself; a minor for a new feature, which the change that completes it raises on purpose; a major for a large change, on the Operator's word.
 4. In a takeover the running version gives the next one all that it holds, and no program ends.
 5. A takeover waits for no agent, only for booster's own short work, a minute at most, and for the Operator's hands: an open window saves, closes and opens again.
 6. It is started by one of `[command, click, by itself]`. By itself booster looks for a release each hour and takes it over when nobody touched the window for five minutes; a setting turns that off.
@@ -409,7 +410,7 @@ five real cards of booster went that way; and the Operator says the part is done
 4. A marked card needs a goal, a kind, and a Done when that a check can prove. The sort writes what is missing. When it cannot, the card stays in Inbox and says what it needs.
 5. A card that has all three stands in Ready and shows its goal. It starts after 15 minutes at the earliest, and a change of its words starts them again. Until the start one move takes it back. The mark also goes when the card is deferred or moves to another Project.
 6. A card can be held by one of `[the 15 minutes, two autonomous cards in work in its Project, five ends that wait, a card that it depends on, the pause, the limit of the plan]`, and says by which. Start now passes all of them.
-7. The machine where the Operator set the mark gives the card to the main session of its Project, which starts a worker. With step (c) of [part 17](#17-threads-owners-and-reports) it starts the worker itself.
+7. The machine where the Operator set the mark starts the owner of the card itself, as for a move to Ready ([part 17](#17-threads-owners-and-reports), step (c)). With a kalfa that cannot do that yet, it gives the card to the main session of its Project, which starts a worker.
 8. The agent asks nothing. It takes its own recommendation, and writes down each decision with its alternative. It repairs only what the card asks and what has the same cause. Other finds become guided cards.
 9. The work comes to one end of `[done, design, stopped]`.
    - Done: the Done when holds, and the change is merged with main green. For research the answer is the result.
@@ -497,9 +498,9 @@ The work:
 7. A Task that runs is `[in work, waits, asks, stuck]`.
    - Waits: the owner names what it waits for, such as CI, a part or another Agent.
    - Stuck: the owner stopped and names nothing, or its program ended.
-8. A Task ends with a report: `[done, not done]`, the proof, what nobody checked, what is left, and the next step as a card. A next step that has its yes already is a part of the same Task, and the owner goes on with it.
+8. A Task ends with a report: `[done, not done]`, the proof, what nobody checked, what is left, and what comes next: a continuation, with which the owner goes on, or an idea as a question ([part 19](#19-agents-go-on-and-inbox-is-the-operators), statements 1 to 7).
 9. A report starts no turn. It lies beside the thread that started the Task, and the agent there reads it with the Operator's next prompt.
-10. The Operator does one of `[seen, start the next step, talk about it]`. Start gives the card to a new owner, as a move to Ready does, and the thread stays quiet.
+10. The Operator does one of `[seen, answer an idea, talk about it]`. The answer Now gives the idea to a new owner, as a move to Ready does, and the thread stays quiet.
 11. After the end the thread answers questions from the record of the Task. A change is a new Task.
 12. For you is one list for all Agents, `[question, stuck Task, report]`, the oldest question first. The amber bead opens it and counts the questions and the stuck Tasks.
 
@@ -519,11 +520,84 @@ in a request when its step begins.
 
 - [x] (a) kalfa: a report starts no turn. It waits, booster says so as it does today for a result that no session took, and the next prompt brings it. Seen when a worker ends while the Operator writes. (kalfa PR #164)
 - [x] (b) booster: the report beside the main session, in the column that folds and as the plate, and For you behind the bead. Seen with a question, a report and a session of no Task that asks. (PR #201)
-- [ ] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each.
+- [x] (c) Both: Start on a report, and a move to Ready, give the card to a new owner directly, and no turn starts in the main session. Seen with one card of each. (PR #208)
 - [ ] (d) Both: a second thread in an Agent, as a tab in the row that step (c) of part 14 builds, with the prompt bar; each report goes to its own thread. Seen with two threads that each start a worker.
 - [ ] (e) Both: a remark reaches the owner, a worker grows into an orchestrator, only the owner asks, and a stuck Task stands in For you. Seen with one case of each.
 - [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
 - [ ] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written.
+
+## 18. The calm Agents tree
+
+**Done when:** for one week no row stood in the tree whose Task was closed, and it fitted the
+Operator's window without scrolling; they could say what each worker in sight does without
+opening it; and they say the part is done.
+
+`work that goes on or needs the Operator has a row → the row says its type, for whom it is and what goes on → its Task closes and the row goes → the report tells the result → Seen ends the session, and Past has it`
+
+1. The tree shows work, and not each session that lives. The Agent on the screen is open, and each other one is its header. Its arrow opens one more, until another Agent comes on the screen.
+2. A header is the Agent's main session: the mark with its state, and what it asks or does. A shut one also counts its rows that ask and that work.
+3. A row is one piece of work, held by one session: `[worker, orchestrator, request, the Operator's own]`. The workers of an orchestrator and of a request hang below it.
+4. The mark of a row has three parts. The sign is the type, the colour is the Agent that the work is for, and the dot is the state.
+5. The second line says in at most five words what goes on: `[does, asks, waits for]`.
+   - Does: made anew every five minutes while the agent works and the row is in sight.
+   - Asks: the question itself, in amber.
+   - Waits for: a part, another Agent or CI, as its owner names it ([part 17](#17-threads-owners-and-reports), statement 7).
+6. A row goes when its work is over: `[its Task closed, its request ended, the Operator closed the session]`. An open clause of the Done when does not keep it. When its agent works or asks again, the row is there again.
+7. The report tells what came of the work. Its session lives until the report is seen, asleep after an hour. A part of an orchestrator or of a request ends with the whole.
+8. After that the session is a past one, and Bring it back starts it again.
+9. A request has a row only at the Agent that does the work. One that waits for the Operator's release has a row too, in amber.
+10. An Agent is at rest when it has no row and its main session asks nothing and did nothing for an hour: a mark on one line at the foot. The Agent on the screen is never at rest.
+11. Rows stand in the order in which their work began. No change of state moves a row or an Agent.
+
+The reasons and what was rejected are in [design.md](design.md#the-calm-tree), and the form is
+in `design/mockup/tree-calm.html?picked`. The Operator picked the form, the end of a row and
+the marks on 2026-12-30.
+
+- [ ] (a) Both: the row goes when its Task closes, also with a clause open, and its session lives until Seen and is then in Past. Seen with one Task closed "not met" and one that holds.
+- [ ] (b) booster: the Agent on the screen is open, the others are headers with their counts, and those at rest are marks at the foot. Seen with twelve Agents, by mouse and by keys, in a window of 900 px.
+- [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
+- [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
+- [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
+
+## 19. Agents go on, and Inbox is the Operator's
+
+**Done when:** for one week no work with the Operator's yes stood still because its next step
+lay in Inbox; the Operator says that outside From agents Inbox has only cards that they know; and
+they say the part is done.
+
+`the Operator says yes to work → agents go on with its next steps to the end → what needs the Operator is a question in For you → Inbox has the Operator's cards, and one row for what agents found`
+
+1. What an agent names beside its work is one of `[continuation, find, idea]`.
+   - Continuation: it belongs to a goal that has the Operator's yes. It is the next step of the design, or what is left of the Done when.
+   - Find: a fault that the agent proved, outside that goal.
+   - Idea: new work that no yes covers.
+2. The Operator's yes to work is a yes to all its continuations. Agents start them and do not ask.
+3. A continuation is no new card. The card of the work stays open, shows its steps, and goes from one to the next.
+4. A continuation can wait for a thing that it names, such as a release or a machine. It goes on when that is there.
+5. It stops only for one of `[payment, infrastructure, install, secret, loss of data, goal not clear, tried and cannot be done]`. Then the card stands in For you with the question, and never in Inbox.
+6. Each step is seen: In work shows it, and the report says what ended and what began. The Operator can stop the work at any time. Its card is then in Inbox, as the Operator's.
+7. An idea is a question to the Operator, `[now, later, not]`, in the session where they talk about the work, else in the report. It waits there for an answer. Only Later makes a card.
+8. A find becomes a card, and no work waits for it. The report names it.
+9. A card in Inbox is `[the Operator's, an agent's]`.
+   - The Operator's: they wrote it, asked for it, put it off with Later, or took it.
+   - An agent's: each other one, of any size and kind. A quote of the Operator's words does not change that.
+10. The Operator's cards stand in New, the topics and Deferred, as before. The agents' cards stand in one row, From agents, directly under New: by Project, the newest first, those that are put off at its foot. They count in no topic and not in the number of Inbox.
+11. With one card of From agents, with several or with all of a Project the Operator does one of `[start, take, close]`. Start is the move to Ready, and Take makes it the Operator's.
+12. All that an agent writes on a card has one form: a title of 8 words at most, one sentence on what is wrong for the Operator, and one on how they see that it is done, each of 20 words at most. The proof and the places in the code are folded, for the agent that does the work.
+
+The reasons and what was rejected are in [design.md](design.md#cards-from-agents), and
+the form is in `design/mockup/inbox-apart.html?picked`. The Operator gave the base,
+statements 1 to 3, on 2026-12-30. The rest and the form were decided in the night after it,
+while they had asked for work without questions, and wait for their look. Two of their
+standing rules say the opposite of statement 2, that a next step waits as a card and that each
+step needs a yes; they change with the Operator's word, before step (b).
+
+- [ ] (a) booster: the row From agents, with Start, Take and Close for one card, several, or a Project. Seen with a copy of real cards, by mouse and by keys.
+- [ ] (b) Both: a close names what comes next by its kind, a continuation starts by itself, and the card of the work stays and shows its steps. Seen with a card of three steps that needs one move by hand.
+- [ ] (c) Both: a continuation that waits, one that stops with a question, and one that the Operator stops. Seen with a card of each.
+- [ ] (d) Both: an idea on a report and in a session, with Now, Later and Not. Seen with one of each.
+- [ ] (e) Both: the short form. kalfa refuses a longer card, the sort writes it too, and the open card folds the rest. Seen with a refused card and with a find of real work.
+- [ ] (f) The cards that are there: an agent shortens them once with the old text in the fold, and those that are continuations join the card of their work. Seen on the Operator's Board, after their yes.
 
 ## Later parts
 

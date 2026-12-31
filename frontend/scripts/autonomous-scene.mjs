@@ -4,7 +4,7 @@ import { kalfaScene } from "./kalfa-scene.mjs";
 import { openPage } from "./scratch.mjs";
 
 export async function autonomousScene({ waits }) {
-  const { at, env, run, lines, eventually } = kalfaScene({ acts: "autonomous-agent.mjs" });
+  const { at, env, run, lines, eventually, ...scene } = kalfaScene({ acts: "autonomous-agent.mjs" });
   writeFileSync(at("bin/sorts.mjs"), `import { readFileSync } from "node:fs";\nimport { sorts } from "${at("home/acts.mjs")}";\nconsole.log(sorts(process.argv.slice(2), readFileSync(0, "utf8")));\n`);
   writeFileSync(at("home/ends-as"), "done");
 
@@ -37,5 +37,5 @@ export async function autonomousScene({ waits }) {
     await until("the words keep the keys", `document.activeElement?.matches(".note-face textarea")`);
   };
   const keep = (words) => click("Keep the note", { within: ".note-face" }).then(() => eventually("the note is a card", () => cardWith(words)));
-  return { ...page, steps: page.run, at, run, lines, startsOf, tasksOf, cards, cardWith, eventually, inColumn, column, noteOf, opensHarbor, pressed, onSocket, mark, keep };
+  return { ...page, ...scene, steps: page.run, at, run, lines, startsOf, tasksOf, cards, cardWith, eventually, inColumn, column, noteOf, opensHarbor, pressed, onSocket, mark, keep };
 }

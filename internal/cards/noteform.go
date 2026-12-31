@@ -48,7 +48,7 @@ const (
 // that stand in the block so.
 var (
 	asIs    = []string{"title", "goal", "doneWhen", "kind", "topic", "body", "condition"}
-	ofBoard = []string{"project", "rank", "local", "pullRequest", "mark", "sentBack", "joined"}
+	ofBoard = []string{"project", "rank", "local", "pullRequest", "mark", "sentBack", "joined", "owner"}
 	// inBlock are all the fields of the block, and inCard and inTopic those of a
 	// document.
 	inBlock = append([]string{"schema", "taskProject", "contexts", "markRefused", "closed", "unknown"}, ofBoard...)

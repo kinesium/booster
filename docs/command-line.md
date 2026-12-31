@@ -29,7 +29,7 @@ bin/booster project list            # each Project's worktrees, branches and kal
 bin/booster project add [folder]    # the repository around a folder, by its main checkout; -name sets the name, -init makes the folder and a repository when there is none
 bin/booster project remove <name>   # off the list; the files stay
 bin/booster project move <name> <place>  # put it at a place in the rail, 1 the first
-bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, and say that one waits (booster card help; see The cards for agents)
+bin/booster card list               # the Operator's notes as cards, for agents: list, show, shape and link them, say who does the work, and that one waits (booster card help; see The cards for agents)
 bin/booster overview                # every Project's Tasks, Plans and deferred items, and the kalfa Agents; -refresh, -json; `booster board`, its name from before, does the same
 ```
 
@@ -52,7 +52,7 @@ would follow puts the core in the window's cgroup.
 
 ### An update
 
-`booster update` gets the newest [release](development.md#releases) from GitHub, puts
+`booster update` gets the newest [release](releases.md) from GitHub, puts
 it in place and lets the core that runs become the new version; `make install` does the
 same with a build of the checkout. The release is unpacked only when its SHA-256 is the
 one that GitHub names, and it replaces nothing until it has run on this system and said
@@ -85,10 +85,10 @@ that did not take over is left until the next start of the core or the next rele
 
 A new version is on trial for a minute. One that cannot take over, or cannot read the
 files of the version that runs, is refused and changes nothing. One that the system does
-not start, or that cannot begin, gives way at once to the version before, and no program
-ends. When its core falls later in that minute the programs end with it, and the next
-start brings the version before, with the sessions in their conversations. `core.log`
-has the reason.
+not start, or that cannot begin, gives way at once to the version before, and one that
+gives no answer for 30 seconds does too; no program ends. When its core falls later in
+that minute the programs end with it, and the next start brings the version before, with
+the sessions in their conversations. `core.log` has the reason.
 
 `booster update -back` exchanges the installed version and the one before, in the same
 way. A core from before the takeover cannot give its place: `make install` then says

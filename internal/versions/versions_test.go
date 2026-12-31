@@ -2,8 +2,10 @@ package versions
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -156,6 +158,59 @@ func TestACommitThatWasTakenBack(t *testing.T) {
 		if got, err := s.TakenBack(commit); err != nil || got != want {
 			t.Errorf("%q was taken back: %v, %v", commit, got, err)
 		}
+	}
+}
+
+// TestTwoProcessesChangeTheFileAtOneTime: each Store opens the lock for itself, as two
+// processes do.
+func TestTwoProcessesChangeTheFileAtOneTime(t *testing.T) {
+	dir := t.TempDir()
+	const times = 40
+	var all sync.WaitGroup
+	for writer := range 4 {
+		all.Go(func() {
+			for n := range times {
+				if err := In(dir).change(func(k *kept) { k.TakenBack = append(k.TakenBack, fmt.Sprint(writer, "-", n)) }); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	all.Wait()
+	if k, err := In(dir).read(); err != nil || len(k.TakenBack) != 4*times {
+		t.Errorf("%d of %d changes are kept, %v", len(k.TakenBack), 4*times, err)
+	}
+}
+
+func TestTheEndOfATrialKeepsTheWayBack(t *testing.T) {
+	each(t, func(t *testing.T, s Store, at Item, build func(string) Item) {
+		must(t, s.Install(build("one"), at))
+		for range 20 {
+			must(t, s.Install(build("two"), at))
+			trial := begins(t, s, at, true, false)
+			var passed, back error
+			var both sync.WaitGroup
+			both.Go(func() { passed = trial.Pass() })
+			both.Go(func() { back = s.Back(at) })
+			both.Wait()
+			must(t, errors.Join(passed, back))
+			if n, err := s.News(); err != nil || n.Is != WentBack {
+				t.Fatalf("the news are %+v, %v", n, err)
+			}
+			is(t, at, "one")
+		}
+	})
+}
+
+func TestALockThatHangsHoldsNoChange(t *testing.T) {
+	t.Parallel()
+	s := In(t.TempDir())
+	free, err := s.lock()
+	must(t, err)
+	defer free()
+	must(t, s.change(func(k *kept) { k.TakenBack = []string{"abc"} }))
+	if back, err := s.TakenBack("abc"); err != nil || !back {
+		t.Errorf("the change is lost: %v", err)
 	}
 }
 

@@ -2,13 +2,16 @@ import { rmSync, writeFileSync } from "node:fs";
 import { autonomousScene } from "./autonomous-scene.mjs";
 
 const waits = 4_000;
-const { at, run, steps, base, send, evaluate, shot, until, click, key, says, isTrue, startCore, stopCore, lines, startsOf, tasksOf, cards, eventually, inColumn, column, noteOf, opensHarbor, onSocket } = await autonomousScene({ waits });
+const { at, run, steps, base, send, evaluate, shot, until, click, key, says, isTrue, startCore, stopCore, lines, startsOf, tasksOf, cards, eventually, inColumn, column, noteOf, opensHarbor, onSocket, holdsNewSessions, startsOwners } = await autonomousScene({ waits });
 const asWindow = async (path, body) => {
   const r = await fetch(`${base}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
   return r.json();
 };
 const holds = (name, ends) => (ends ? writeFileSync(at(`home/holds-${name}`), "") : rmSync(at(`home/holds-${name}`)));
+const holdsStarts = (yes) => (startsOwners ? holdsNewSessions(yes) : holds("main", yes));
+const isUnderWay = async (id) => (startsOwners ? !!(await cardOf(id)).work?.starting : startsOf(id) === 1);
+const inLine = startsOwners ? "line" : "queued";
 const add = (text, autonomous) => asWindow("/api/cards", { project: "harbor", text, autonomous });
 const toReady = async (text) => {
   const card = await add(text, false);
@@ -77,9 +80,9 @@ await steps(async () => {
   await shot("6-made-guided");
   await key("Escape");
 
-  holds("main", true);
+  holdsStarts(true);
   const busy = await toReady("the sums of the year should have a line for each month");
-  await eventually("the main session has a card in hand", async () => startsOf(busy.id) === 1);
+  await eventually("the start of a card is under way", () => isUnderWay(busy.id));
   const ready = await toReady("print the tide of each day");
   const marked = await add("a boat that is late should show it, so that we keep its berth", true);
   holds(marked.id, true);
@@ -102,10 +105,9 @@ await steps(async () => {
   await type("Yes, take it.");
   await click("Answer", { within: ".board-sheet .board-ways" });
   await isIn("work", stop.id);
-  const main = (await eventually("the first answer waits in the main session", async () => ((s) => s.state === "queued" && s)(await startOf(change.id)))).session.id;
+  await eventually("the first answer waits for its turn", async () => (await startOf(change.id)).state === inLine);
   isTrue("both wait for their next Task, and no new card has started", [change, stop].every(({ id }) => startsOf(id) === 1) && startsOf(ready.id) === 0 && startsOf(marked.id) === 0);
-  const { status } = (await (await fetch(`${base}/api/sessions`)).json()).find((s) => s.id === main);
-  isTrue("In work counts no agent for a card that waits in line, though that session works", status.state === "working" && (await textOf(`${column("work")} .n`)) === "2" && (await textOf(`${column("work")} .sub`)) === "");
+  isTrue("In work counts no agent for a card that waits in line", (await textOf(`${column("work")} .n`)) === (startsOwners ? "3" : "2") && (await textOf(`${column("work")} .sub`)) === "");
   const { title, goal, doneWhen } = noteOf(change.id);
   const written = await Promise.all([{ title: "Mine" }, { goal: "Mine." }, { doneWhen: "Mine." }, { goal: "Mine.", mode: "guided" }].map((body) => shape(change.id, body)));
   const kept = noteOf(change.id);
@@ -125,7 +127,7 @@ await steps(async () => {
   isTrue("the fault of a Send stands over the open card, and hides neither the words nor the way to send them again", (await evaluate(`document.querySelector(".board-edit textarea").value`)) === "It broke the print." && (await isFree(".board-edit textarea")) && (await isFree(".board-sheet .board-ways .primary")));
   await shot("7-not-sent");
   await startCore();
-  await eventually("the first answer is in the hand of the next main session", async () => startsOf(change.id) === 2);
+  if (!startsOwners) await eventually("the first answer is in the hand of the next main session", async () => startsOf(change.id) === 2);
   await isIn("you", undo.id);
   await until("the window has the core again", `!document.body.innerText.includes("Core lost") && !!document.querySelector('${column("you")} ${tile(undo.id)}')`, 15_000);
   await click("Undo the work", { within: ".board-sheet" });
@@ -133,11 +135,11 @@ await steps(async () => {
   await isIn("work", undo.id);
   isTrue("the undone card waits too, and still no new card has started", startsOf(undo.id) === 1 && startsOf(ready.id) === 0 && startsOf(marked.id) === 0);
 
-  holds("main", false);
+  holdsStarts(false);
   const again = { change: await inColumn(words.change, "you"), stop: await inColumn(words.stop, "you"), undo: await inColumn(words.undo, "inbox") };
   await eventually("the new cards start too", async () => startsOf(ready.id) === 1 && startsOf(marked.id) === 1, 25_000);
   const order = lines().filter((l) => l.kind === "start").map((l) => l.card).slice(5);
-  isTrue("each answer went to the main session before both new cards, in its order, and once, over a stop of the core", order.join() === [change, stop, undo, marked, ready].map((c) => c.id).join());
+  isTrue("each answer started before both new cards, in its order, and once, over a stop of the core", order.join() === [change, stop, undo, marked, ready].map((c) => c.id).join());
   for (const [k, text] of [["change", "In place of “A boat that left shows its last berth, in grey.”: it shows nothing. but keep the boats of the owner"], ["stop", "Yes, take it."]]) {
     const { task, work } = again[k];
     const { end, brief, before } = work.result;
@@ -161,8 +163,8 @@ await steps(async () => {
     await key("Escape");
   }
 
-  await eventually("the marked card is in work", async () => (await cardOf(marked.id)).column === "work" && lines().some((l) => l.kind === "work" && l.task.includes(marked.id)));
-  const { session, task } = lines().find((l) => l.kind === "work" && l.task.includes(marked.id));
+  await eventually("the marked card is in work", async () => (await cardOf(marked.id)).column === "work" && lines().some((l) => l.kind === "work" && l.card === marked.id));
+  const { session, task } = lines().find((l) => l.kind === "work" && l.card === marked.id);
   await eventually("the host has the session of its Task", async () => (await cardOf(marked.id)).work?.session === session);
   isTrue("a card is made guided in work", (await shape(marked.id, { mode: "guided" })) === 200 && !noteOf(marked.id).mode);
   const told = await eventually("its session is told", async () => lines().find((l) => l.kind === "other" && l.session === session), 20_000);
@@ -173,18 +175,18 @@ await steps(async () => {
   await until("its result", says("The search finds a boat by its name", tile(marked.id)));
   isTrue("its Task ends as a guided one, whose result is accepted or sent back", hasClosed() && !(await cardOf(marked.id)).work.result.end && !(await evaluate(`!!document.querySelector('${tile(marked.id)} .on-self')`)) && (await buttons(`${tile(marked.id)} .board-do`)) === "Send back,Accept");
 
-  holds("main", true);
+  holdsStarts(true);
   const inHand = await toReady("the lamp of the jetty should say when it was last looked at");
-  await eventually("the main session has a card in hand", async () => startsOf(inHand.id) === 1);
+  await eventually("the start of a card is under way again", () => isUnderWay(inHand.id));
   const late = await toReady("a page with the ferry times of the day");
-  const living = (await eventually("a new card waits in the line of the main session", async () => ((s) => s.state === "queued" && s)(await startOf(late.id)))).session.id;
+  const { session: living } = await eventually("a new card waits behind it", async () => ((s) => s.state === inLine && s)(await startOf(late.id)));
   await asWindow(`/api/cards/${change.id}/reply`, { is: "go-on", text: "Smaller." });
-  await eventually("the new card steps back, and the answer waits in that session", async () => {
+  await eventually("the new card steps back, and the answer takes its place", async () => {
     const [answered, stepped] = [await startOf(change.id), await startOf(late.id)];
-    return answered.state === "queued" && answered.session.id === living && stepped.state === "line" && stepped.before === 1;
+    return answered.state === inLine && answered.session?.id === living?.id && stepped.state === "line" && stepped.before === (answered.before ?? 0) + 1;
   });
-  holds("main", false);
+  holdsStarts(false);
   await eventually("the new card starts after it", async () => startsOf(late.id) === 1);
-  isTrue("a new card steps back out of the line of a living main session, and goes there after the answer", lines().filter((l) => l.kind === "start" && l.session === living).map((l) => l.card).slice(-3).join() === [inHand, change, late].map((c) => c.id).join());
+  isTrue("a new card steps back behind an answer, and starts after it", lines().filter((l) => l.kind === "start" && (startsOwners || l.session === living.id)).map((l) => l.card).slice(-3).join() === [inHand, change, late].map((c) => c.id).join());
 });
 process.exit();

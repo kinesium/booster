@@ -1,25 +1,26 @@
-# Makes a release of booster, for Linux and for macOS. It starts only by hand, after the
-# Operator's yes to a proposal (docs/development.md, Releases).
+# Releases what a release pull request merged into main, for Linux and for macOS
+# (docs/releases.md). Nothing else starts a release, and there is no start by hand: the
+# first job reads the release commit from that pull request and proves it
+# (internal/release/gate.go).
 #
-# It takes the newest commit of main that passed its checks, and gives it the next
-# number (internal/release). It ends at once when that commit is in a release already.
+# A run that failed on the way is repeated with `gh run rerun <run> --failed`, which
+# keeps the commit and the number. That is needed most for macOS, which is built here and
+# only here, on a Mac of GitHub: when none is free, GitHub cancels the job after some 15
+# minutes.
 #
-# macOS is built here and only here, on a Mac of GitHub. Not always is one free: GitHub
-# then cancels the job after some 15 minutes, and there is no release. Whoever started
-# the run asks again with `gh run rerun <run> --failed`, which keeps the commit and the
-# number. The checks run on Linux (ci.yml).
+# Only the jobs "tag" and "publish" can write, and they run none of the repository's
+# code.
 #
 # A pull request that changes how a release is made builds the one for Linux, as a
 # trial.
 name: release
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
     paths: [".github/workflows/release.yml", "internal/release/**", "packaging/**", "Makefile"]
 permissions:
   contents: read
-# One release at a time. Of those that wait the newest stays, and it takes the newest
-# commit, so none is lost.
 concurrency:
   group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -27,51 +28,73 @@ defaults:
   run:
     shell: bash
 jobs:
-  next:
+  gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
+      pull-requests: read
+      statuses: read
     outputs:
-      commit: ${{ steps.next.outputs.commit }}
-      number: ${{ steps.next.outputs.number }} # empty when there is nothing new
+      number: ${{ steps.gate.outputs.number }}
+      before: ${{ steps.gate.outputs.before }} # the tag of the release before
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # with the tags
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - id: next
+      - name: May this be released?
+        id: gate
         env:
           GH_TOKEN: ${{ github.token }}
           TRIAL: ${{ github.event_name == 'pull_request' }}
         run: |
           if [ "$TRIAL" = true ]; then
-            commit=$(git rev-parse HEAD)
+            number=$(go run ./internal/release next)
+            echo "number=$number" >> "$GITHUB_OUTPUT"
           else
-            commit=$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha')
-            git checkout -q --detach "$commit"
+            go run ./internal/release gate notes.md >> "$GITHUB_OUTPUT"
           fi
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          released=$(git tag --list 'v*' --contains "$commit")
-          if [ -n "$released" ]; then
-            echo "$commit is in a release already:" $released
-            exit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  tag:
+    needs: gate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: The tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.gate.outputs.number }}
+        run: |
+          # A repeated run finds the tag that it made, or the one that a maintainer made.
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent; then
+            at=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha || true)
+            if [ "$at" != "$GITHUB_SHA" ]; then
+              echo "::error::GitHub did not take the tag $TAG. It refuses one from a workflow when the default branch has other files in .github/workflows; docs/releases.md says how a maintainer goes on."
+              exit 1
+            fi
           fi
-          number=$(git tag | go run ./internal/release)
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "$number from $commit" >> "$GITHUB_STEP_SUMMARY"
 
   # The oldest Ubuntu that booster runs on: a program needs the C library of the
   # system that built it, or a newer one. It is a container, since GitHub takes its
   # machines with this Ubuntu away in April 2027. No cache: a release is built from
   # its commit alone.
   linux:
-    needs: next
-    if: needs.next.outputs.number != ''
+    needs: [gate, tag]
+    if: ${{ !failure() && !cancelled() }} # a trial has no tag
     runs-on: ubuntu-24.04
     container: ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
     timeout-minutes: 30
@@ -84,15 +107,9 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends ca-certificates git make gcc g++ pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.next.outputs.commit }}
       # The folder belongs to the machine's user and not to the container's.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - &go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
+      - *go
       - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -101,11 +118,10 @@ jobs:
       - &pack
         name: The release, packed and proved
         env:
-          NUMBER: ${{ needs.next.outputs.number }}
-          COMMIT: ${{ needs.next.outputs.commit }}
+          NUMBER: ${{ needs.gate.outputs.number }}
         run: |
           make release NUMBER="$NUMBER"
-          packaging/check-release.sh "$NUMBER" "$COMMIT"
+          packaging/check-release.sh "$NUMBER" "$GITHUB_SHA"
       - &keep
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -113,37 +129,35 @@ jobs:
           path: bin/release/*.tar.gz
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
           retention-days: 7
 
   macos:
-    needs: next
-    if: needs.next.outputs.number != '' && github.event_name != 'pull_request'
+    needs: [gate, tag]
+    if: github.event_name == 'push'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.next.outputs.commit }}
       - *go
       - *node
       - *pack
       - *keep
 
-  # The release is a draft until it has both files, and nobody can change it after
-  # that.
+  # The release is a draft until it has both files, and nobody can change it after that.
+  # A repeated run takes away the draft of the one before, leaves a release that is out
+  # as it is, and puts none above a newer one.
+  #
+  # Installed boosters read the commit of a release in its target. Without --target GitHub
+  # writes the default branch there, also when the tag is on the commit.
   publish:
-    needs: [next, linux, macos]
-    if: github.event_name != 'pull_request'
+    needs: [gate, linux, macos]
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          fetch-depth: 0 # with the tags
-      - *go
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: packed
@@ -151,19 +165,39 @@ jobs:
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.next.outputs.number }}
-          COMMIT: ${{ needs.next.outputs.commit }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.gate.outputs.number }}
+          BEFORE: ${{ needs.gate.outputs.before }}
         run: |
-          # GitHub lets no workflow release a commit when main has other workflows by
-          # now. The next release then has the commit that changed them too.
-          if ! git diff --quiet "$COMMIT" HEAD -- .github/workflows; then
-            echo "::notice::$NUMBER is not published: main has changed its workflows since $COMMIT"
+          tag="v$NUMBER"
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          target() { gh release view "$tag" --json targetCommitish --jq .targetCommitish; }
+          with_tag() { gh api --paginate "$releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and .draft == $1) | .id"; }
+          out=$(with_tag false)
+          if [ -n "$out" ]; then
+            echo "::notice::$tag is published already"
             exit
           fi
-          git checkout -q --detach "$COMMIT"
-          git tag | go run ./internal/release -notes > notes.md
-          # The first release has no list of changes: it would be all of them.
-          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
-          gh release create "v$NUMBER" packed/booster-linux-amd64.tar.gz packed/booster-darwin-arm64.tar.gz \
-            --target "$COMMIT" --title "booster $NUMBER" --notes-file notes.md \
-            ${last:+--generate-notes --notes-start-tag "$last"}
+          drafts=$(with_tag true)
+          for draft in $drafts; do
+            gh api --method DELETE "$releases/$draft"
+          done
+          newest=$(gh api "$releases/latest" --jq .tag_name)
+          highest=$(printf '%s\n' "$newest" "$tag" | sort -V | tail -n 1)
+          latest=false
+          if [ "$highest" = "$tag" ]; then latest=true; fi
+          if ! gh release create "$tag" packed/booster-linux-amd64.tar.gz packed/booster-darwin-arm64.tar.gz \
+            --draft --verify-tag --target "$GITHUB_SHA" --title "booster $NUMBER" --notes-file packed/notes.md --generate-notes --notes-start-tag "$BEFORE"; then
+            echo "::error::GitHub did not take the draft of $tag at $GITHUB_SHA, after $BEFORE. With HTTP 403 or 404 above it refuses the commit to a workflow, since the default branch has other files in .github/workflows: a repeat does not help, and docs/releases.md says how a maintainer goes on."
+            exit 1
+          fi
+          names=$(target)
+          if [ "$names" != "$GITHUB_SHA" ]; then
+            echo "::error::The draft of $tag names $names and not its commit $GITHUB_SHA, so it is not published. Installed boosters know by the commit which version was taken back (docs/releases.md)."
+            exit 1
+          fi
+          gh release edit "$tag" --draft=false --latest="$latest"
+          names=$(target || true)
+          if [ "$names" != "$GITHUB_SHA" ]; then
+            echo "::warning::$tag is out and names $names and not its commit $GITHUB_SHA. Installed boosters know by the commit which version was taken back (docs/releases.md), and only a newer release repairs that."
+          fi

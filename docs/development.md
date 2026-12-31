@@ -1,15 +1,19 @@
 # Development
 
+The daily work is on `develop`, the default branch: a branch starts from it, and its pull
+request goes back to it. `main` holds only what was released.
+
 `make check` runs what CI runs: gofmt, go vet, the race tests and the page's tests.
 A pull request merges when its CI passes. Before it, `make fmt vet`, which also checks the
 types of the page, and the tests of the change are enough. CI has no Mac, so
-`make check build` runs on one once per release, on the commit of the release, and before
-an install there from a commit that has no release. It uses every core: one at a time on
-a machine.
+`make check build` runs on one once per release, [on the commit of the
+release](releases.md#the-two-results), and before an install there from a commit that has no
+release. It uses every core: one at a time on a machine.
 
 The build is in [Install](install.md). The other pages for work on booster:
 
 - [plan.md](plan.md): the plan, its parts and what is done
+- [releases.md](releases.md): how booster is released
 - [stack.md](stack.md): the choice of each layer
 - [design.md](design.md): the design of the window, and the reasons
 - [walkthrough.md](walkthrough.md): how an agent shows the Operator the code that agents
@@ -65,7 +69,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/shellenv` | The login shell's environment, for a core the desktop started, and its `PATH` read again while a tool is missing |
 | `internal/versions` | The version that is installed and the one before it, the trial, and a version's number and commit |
 | `internal/updates` | The newest release at GitHub: which one it is, and its file, checked and unpacked; the update by itself |
-| `internal/release` | The number of the next release, from the changelog and the tags; the pipeline runs it |
+| `internal/release` | The command of a release: the next number, from the changelog and the tags; the gate of the pipeline; the two results that a release waits for |
 | `internal/realpath` | A path as git and the system name it: links resolved, and on macOS the case on the disk |
 | `internal/proctest` | What processes run, for tests |
 | `internal/bustest` | A D-Bus bus for tests, with a stand-in for logind |
@@ -89,20 +93,9 @@ The build is in [Install](install.md). The other pages for work on booster:
 
 ## Releases
 
-A release is one build of booster for Linux (x86-64) and one for macOS (Apple silicon),
-both from the same commit of `main`. The workflow `release`
-(`.github/workflows/release.yml`) makes it, and starts only by hand. booster's main
-session proposes a release, with its number, its pull requests and why now, and runs
-`gh workflow run release.yml` only after the Operator's yes. So several merges go out
-together, and a repair of a fault in the newest release is proposed at once. The run
-takes the newest commit of `main` that passed its checks; the summary of its first job
-names the number and the commit.
-
-Its number is `major.minor.patch`. The entry on top of [CHANGELOG.md](../CHANGELOG.md)
-gives the major and the minor, and the change that completes a new feature adds that
-entry, with a few words on what is new; a major number is for a large change of how
-booster works. The patch goes up by itself, so a fault or a small improvement needs
-nothing. `go run ./internal/release` says the next number from the entry and the tags.
+A release is one build of booster for Linux (x86-64) and one for macOS (Apple silicon), both
+from the same commit of `main`. [releases.md](releases.md) says how one is proposed, checked,
+reviewed and published.
 
 A packed release holds one thing, `booster` or `booster.app`, in a file whose name has
 no number: `booster-linux-amd64.tar.gz`, `booster-darwin-arm64.tar.gz`. An older booster
@@ -117,12 +110,7 @@ release to the next. A trial of it needs no release: a build with
 asks a stand-in for GitHub, which answers `/releases/latest`.
 
 The build for Linux runs in Ubuntu 22.04, because a program needs the C library of the
-system that built it, or a newer one. The build for macOS needs a Mac of GitHub, and
-there is no release without it, since nothing can be added to one that is out. When no
-Mac is free, GitHub cancels the job after some 15 minutes, and nothing asks again by
-itself. So whoever started the run watches it until the release is out, and asks again
-with `gh run rerun <run> --failed`. That keeps the commit and the number, so it needs no
-second yes. The checks need no Mac and run on Linux.
+system that built it, or a newer one.
 
 `booster version` says the number and the commit. A local build has no number, and one
 that was built in a linked git worktree does not say its commit either, because Go does

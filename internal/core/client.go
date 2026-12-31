@@ -46,6 +46,11 @@ func NewClient(p Paths) *Client {
 // Ping reports whether a core answers.
 func (c *Client) Ping() error { return c.do(http.MethodGet, "/api/ping", nil, nil) }
 
+// Answers reports whether a core answers before ctx ends.
+func (c *Client) Answers(ctx context.Context) bool {
+	return c.doContext(ctx, http.MethodGet, "/api/ping", nil, nil) == nil
+}
+
 // ErrNoTakeover is the answer of a core from before the takeover.
 var ErrNoTakeover = errors.New("the core that runs is of a booster that cannot give its place to another one")
 

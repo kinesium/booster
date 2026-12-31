@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { root, scratchHome, wait } from "./scratch.mjs";
 
@@ -16,7 +16,16 @@ export function kalfaScene({ acts }) {
   program("claude", `#!/bin/bash\nfor a; do [ "$a" = -p ] && exec "${at("bin/node")}" "${at("bin/sorts.mjs")}" "$@"; done\nexec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "claude"); await import("${at("bin/claude.mjs")}")' -- "$@"\n`);
   writeFileSync(at("home/harness-version"), "1.0.0");
   symlinkSync(kalfa, at("bin/kalfa"));
-  symlinkSync(join(root, "bin/booster"), at("bin/booster"));
+  const holdsNew = at("home/holds-new");
+  program("booster", `#!/bin/bash
+booster="${join(root, "bin/booster")}"
+holds() { while [ "$(cat "${holdsNew}" 2>/dev/null)" = "$1" ]; do touch "${holdsNew}-reached"; kill -0 $PPID || exit 1; sleep 0.05; done; }
+[ "$1" = new ] || exec "$booster" "$@"
+holds before
+said=$("$booster" "$@") || exit
+holds after
+echo "$said"
+`);
   mkdirSync(at("home/.config/kalfa"), { recursive: true });
   writeFileSync(at("home/.config/kalfa/config.yaml"), "schema: 1\nmachine: desk\nmodules: [planner, agents]\n");
   const run = (name, args, { cwd = at("home"), input, env: more } = {}) => {
@@ -46,5 +55,12 @@ export function kalfaScene({ acts }) {
       if (Date.now() > end) throw new Error(`not so in ${limit / 1000} s: ${what}\n${lines().slice(-4).map((l) => JSON.stringify(l).slice(0, 600)).join("\n")}`);
     }
   };
-  return { at, env, run, lines, eventually };
+  const holdsNewSessions = (yes, when = "before") => {
+    rmSync(`${holdsNew}-reached`, { force: true });
+    if (yes) writeFileSync(holdsNew, when);
+    else rmSync(holdsNew);
+  };
+  const isHeld = () => existsSync(`${holdsNew}-reached`);
+  const startsOwners = !!JSON.parse(run("kalfa", ["agents", "list", "--json"])).starts;
+  return { at, env, run, lines, eventually, holdsNewSessions, isHeld, startsOwners };
 }

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { AgentsTree, Session } from "./core";
+import type { AgentsTree, NextCard, Session } from "./core";
 import { agent, finished, node, orchestrator, project, report, session, thread } from "./fixtures";
 import { ForYou } from "./ForYou";
 import { asksIn, countsIn, forYouList, rowsIn, type Wait } from "./forYouList";
@@ -51,14 +51,32 @@ test("the worker of a report is the finished one of its Task and its Agent", () 
 });
 
 test("an open card has the proof, the next step and Seen, and says that the agent does not know of it yet", () => {
-  const card = (open: boolean, waits: boolean) => says(renderToStaticMarkup(<ReportCard report={report("a", { shortId: "r5t8", next: "The label", waits })} open={open} now={now} onToggle={noop} onSeen={noop} />));
+  const card = (open: boolean, waits: boolean) => says(renderToStaticMarkup(<ReportCard report={report("a", { shortId: "r5t8", next: "The label", waits })} open={open} now={now} sessions={[]} onToggle={noop} onSeen={noop} onStart={noop} />));
   expect(card(true, true)).toEqual(["Work a", "r5t8", "1 h", "What a changed.", "Proof", "PR of a", "Next step", "The label", "Seen", "Your next prompt tells the agent of it"]);
   expect(card(true, false).slice(-1)).toEqual(["Seen"]);
   expect(card(false, true)).toEqual(["Work a", "r5t8", "1 h", "What a changed."]);
 });
 
+test("the next step is its cards by their names, each with Start until it is the Operator's yes", () => {
+  const nextCards: NextCard[] = [
+    { id: "n1", name: "Paint the gate", state: "open" },
+    { id: "n2", name: "Move the gate", state: "ready", start: { state: "starting", owner: true } },
+    { id: "n3", name: "Oil the gate", state: "ready", start: { state: "failed", owner: true, reason: "the Project is closed" } },
+    { id: "n4", name: "Name the gate", state: "begun" },
+    { id: "n5", name: "n5", state: "gone" },
+  ];
+  const r = report("a", { next: "The words of it", notChecked: "The run on Linux.", nextCards });
+  expect(factsOf(r).map((f) => f.name)).toEqual(["Proof", "Not checked"]);
+  expect(factsOf({ ...r, nextCards: [] }).map((f) => f.name)).toEqual(["Proof", "Not checked", "Next step"]);
+  const html = renderToStaticMarkup(<ReportCard report={r} open now={now} sessions={[]} onSeen={noop} onStart={noop} />);
+  expect(says(html).slice(3)).toEqual([
+    "Proof", "PR of a", "Not checked", "The run on Linux.", "Next step",
+    "Paint the gate", "Start", "Move the gate", "Its owner starts", "Oil the gate", "Not started: the Project is closed", "Name the gate", "Started", "n5", "Deleted", "Seen",
+  ]);
+});
+
 test("the plate names the newest report and counts the others, and opens them all", () => {
-  const plate = (open: boolean, ...ids: string[]) => says(renderToStaticMarkup(<ReportPlate reports={ids.map((id) => report(id))} chosen={undefined} now={now} open={open} onOpen={noop} onChoose={noop} onSeen={noop} />));
+  const plate = (open: boolean, ...ids: string[]) => says(renderToStaticMarkup(<ReportPlate reports={ids.map((id) => report(id))} chosen={undefined} now={now} open={open} sessions={[]} onOpen={noop} onChoose={noop} onSeen={noop} onStart={noop} />));
   expect(plate(false)).toEqual([]);
   expect(plate(false, "b")).toEqual(["Work b", "is done"]);
   expect(plate(false, "b", "a", "c")).toEqual(["Work b", "is done", "+2"]);
@@ -66,7 +84,7 @@ test("the plate names the newest report and counts the others, and opens them al
 });
 
 test("the column says what runs and what ended, and that there is nothing", () => {
-  const column = (runs: Run[], ...ids: string[]) => says(renderToStaticMarkup(<ThreadColumn runs={runs} reports={ids.map((id) => report(id))} chosen={undefined} now={now} onChoose={noop} onSeen={noop} onSession={noop} onFold={noop} />));
+  const column = (runs: Run[], ...ids: string[]) => says(renderToStaticMarkup(<ThreadColumn runs={runs} reports={ids.map((id) => report(id))} chosen={undefined} now={now} sessions={[]} onChoose={noop} onSeen={noop} onStart={noop} onSession={noop} onFold={noop} />));
   expect(column([])).toEqual(["Runs for this thread", "Nothing runs.", "Reports", "No report waits."]);
   expect(column([{ key: "w", state: "waiting", name: "Open at 7", shortId: "k2m6", end: "asks", asks: true, session: "w" }], "a").slice(0, 6)).toEqual(["Runs for this thread", "Open at 7", "k2m6", "asks", "Reports", "Work a"]);
 });
@@ -109,7 +127,7 @@ test("For you takes the stuck Tasks that it is given, and reports alone ask noth
   expect(list.stuck).toEqual([stuck]);
   expect(asksIn(list)).toBe(1);
   expect(asksIn(forYouList([], null, [report("a")], "/home"))).toBe(0);
-  const html = renderToStaticMarkup(<ForYou list={list} now={now} onSession={noop} onReport={noop} onSeen={noop} onDismiss={noop} />);
+  const html = renderToStaticMarkup(<ForYou list={list} now={now} sessions={[]} onSession={noop} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />);
   expect(says(html)).toEqual(["For you ", "1 stuck, 1 report", "Stuck", "Perf", "3 h", "It stopped and does not say what it waits for. ", "Look", "Reports", "Work a", "1 h", "What a changed. ", "Open"]);
-  expect(says(renderToStaticMarkup(<ForYou list={forYouList([], null, [], "/home")} now={now} onSession={noop} onReport={noop} onSeen={noop} onDismiss={noop} />))).toEqual(["For you ", "Nothing waits."]);
+  expect(says(renderToStaticMarkup(<ForYou list={forYouList([], null, [], "/home")} now={now} sessions={[]} onSession={noop} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />))).toEqual(["For you ", "Nothing waits."]);
 });

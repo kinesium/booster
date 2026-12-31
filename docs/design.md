@@ -538,12 +538,21 @@ sessions that both showed as waiting for one answer were seen, and only one coul
 **A report** is what comes back, and it starts no turn. That was so once before, for a day,
 and was given up because the work then stood still until the Operator wrote. What was missing
 was the owner: it now goes on with every step that has a yes, and what has none is a card in
-the report, one click from its start. The click gives the card to a new owner and not to the
-thread, and so does a move to Ready, which gives it to the main session today. The agent of
+the report, one click from its start. The click is a move to Ready, and both give the card to
+a [new owner](#from-ready-to-a-session) and not to the thread. The agent of
 the thread gets the report with the next prompt, so that it can talk about it. It no longer
 checks the proof in a turn of its own: kalfa checks at the close what a program can check,
-such as the merge, and the report says what nobody checked. kalfa's close has no part for
-that yet, so the report leaves it out and does not guess.
+such as the merge, and the report says what nobody checked, in the words of the close. A
+close that says nothing of it leaves the line out of the report, which does not guess.
+
+This is how it is built today; by [a later design](#cards-from-agents) work with a yes goes
+on without a card, and only an idea is asked for here.
+The next step is a card and not a text, so that Start needs nobody who writes a goal first:
+kalfa takes only a card with a goal, a Done when and a kind as the next one. A report can
+name several. It goes by itself, as by "Seen", when one of them was started from it and none
+is left to start, since nothing in it waits for the Operator then. A card that was started
+from the Board alone leaves the report where it is, because that says nothing of whether the
+Operator has read it.
 
 A report goes when the Operator has seen it and not when the agent has read it. The two are
 apart: the next prompt can be about something else, and then the agent knows of the end
@@ -585,6 +594,10 @@ those two weeks. It holds only where an owner can be started: with no booster, t
 that the Operator opened does the work itself.
 
 ## The Agents tree
+
+A calmer form of the tree has the Operator's yes (2026-12-30) and is built in
+steps: [The calm tree](#the-calm-tree). What follows here is the tree as it is
+until then.
 
 The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
@@ -808,19 +821,20 @@ session is opened, which would end every part while the whole still runs; and on
 that only the Operator can take away, a pile of old rows in a tree that is too
 long already.
 
-The result of a worker is typed as a prompt of its own into the session that
-started the work, so its turn there says it, and the bar over that session while
-the prompt waits for its turn. Only a result that no session took comes with the
-Operator's next prompt. Nothing moves in the session then, and it must be said
+The result of a worker starts no turn in a session that the Operator talks to: it
+comes with their next prompt there. An orchestrator and a request session go on by
+themselves, and a result that waited would stop them, so only they get it typed as a
+prompt of its own. Their turn says it, and the bar over the session while the prompt
+waits for its turn. In the Operator's session nothing moves, and it must be said
 elsewhere. Two things say it, for two moments. The mark in the tree and the
 notification are for an Operator who looks somewhere else, and go once they open
 the session. The mark is on the Agent's header, which shows also when its group
 is folded or no main session runs, and on the session's row when the result is
-not for the main one. The bar over the session has a line, "1 result waits: your
-next prompt brings it", which stays until that prompt, also when the Operator
-was there when the result came. Neither is amber: the mark has the green of work
-that is done and the line is grey, since the result asks for nothing and comes
-with whatever the Operator writes next. A session that is closed
+not for the main one. The [report](#threads-owners-and-reports) beside the
+session says "Your next prompt tells the agent of it" until that prompt, also
+when the Operator was there when the result came. Neither is amber: the mark has
+the green of work that is done and the line is grey, since the result asks for
+nothing and comes with whatever the Operator writes next. A session that is closed
 leaves its results to the main session, where they are new again.
 
 Rejected: the same amber as a question, which would make each finished worker
@@ -840,6 +854,75 @@ the Agents apart: a rule between them, and a panel round each. For the lines:
 one at the group's left edge, and a bracket round the group. The
 [map](#the-look) shows all Agents and their threads at once.
 
+### The calm tree
+
+With daily use the tree overwhelmed the Operator: old sessions stayed in it, there were
+too many to move between, and only a blue dot told of the work. A look at one evening
+gave the reasons, and the mockup has that evening with invented names. Of its 34 rows for
+24 sessions, six are of sessions at work. Four belonged
+to Tasks that were closed hours before: a clause of their Done when was still open, though
+the Operator had taken the result, and only a Task whose Done when holds ended its session.
+Requests stood under both Agents, six Agents with nothing to do had a line each, and what
+an agent was doing stood only on the card, which needs the pointer. The statements and the
+steps are in [plan.md](plan.md#18-the-calm-agents-tree), and
+[`design/mockup/tree-calm.html`](../design/mockup/tree-calm.html?picked) has the form that
+the Operator picked, with `?picked`, beside the ones that were rejected.
+
+The tree shows **work that goes on or needs the Operator**, and no longer each session that
+lives. The Agent on the screen is open, and each other one is its header, with the question
+of its main session and with how many of its rows ask and work. So the eye has one Agent
+to read, as the talk is with one at a time, and the questions of all of them are in
+[For you](#threads-owners-and-reports). On that evening 34 rows and 1084 px became 10 rows
+and 563 px, which a window of 900 px shows without scrolling. Two other forms were drawn
+with the same evening. All Agents open, with only their live work, shows each worker without
+a click, but was 893 px high. A list by state, with the work on top, was 676 px high, had
+rows that jump at each change of a state, did not say who started what, and repeated For
+you.
+
+**A row goes when its Task closes**, whether or not each clause of the Done when holds,
+since the Operator reads the difference in the [report](#threads-owners-and-reports). A row
+that stayed until the result was seen had been their wish of 2026-12-13, when nothing else
+told them that a worker was done. The report does so now, beside the main session and in For
+you, and it has the proof and the next step too. The session outlives its row: it can still
+be asked about its work until the report is seen, and is then one of the [past
+sessions](#the-past-sessions). Rejected: a row with a check until the report is seen, which
+makes the tree as long as the reports are unread, and the rule of before, which leaves each
+such session to be closed by hand.
+
+**The second line of a row says what goes on** in at most five words: what the agent does,
+what it asks, in amber, or what it waits for. The run that writes [the
+brief](#what-a-session-is-about) gives these words as well, since the brief has whole
+sentences, of which a row shows half. A turn can last an hour, so the words of a row in
+sight are made anew every five minutes while its agent works. With three such rows in sight
+for eight hours that is some 290 runs a day, where the briefs take about 116: an estimate,
+to be measured when it is built. With no run, the words are those of the agent's program,
+such as the command that it runs.
+
+**The mark of a row says what type of session it is.** The tree told an orchestrator only by
+a bold name and a worker by nothing, and the Operator asked for a difference that the eye
+finds. The sign is the type: a hammer for a worker, a plan for an orchestrator, an arrow for
+a request, a speech bubble for a session that the Operator opened. The colour is that of the
+Agent that the work is for, so a worker for another Agent has the hammer in that Agent's
+colour, and the state is the dot in the corner, as on an Agent's own mark. The main session
+has no sign, since the header is its row. Three ways were drawn: these marks; a heading for
+each type, which adds three lines; and the type as the first word of the second line, which
+cuts what goes on. Of six sets of marks the others were the tools in grey, robots, and
+letters, which do not show the worker of a request; and signs or plain shapes in the colour
+of the state, which do not say which Agent asked. The pills for roles of the first tree
+stay rejected.
+
+**A request is one row**, at the Agent that does the work, and the line under the
+orchestrator that sent it goes. That orchestrator says in its own row what it waits for. A
+request on which no session works has no row. The map shows it, and it comes under Stuck in
+For you once part 17 finds what is stuck.
+
+**Agents at rest** are marks on one line at the foot, with the name on hover. A click opens
+the Agent as before. An Agent is at rest when it has no row and its main session asks nothing
+and has done nothing for an hour, so none jumps to the foot at the end of a turn, and the one on the
+screen never does. The Projects that no Agent owns follow the same rule. Rows stand in the
+order in which their work began, and Agents in that of the registry, so a change of state
+moves neither.
+
 ### The name of a session
 
 A session goes by the work that it does now. Claude Code names a conversation
@@ -857,9 +940,8 @@ opened with no Task, goes by what the Operator asks it. Each of their prompts of
 four words or more starts a short run of the smallest model, with no tool. It
 gets the last three of these prompts, the end of the agent's last answer and the
 present name, and says that the name still fits or gives another one. A prompt
-that a program typed starts none, so the result of a worker does not rename the
-session that gets it; once the Operator talks on about that work, the name
-follows.
+that a program typed starts none, so only the Operator's own words rename a
+session; once they talk on about the result of a worker, the name follows.
 
 The run was judged against two ways without one, on 229 prompts of 51 sessions.
 Its name fitted the work of the moment 83 times in 100, Claude Code's title 54
@@ -1232,20 +1314,68 @@ Records, since kalfa's commands are the only way in which booster reads them.
 ### From Ready to a session
 
 The Operator's move of a card to Ready is their yes to its work, and nobody has
-to pass it on: the core gives the card to the main session of the Agent that owns
-its Project, which starts when none lives, as a prompt of its own
-(`internal/cardwork`, the Giver). The prompt has all that the card says, what the
-yes is for and what it is not for (a payment, infrastructure, a secret), and the
-way from there: look that the yes still holds, give a raw card a goal and a Done
-when, start a worker or an orchestrator as for any work that the Operator asks
-for, and tie the card to the Task. It goes through the queue, so it disturbs
-neither a turn nor a text that the Operator is typing.
+to pass it on: the core starts a new session that owns the work from its first line
+to its merge (`internal/cardwork`, the Giver). It does so with kalfa's command,
+which makes the Task, ties the Note to it in the same step and starts the session
+through booster. The main session has no part in it, so no turn starts there and
+none is opened. It had one until 2026-12-30: it read each card and passed it on,
+which filled the one talk of the Operator with the starts of other work.
+
+What the main session knew has another place now. Who does the work stands on the
+card, `[worker, orchestrator]`: the sort or an agent writes it where the work has
+several parts that need each other, a topic as one Plan has an orchestrator, and
+any other card a worker. A raw card gets its goal and its Done when from its owner,
+before anything else. Which work changes the same files is looked up by the owner
+too, since it is the first one that knows which files those are. Rejected: a look by
+the core before the start, which could only compare words, and one owner at a time
+in a repository, which would hold work that has nothing in common.
+
+The branch has the words of the title where an agent wrote that, and else the id of
+the card. A branch is public in a public repository, and the Operator's own words
+must not get there.
+
+**An owner that waits.** The first prompt says how: the owner names the other card
+and why, leaves its Task open and ends its turn. Its card stays in In work and says
+what it waits for. When the other card has its result or is closed, booster wakes
+the session with a prompt. A ring is refused, also one over a card that still stands
+in Ready, so two owners never wait for each other. This part of the prompt comes
+first, because kalfa keeps only the beginning of a long text in the Task, and it has
+to last over a compaction of the talk.
+
+**What comes next.** The first prompt also says that the close names each next step as a
+card, since the report has Start only for those. kalfa's skill for a worker says the same,
+but Claude Code decides by itself whether it loads a skill: in a trial with real sessions
+the owners closed without it, and one told of the next card only in its last words, which
+no report shows.
+
+**One card has one owner**, also when a core stops in the middle of a start, or ends
+one that took longer than two minutes. The core writes down the role, the name of the
+branch and the session that gets the report before the call. The next try is the same
+call, and kalfa goes on with the Task of that name, or says that its session lives. One
+start runs at a time, answers before marked cards and those before the others, since
+kalfa puts the starts in a line in any case.
+
+What kalfa refuses stands on the card in kalfa's words. Where the reason can pass,
+such as another start that is at work, the core tries again when a session starts or
+ends or the card changes, three times at most for one yes. Where it lasts, such as a
+Project that booster does not have, the core waits for a change of the registry or
+of the card. The Operator can have it tried at once with Give again.
+
+**The way before.** kalfa's list of Agents says whether it can start an owner. With
+an older kalfa, and for a card that is no Note, the core gives the card to the main
+session of the Agent that owns its Project, which starts when none lives, as a
+prompt of its own. The prompt has all that the card says, what the yes is for and
+what it is not for (a payment, infrastructure, a secret), and the way from there:
+look that the yes still holds, give a raw card a goal and a Done when, start a
+worker or an orchestrator, and tie the card to the Task. It goes through the queue,
+so it disturbs neither a turn nor a text that the Operator is typing. The rest of
+this part up to the machines is about that way.
 
 There is no limit on the cards in work and no setting for one. But a session has
 one card in its line at a time, and gets the next one when its agent took that.
 Ten cards that move together all arrive, one turn after the other, which is how a
 queue would hand them over in any case. What the one place gains is that their
-order stays the one of Ready until the last moment, that the result of a worker
+order stays the one of Ready until the last moment, that any other prompt
 comes between two cards and not behind ten, and that cards never fill the line,
 which has room for 32 prompts. Rejected: one prompt with all the cards, since an
 agent that reads ten at once starts some and forgets the others, and none of them
@@ -1279,7 +1409,7 @@ line is given anew, one that waits there stays, and one that left it was taken.
 The line types nothing more once the core begins to stop, since a prompt that is
 typed after the last save would be typed again by the next core. A card that
 stood in Ready before booster did this is given at the first start of the new
-version. And no two machines give one card: it names the machine on which the
+version. In both ways no two machines start one card: it names the machine on which the
 Operator moved it to Ready, and only the core there gives it. On another one the
 card says which machine starts it, and Start it here moves the yes to that one,
 for when the first will not come to it.
@@ -1462,8 +1592,7 @@ Rejected: a second button to keep a note, with a ring that fills until the start
 page of its own for the briefs, and a note box with two ways out of it, with groups in
 the columns and the briefs in the island (the Operator picked the smallest change); a
 branch that collects the repairs of a day, since what goes out would not be what was
-tested; a start past the main session, which knows what else changes the same files; and
-the word supervised for the guided mode, which means that the Operator
+tested; and the word supervised for the guided mode, which means that the Operator
 [writes the code](supervised.md).
 
 #### What is there of the autonomous cards
@@ -1522,13 +1651,14 @@ it. So a waiting answer needs no store of its own, and a core that stops before 
 finds it again. That first line is for the programs: booster shows it nowhere, not in a
 name, a sort or a prompt, and gives it back whole when it writes the words.
 
-An answered card stands in In work, since its work has begun, and goes to the main session
-at once and before every new card. A new card that waits in the line of that session steps
-back behind it; one whose prompt was typed already does not. Until the next Task has
+An answered card stands in In work, since its work has begun, and its next owner starts at
+once and before every new card. With a kalfa that cannot start one, the card goes to the
+main session instead: a new card that waits in the line there steps back behind it, and one
+whose prompt was typed already does not. Until the next Task has
 started an agent is refused the card's title, goal, Done when and kind, so that the Task
 gets the goal that the Operator answered. An answer is the yes to what its words say, also
-to a payment that was the question, and to nothing else. The prompt names the same
-command as a first start, with a new branch: kalfa reads from the Note whether it is a
+to a payment that was the question, and to nothing else. The start is the same
+command as the first one, with a new branch: kalfa reads from the Note whether it is a
 change, an answer or an undo, and from where the branch starts. The next Task has the
 Operator's words, and its brief also shows what the Tasks before it did. A card whose work
 was undone is in Inbox again, guided and with no Task.
@@ -1785,7 +1915,8 @@ and a core that was stopped for a while in place of a sleep, the reason was ther
 1.3 s, after 6.6 s when the first run found no network, and after 26.3 s when a run from
 before the sleep had to come to its limit first; with the kalfa of 2026-12-26 and a
 remote on the same disk it was 1.5 s, and 1.6 s until the window's island had it on the
-screen. A machine that really slept was not measured yet.
+screen. A Mac whose lid was closed for 26 minutes said that it was offline 4 s after the wake,
+and was in step after 17 s (2026-12-30).
 
 **`core.log` has a line for each run after a wake or the network,** up to the first one
 that does not fail: what started it, how long it took, how it ended, and when the next
@@ -2058,6 +2189,62 @@ number (the groups say how old they are). Rejected for the look: five columns of
 same cards, in which a question is one among many, and what waits laid out on top
 with the way of the rest below it, which moves the whole Board when an agent asks.
 
+### Cards from agents
+
+This is a design of 2026-12-30 that is not built yet. Its statements and its steps stand in
+[part 19 of the Plan](plan.md#19-agents-go-on-and-inbox-is-the-operators); here are the
+reasons and the form in the window.
+
+**What was wrong.** Inbox was made for the Operator's notes. In the last days of 2026 the
+agents wrote more cards than the Operator, since each next step and each fault that they came
+across became one. On 2026-12-30 it held 107 cards, 63 of them by agents, with titles of 15
+words in the middle and texts of a hundred. The Operator could not read their own Inbox any
+more. And work stood still: a next step lay between the others as a card that the Operator had
+not made, often did not know of, and had to drag to Ready.
+
+**The next step is no card.** Of the seven agents' cards that the Operator had moved to Ready
+by hand, five were the next step of work that had their yes. So that yes now covers the whole
+of the work, and the agents go on until something on the closed list of
+[autonomous cards](#autonomous-cards) needs a person. A stop is then a question in For you,
+which is where the Operator looks, and the card of the work shows its steps as a Plan's card
+does already. Rejected: a question for each next step, which is the same wait in another
+place; and a card for each next step with a notice, which the Operator would still have to
+drag.
+
+**A find is a card, and waits.** By a reading of the agents' 28 open cards that were not
+deferred, 18 were faults outside the work that found them, 7 were continuations and 3 ideas. A
+fault is worth keeping, nothing stands still while it waits, and no yes covers it. So it is
+the one card that an agent writes by itself. Rejected for now: finds that start by themselves
+within the limits of the autonomous cards. It can be added as one statement when a week shows
+that they pile up.
+
+**Whose a card is follows from who decided on it**, and not from its size or kind. A split by
+size would bring the agents' larger cards back between the Operator's. It needs no new field:
+kalfa takes the Operator's words from the Operator alone, and the core already lists a place
+that they gave a card as theirs, which is what Take does. A card with neither is an agent's.
+How a card says that the Operator asked for it in a talk, or put it off there with Later, is
+open: kalfa must hold that answer, since no agent can write the Operator's words.
+Rejected: a tag or a filter, with which the cards still stand between each other until one
+thinks of it.
+
+**In the window** the agents' cards are one more group of Inbox, From agents, directly under
+New. Closed, it is one row with its number and how many are new since it was last open. It
+opens in place as the others do: by Project, each card with its name and its one sentence, and
+Start, Take and Close under the pointer. What is put off stands at its foot. The search, the
+chips and the keys work on it as on each group, and the number beside the name of Inbox counts
+the Operator's cards alone. From Ready on nothing tells the two apart. It is drawn in
+[`design/mockup/inbox-apart.html`](../design/mockup/inbox-apart.html) beside the two forms that
+were not taken. A switch under the name of Inbox, with a side for each, gives the agents' cards
+the whole height, but it is a second place to look at, with a state and keys of its own; it was
+taken first, against a row at the foot, which lies under the edge of the window when the
+Operator's own groups fill it. Directly under New the row is in sight without that. Two halves,
+one above the other, show both at all times and give neither enough room.
+
+**The short form** holds for all that an agent writes on a card, also for what the sort adds
+to the Operator's. Its limits, 8 and 20 words, are numbers of this design with no proof behind
+them. A program has to hold them, since agents write long when only a rule asks them not to, so
+kalfa refuses a longer card and says which part is too long.
+
 ## Views in slots
 
 Every side panel is a **view** in a **slot**, as in JetBrains. Each side has a
@@ -2179,11 +2366,11 @@ gets wrong.
 
 The mark goes with the Operator's own next prompt, or with **Needs no answer**
 in the bar over the session, where the question stands. A prompt that a program
-typed, such as the result of a worker, is no answer: the question outlives that
-turn, unless the turn ends with one of its own. A look is no answer either. It
-takes the notification away, as for every other state, and leaves the mark,
-since an Operator who reads a question and goes on to the next session would
-lose it otherwise. The question also outlives a restart of the core, which does
+typed, such as the result of a worker in an orchestrator, is no answer: the
+question outlives that turn, unless the turn ends with one of its own. A look is
+no answer either. It takes the notification away, as for every other state, and
+leaves the mark, since an Operator who reads a question and goes on to the next
+session would lose it otherwise. The question also outlives a restart of the core, which does
 not notify of it again.
 
 A dialog, such as Claude Code's question with its options or a permission, does
@@ -2230,9 +2417,9 @@ The two cases above change only what the Operator is shown. What booster does
 with an agent goes by what its program does: an agent that asks in its text, or
 left a shell running, has ended its turn and takes the next prompt at once. With
 one state for both, the result of a worker would wait for ever behind a
-question. The core therefore keeps the two apart (`Status` and `Shown` in
-`internal/agentstate`): prompts, closes, `booster wait` and the reads of kalfa go
-by the first, and all that the Operator sees goes by the second.
+question of its orchestrator. The core therefore keeps the two apart (`Status`
+and `Shown` in `internal/agentstate`): prompts, closes, `booster wait` and the
+reads of kalfa go by the first, and all that the Operator sees goes by the second.
 
 ### A session that ended
 

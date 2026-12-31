@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { agentsFor, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameInFile, nameOf, noteFoot, oneLine, projectName, quoted, readyText, startSays, startStuck, startText, theCards, verdictText } from "./cards";
+import { agentsFor, doingOf, endText, firstWords, fixedWhy, isRaw, markText, markWhy, mayGo, mayPlace, movedAt, nameInFile, nameOf, noteFoot, oneLine, projectName, quoted, readyText, startSays, startStuck, startText, theCards, verdictText, waitsSays, waitsText, ownerRole } from "./cards";
 import type { Card, CardMark, Session } from "./core";
 import { card, closedAt, joined, session, shell } from "./fixtures";
 import { ageText } from "./overview";
@@ -59,6 +59,10 @@ test("a card of Ready says what became of the yes to it", () => {
   expect(says({ state: "line", before: 3 })).toBe("Goes to its agent after 3 cards");
   expect(says({ state: "waits", for: "2", forName: "The gate", reason: "r" })).toBe("Waits for “The gate”");
   expect(says({ state: "failed", reason: "no Agent owns the Project p" })).toBe("Not given: no Agent owns the Project p");
+  expect(says({ state: "starting", owner: true })).toBe("Its owner starts");
+  expect(says({ state: "line", owner: true })).toBe("Its owner starts now");
+  expect(says({ state: "line", owner: true, before: 2 })).toBe("Its owner starts after 2 cards");
+  expect(says({ state: "failed", owner: true, reason: "the Project is closed" })).toBe("Not started: the Project is closed");
   expect(says({ state: "elsewhere", machine: "den" })).toBe("Starts on den");
   expect(says({ state: "elsewhere" })).toBe("No machine starts it");
 });
@@ -128,8 +132,19 @@ describe("what it says", () => {
     const c = card("1@p", { column: "work" });
     expect(doingOf(c, undefined, "", now)).toEqual({ state: "off", words: "No session runs", age: "" });
     expect(doingOf(c, session("a@p:working"), "", now).state).toBe("working");
+    const waits = { for: "2", forName: "The gate", reason: "the same files", since: at(13, 11, 48) };
+    const waiting = card("1@p", { column: "work", work: { session: "a", waits } });
+    expect(doingOf(waiting, session("a@p:idle"), "", now)).toEqual({ state: "idle", words: "Waits for “The gate”", age: "12 min" });
+    expect(waitsSays(waiting)).toMatchObject({ text: "Waits for “The gate”.", reason: "the same files" });
+    expect(waitsText(card("1@p", { work: { waits: { ...waits, over: true } } }))).toBe("“The gate” has its result");
+    expect(doingOf(card("1@p", { column: "work", work: { starting: true } }), undefined, "", now)).toEqual({ state: "none", words: "Its owner starts", age: "" });
     expect(doingOf(c, session("a@p:background"), "", now)).toMatchObject({ state: "background", words: "works, 1 in background" });
   });
+});
+
+test("an orchestrator does a Plan, and what an agent said goes first", () => {
+  const plan = card("1@p", joined("topic"));
+  expect([card("1@p"), card("1@p", { owner: "orchestrator" }), plan, { ...plan, owner: "worker" }, card("1@p", { owner: "fleet" })].map(ownerRole)).toEqual(["worker", "orchestrator", "orchestrator", "worker", "worker"]);
 });
 
 test("cards go to the agents of their Projects, never to a shell", () => {

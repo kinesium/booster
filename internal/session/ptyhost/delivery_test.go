@@ -96,12 +96,15 @@ func TestPromptWaitsForQuiet(t *testing.T) {
 	slow := fastTiming
 	slow.quiet = 400 * time.Millisecond
 	h, id, a := deliveryHost(t, slow)
+	began := time.Now()
 	report(t, h, id, agentstate.Report{Event: agentstate.Started})
 	if d := send(t, h, id, "soon"); !d.Queued {
 		t.Fatal("a prompt to an agent that just started was not queued")
 	}
-	notTyped(t, a, "soon", "before the agent was quiet")
 	readUntil(t, a, "soon")
+	if waited := time.Since(began); waited < slow.quiet {
+		t.Fatalf("the prompt was typed after %s, before the agent was quiet", waited)
+	}
 }
 
 // TestOnePromptPerTurn: the second waiting prompt follows only once the agent

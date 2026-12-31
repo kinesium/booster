@@ -326,6 +326,7 @@ func (s *Store) Place(id string, p Place) (Card, error) {
 			if before == nil {
 				before = new("") // a card that comes to a column goes to its foot
 			}
+			st.startsFrom(c, p.From)
 		}
 		switch {
 		case p.Before != nil && c.Column != Ready:
@@ -501,6 +502,9 @@ func (s *state) shape(c *Card, sh Shape) error {
 	if err := c.shapeKind(sh.Kind); err != nil {
 		return err
 	}
+	if err := c.shapeOwner(sh.Owner); err != nil {
+		return err
+	}
 	if err := c.shapeMode(sh.Mode); err != nil {
 		return err
 	}
@@ -598,7 +602,7 @@ func (s *Store) Link(id string, l Links) (Card, error) {
 				c.Task = nil
 				c.unmark()
 			}
-			if g, ok := st.starts.Given[id]; ok {
+			if g, ok := st.starts.Given[id]; ok && g.Call == nil {
 				g.Begun = c.Task != nil
 				st.starts.Given[id] = g
 			}

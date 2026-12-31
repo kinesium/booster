@@ -158,30 +158,48 @@ func (o *Overview) Ended(s session.Info, at time.Time) {
 	one.Project, one.Branch = before.Project, before.Branch
 	o.src.Past.Add(one)
 	go func() {
-		o.src.Past.Placed(s.ID, o.placeOf(s).Or(before.Place))
-		if s.Finished == nil {
-			o.SettlePast(context.Background())
+		at, unread := o.placeOf(s)
+		o.src.Past.Placed(s.ID, at.Or(before.Place))
+		if s.Finished != nil {
+			return
 		}
+		if unread {
+			if at.Task = o.readTaskOf(context.Background(), s); at.Task != "" {
+				o.src.Past.Placed(s.ID, at.Or(before.Place))
+			}
+		}
+		o.SettlePast(context.Background())
 	}()
 }
 
 // placeOf says where a session works, as far as booster knows it with no run of
-// kalfa.
-func (o *Overview) placeOf(s session.Info) past.Place {
-	var at past.Place
+// kalfa; unread says that the Tasks of its Project were never read.
+func (o *Overview) placeOf(s session.Info) (at past.Place, unread bool) {
 	overview, err := o.src.Projects()
 	if err != nil {
-		return at
+		return at, false
 	}
 	i, j := project.Locate(s.ProjectDir(), overview.Projects)
 	if i < 0 {
-		return at
+		return at, false
 	}
 	at.Project, at.Branch = overview.Projects[i].Name, overview.Projects[i].Worktrees[j].Branch
-	if _, task := o.Tasks(nil, overview.Projects).taskOf(s); task != nil {
+	tasks := o.Tasks(nil, overview.Projects)
+	if _, task := tasks.taskOf(s); task != nil {
 		at.Task = task.ID
 	}
-	return at
+	return at, tasks.last[i].list == nil
+}
+
+func (o *Overview) readTaskOf(ctx context.Context, s session.Info) string {
+	k, err := o.read(ctx, false)
+	if err != nil {
+		return ""
+	}
+	if _, task := k.taskOf(s); task != nil {
+		return task.ID
+	}
+	return ""
 }
 
 func (o *Overview) TaskClosed(s session.Info) bool {

@@ -56,7 +56,7 @@ func shortIDsWorld(t *testing.T, short bool) *world {
 	w.kalfa.tasks = map[string][]kalfa.Task{"/src/kalfa": tasks, "/src/booster": late}
 	w.kalfa.requests = threads
 	w.kalfa.errs = map[string]error{}
-	w.view(t, true)
+	w.viewUntilTheTasksAreKept(t)
 	return w
 }
 

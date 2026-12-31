@@ -448,10 +448,17 @@ that started the work and in For you ([Reports](window.md#reports)). The core ke
 report from the moment when kalfa tells it of the result until the Operator has seen
 it, also after a prompt gave the result to the agent. The line names the Task or the
 request, and the core takes the rest from kalfa. For a Task that is its close: what is
-there now, how the Done when was answered, with the proof or the reason, and the next
-step. For a request it is the last answer. A report is named by the card or the Task.
-When kalfa no longer has the Task or the thread, the report is the line alone. kalfa's
-close does not say what nobody checked, so a report does not either.
+there now, how the Done when was answered, with the proof or the reason, what nobody
+checked, and the next step. For a request it is the last answer. A report is named by the
+card or the Task. When kalfa no longer has the Task or the thread, the report is the line
+alone. A close with an older kalfa does not say what nobody checked, and then the report
+does not either.
+
+An agent names the next step as cards: `kalfa planner task close --next-card <note>`, once
+for each. The report shows them by their names, and Start is the Operator's move of one to
+Ready. Once a card was started from the report and none of the others is left to start, the
+core takes the report away as by "Seen". The report of a card that was started from another
+one comes back to the same session.
 
 A later result of the same Task or request takes the place of the report before it. A
 Task whose card was accepted on the Board has none, and after 30 days one goes in any
@@ -461,8 +468,10 @@ beside none while its Agent has no main session.
 The reports are in `results.json` too. The feed has them as `reports`, the oldest first:
 `id`, `at`, `name`, `end` (`done`, `not-done`, or `asks` for a question on a request), and
 where there is one `agent`, `session`, `task`, `shortId`, `project`, `to`, `says`,
-`proof`, `next`, and `waits` until a prompt has brought the result. `DELETE
-/api/reports/{id}` takes one away.
+`proof`, `notChecked`, `next`, `nextCards` (each with `id`, `name`, `project`, `state` of
+`open`, `ready`, `begun` or `gone`, and its `start`), and `waits` until a prompt has brought
+the result. `DELETE /api/reports/{id}` takes one away. `POST /api/reports/{id}/start` with
+`card` moves one of its next cards to Ready, for the window alone.
 
 `node frontend/scripts/reports-run.mjs <empty folder> <kalfa.mjs>` runs all of it with a
 real core, the real kalfa and a stand-in for Claude Code.

@@ -30,7 +30,7 @@ import { agentsFor, beforeWork, nameInFile, nameOf, theCards } from "./cards";
 import { CardsTool } from "./CardsTool";
 import { closeQuestion } from "./closing";
 import { agentToOpen, checkoutsOf, crewOf, membersOf, seatOf, startPlaces } from "./crew";
-import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type DeskFolder, type FinishedSession, type HeldCode, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
+import { Core, CoreError, readParams, type AgentChange, type AgentKind, type AskQuote, type DeskFolder, type FinishedSession, type HeldCode, type NextCard, type Offer, type Overview, type Project, type Report, type Session, type SyncView, type ThemesState, type UpdateView, type VersionNews, type WaitingResult, type WorkClick } from "./core";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { Dock } from "./Dock";
 import { hasOpenTask, isEnded } from "./ended";
@@ -972,6 +972,7 @@ function WindowPage() {
     attempt(core.reportSeen(r.id));
     if (worker) takeAway(worker.id);
   };
+  const startNext = (r: Report, next: NextCard) => attempt(board.startNext(r.id, next.id));
   /**
    * A finished session has no terminal to show, so the Operator comes to the
    * one that got its result, and has seen it then, also when that one is on
@@ -1565,9 +1566,9 @@ function WindowPage() {
                 reviewing={active?.review && !walk.showing ? active.path : null}
                 walk={{
                   ...walk,
-                  play: () => {
+                  play: (commit) => {
                     dispatch({ type: "code", group: projectAt.project });
-                    walk.play();
+                    walk.play(commit);
                   },
                 }}
                 onReview={(path) => {
@@ -1954,7 +1955,9 @@ function WindowPage() {
               setOpenPlate(w.session!);
               dispatch({ type: "session", id: w.session! });
             }}
+            sessions={sessions}
             onSeen={reportSeen}
+            onStart={startNext}
             onDismiss={dismiss}
           />,
         );
@@ -2089,6 +2092,8 @@ function WindowPage() {
     now,
     onChoose: setChosenReport,
     onSeen: reportSeen,
+    onStart: startNext,
+    sessions,
   };
   const newsOfVersion = !dialog && update.view?.news ? versionNews(update.view, update.view.news) : null;
   /** What is open in the island: the Operator's own, else a question, else an update that they asked for, else the sync, else a version that fell, else a word: that work is done or came here, or that another version runs. */
@@ -2341,7 +2346,7 @@ function WindowPage() {
               )}
               {shown && isEnded(shown) && !movedRow?.moved && room === "agents" && !transcript && !past && <EndedStrip session={shown} taskOpen={hasOpenTask(tree, shown.id)} onBack={() => attempt(bringBack(shown.id))} onClose={() => close(shown)} />}
               <section className={walk.showing ? "code-room walking" : "code-room"} aria-label="The code room" style={{ display: inCode ? undefined : "none" }}>
-                {walk.showing && <WalkView ref={walkKeys} showing={walk.showing} core={core} room={code} seen={inCode && !ui.map} onLeave={leaveWalk} />}
+                {walk.showing && <WalkView key={walk.showing.commit} ref={walkKeys} showing={walk.showing} core={core} room={code} seen={inCode && !ui.map} onLeave={leaveWalk} />}
                 <CodeView
                   checkout={checkout}
                   editor={codeState}

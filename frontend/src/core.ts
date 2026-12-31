@@ -1,7 +1,7 @@
 /** The core's HTTP API over loopback TCP, as the window's page reaches it. */
 
 import type { PartSound } from "./walk/Teller";
-import type { Walk, WalkState } from "./walk/walk";
+import type { KeptWalk, Walk, WalkState } from "./walk/walk";
 
 export type Kind = "claude" | "pi" | "shell";
 /** The kinds that run an agent; a shell is the Operator's own. */
@@ -354,12 +354,15 @@ export interface CardWork {
   plan?: CardPlan;
   /** Why the work is not known as it is now. */
   problem?: string;
+  waits?: { for: string; forName?: string; reason: string; since: string; over?: boolean };
+  starting?: boolean;
 }
 
 /** What became of the yes to a card of Ready, while it has no Task. */
 export interface CardStart {
-  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, or it is another machine's to start. */
-  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere" | "timed";
+  /** An agent has it, it waits in a session for its turn, it comes after other cards, it waits for another card, no session could get it, it is another machine's to start, it starts by itself at a time, or its owner starts. */
+  state: "given" | "queued" | "line" | "waits" | "failed" | "elsewhere" | "timed" | "starting";
+  owner?: boolean;
   /** The session that got it, with its title then, and when; ended when it lives no more. */
   session?: { id: string; title: string };
   at?: string;
@@ -419,6 +422,7 @@ export interface Card {
   work?: CardWork;
   start?: CardStart;
   kind?: string;
+  owner?: string;
   mode?: { at?: string; changed?: string };
   reply?: CardReply;
   needs?: CardPart[];
@@ -496,6 +500,14 @@ export interface WaitingResult {
   seen: boolean;
 }
 
+export interface NextCard {
+  id: string;
+  name: string;
+  project?: string;
+  state: "open" | "ready" | "begun" | "gone";
+  start?: CardStart;
+}
+
 /** What came of a piece of work that a session gave away: a Task that was closed, or a request that was answered or ended. */
 export interface Report {
   id: string;
@@ -515,7 +527,9 @@ export interface Report {
   to?: string;
   says?: string;
   proof?: string;
+  notChecked?: string;
   next?: string;
+  nextCards?: NextCard[];
   /** The session's next prompt still brings it to the agent. */
   waits?: boolean;
 }
@@ -1613,6 +1627,10 @@ export class Core {
     return this.call("DELETE", `/api/reports/${id}`);
   }
 
+  startNext(report: string, card: string, share?: string): Promise<Card> {
+    return this.call("POST", `/api/reports/${encodeURIComponent(report)}/start`, { card, share });
+  }
+
   /** Writes a note: a card of Inbox, with the Operator's title when they gave one. The context is what the window showed, of the Project of. */
   addCard(card: { project: string; title?: string; text: string; context: string; of: string; autonomous?: boolean }): Promise<Card> {
     return this.call("POST", "/api/cards", card);
@@ -1786,6 +1804,11 @@ export class Core {
   /** Has an agent write the walk of that work; a CoreError with status 409 when newer work was merged, or another walk is being written. */
   makeWalk(project: string, dir: string, commit: string, voice: string): Promise<unknown> {
     return this.call("POST", `/api/projects/${encodeURIComponent(project)}/walk?${new URLSearchParams({ dir })}`, { commit, voice });
+  }
+
+  /** The walks that were written through merges of a checkout's repository, the newest merge first. */
+  walks(project: string, dir: string): Promise<KeptWalk[]> {
+    return this.call("GET", `/api/projects/${encodeURIComponent(project)}/walks?${new URLSearchParams({ dir })}`);
   }
 
   stopWalk(commit: string): Promise<unknown> {

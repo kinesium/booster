@@ -90,11 +90,12 @@ func (c *Client) Agents(ctx context.Context, dir string) (agents []Agent, proble
 	var doc struct {
 		Agents   []Agent  `json:"agents"`
 		Replies  []string `json:"replies"`
+		Starts   []string `json:"starts"`
 		Problems []string `json:"problems"`
 	}
 	err = c.run(ctx, dir, &doc, "agents", "list")
 	for i, a := range doc.Agents {
-		doc.Agents[i].Replies = doc.Replies
+		doc.Agents[i].Replies, doc.Agents[i].Starts = doc.Replies, doc.Starts
 		// nil is a document without the key; an Agent that owns none has an
 		// empty list.
 		if a.Repositories == nil {

@@ -31,6 +31,10 @@ type desk struct {
 	lines   map[string][]session.Prompt // what waits, by the session
 	got     map[string][]string         // what each agent got
 	changes int
+
+	agents     []kalfa.Agent
+	startOwner func(context.Context, kalfa.OwnerStart) (kalfa.StartedOwner, error)
+	changed    []string
 }
 
 func newDesk(t *testing.T) *desk {
@@ -92,7 +96,10 @@ func (d *desk) giver() {
 			d.lines[id] = slices.DeleteFunc(d.lines[id], func(p session.Prompt) bool { return p.Key == key })
 			return len(d.lines[id]) < before, nil
 		},
-		OnChange: func() { d.changes++ },
+		OnChange:   func() { d.changes++ },
+		Agents:     func() []kalfa.Agent { return d.agents },
+		StartOwner: d.startOwner,
+		Changed:    func(project string) { d.changed = append(d.changed, project) },
 	})
 }
 
@@ -761,7 +768,7 @@ func TestStopWaitsForTheLook(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Stop did not return")
 	}
-	if troubles, _ := d.book.read(); len(troubles) != 0 {
+	if troubles, _, _ := d.book.read(); len(troubles) != 0 {
 		t.Errorf("a stop counts as a failure: %+v", troubles)
 	}
 }
