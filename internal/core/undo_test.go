@@ -16,6 +16,7 @@ import (
 	"github.com/stevetosak/booster/internal/cardwork"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/reports"
+	"github.com/stevetosak/booster/internal/results"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -36,6 +37,9 @@ func (o oneNote) Ask(ctx context.Context) (cards.Answer, error) {
 func (o oneNote) ListNotes(context.Context) (kalfa.NoteList, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if len(o.note) == 0 {
+		return kalfa.NoteList{Machine: "desk", Places: []kalfa.NotePlace{o.place}}, nil
+	}
 	b, err := json.Marshal(o.note)
 	if err != nil {
 		return kalfa.NoteList{}, err
@@ -61,10 +65,13 @@ const aStop = "The tiles cost money, so the Task is closed as stopped.\n\nMay I 
 
 type answersCore struct {
 	Paths
-	gate  string
-	home  oneNote
-	store *cards.Store
-	deck  *cardwork.Deck
+	gate     string
+	home     oneNote
+	store    *cards.Store
+	deck     *cardwork.Deck
+	told     reports.Sources
+	results  *results.Store
+	projects cardwork.ProjectsRead
 }
 
 func autonomousCore(t *testing.T, end *kalfa.End) (a answersCore) {
@@ -84,7 +91,9 @@ func autonomousCore(t *testing.T, end *kalfa.End) (a answersCore) {
 			t.Fatal(err)
 		}
 		cfg.Cards = cardwork.New(store, cardwork.Sources{Sessions: cfg.Backend.List, Projects: cfg.Projects.Overview, Tasks: cfg.Overview.Tasks, Settle: cfg.Backend.Settle})
+		cfg.Reports.Card = store.Tied
 		a.home, a.store, a.deck = home, store, cfg.Cards
+		a.told, a.results, a.projects = cfg.Reports, cfg.Results, cfg.Projects.Overview
 	})
 	theClosedTasks(t, a.Paths, end, nil)
 	for _, id := range []string{"feat-gate", "feat-lamp"} {

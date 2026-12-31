@@ -535,9 +535,13 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		StartOwner: func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
 			return kalfaCLI.StartOwner(ctx, e.paths().Socket, s)
 		},
-		Starts:   starts,
-		Changed:  tasks.Changed,
-		OnLooked: func(all cardwork.ProjectsRead) { putAwayStarted(told, kept, waiting, live(), all) },
+		Starts:  starts,
+		Changed: tasks.Changed,
+		OnLooked: func(all cardwork.ProjectsRead) {
+			sessions := live()
+			putAwayStarted(told, kept, waiting, sessions, all)
+			told.PutAwayAnswered(sessions, all, kept.Answered, waiting.PutAway)
+		},
 		OnChange: feeds.Changed,
 		Limits:   func() *agentwork.Limits { return host.Limits() },
 	})
