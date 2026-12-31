@@ -1378,6 +1378,17 @@ something else than the work does. With the link taken away it stands in its sto
 that kalfa does not know holds no card; the card stands in its stored column and
 says so. While kalfa fails, a card stays as the last good read had it.
 
+A tie does not always say that the card is the Task's work. A worker writes what else it
+finds as a Note, and can name its own Task there as the place of the find; the find then stood
+in For you as a second result, and an Accept closed it unread. So a card is taken for a find
+when an agent wrote it after its Task had begun, and the Task is autonomous or has a card from
+before. An autonomous Task starts from its card, so what is written later is never that card.
+What the Operator wrote keeps its tie, and so does the only card of a guided Task, which an
+agent may write for work that goes on already. A find shows in Inbox at once, and the machine
+that it was written on then takes the tie off its Note, since kalfa starts no Note that has a
+Task. Rejected: the first tied card alone as the work, since that one gets a new Task with an
+answer, and the find would come back as a result.
+
 kalfa archives the record of a closed Task after a few days in which the
 repository was worked on, and names that Task no more, while a result may wait for
 weeks. So the core keeps the Task and how it was closed as soon as it has read

@@ -71,6 +71,7 @@ type Giver struct {
 	holds    map[string]hold
 	renamed  map[string]int
 	tied     map[string]bool
+	untied   map[string]time.Time
 
 	stop    context.CancelFunc
 	ctx     context.Context
@@ -78,7 +79,7 @@ type Giver struct {
 }
 
 func NewGiver(deck *Deck, src GiverSources) *Giver {
-	g := &Giver{deck: deck, src: src, wake: make(chan struct{}, 1), gap: 100 * time.Millisecond, typed: map[string]bool{}, outcomes: make(chan outcome, 1), holds: map[string]hold{}, renamed: map[string]int{}, tied: map[string]bool{}}
+	g := &Giver{deck: deck, src: src, wake: make(chan struct{}, 1), gap: 100 * time.Millisecond, typed: map[string]bool{}, outcomes: make(chan outcome, 1), holds: map[string]hold{}, renamed: map[string]int{}, tied: map[string]bool{}, untied: map[string]time.Time{}}
 	g.ctx, g.stop = context.WithCancel(context.Background())
 	deck.wake, deck.calling = g.Wake, func() string { return g.calling }
 	return g
@@ -162,6 +163,7 @@ func (g *Giver) look(ctx context.Context) {
 	typed := g.takeTyped()
 	g.takeOutcome()
 	g.withdrawStrays()
+	g.untieFinds()
 	list, starts := g.deck.Store.Board()
 	for _, id := range slices.Sorted(maps.Keys(starts.Given)) {
 		given, ok := g.settle(id, starts.Given[id], typed)

@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 const home = process.env.HOME;
 const note = (kind, text) => appendFileSync(`${home}/acts.log`, `${JSON.stringify({ kind, at: Date.now(), session: process.env.BOOSTER_SESSION_ID, ...text })}\n`);
@@ -11,8 +12,8 @@ async function waitsFor(name) {
   while (existsSync(`${home}/holds-${name}`)) await new Promise((done) => setTimeout(done, 50));
 }
 
-function kalfa(id, args, input) {
-  const { status, stdout, stderr } = spawnSync("kalfa", args, { input, encoding: "utf8", env: { ...process.env, CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: id } });
+function kalfa(id, args, input, cwd) {
+  const { status, stdout, stderr } = spawnSync("kalfa", args, { input, cwd, encoding: "utf8", env: { ...process.env, CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: id } });
   note("kalfa", { args, status, says: `${stdout}${stderr}`.trim() });
   return { status, says: `${stdout}${stderr}`.trim(), out: stdout };
 }
@@ -74,11 +75,20 @@ export async function acts(prompt, id) {
   finishes(task, of, prompt, id);
 }
 
+function writesFinds(task, id) {
+  if (!existsSync(`${home}/finds`)) return;
+  const repository = dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir"));
+  for (const { title, isTied } of JSON.parse(readFileSync(`${home}/finds`, "utf8"))) {
+    kalfa(id, ["planner", "note", "add", "--title", title, ...(isTied ? ["--task", task] : [])], "Found on the way.", repository);
+  }
+}
+
 function finishes(task, of, prompt, id) {
   const { after } = JSON.parse(kalfa(id, ["planner", "task", "show", "--task", task, "--json"]).out).task;
   const own = `${home}/ends-as-${of}`;
   const ends = after ? "done" : readFileSync(existsSync(own) ? own : `${home}/ends-as`, "utf8").trim();
   works(task, after, ends);
+  writesFinds(task, id);
   const [flags, answer, ...more] = closes[ends];
   const said = /(?:wants|answers|They say): "([^]*?)"\. /.exec(prompt)?.[1] ?? "no words";
   const changed = after ? `${after.reply === "undo" ? "The search is as it was before" : "The search goes on after the answer"}: ${said}` : "The search finds a boat by its name, and shows the berth where it lies tonight.";
