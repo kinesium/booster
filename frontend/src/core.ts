@@ -101,7 +101,7 @@ export interface Brief {
 }
 
 /** What a restart of a session waits for. */
-export type RestartHold = WaitingPrompts["reason"] | "queue" | "background" | "wakeup" | "trial" | "program";
+export type RestartHold = Exclude<WaitingPrompts["reason"], "pause"> | "queue" | "background" | "wakeup" | "trial" | "program";
 
 /** The harnesses that are installed now, for the kinds that have a session, and what holds the restart of each agent's session; none when nothing does. */
 export interface RestartPlan {
