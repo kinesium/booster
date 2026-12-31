@@ -65,3 +65,38 @@ func TestTheWorkOfASession(t *testing.T) {
 		}
 	}
 }
+
+func TestWhoseMoveTheWorkOfASessionIs(t *testing.T) {
+	w := pastWorld(t, nil)
+	w.kalfa.tasks = map[string][]kalfa.Task{"/src/booster": {{ID: "t", Status: kalfa.StatusOpen, Session: booster("w")}}}
+	works := func(r kalfa.Request) map[string]SessionWork {
+		w.kalfa.requests = []kalfa.Request{r}
+		w.viewUntilTheTasksAreKept(t)
+		on := func(id, role, dir string) session.Info { return in(of(id, role, "m"), dir) }
+		tasks, out := w.Tasks(nil, w.projects), map[string]SessionWork{}
+		for _, s := range []session.Info{on("asker", kalfa.RoleRequest, "/src/kalfa"), on("taker", kalfa.RoleRequest, "/src/kalfa"), on("w", kalfa.RoleWorker, "/src/booster")} {
+			out[s.ID], _ = tasks.WorkOf(s)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		status, waits string
+		asker, taker  bool
+	}{
+		{"open", "", true, false},
+		{"question", "", false, true},
+		{"answered", "", false, true},
+		{"open", kalfa.WaitsOperator, true, true},
+	} {
+		r := thread("r-"+c.status+c.waits, "infra", "kalfa", booster("taker"), booster("asker"), nil)
+		r.Status, r.Waits = c.status, c.waits
+		w.now = w.now.Add(time.Hour)
+		got := works(r)
+		if got["asker"].Thread != r.ID || got["asker"].OthersMove != c.asker || got["taker"].OthersMove != c.taker {
+			t.Errorf("%s %s: %+v", c.status, c.waits, got)
+		}
+		if got["w"].OthersMove || got["w"].Project != "booster" {
+			t.Errorf("the worker: %+v", got["w"])
+		}
+	}
+}

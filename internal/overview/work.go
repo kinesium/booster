@@ -19,6 +19,8 @@ type SessionWork struct {
 	Began        time.Time // when the read of kalfa that says so began
 	Starter      string    // the session that gets its result
 	SameID       bool      // another Project has a Task with the same id
+	Project      string    // of the Task; none for a thread
+	OthersMove   bool      // the other side of its thread, or the Operator, has the next move
 }
 
 // Works are the pieces of work of the sessions that have one, by the sessions' ids.
@@ -45,14 +47,15 @@ func (t Tasks) WorkOf(s session.Info) (_ SessionWork, ok bool) {
 	}
 	isRequest := s.KalfaRole == kalfa.RoleRequest
 	if task != nil && isTaskOf(*task, s) && (!isRequest || task.Status == kalfa.StatusOpen) {
-		return SessionWork{Task: task.ID, Repository: repositoryOf(t.projects[i]), Open: task.Status == kalfa.StatusOpen, Ended: task.ClosedMoment(), Began: t.last[i].list.began, Starter: starterOf(s, task), SameID: t.isElsewhere(i, task.ID)}, true
+		return SessionWork{Task: task.ID, Repository: repositoryOf(t.projects[i]), Open: task.Status == kalfa.StatusOpen, Ended: task.ClosedMoment(), Began: t.last[i].list.began, Starter: starterOf(s, task), SameID: t.isElsewhere(i, task.ID), Project: t.projects[i].Name}, true
 	}
 	if !isRequest {
 		return SessionWork{}, false
 	}
 	isOn := func(r kalfa.Request) bool { return receives(r, s.ID) || asks(r, s.ID) }
 	if i := slices.IndexFunc(t.threads, isOn); i >= 0 {
-		return SessionWork{Thread: t.threads[i].ID, Open: true, Began: t.asked, Starter: askerOf(t.threads[i])}, true
+		r := t.threads[i]
+		return SessionWork{Thread: r.ID, Open: true, Began: t.asked, Starter: askerOf(r), OthersMove: r.Waits == kalfa.WaitsOperator || r.WaitsForAsker() == receives(r, s.ID)}, true
 	}
 	var last *kalfa.Request
 	for _, r := range t.ended {

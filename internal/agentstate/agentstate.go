@@ -46,6 +46,8 @@ type Status struct {
 	// Rests says of a working agent that its own turn is over, and only its
 	// background subagents work.
 	Rests bool `json:"rests,omitempty"`
+	// Planned counts the wakeups after which an idle agent goes on by itself.
+	Planned int `json:"planned,omitempty"`
 }
 
 // AtStart is the Detail of an agent that waits before it reported once: for a
@@ -83,6 +85,8 @@ type Report struct {
 	// Wakeups counts the wakeups that the agent planned for itself and that a
 	// resume does not bring back.
 	Wakeups int `json:"wakeups,omitempty"`
+	// Planned counts all of its wakeups, also those that a resume brings back.
+	Planned int `json:"planned,omitempty"`
 	// Subagents says that a subagent runs on, whose question may be open.
 	Subagents bool `json:"subagents,omitempty"`
 	// Woken says that the end of a background task began the turn, and no
@@ -146,6 +150,7 @@ type Tracker struct {
 	detail     string
 	background int
 	wakeups    int
+	planned    int
 	down       string // see Down
 	status     Status
 	begun      uint64    // turns and conversations begun (Prompted, Started)
@@ -272,7 +277,7 @@ func (t *Tracker) Report(r Report) (own bool) {
 	case Finished:
 		t.turn = false
 		t.leaves(r.Background, r.Programs)
-		t.wakeups = r.Wakeups
+		t.wakeups, t.planned = r.Wakeups, max(r.Planned, r.Wakeups)
 		if !r.Subagents {
 			t.asks = 0
 		}
@@ -286,7 +291,7 @@ func (t *Tracker) Report(r Report) (own bool) {
 
 // leaves takes the background tasks that run on.
 func (t *Tracker) leaves(background, programs int) {
-	t.background, t.programs, t.ended, t.wakeups = background, min(programs, background), 0, 0
+	t.background, t.programs, t.ended, t.wakeups, t.planned = background, min(programs, background), 0, 0, 0
 }
 
 // Title takes a new terminal title of the program.
@@ -382,7 +387,7 @@ func (t *Tracker) update() {
 			next.Detail = t.detail
 		}
 	case Idle:
-		next.Background = t.background
+		next.Background, next.Planned = t.background, t.planned
 	case Working:
 		next.Rests = t.glyph == spinner && !t.turn && t.running() > 0
 	}

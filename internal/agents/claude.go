@@ -184,6 +184,7 @@ func (h ClaudeHook) State() (r agentstate.Report, ok bool) {
 				r.Programs++
 			}
 		}
+		r.Planned = len(h.Crons)
 		for _, cron := range h.Crons {
 			if !cron.Recurring {
 				r.Wakeups++

@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import type { AgentsTree, NextCard, Session } from "./core";
+import type { AgentsTree, NextCard, Session, Stuck } from "./core";
 import { agent, node, orchestrator, over, project, report, session, thread } from "./fixtures";
 import { ForYou } from "./ForYou";
-import { asksIn, countsIn, forYouList, rowsIn, type Wait } from "./forYouList";
+import { asksIn, countsIn, forYouList, rowsIn } from "./forYouList";
 import { ReportCard } from "./ReportCard";
 import { ReportPlate } from "./ReportPlate";
 import { atLastThread, factsOf, openedIn, reportLine, reportsOf, workerOf } from "./reports";
@@ -146,12 +146,19 @@ test("For you has a field under what an agent asks in words, and none under a di
 });
 
 test("For you takes the stuck Tasks that it is given, and reports alone ask nothing", () => {
-  const stuck: Wait = { key: "task t", name: "Perf", says: "It stopped and does not say what it waits for.", since: "2026-12-13T12:00:00Z", session: "w" };
-  const list = forYouList([], null, [report("a")], "/home", [stuck]);
-  expect(list.stuck).toEqual([stuck]);
+  const silent = "It stopped and does not say what it waits for.";
+  const live = [{ ...session("w@infra:idle"), title: "Perf", shortId: "p3r4" }];
+  const stuck: Stuck[] = [
+    { key: "w", session: "w", says: silent, since: "2026-12-13T12:00:00Z" },
+    { key: "gone", session: "gone", says: silent, since: "2026-12-13T12:00:00Z" },
+    { key: "request r", agent: "post", says: "No session works on the request of infra: A label", since: "2026-12-13T11:00:00Z" },
+  ];
+  const tree = treeOf(agent("post", { repositories: [{ key: "o/post", project: "post" }] }));
+  expect(forYouList(live, tree, [], "/home", stuck).stuck.map((w) => [w.name, w.project, w.session, w.leaves])).toEqual([["post", "post", undefined, "request r"], ["Perf", "infra", "w", "w"]]);
+  const list = forYouList(live, null, [report("a")], "/home", stuck.slice(0, 1));
   expect(asksIn(list)).toBe(1);
   expect(asksIn(forYouList([], null, [report("a")], "/home"))).toBe(0);
-  const html = renderToStaticMarkup(<ForYou list={list} now={now} sessions={[]} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />);
-  expect(says(html)).toEqual(["For you ", "1 stuck, 1 report", "Stuck", "Perf", "3 h", "It stopped and does not say what it waits for. ", "Look", "Reports", "Work a", "1 h", "What a changed. ", "Open"]);
+  const html = renderToStaticMarkup(<ForYou list={list} now={now} sessions={[]} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onLeave={noop} onDismiss={noop} />);
+  expect(says(html)).toEqual(["For you ", "1 stuck, 1 report", "Stuck", "Perf", "p3r4", "3 h", "It stopped and does not say what it waits for. ", "Look", "Leave it", "Reports", "Work a", "1 h", "What a changed. ", "Open"]);
   expect(says(renderToStaticMarkup(<ForYou list={forYouList([], null, [], "/home")} now={now} sessions={[]} onSession={noop} drafts={new Map()} onAnswer={async () => ({ queued: false })} onReport={noop} onSeen={noop} onStart={noop} onDismiss={noop} />))).toEqual(["For you ", "Nothing waits."]);
 });

@@ -42,6 +42,11 @@ merge, and names the way to a worker. A worker that finds a second part of its T
 and leads both, and the [Agents tree](docs/window.md#the-agents-tree) shows its parts below it. You
 get one report, on the whole. Both need the kalfa that has them.
 
+You hear of each matter once. A part of a larger work asks the session that holds the whole, and
+only that one asks you. [For you](docs/window.md#for-you) also has the work that stands still
+while nothing says what it waits for, where an agent that had given up looked like one that
+waits.
+
 The Agents tree is yours to arrange. [Drag an Agent](docs/window.md#the-agents-tree) to its
 place, or hide one that you do not work on now: it is a mark at the foot of the tree, still
 works, and still tells you when it asks.

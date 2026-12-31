@@ -42,6 +42,7 @@ export function goesOn({ session: s, moved }: Pick<TreeRow, "session" | "moved">
     case "idle": {
       const written = wordsOf(s.brief, "idle");
       if (moved) return { kind: "rests", says: fewWords(`its work is on ${moved.to}`) };
+      if (s.owner?.question) return { kind: "waits", says: `asks ${around.live.find((o) => o.id === s.owner?.session)?.shortId ?? "its owner"}` };
       const waits = waitsForCard(s, around) || (/^waits for\b/i.test(written) && written) || (heads && waitsForParts(heads, around));
       return waits ? { kind: "waits", says: waits } : { kind: "rests", says: written || "its turn has ended" };
     }
