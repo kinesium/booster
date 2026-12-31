@@ -1963,7 +1963,12 @@ Operator's words, and its brief also shows what the Tasks before it did. A card 
 was undone is in Inbox again, guided and with no Task.
 
 A card that is made guided while an agent works on it keeps its Task. kalfa says what
-changes for that agent, and booster types it into the session of the Task.
+changes for that agent, and booster types it into the session of the Task. Where an agent did
+it with `booster card shape`, the card also keeps its place among the two in work, and its
+Task, until that has a result, since its owner still changes the repository. booster keeps
+this with the starts of the machine. A guided card that the Operator sends back takes no
+place. Rejected: to refuse the command on a card in work, since that takes away a way that
+works today.
 
 **One thing holds a card**, and the card names it. Several can hold it at once, so they have
 an order: the pause, the other card, the limit of the plan, five ends, the fifteen minutes,

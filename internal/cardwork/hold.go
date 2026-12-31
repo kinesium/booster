@@ -92,11 +92,11 @@ func (n now) holds(limitedUntil time.Time, calling string) holds {
 	h := holds{now: n, limitedUntil: limitedUntil, inWork: map[string]map[string]string{}, awaited: map[string]map[string]bool{}}
 	ends := map[cards.Task]bool{}
 	for _, c := range n.stored {
-		if c.Mode == nil || c.Closed != nil {
+		if !n.keepsPlace(c) {
 			continue
 		}
 		atWork, isEnd := n.standsAt(c, calling)
-		if isEnd {
+		if isEnd && c.Mode != nil {
 			ends[*c.Task] = true
 		}
 		if atWork {
@@ -171,7 +171,7 @@ func placeOf(c cards.Card) string {
 }
 
 func (h holds) takesPlace(c cards.Card) {
-	if c.Mode == nil {
+	if !h.keepsPlace(c) {
 		return
 	}
 	project, place := strings.ToLower(c.Project), placeOf(c)
@@ -196,7 +196,7 @@ func put[V any](sets map[string]map[string]V, project, key string, v V) {
 func (n now) checkWait(id, other, calling string) error {
 	was, waits := n.starts.WaitsOn(id)
 	c, ok := n.cardWith(id)
-	if !waits || !ok || c.Mode == nil {
+	if !waits || !ok || !n.keepsPlace(c) {
 		return nil
 	}
 	n.starts.Waits = maps.Clone(n.starts.Waits)
@@ -226,7 +226,7 @@ func (n now) checkWait(id, other, calling string) error {
 
 func (d *Deck) checkTie(id string, to cards.Task) error {
 	c, err := d.Store.Get(id)
-	if err != nil || !isMarkedAndOpen(c) || !c.HasWork() {
+	if err != nil || !c.HasWork() || !d.started(d.src.Sessions()).keepsPlace(c) {
 		return nil
 	}
 	n, err := d.now()
@@ -241,7 +241,11 @@ func (n now) checkTie(c cards.Card, to cards.Task) error {
 	if isSame || n.isTiedToNothing(c) {
 		return nil
 	}
-	if atWork, _ := n.standsAt(c, ""); !atWork {
+	atWork, _ := n.standsAt(c, "")
+	switch {
+	case !atWork && c.Mode == nil:
+		return nil
+	case !atWork:
 		return fmt.Errorf("%w: the result of its Task %s waits in For you, so the card keeps that one until the Operator answers it", ErrBegun, c.Task.ID)
 	}
 	isSentBack := c.SentBack != nil && c.SentBack.Task == *c.Task
@@ -296,11 +300,13 @@ func (h holds) aheadOf(project string, c cards.Card) (ahead string) {
 	return ahead
 }
 
-func isMarkedAndOpen(c cards.Card) bool { return c.Mode != nil && c.Closed == nil }
+func (n now) keepsPlace(c cards.Card) bool {
+	return c.Closed == nil && (c.Mode != nil || n.starts.GuidedInWork[c.ID])
+}
 
 func (d *Deck) boardNow(projects ProjectsRead) (now, error) {
 	n := d.started(d.src.Sessions())
-	if !slices.ContainsFunc(n.stored, isMarkedAndOpen) {
+	if !slices.ContainsFunc(n.stored, n.keepsPlace) {
 		return n, nil
 	}
 	return d.nowIn(projects)
