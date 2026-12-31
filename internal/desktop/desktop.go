@@ -67,6 +67,8 @@ func nameOf(about attention.Subject) string {
 	switch {
 	case about.Sync:
 		return "the memory sync"
+	case about.Version:
+		return "the version of booster"
 	case about.Session == "" && about.Agent != "":
 		return "Agent " + about.Agent
 	}

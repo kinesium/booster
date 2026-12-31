@@ -679,17 +679,24 @@ export interface SyncBlock {
   shown: boolean;
 }
 
-/** The versions of booster: the one that runs, a newer release, and the one before. */
+/** The versions of booster: the one that runs, a newer one, and the one before. */
 export interface UpdateView {
-  /** The number of the one that runs; none for a local build. */
+  /** The number of the one that runs; none for a build that is no release. */
   number?: string;
   commit?: string;
+  /** Where a build with no number came from: by hand, from develop, or from the branch that is tried. */
+  is?: "local" | "dev" | "try";
+  branch?: string;
   /** What is new in it, on the web. */
   page?: string;
-  /** It looks for releases; a build of a checkout does not. */
+  /** It looks for other versions; a build of a checkout does not. */
   looks: boolean;
+  /** Which versions come to this machine: the releases, or each good commit of develop. */
+  follows: "release" | "dev";
   new?: NewVersion;
-  /** When it looked for a release last; none for never. */
+  /** A newer commit of develop that this machine cannot take yet. */
+  waits?: WaitingVersion;
+  /** When it looked for another version last; none for never. */
   looked?: string;
   looking: boolean;
   /** Why the last look found nothing out; new is then what was known before. */
@@ -698,22 +705,34 @@ export interface UpdateView {
   goes?: UpdateWay;
   /** The last try that did not come to its end. */
   refused?: UpdateRefusal;
-  /** The version before, which this machine keeps; with no number when it does not say one. */
-  before?: { number?: string };
+  /** The version before, which this machine keeps: its number, or the commit of a build that this machine made. Left, when this machine left it for the one that runs. */
+  before?: { number?: string; commit?: string; left?: boolean };
   /** The last change of the version, until a window told of it. */
   news?: VersionNews;
 }
 
-/** Where a change of the version goes: to the new release, or to the version before. */
+/** Where a change of the version goes: to the new one, or to the version before. */
 export type UpdateWay = "new" | "back";
 
+/** A release with its number, or a commit of develop with what it does. */
 export interface NewVersion {
-  number: string;
+  number?: string;
+  commit?: string;
+  title?: string;
   page?: string;
   /** This machine took it back, or it did not take over: the window does not tell of it on its own. */
   left: boolean;
   /** It takes over once the Operator's hands rest for long. */
   byItself: boolean;
+}
+
+/** A commit of develop whose checks run or failed, that this machine builds now, or that does not build on it. */
+export interface WaitingVersion {
+  commit: string;
+  title?: string;
+  page?: string;
+  is: "runs" | "red" | "builds" | "unbuilt";
+  why?: string;
 }
 
 export interface UpdateRefusal {
@@ -724,8 +743,10 @@ export interface UpdateRefusal {
 
 export interface VersionNews {
   is: "came" | "back" | "fell";
-  /** The release that fell; none for a local build. */
+  /** The release that fell; none for another build. */
   number?: string;
+  /** The commit that was left, or that fell. */
+  commit?: string;
   /** Why it fell. */
   why?: string;
   at: string;
@@ -2065,12 +2086,12 @@ export class Core {
     return this.call("POST", "/api/kalfa/update");
   }
 
-  /** Lets the new release, or the version before, take over now. The answer comes at once, and the events say the rest. */
+  /** Lets the new version, or the version before, take over now. The answer comes at once, and the events say the rest. */
   changeVersion(way: UpdateWay): Promise<void> {
     return this.call("POST", way === "new" ? "/api/update" : "/api/update/back");
   }
 
-  /** Looks for a new release of booster now. */
+  /** Looks for a new version of booster now. */
   lookForUpdate(): Promise<void> {
     return this.call("POST", "/api/update/look");
   }

@@ -148,7 +148,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
 	temporaryAfter := flags.Duration("temporary-after", ptyhost.TemporaryAfter, "how long a temporary shell stays with no command that runs")
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
-	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
+	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, and at most each minute for a commit of develop on a machine that follows it, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
 	silent := flags.Duration("silent", silentTime, "how long a new version may give no answer before the version before takes its place")
 	if err := parse(flags, args); err != nil {
@@ -216,6 +216,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		kept.UseNotes(kalfaCLI)
 	}
 	var srv *core.Server // set before the first sync, and before the first click
+	var newer *updates.Updater
 	syncing := memsync.Options{
 		Window: func() bool { return srv.HasWindow() },
 		Took: func(paths []string) {
@@ -223,6 +224,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			tasks.TookIn(paths)
 		},
 		File: filepath.Join(state, "sync-told.json"),
+		Woke: func() { newer.Soon() },
 	}
 	comes := elsewhere.Options{
 		Ended: func(project string) { // the click took in what the machines sent, and says no paths
@@ -373,8 +375,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		switch {
 		case about.Session != "":
 			show(about.Session)
-		case about.Sync, about.Agent == kalfa.RoleConversation:
-			openWindow(e.inst, self, "") // for the sync its island opens by itself
+		case about.Sync, about.Version, about.Agent == kalfa.RoleConversation:
+			openWindow(e.inst, self, "") // for the first two its island opens by itself
 		default:
 			go openMain(about.Agent, keep, notifications, show)
 		}
@@ -467,10 +469,17 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		return headless.Choice{Model: settings.Get[string](prefs, "ask.model"), Effort: settings.Get[string](prefs, "ask.effort")}
 	}})
 	walks := walk.New(walk.Options{Folder: filepath.Join(state, walksDir), Env: environ, Record: recordOf(kalfaCLI)})
-	newer, err := updaterOf(e.inst, state, self, updates.Options{
-		Every: *updatesEvery,
-		On:    func() bool { return settings.Get[bool](prefs, "updates.auto") },
-		Rest:  func() bool { return srv.HandsRest() },
+	newer, err = updaterOf(e.inst, state, self, environ, updates.Options{
+		Every:   *updatesEvery,
+		OnTrial: trial.running != nil,
+		Window:  func() bool { return srv.HasWindow() },
+		Before: func(ctx context.Context) {
+			ctx, stop := context.WithTimeout(ctx, syncFirst)
+			defer stop()
+			syncs.Settled(ctx)
+		},
+		On:   func() bool { return settings.Get[bool](prefs, "updates.auto") },
+		Rest: func() bool { return srv.HandsRest() },
 	})
 	if err != nil {
 		return nil, err
@@ -581,6 +590,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	gives.Start()            // after Restore too, which says which prompts still wait
 	go watcher.Run(ctx, views)
 	go attention.TellSync(ctx, notifications, syncs)
+	go attention.TellFall(ctx, notifications, newer)
 	go syncs.Run(ctx) // after Listen: only one core of an instance syncs
 	go away.Follow(ctx, syncs)
 	if holdsSleep(e.inst) {
@@ -645,6 +655,10 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	given.Environ = shellenv.Current(resolved)
 	return &successor{Successor: next, args: args, given: given, beside: beside, dir: e.paths().Dir, store: versions.In(state), self: self}, nil
 }
+
+// syncFirst is how long a look for another version waits for the memory sync, which comes
+// before it at the start, at a wake and when the network returns.
+const syncFirst = 30 * time.Second
 
 // ownWorkEnds is how long the core's own work may take to end once it is told to.
 const ownWorkEnds = 10 * time.Second

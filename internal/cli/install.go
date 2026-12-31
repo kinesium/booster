@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/core"
+	"github.com/stevetosak/booster/internal/devbuild"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/takeover"
@@ -91,7 +92,7 @@ func runUpdate(e env, args []string) error {
 // booster. A local build gives way too, since the Operator asks for it here.
 func update(e env, store versions.Store, at versions.Item) error {
 	if e.inst.Name == instance.Dev {
-		return errors.New("this booster is a build of a checkout, and a release takes the place of an installed one: run the one that `make install` put in place")
+		return errNotInstalled
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -113,16 +114,80 @@ func update(e env, store versions.Store, at versions.Item) error {
 	if err != nil {
 		return fmt.Errorf("nothing is changed: %w", err)
 	}
+	return installs(e, item, at)
+}
+
+var errNotInstalled = errors.New("this booster is a build of a checkout, and another version takes the place of an installed one: run the one that `make install` put in place")
+
+// installs has the version at the item put itself in place, in this terminal.
+func installs(e env, item, at versions.Item) error {
 	install := byItself(e.inst, item, "install", string(at))
 	install.Stdout, install.Stderr = os.Stdout, os.Stderr
 	if err := install.Run(); err != nil {
-		return fmt.Errorf("the install of booster %v: %w", newest.Number, err)
+		return fmt.Errorf("the install of the new version: %w", err)
 	}
 	return nil
 }
 
+// runTry builds a branch and lets it take over, before its merge.
+func runTry(e env, args []string) error {
+	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
+		return usageError("usage: booster try <branch>")
+	}
+	branch := args[0]
+	if e.inst.Name == instance.Dev {
+		return errNotInstalled
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	state, err := e.inst.StateDir()
+	if err != nil {
+		return err
+	}
+	if updates.ReadFollows(state) != updates.Dev {
+		return errors.New("this machine follows the releases, and a try ends when develop has the branch: `booster follow dev` has it follow develop")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	source := devbuild.New(sourceIn(state), os.Environ(), time.Minute)
+	commit, inDevelop, err := source.Branch(ctx, branch)
+	if err != nil {
+		return fmt.Errorf("nothing is changed: %w", err)
+	}
+	name := updates.Name("", commit.Hash, "")
+	switch {
+	case inDevelop:
+		fmt.Printf("develop has %s already, so this machine gets it by itself\n", branch)
+		return nil
+	case commit.Hash == thisBuild.Commit:
+		fmt.Printf("%s of %s runs already\n", name, branch)
+		return nil
+	}
+	fmt.Printf("builds %s of %s: %s\n", name, branch, commit.Title)
+	store := versions.In(state)
+	room, err := store.Room()
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(room)
+	item, err := source.Build(ctx, commit.Hash, room)
+	if err != nil {
+		return fmt.Errorf("nothing is changed: %w", err)
+	}
+	if err := store.Comes(versions.Origin{Is: versions.Try, Commit: commit.Hash, Branch: branch}); err != nil {
+		return err
+	}
+	if err := installs(e, item, itemOf(self)); err != nil {
+		return err
+	}
+	fmt.Println("the try ends once develop has the branch, with a click in Settings, Updates, or with `booster update -back`")
+	return nil
+}
+
 // updaterOf has the core of the installed program self update it.
-func updaterOf(inst instance.Instance, state, self string, o updates.Options) (*updates.Updater, error) {
+func updaterOf(inst instance.Instance, state, self string, environ []string, o updates.Options) (*updates.Updater, error) {
 	built, err := os.Stat(self)
 	if err != nil {
 		return nil, err
@@ -130,9 +195,43 @@ func updaterOf(inst instance.Instance, state, self string, o updates.Options) (*
 	at := itemOf(self)
 	o.Source, o.Own, o.Item, o.Built = releases, thisBuild, at, built.ModTime()
 	o.Store, o.File = versions.In(state), filepath.Join(state, "update-told.json")
+	o.Follows = func() updates.Follows { return updates.ReadFollows(state) }
+	o.Develop = devbuild.New(sourceIn(state), environ, min(time.Minute, max(o.Every, time.Second)))
 	o.Install = func(item versions.Item) error { return fromCore(byItself(inst, item, "install", string(at))) }
 	o.Back = func() error { return fromCore(byItself(inst, at, "update", "-back")) }
 	return updates.New(o), nil
+}
+
+// sourceIn is the folder of the builds that this machine makes for itself.
+func sourceIn(state string) string { return filepath.Join(state, "devbuild") }
+
+func runFollow(e env, args []string) error {
+	if len(args) > 1 {
+		return usageError("usage: booster follow [dev|release]")
+	}
+	state, err := e.inst.StateDir()
+	if err != nil {
+		return err
+	}
+	if len(args) == 0 {
+		fmt.Println(updates.ReadFollows(state))
+		return nil
+	}
+	follows, err := updates.ParseFollows(args[0])
+	if err != nil {
+		return usageError("%v", err)
+	}
+	if err := updates.SetFollows(state, follows); err != nil {
+		return err
+	}
+	fmt.Println(map[updates.Follows]string{
+		updates.Dev:      "this machine follows develop: each good commit is built here and takes over at your click, or by itself once you are away",
+		updates.Releases: "this machine follows the releases: a build of develop stays until you take a release, in the window or with `booster update`",
+	}[follows])
+	if err := e.client().Follows(); err != nil && !errors.Is(err, core.ErrNoCore) {
+		return fmt.Errorf("the core that runs sees it at its next look: %w", err)
+	}
+	return nil
 }
 
 // byItself is a command of the booster at the item, as the Operator gives it in a
@@ -184,6 +283,11 @@ func replace(e env, from, to versions.Item, change func(versions.Store) error) e
 		return err
 	}
 	store, client := versions.In(state), e.client()
+	free, err := store.Alone()
+	if err != nil {
+		return fmt.Errorf("nothing is changed: %w", err)
+	}
+	defer free()
 	asked := client.MayTakeOver(from.Program())
 	if asked != nil && !errors.Is(asked, core.ErrNoCore) && !errors.Is(asked, core.ErrNoTakeover) {
 		return fmt.Errorf("nothing is changed: %w", asked)

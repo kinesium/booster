@@ -560,6 +560,67 @@ func TestACoreThatStartsNoSync(t *testing.T) {
 	}
 }
 
+// TestAWakeIsForOthersToo: what else has to look after a wake knows of it also where
+// nothing syncs.
+func TestAWakeIsForOthersToo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		var slept time.Duration
+		way, woke := "10.0.0.2", 0
+		held := func(f func()) { mu.Lock(); defer mu.Unlock(); f() }
+		r := New(Options{Woke: func() { held(func() { woke++ }) }})
+		r.clock.wall = func() (now time.Time) { held(func() { now = time.Now().Add(slept) }); return now }
+		r.clock.way = func() (at string) { held(func() { at = way }); return at }
+		ctx, stop := context.WithCancel(t.Context())
+		go r.Run(ctx)
+		for _, c := range []struct {
+			what string
+			do   func()
+			want int
+		}{
+			{"nothing", func() {}, 0},
+			{"a sleep", func() { slept = time.Hour }, 1},
+			{"no network", func() { way = "" }, 1},
+			{"the network", func() { way = "10.0.0.3" }, 2},
+		} {
+			held(c.do)
+			time.Sleep(2 * lookEvery)
+			held(func() {
+				if woke != c.want {
+					t.Errorf("after %s: %d words, want %d", c.what, woke, c.want)
+				}
+			})
+		}
+		stop()
+		synctest.Wait()
+	})
+}
+
+func TestWhatComesAfterASyncWaitsForIt(t *testing.T) {
+	inBubble(t, func(m *machine) { m.takes = 10 * time.Second }, func(m *machine) {
+		m.after(gather + m.takes + time.Second)
+		m.Say(Wake)
+		began := time.Now()
+		m.mu.Unlock()
+		m.Settled(m.t.Context())
+		m.mu.Lock()
+		if waited := time.Since(began); waited < gather+m.takes || waited > 2*gather+m.takes {
+			t.Errorf("it waited %v for a run of %v", waited, m.takes)
+		}
+		m.Say(Wake)
+		began = time.Now()
+		m.mu.Unlock()
+		ctx, stop := context.WithTimeout(m.t.Context(), 3*time.Second)
+		m.Settled(ctx)
+		stop()
+		m.mu.Lock()
+		if waited := time.Since(began); waited != 3*time.Second {
+			t.Errorf("it waited %v, and had to go on after 3 s", waited)
+		}
+		m.after(m.takes)
+	})
+}
+
 // TestAKalfaThatGivesNoAnswer keeps what it said before, with the reason.
 func TestAKalfaThatGivesNoAnswer(t *testing.T) {
 	inBubble(t, func(m *machine) { m.err = errors.New("no disk") }, func(m *machine) {

@@ -18,6 +18,11 @@ func (s *Server) updateRoutes(mux *http.ServeMux) {
 	for path, ask := range asks {
 		mux.HandleFunc("POST /api/update"+path, s.operatorOnly(func(w http.ResponseWriter, _ *http.Request) { s.reply(w, ask(), nil) }))
 	}
+	// The command that sets what this machine follows asks for it.
+	mux.HandleFunc("POST /api/update/follows", func(w http.ResponseWriter, _ *http.Request) {
+		s.updates.Changed()
+		s.reply(w, nil, nil)
+	})
 	mux.HandleFunc("POST /api/update/shown", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
 		var req shownUpdateRequest
 		if decode(w, r, &req) {

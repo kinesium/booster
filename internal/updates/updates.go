@@ -36,6 +36,13 @@ const (
 // releasePage and a number are the page of a release for a person.
 const releasePage = "https://github.com/kinesium/booster/releases/tag/v"
 
+// commitPage and a commit are the page of it, and comparePage and two of them are all that
+// came from the one to the other.
+const (
+	commitPage  = "https://github.com/kinesium/booster/commit/"
+	comparePage = "https://github.com/kinesium/booster/compare/"
+)
+
 // ErrNone says that no release is out.
 var ErrNone = errors.New("booster has no release yet")
 

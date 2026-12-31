@@ -25,6 +25,8 @@ type Subject struct {
 	Agent string `json:"agent,omitempty"`
 	// Sync is set when the notice is about what blocks the memory sync.
 	Sync bool `json:"sync,omitempty"`
+	// Version is set when the notice is about a version of booster that fell.
+	Version bool `json:"version,omitempty"`
 }
 
 // Notice is one thing to tell. A subject has at most one, so a new one takes

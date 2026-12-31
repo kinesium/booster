@@ -87,6 +87,9 @@ type Options struct {
 	Took func(paths []string)
 	// File keeps which block the Operator was told of; none for a core that forgets it.
 	File string
+	// Woke runs at each wake and return of the network, once the Runner knows of it, also
+	// where nothing syncs; nil for nothing.
+	Woke func()
 }
 
 // Stand says whether there is a sync to tell of.
@@ -151,7 +154,12 @@ type Runner struct {
 
 func New(opts Options) *Runner {
 	r := &Runner{opts: opts, wake: make(chan struct{}, 1), one: make(chan struct{}, 1), told: readTold(opts.File), view: View{Stand: Asking, Machines: []string{}}, subs: map[chan View]struct{}{}}
-	r.clock = newClock(r.Say)
+	r.clock = newClock(func(e Event) {
+		r.Say(e)
+		if opts.Woke != nil {
+			opts.Woke()
+		}
+	})
 	if opts.Kalfa == nil {
 		r.view.Stand = Off
 	}
@@ -294,9 +302,29 @@ func (r *Runner) poke() {
 	}
 }
 
+// Settled returns once no run goes on and no event waits for one, or when ctx ends.
+func (r *Runner) Settled(ctx context.Context) {
+	for r.stirs() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(gather / 4):
+		}
+	}
+}
+
+func (r *Runner) stirs() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.one) > 0 || !r.due.IsZero()
+}
+
 // Run starts the syncs until ctx ends.
 func (r *Runner) Run(ctx context.Context) {
 	if r.opts.Kalfa == nil {
+		if r.opts.Woke != nil {
+			r.clock.run(ctx)
+		}
 		return
 	}
 	r.mu.Lock()
