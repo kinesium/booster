@@ -100,3 +100,35 @@ func TestWhoseMoveTheWorkOfASessionIs(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAnswerThatWaitsForAConversation(t *testing.T) {
+	w := pastWorld(t, nil)
+	w.src.Machine = func() string { return "here" }
+	of := func(agent, machine, status string) SessionWork {
+		r := by(&kalfa.HostSession{Host: kalfa.HostBooster, ID: "talk", Machine: machine}, thread("r-"+agent+machine+status, agent, "kalfa", booster("q"), nil, nil))
+		r.Status, r.Last.At = status, noon
+		w.kalfa.requests = []kalfa.Request{r}
+		w.now = w.now.Add(time.Hour)
+		w.viewUntilTheTasksAreKept(t)
+		got, ok := w.Tasks(nil, w.projects).WorkOf(in(session.Info{ID: "q", KalfaAgent: "kalfa", KalfaRole: kalfa.RoleRequest}, "/src/kalfa"))
+		if !ok || got.Thread != r.ID || !got.Open || got.Starter != "talk" {
+			t.Fatalf("%s: %+v, %v", r.ID, got, ok)
+		}
+		return got
+	}
+	for _, c := range []struct {
+		agent, machine, status string
+		waits                  bool
+	}{
+		{kalfa.RoleConversation, "here", "answered", true},
+		{kalfa.RoleConversation, "", "answered", true},
+		{kalfa.RoleConversation, "there", "answered", false},
+		{kalfa.RoleConversation, "here", "question", false},
+		{kalfa.RoleConversation, "here", "taken", false},
+		{"infra", "here", "answered", false},
+	} {
+		if got := of(c.agent, c.machine, c.status); got.Answered.Equal(noon) != c.waits || got.Answered.IsZero() == c.waits {
+			t.Errorf("%+v: answered %v", c, got.Answered)
+		}
+	}
+}

@@ -674,11 +674,21 @@ cleared. When kalfa says that the Task is open again, or that the session has a 
 nothing ends and the row is back. The agent can do that in any turn, so after one booster reads
 the Tasks again before it ends the session.
 
+A request ends when its asker says done or when a side drops it. A conversation that you closed
+says nothing more, so the answer to its request is the end for the request session: that one goes
+once you have seen the report. In kalfa the request stays answered. When you bring the
+conversation back, it can still say done or reply, and for a reply kalfa starts a new request
+session if the old one is gone. This is booster's to decide, since kalfa cannot tell a closed
+conversation from one that sleeps. A question to a closed conversation ends nothing: its request
+session waits until you bring the conversation back or drop the request (`kalfa agents request
+drop <id> "<why>"`). The same holds for a conversation on another machine, of which booster does
+not know here whether it is closed.
+
 | When it ends | Which session |
 |---|---|
 | Its report is gone: by "Seen", by an answer to the card on the Board, by Start of its last next card, or after 30 days | One whose result went to a session that the Operator talks to |
 | Together with the session that got its result as a prompt | A part: a worker of an orchestrator, of a worker that leads or of a request session, and a request session on a thread that one of them sent |
-| After an hour at rest | One with neither, such as after a close that reached no session |
+| After an hour at rest | One with neither, such as after a close that reached no session, or when you closed the conversation that asked after you had seen the answer |
 
 What you do with the result of a [card](board.md#autonomous-cards) says whether you are done
 with its last Task:

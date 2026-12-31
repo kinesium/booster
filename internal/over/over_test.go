@@ -53,7 +53,8 @@ func (w *world) nextCore() {
 			w.leaves(id)
 			return "", nil
 		},
-		Read: func(dir string) { w.did = append(w.did, "read "+dir) },
+		ReadTasks:    func(dir string) { w.did = append(w.did, "read "+dir) },
+		ReadRequests: func() { w.did = append(w.did, "read the requests") },
 		Rest: func(id string) error {
 			w.did = append(w.did, "sleep "+id)
 			w.at(id).Stopped = &session.Stop{At: w.now, Asleep: true}
@@ -106,6 +107,10 @@ func (w *world) kalfaSays(id, task string, open bool) {
 		was.Ended = w.now
 	}
 	w.works[id] = was
+}
+
+func (w *world) answered(id, asker string) {
+	w.works[id] = overview.SessionWork{Thread: "r-1", Open: true, Answered: noon, Began: w.now, Starter: asker, OthersMove: true}
 }
 
 func (w *world) reportOn(task string) {
@@ -354,6 +359,64 @@ func TestADroppedRequestThatNoWordCameOn(t *testing.T) {
 	w.over("q")
 	w.after(After - time.Second)
 	w.after(time.Second, "end q")
+}
+
+func TestAnAnswerForAClosedConversationIsTheEnd(t *testing.T) {
+	talk := idle(session.Info{ID: "talk", KalfaRole: kalfa.RoleConversation})
+	begins := func(t *testing.T) *world {
+		w := newWorld(t, talk, idle(session.Info{ID: "q", KalfaAgent: "shop", KalfaRole: kalfa.RoleRequest}))
+		w.answered("q", "talk")
+		w.reports = []reports.Report{{ID: "r", At: w.now, Work: results.OfRequest, WorkID: "r-1"}}
+		w.after(time.Second)
+		w.over()
+		return w
+	}
+	t.Run("closed", func(t *testing.T) {
+		w := begins(t)
+		w.leaves("talk")
+		w.after(time.Second)
+		w.over("q")
+		w.after(time.Second)
+		w.reports = nil
+		w.after(time.Second, "end q")
+	})
+	t.Run("asleep", func(t *testing.T) {
+		w := begins(t)
+		w.at("talk").Stopped = &session.Stop{At: w.now, Asleep: true}
+		w.reports = nil
+		w.after(2 * After)
+		w.over()
+	})
+	t.Run("closed after the report was seen", func(t *testing.T) {
+		w := begins(t)
+		w.reports = nil
+		w.leaves("talk")
+		w.after(0)
+		w.over("q")
+		w.after(After, "end q")
+	})
+	t.Run("brought back", func(t *testing.T) {
+		w := begins(t)
+		w.leaves("talk")
+		w.after(time.Second)
+		w.over("q")
+		w.sessions = append(w.sessions, talk)
+		w.reports = nil
+		w.answered("q", "talk")
+		w.after(time.Second)
+		w.over()
+	})
+	t.Run("the request was taken again in the last turn", func(t *testing.T) {
+		w := begins(t)
+		w.leaves("talk")
+		w.after(time.Second)
+		w.turn("q", agentstate.Idle)
+		w.reports = nil
+		w.after(time.Second, "read the requests")
+		w.works["q"] = overview.SessionWork{Thread: "r-1", Open: true, Began: w.now, Starter: "talk"}
+		w.after(time.Second)
+		w.over()
+	})
 }
 
 func TestTheResultAndTheWordOfOneCloseAreOneEnd(t *testing.T) {

@@ -346,6 +346,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Reported: func() []string { return waiting.Reported(results.OfRequest) },
 		Closed:   closed,
 		Plans:    kept.Plans,
+		Machine:  kept.Machine,
 		OnTasks: func() {
 			feeds.Changed()
 			gives.Wake() // a card may wait for a Task that is closed now
@@ -368,14 +369,15 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	hearing := func(live []session.Info) []session.Info { return ends.Hearing(live) }
 	told := reports.Sources{Results: func(live []session.Info) []results.Report { return waiting.Reports(hearing(live)) }, Tasks: tasks.Tasks, Agents: tasks.KnownAgents, Card: kept.Tied, Cards: deck.Finder}
 	ends, err = over.Open(filepath.Join(state, "over.json"), over.Sources{
-		Sessions: live,
-		Works:    tasks.Works,
-		Reports:  told.Reports,
-		End:      func(id string, why session.Over) (session.WaitReason, error) { return host.End(id, why) },
-		Rest:     func(id string) error { return host.Rest(id) },
-		Read:     tasks.ChangedIn,
-		OnChange: func() { feeds.Changed() },
-		After:    *restAfter,
+		Sessions:     live,
+		Works:        tasks.Works,
+		Reports:      told.Reports,
+		End:          func(id string, why session.Over) (session.WaitReason, error) { return host.End(id, why) },
+		Rest:         func(id string) error { return host.Rest(id) },
+		ReadTasks:    tasks.ChangedIn,
+		ReadRequests: tasks.ThreadsChanged,
+		OnChange:     func() { feeds.Changed() },
+		After:        *restAfter,
 	})
 	if err != nil {
 		return nil, err

@@ -271,8 +271,9 @@ func (r *realKalfaRun) neighbours(ids ...string) (out []neighbour) {
 // TestAConversationAsksAnAgentWithARealKalfa: a conversation gives work to an Agent and
 // gets the question and the answer back over a new build of the core and over a restart.
 // Neither starts a turn: it sleeps on, and the Operator's next prompt brings each once. The
-// Agent's request session lives until the Operator has seen the report. The answer for a
-// closed conversation stays in kalfa. The sessions beside it notice nothing of it.
+// Agent's request session lives until the Operator has seen the report, also where the
+// conversation was closed before the answer, which then stays in kalfa. The sessions beside
+// it notice nothing of it.
 func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 	for name, while := range map[string]func(*conversationRun){"a takeover": (*conversationRun).isTakenOver, "a restart": (*conversationRun).restarts} {
 		t.Run(name, func(t *testing.T) {
@@ -385,6 +386,10 @@ func TestAConversationAsksAnAgentWithARealKalfa(t *testing.T) {
 			}
 			if kept := r.kept(); len(kept) != 1 || !strings.HasPrefix(filepath.Base(kept[0]), "conversation.booster-"+closed+".") {
 				t.Errorf("kalfa keeps %q", kept)
+			}
+			r.livesUntilSeen(works.ID, refused)
+			if status := r.thread(refused).Status; status != "answered" {
+				t.Errorf("the request is %s, want it to wait for the conversation", status)
 			}
 
 			after := r.neighbours(beside...)

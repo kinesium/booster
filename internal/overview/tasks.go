@@ -453,6 +453,7 @@ type Tasks struct {
 	ended   []kalfa.Request          // the others
 	asked   time.Time                // when the read of both began
 	answers map[string]answer        // by the thread's id
+	machine string                   // this one, as kalfa names it; "" while that is not known
 }
 
 // taskID names a Task by its Project's place in the list and its id.
@@ -486,6 +487,9 @@ type WorkedTask struct {
 // Tasks joins what was read with the sessions and the Projects.
 func (o *Overview) Tasks(sessions []session.Info, projects []project.Detail) Tasks {
 	t := Tasks{known: known{projects: projects}, on: map[taskID]*session.Info{}}
+	if o.src.Machine != nil {
+		t.machine = o.src.Machine()
+	}
 	o.mu.Lock()
 	t.threads, t.ended, t.asked, t.answers = o.threads, o.finished, o.threadsBegan, o.answers
 	for _, p := range projects {

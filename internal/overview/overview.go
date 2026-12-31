@@ -66,6 +66,8 @@ type Sources struct {
 	// Plans are the Tasks of a Project whose card is a Plan, by their ids, with
 	// the card's title; none without it.
 	Plans func(project string) map[string]string
+	// Machine is this one as kalfa names it, "" while that is not known; nil is the same.
+	Machine func() string
 	// OnTasks, when set, runs after each read of a Project's Tasks, and OnAgents
 	// after each one of the registry. They must not block.
 	OnTasks, OnAgents func()
