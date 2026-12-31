@@ -147,7 +147,7 @@ export function AgentsTool(p: AgentsToolProps) {
   const card = useHoverCard(root);
   const today = useToday();
   const around = { view, live, cards: p.cards, home: p.home, now: useNow(30_000) };
-  useRowsInSight(p.core, root, p.covered);
+  useRowsInSight(p.core, root, p.covered, [agentOnScreen, look.lastOnScreen, footOpen, ...look.turnedByHand].join("\n"));
   const { stand, foot } = arranged(view?.groups ?? [], look);
   const projects = view?.projects.filter((g) => !isProjectAtFoot(g, look)) ?? [];
   const projectsAtFoot = view?.projects.filter((g) => isProjectAtFoot(g, look)) ?? [];

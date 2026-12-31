@@ -136,7 +136,16 @@ holds it, and its mark says three things:
 - The dot in the corner is the state: blue works, amber asks you, a grey ring is at rest, and a
   blue ring waits for work that it gave away, or for a task in the background.
 
-The mark says the type and the Agent in words on hover. The workers of an orchestrator and of a
+The mark says the type and the Agent in words on hover.
+
+Below the name stands in at most five words what goes on: what the agent does, what it asks you,
+in amber, or what it waits for, such as another card (by its short id), a part, another Agent or the
+checks. At rest it says what is finished. A small model writes the words with [the
+card](agents.md#what-a-session-is-about), and anew every five minutes while the agent works and
+you can see its row. Without the model the line has the words of the agent's program, such as the
+command that it runs or the start of its question.
+
+The workers of an orchestrator and of a
 request hang below it. A request has a row only at the Agent that does the work, and only while
 a session works on it or it waits for your release, in amber. The Agent that sent it has no
 line for it; the [map](#the-map) shows every request. A row names its repository when that is not
@@ -159,9 +168,8 @@ the [short id](agents.md#the-short-id-of-a-sessions-work) of its work:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
 Esc the old one, and an empty one gives it back to booster), and a right click opens its menu: the copy of the short id, Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
-same checkout. "asks" at a row's end is an agent that waits for you, and "prompt
-waits" says that a prompt is held back by text the Operator has not sent there, or
-by an open menu. A small card beside a row says, on hover and on focus, what the work of
+same checkout. "a prompt waits for you" says that a prompt is held back by text you have not
+sent there, or by an open menu. A small card beside a row says, on hover and on focus, what the work of
 the session is for and where it stands ([What a session is about](agents.md#what-a-session-is-about)).
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right shut and open a group, Right again goes to the buttons at its end, Enter opens,

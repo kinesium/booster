@@ -5,14 +5,15 @@ import { openPage, root, scratchHome, wait } from "./scratch.mjs";
 
 export const agents = ["harbor", "ledger", "tide-table", "lighthouse", "tally", "atlas", "pier", "buoy", "moor", "signal", "chart-room", "ferry-web"];
 
-export async function agentsScene(folder, instance, { lone = [] } = {}) {
+export async function agentsScene(folder, instance, { lone = [], args = [], model } = {}) {
   const { at, env } = scratchHome(resolve(folder), instance);
 
   const harness = at("bin/harness.mjs");
   copyFileSync(join(root, "frontend/scripts/stand-in-harness.mjs"), harness);
   writeFileSync(at("home/harness-version"), "1.0.0");
+  if (model) copyFileSync(model, at("bin/model.mjs"));
   writeFileSync(at("bin/claude"), `#!/bin/bash
-[ "$1" = -p ] && exit 1
+[ "$1" = -p ] && { ${model ? `exec "${at("bin/node")}" "${at("bin/model.mjs")}"` : "exit 1"}; }
 exec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${at("bin/claude")}"); await import("${harness}")' -- "$@"
 `);
   const writesRequests = (requests) => writeFileSync(at("home/requests.json"), JSON.stringify({ schema: 1, requests, problems: [] }));
@@ -36,7 +37,7 @@ esac
     execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "start"], { cwd: dir, env });
   }
 
-  const page = await openPage({ at, env });
+  const page = await openPage({ at, env, args });
   const { base, send, evaluate, shot, until, isTrue } = page;
   const boosterIn = (session, ...args) => {
     const { status, stdout, stderr } = spawnSync(join(root, "bin/booster"), args, { cwd: at("home"), env: { ...env, ...(session && { BOOSTER_SESSION_ID: session, BOOSTER_SOCKET: at(`run/booster-${instance}/core.sock`) }) }, encoding: "utf8" });

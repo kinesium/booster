@@ -11,8 +11,8 @@ export function rowsIn(root: HTMLElement): string[] {
   });
 }
 
-/** Tells the core each minute which rows of the tree the Operator sees, while its window is in sight and nothing covers the tree. */
-export function useRowsInSight(core: Core, root: RefObject<HTMLElement | null>, covered: boolean): void {
+/** Tells the core which rows of the tree the Operator sees, each minute and when other groups open, while its window is in sight and nothing covers the tree. */
+export function useRowsInSight(core: Core, root: RefObject<HTMLElement | null>, covered: boolean, open: string): void {
   useEffect(() => {
     if (covered) return;
     const tell = () => {
@@ -27,5 +27,5 @@ export function useRowsInSight(core: Core, root: RefObject<HTMLElement | null>, 
       clearInterval(timer);
       document.removeEventListener("visibilitychange", tell);
     };
-  }, [core, root, covered]);
+  }, [core, root, covered, open]);
 }
