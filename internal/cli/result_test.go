@@ -9,7 +9,7 @@ import (
 
 // TestResult: what booster result says to the core, and its status.
 func TestResult(t *testing.T) {
-	const usage = "booster: usage: booster result -agent <name> [-session <id>] <text | ->, or for a conversation booster result -session <id> <text | ->\n"
+	const usage = "booster: usage: booster result -agent <name> [-session <id>] [-repository <key>] <text | ->, or for a conversation booster result -session <id> <text | ->\n"
 	for name, c := range map[string]struct {
 		args   []string
 		answer *session.Delivery // nil when the core refuses it
@@ -18,6 +18,7 @@ func TestResult(t *testing.T) {
 		stderr string // a fault (status 1) has the time before it
 	}{
 		"for a session":      {[]string{"-agent", "shop", "-session", "s1", "Task x closed"}, &session.Delivery{}, `{"agent":"shop","session":"s1","text":"Task x closed"}`, 0, ""},
+		"of a repository":    {[]string{"-agent", "shop", "-repository", "o/shop", "Task x closed"}, &session.Delivery{}, `{"agent":"shop","repository":"o/shop","text":"Task x closed"}`, 0, ""},
 		"for the Agent":      {[]string{"-agent", "shop", "x"}, &session.Delivery{}, `{"agent":"shop","text":"x"}`, 0, ""},
 		"an empty session":   {[]string{"-agent", "shop", "-session", "", "x"}, &session.Delivery{}, `{"agent":"shop","text":"x"}`, 0, ""},
 		"refused":            {[]string{"-agent", "shop", "x"}, nil, `{"agent":"shop","text":"x"}`, 1, session.ErrNoSession.Error() + "\n"},

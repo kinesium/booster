@@ -1103,17 +1103,18 @@ func runResult(e env, args []string) error {
 	flags := flag.NewFlagSet("result", flag.ContinueOnError)
 	agent := flags.String("agent", "", "the kalfa Agent whose work ended")
 	id := flags.String("session", "", "id of the session that started the work, or, with no -agent, of the conversation that sent the request; without it, or when it does not live, the result waits for the Agent's main session")
+	repository := flags.String("repository", "", "kalfa project key of the repository of the Task that ended, as github.com/owner/shop, since two repositories of an Agent can have a Task with the same id")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
 	if flags.NArg() != 1 || *agent == "" && *id == "" {
-		return usageError("usage: booster result -agent <name> [-session <id>] <text | ->, or for a conversation booster result -session <id> <text | ->")
+		return usageError("usage: booster result -agent <name> [-session <id>] [-repository <key>] <text | ->, or for a conversation booster result -session <id> <text | ->")
 	}
 	text, err := textOf(flags.Arg(0))
 	if err != nil {
 		return err
 	}
-	return e.client().Result(*agent, *id, text)
+	return e.client().Result(*agent, *id, *repository, text)
 }
 
 func runRename(e env, args []string) error {

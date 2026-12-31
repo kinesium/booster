@@ -42,12 +42,12 @@ func TestResults(t *testing.T) {
 	dir, noFocus := coreDir(t), func(any, string) {}
 	p, srv, info := startCoreAt(t, dir, noFocus)
 	c := NewClient(p)
-	for _, bad := range [][3]string{{"", "", "private words"}, {"No Agent", "", "private words"}, {"shop", "", "  "}} {
-		if err := c.Result(bad[0], bad[1], bad[2]); err == nil || !strings.Contains(err.Error(), "invalid result") {
+	for _, bad := range [][3]string{{"", "", "private words"}, {"No Agent", "", "private words"}, {"shop", "", "  "}, {"shop", "../shop", "private words"}} {
+		if err := c.Result(bad[0], "", bad[1], bad[2]); err == nil || !strings.Contains(err.Error(), "invalid result") {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	if err := c.Result("shop", "gone", "private words:\nTask fix-cart closed"); err != nil {
+	if err := c.Result("shop", "gone", "", "private words:\nTask fix-cart closed"); err != nil {
 		t.Fatal(err)
 	}
 	one := func(want results.Waiting) func(event) bool {

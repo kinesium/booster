@@ -416,7 +416,8 @@ func (v view) markOf(s session.Info, had mark, isMarked bool, now time.Time) (ma
 		asked.Task, asked.Thread = w.Task, w.Thread
 	}
 	report := v.reportOf(asked, s)
-	if !isMarked && w.Open && (asked.Thread != "" || w.SameID) {
+	isCertain := report != nil && report.Repository != "" && report.Repository == w.Repository
+	if !isMarked && w.Open && (asked.Thread != "" || w.SameID && !isCertain) {
 		report = nil // the other Agent only asked back, or the result can be of the other Task
 	}
 	switch {
@@ -446,10 +447,14 @@ func endOf(m mark, r *reports.Report) time.Time {
 }
 
 func (v view) reportOf(m mark, s session.Info) *reports.Report {
+	repository := ""
+	if w := v.work[s.ID]; w.Task == m.Task {
+		repository = w.Repository
+	}
 	i := slices.IndexFunc(v.told, func(r reports.Report) bool {
 		switch r.Work {
 		case results.OfTask:
-			return m.Task != "" && r.WorkID == m.Task && r.Agent == s.KalfaAgent
+			return m.Task != "" && r.WorkID == m.Task && r.Agent == s.KalfaAgent && (r.Repository == "" || repository == "" || r.Repository == repository)
 		case results.OfRequest:
 			return m.Thread != "" && r.WorkID == m.Thread
 		}

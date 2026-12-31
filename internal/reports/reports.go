@@ -7,6 +7,7 @@ package reports
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,6 +66,9 @@ type Report struct {
 
 	Work   results.Work `json:"-"`
 	WorkID string       `json:"-"`
+	// Repository is the one of the Task, by its kalfa project key; none where kalfa
+	// did not name it with the result.
+	Repository string `json:"-"`
 }
 
 // Starter is the session to which the report of a next card comes back; none where it is
@@ -101,20 +105,20 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 	}
 	tasks, agents := s.Tasks(sessions, projects), s.Agents()
 	for _, l := range left {
-		r := Report{ID: l.ID, Agent: l.Agent, Session: l.Session, OfAgent: l.OfAgent, At: l.At, Name: l.Text, Waits: l.Waits}
+		r := Report{ID: l.ID, Agent: l.Agent, Session: l.Session, OfAgent: l.OfAgent, At: l.At, Name: l.Text, Waits: l.Waits, Repository: l.Repository}
 		if r.Agent == kalfa.RoleConversation {
 			r.Agent = ""
 		}
 		r.Work, r.WorkID, _ = results.Names(l.Text)
 		switch id := r.WorkID; r.Work {
 		case results.OfTask:
-			if t, ok := taskOf(id, l.Agent, tasks, projects, agents); ok {
+			if t, ok := taskOf(id, l, tasks, projects, agents); ok {
 				title, accepted := s.Card(t.Project, t.ID)
 				if accepted {
 					continue
 				}
 				r.ofTask(t, title)
-				r.By = workerOn(func(w overview.SessionWork) bool { return w.Task == id }, l.Agent, sessions, tasks)
+				r.By = workerOn(func(w overview.SessionWork) bool { return w.Task == id && w.Repository == t.Repository }, l.Agent, sessions, tasks)
 				if len(t.NextCards) > 0 {
 					find := s.Cards(sessions, projects)
 					for _, id := range t.NextCards {
@@ -133,14 +137,18 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 	return out
 }
 
-// taskOf finds a closed Task by its id in the Projects of an Agent. The line of a
-// result names no Project, so of several with the id none is taken.
-func taskOf(id, agent string, tasks overview.Tasks, projects []project.Detail, agents []kalfa.Agent) (overview.WorkedTask, bool) {
+// taskOf finds the closed Task of a result by its id in the repository that kalfa named,
+// else in those of the Agent, where of several with the id none is taken.
+func taskOf(id string, of results.Report, tasks overview.Tasks, projects []project.Detail, agents []kalfa.Agent) (overview.WorkedTask, bool) {
 	var found []overview.WorkedTask
-	for _, p := range projects {
-		if overview.Owner(p, agents) != agent {
-			continue
+	among := slices.DeleteFunc(slices.Clone(projects), func(p project.Detail) bool { return overview.Owner(p, agents) != of.Agent })
+	if of.Repository != "" {
+		among = nil
+		if p, ok := project.WithKey(of.Repository, projects); ok {
+			among = []project.Detail{p}
 		}
+	}
+	for _, p := range among {
 		if t, err := tasks.Find(p.Name, id); err == nil {
 			found = append(found, t)
 		}

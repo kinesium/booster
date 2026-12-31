@@ -21,7 +21,7 @@ func TestStartOnAReport(t *testing.T) {
 	if code := call(t, p, "GET", "/api/overview", nil, nil); code != http.StatusOK {
 		t.Fatalf("the overview: %d", code)
 	}
-	if err := NewClient(p).Result("harbour", "", "Task feat-gate closed (Done when holds): the gate"); err != nil {
+	if err := NewClient(p).Result("harbour", "", "", "Task feat-gate closed (Done when holds): the gate"); err != nil {
 		t.Fatal(err)
 	}
 	info, err := ReadInfo(p)
