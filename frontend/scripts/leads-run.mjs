@@ -1,12 +1,13 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { threadScene } from "./thread-scene.mjs";
 
 if (/^(\/private)?(\/var)?\/tmp\//.test(resolve(process.argv[2] ?? ""))) throw new Error("kalfa's guard leaves the temporary folders free: take a folder outside them");
 
-const { at, run, eventually, send, evaluate, shot, until, click, says, isTrue, steps, harbor, get, sessions, startsSession, promptsOf, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
+const { at, run, eventually, send, evaluate, shot, until, click, isTrue, steps, harbor, get, sessions, startsSession, promptsOf, kalfaAs, gives, closes, reportsIn } = await threadScene({ args: ["-kalfa-places", "-sort-after", "1h"] });
 
 const slow = 40_000;
+const atOnce = 10_000;
 const column = reportsIn(".thread-column");
 const branchOf = (s) => `document.querySelector('.atree [data-session="${s.id}"]')?.closest(".gbranch.led")`;
 const now = async (s) => (await sessions()).find((o) => o.id === s.id);
@@ -54,7 +55,7 @@ await steps(async () => {
   for (const name of ["harbor", "ledger"]) run("booster", ["project", "add", "-name", name, at("home/code", name)]);
   await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
-  await until("the page has the Agents", says("harbor"));
+  await until("the page has the Agents", `!!document.querySelector('[aria-label="The Agent harbor"]')`);
   const id = startsSession("-dir", harbor, "-agent", "harbor", "-role", "main", "-prompt", "Good morning");
   const main = { id, dir: harbor, kalfaAgent: "harbor", kalfaRole: "main" };
   await eventually("the thread has its first words", async () => promptsOf(id).length === 1);
@@ -66,13 +67,19 @@ await steps(async () => {
   await until("the worker has its row", `!!document.querySelector('.atree [data-session="${lead.id}"]')`, slow);
   isTrue("a worker with no part is one row among the others", !(await evaluate(`!!${branchOf(lead)}`)));
 
+  run("booster", ["prompt", lead.id, `does: printf 'What: the cost.' | kalfa agents request new --to ledger --summary "What does the pier cost"`]);
+  await eventually("the worker sent a request", async () => taskOf("feat-new-pier").parts?.some((p) => p.kind === "thread"), slow);
+  const sentAt = Date.now();
+  const sinceSent = () => `${((Date.now() - sentAt) / 1000).toFixed(1)} s after the request`;
+  await until("the worker leads at once, while its turn goes on", `!!${branchOf(lead)}?.querySelector(".gr.lead .kind.orchestrator")`, atOnce);
+  isTrue(`its row leads, ${sinceSent()}`, (await now(lead)).status.state === "working");
+  writeFileSync(at("home/turn-ends"), "");
+  await until("the row of the sender says for whom it waits", `${branchOf(lead)}?.innerText.includes("waits for ledger")`, atOnce);
+  isTrue(`it waits for ledger, ${sinceSent()}`, true);
+  await shot("0-sent");
+
   const part = await gives(lead, "feat/pier-lamps", "The lamps of the pier");
-  kalfaAs(lead, ["agents", "request", "new", "--to", "ledger", "--summary", "What does the pier cost"], "What: the cost.\n");
-  isTrue("its Task names both parts", taskOf("feat-new-pier").parts?.map((p) => p.kind).join() === "task,thread");
-  await get("/api/agents?refresh=1"); // the core keeps what it read of the requests for a minute
-  await send("Page.reload");
-  await until("the page has the Agents again", says("harbor"));
-  await click("ha", { within: `[aria-label="The Agent harbor"]` });
+  isTrue("its Task names both parts", taskOf("feat-new-pier").parts?.map((p) => p.kind).join() === "thread,task");
   await until("the worker leads: its part stands below it, and its mark is that of an orchestrator", `!!${branchOf(lead)}?.querySelector('[data-session="${part.id}"]') && !!${branchOf(lead)}.querySelector(".gr.lead .kind.orchestrator")`, slow);
   isTrue("the request that it sent has no line there", !(await evaluate(`${branchOf(lead)}.innerText`)).includes("What does the pier cost"));
   isTrue("it is the session that it was", (await now(lead)).kalfaRole === "worker" && (await now(lead)).dir === lead.dir);

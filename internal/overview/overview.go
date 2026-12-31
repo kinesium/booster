@@ -5,7 +5,8 @@
 // A kalfa run costs about 0.3 s, so the Overview keeps what it read. It reads
 // again only when a client asks and what it has is older than MaxAge, or when
 // the client forces it; clients that ask during a read share it. The Tasks of a
-// Project are a read of their own, which Changed asks for (see tasks.go).
+// Project are a read of their own, which Changed asks for (see tasks.go), and so are the
+// Agents with their threads, which ThreadsChanged asks for (see threads.go).
 package overview
 
 import (
@@ -162,6 +163,8 @@ type Overview struct {
 	finished     []kalfa.Request    // the others, of the same read
 	threadsBegan time.Time          // when that read began
 	answers      map[string]answer  // of Sources.Reported, by the thread's id; never changed
+	heard        *registry          // the last read that kalfa answered; never changed
+	said         int                // see Said
 	asked        map[string]*asking // by the Project's name in lower case
 
 	settling sync.Mutex               // held while SettlePast or SettleActivity runs
@@ -268,13 +271,18 @@ func (o *Overview) read(ctx context.Context, force bool) (known, error) {
 			return known{}, ctx.Err()
 		}
 	}
-	k := known{projects: overview.Projects, personal: personal.value, agents: agents.value}
-	for i := range rest {
-		k.work = append(k.work, rest[i].value.with(tasks[i].value))
-	}
+	k := known{projects: overview.Projects, personal: personal.value}
 	o.mu.Lock()
+	defer o.mu.Unlock()
+	k.agents = o.newestAgents(agents.value)
+	for i, p := range overview.Projects {
+		t := tasks[i].value
+		if last := o.newestTasks(p, t.ReadAt); last != nil {
+			t = *last
+		}
+		k.work = append(k.work, rest[i].value.with(t))
+	}
 	o.last = &k
-	o.mu.Unlock()
 	return k, nil
 }
 
@@ -371,6 +379,7 @@ func (o *Overview) beginAgents() {
 		r := o.readAgents()
 		o.mu.Lock()
 		if o.agents == this {
+			o.hear(r)
 			if len(r.agents) > 0 || len(r.Errors) == 0 {
 				o.owners = append([]kalfa.Agent{}, r.agents...)
 			}
