@@ -269,7 +269,7 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | File | What it holds |
 |---|---|
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
-| `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
+| `cards-here.json` | The name of this machine, when Inbox was sorted last, which cards the sorts have read, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
 | `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, from which report one was started, since when the starts are paused, and which held card the Operator had start now; no word of a card but the reason of a wait or of a refused start |
 | `card-results.json` | How the Tasks of the cards were closed, so that a card in For you keeps its result after kalfa has archived the Task |

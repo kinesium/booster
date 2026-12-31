@@ -157,7 +157,8 @@ func (a answer) has(id string) bool {
 // only its topic, and "built" only with a proof that was looked up here.
 // unproven counts those that had none.
 func (a answer) sorting(r cards.Reading, places []place) (out cards.Sorting, unproven int) {
-	out = cards.Sorting{Kind: r.Kind, At: r.At, About: map[string]string{}}
+	out = r.Sorting()
+	out.About = map[string]string{}
 	for _, c := range a.Cards {
 		f := cards.Found{Card: c.ID, Topic: c.Topic}
 		i := slices.IndexFunc(r.Fresh, func(card cards.Card) bool { return card.ID == c.ID })

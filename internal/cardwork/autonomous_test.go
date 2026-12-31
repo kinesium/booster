@@ -542,16 +542,18 @@ func TestASortLeavesACardMarkedOnAnotherMachine(t *testing.T) {
 		at := slices.IndexFunc(r.Fresh, func(c cards.Card) bool { return c.ID == id })
 		return at >= 0 && r.Takes(r.Fresh[at])
 	}
-	sort := func(found cards.Found) ([]error, error) {
-		return d.Sort(cards.Sorting{Kind: byHand, At: time.Now().Add(time.Minute), Cards: []cards.Found{found}})
+	sort := func(r cards.Reading, found cards.Found) ([]error, error) {
+		so := r.Sorting()
+		so.Cards = []cards.Found{found}
+		return d.Sort(so)
 	}
 	words := cards.Found{Card: id, Title: "T", Goal: "G", DoneWhen: "D", Kind: "small", Topic: "Maps"}
 	built := cards.Found{Card: id, Mark: &cards.Mark{Kind: cards.Built, Reason: "r", Proof: "p"}}
-	leaves := func(when string) {
+	leaves := func(when string, r cards.Reading) {
 		t.Helper()
 		before := d.get(id)
 		for _, found := range []cards.Found{words, built} {
-			if refused, err := sort(found); err != nil || len(refused) != 1 {
+			if refused, err := sort(r, found); err != nil || len(refused) != 1 {
 				t.Errorf("%s: refused %v, %v", when, refused, err)
 			}
 		}
@@ -562,19 +564,20 @@ func TestASortLeavesACardMarkedOnAnotherMachine(t *testing.T) {
 	if !isFresh() || d.News().Own != 1 {
 		t.Fatal("a card marked here is not for the sort")
 	}
+	during := d.Read(byHand)
 	d.home.clock = d.home.clock.Add(time.Minute)
 	d.markIsOf(id, "laptop")
-	leaves("marked there during the run")
+	leaves("marked there during the run", during)
 	if n := d.News(); isFresh() || n.All != 0 || n.Own != 0 {
 		t.Errorf("a card marked elsewhere is for the sort: %+v", n)
 	}
-	leaves("marked there before the run")
+	leaves("marked there before the run", d.Read(byHand))
 
 	d.markIsOf(id, "desk")
 	if !isFresh() || d.News().Own != 1 {
 		t.Error("no sort read it, and it is not new once its mark is of this machine")
 	}
-	if refused, err := sort(words); err != nil || len(refused) > 0 || d.get(id).Goal != "G" {
+	if refused, err := sort(d.Read(byHand), words); err != nil || len(refused) > 0 || d.get(id).Goal != "G" {
 		t.Errorf("a card marked here: %v, %v", refused, err)
 	}
 }

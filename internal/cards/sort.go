@@ -3,6 +3,7 @@ package cards
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -38,6 +39,8 @@ type Reading struct {
 	// sort, the newest first, and Others the other open ones.
 	Fresh, Others []Card
 	Topics        []Topic
+	// Seen has when each card of this machine came to be as the sort read it, by its id.
+	Seen map[string]time.Time
 }
 
 // Found is what a sort says of one card; an empty field says nothing.
@@ -56,12 +59,15 @@ type Found struct {
 
 // Sorting is what a sort found in a Reading.
 type Sorting struct {
-	Kind            // the Reading's
-	At    time.Time // the Reading's
+	Kind                       // the Reading's
+	At    time.Time            // the Reading's
+	Seen  map[string]time.Time // the Reading's
 	Cards []Found
 	// About says what topics are about, by their names.
 	About map[string]string
 }
+
+func (r Reading) Sorting() Sorting { return Sorting{Kind: r.Kind, At: r.At, Seen: r.Seen} }
 
 // Alone says that a card of Inbox is in no group, and that nobody wanted it so:
 // a sort may put it in a topic.
@@ -78,13 +84,13 @@ func (r Reading) Takes(c Card) bool {
 	return (r.ByHand || c.Machine == r.machine) && !c.markedElsewhere(r.machine)
 }
 
-// Read gives what a sort works on. A note that is written from then on is for the
-// next one.
+// Read gives what a sort works on. A note that is not in it is for the next one,
+// also one that was written before and is stored only later.
 func (s *Store) Read(k Kind) Reading {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := &s.state
-	r := Reading{Kind: k, At: s.clock(), machine: st.machine, Topics: []Topic{}}
+	r := Reading{Kind: k, At: s.clock(), machine: st.machine, Topics: []Topic{}, Seen: map[string]time.Time{}}
 	for _, t := range st.topics {
 		if st.folderOfTopic(t).Shared == k.Shared {
 			r.Topics = append(r.Topics, t)
@@ -93,10 +99,14 @@ func (s *Store) Read(k Kind) Reading {
 	for _, c := range st.listed() {
 		switch {
 		case c.Closed != nil || st.shared(c) != k.Shared:
+			continue
 		case c.Fresh && r.Takes(c):
 			r.Fresh = append(r.Fresh, st.ownWords(c))
 		default:
 			r.Others = append(r.Others, st.ownWords(c))
+		}
+		if c.Machine == st.machine && (!c.Fresh || r.Takes(c)) {
+			c.each(func(p *Card) { r.Seen[p.ID] = p.since() })
 		}
 	}
 	return r
@@ -150,19 +160,41 @@ func (s *state) fresh(c Card) bool {
 	case c.Machine != s.machine:
 		return c.Title == "" && c.Alone()
 	}
-	return s.missed[c.ID] || c.since().After(s.sorted)
+	return !s.wasRead(c)
 }
 
-// sortedNow says that a sort read the cards of one kind at that moment. What was
-// new of the other kind then stays so, and what another machine is to start.
-func (s *state) sortedNow(shared bool, at time.Time) {
-	missed := map[string]bool{}
-	for _, c := range s.board {
-		if c.Machine == s.machine && s.fresh(c) && !c.since().After(at) && (s.shared(c) != shared || c.markedElsewhere(s.machine)) {
-			missed[c.ID] = true
-		}
+func (s *state) wasRead(c Card) bool {
+	if s.read == nil {
+		return !s.missed[c.ID] && !c.since().After(s.sorted)
 	}
-	s.sorted, s.missed = at, missed
+	at, isKnown := s.read[c.ID]
+	return isKnown && !c.since().After(at)
+}
+
+func (s *state) readUntilNow() map[string]time.Time {
+	if s.read != nil {
+		return maps.Clone(s.read)
+	}
+	read := map[string]time.Time{}
+	s.every(func(c, _ *Card) {
+		if c.Machine == s.machine && s.wasRead(*c) {
+			read[c.ID] = c.since()
+		}
+	})
+	return read
+}
+
+// sortedNow says what a sort read. A new card that the sort may no longer change stays
+// new, such as one that another machine is to start.
+func (s *state) sortedNow(so Sorting) {
+	read := s.readUntilNow()
+	for id, at := range so.Seen {
+		if c, err := s.card(id); err == nil && s.fresh(*c) && s.ofKind(id, so.Kind) != nil {
+			continue
+		}
+		read[id] = at
+	}
+	s.sorted, s.read, s.missed = so.At, read, nil
 }
 
 // since is when a card came to be as it is: when its newest note was written, or
@@ -219,7 +251,7 @@ func (s *Store) Sort(so Sorting) (refused []error, err error) {
 				return next.editTopic(Agent, t, nil, &about)
 			})
 		}
-		st.sortedNow(so.Shared, so.At)
+		st.sortedNow(so)
 		return nil
 	})
 	return refused, err
