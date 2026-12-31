@@ -21,6 +21,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/agentwork"
+	"github.com/stevetosak/booster/internal/arrangement"
 	"github.com/stevetosak/booster/internal/ask"
 	"github.com/stevetosak/booster/internal/brief"
 	"github.com/stevetosak/booster/internal/bringback"
@@ -70,6 +71,8 @@ type Config struct {
 	Kalfa    *kalfasetup.Setup
 	NewAgent *newagent.Maker
 	Overview *overview.Overview
+	// Arranged is how the Operator arranged the Agents tree.
+	Arranged *arrangement.Store
 	// Keeper starts the threads of the Agents.
 	Keeper *keeper.Keeper
 	Feed   *feed.Feed
@@ -161,6 +164,7 @@ type Server struct {
 	kalfa    *kalfasetup.Setup
 	newAgent *newagent.Maker
 	overview *overview.Overview
+	arranged *arrangement.Store
 	keeper   *keeper.Keeper
 	feed     *feed.Feed
 	cards    *cardwork.Deck
@@ -254,7 +258,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
+		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), stayed: cfg.Stayed, can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -529,10 +533,10 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
 		_ = json.NewEncoder(w).Encode(shareReply{Error: err.Error(), Share: share.Share})
-	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone):
+	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, arrangement.ErrNoAgent), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, session.ErrBadThread), errors.Is(err, errFolder), errors.Is(err, errNoShell),
-		errors.Is(err, project.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
+		errors.Is(err, project.ErrInvalid), errors.Is(err, arrangement.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours), errors.Is(err, cards.ErrMode):
 		http.Error(w, err.Error(), http.StatusForbidden)

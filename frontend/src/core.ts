@@ -974,6 +974,8 @@ export interface TreeAgent {
   threads: TreeThread[];
   /** The sessions the Operator started. */
   yours: TreeNode[];
+  /** The Operator put it at the foot of the tree. */
+  hidden?: boolean;
   repositories: TreeRepository[];
   /** What its sessions did, the newest first. */
   activity: ActivityEvent[];
@@ -1817,6 +1819,15 @@ export class Core {
   /** Puts a Project at a place in the rail, 0 the first. */
   moveProject(name: string, to: number): Promise<void> {
     return this.call("POST", `/api/projects/${encodeURIComponent(name)}/move`, { to });
+  }
+
+  /** Puts an Agent before another one in the tree, or with "" after all. */
+  moveAgent(name: string, before: string): Promise<void> {
+    return this.call("POST", `/api/agents/${encodeURIComponent(name)}/move`, { before });
+  }
+
+  hideAgent(name: string, hidden: boolean): Promise<void> {
+    return this.call("POST", `/api/agents/${encodeURIComponent(name)}/hidden`, { hidden });
   }
 
   /** Writes one key of the settings; a CoreError with status 400 for a value the schema refuses, 409 while the file has a fault. */

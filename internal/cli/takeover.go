@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stevetosak/booster/internal/arrangement"
 	"github.com/stevetosak/booster/internal/attention"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/instance"
@@ -39,6 +40,7 @@ const (
 	sessionsFile = "sessions.json"
 	offersFile   = "offers.json"
 	setupFile    = "setup.json"
+	arrangedFile = "agents-tree.json"
 )
 
 // The names of the files that go from one core to the next.
@@ -106,6 +108,7 @@ func canTake(inst instance.Instance, form int, from string) error {
 		ptyhost.CanRead(filepath.Join(state, sessionsFile)),
 		offers.CanRead(filepath.Join(state, offersFile)),
 		setup.CanRead(filepath.Join(state, setupFile)),
+		arrangement.CanRead(filepath.Join(state, arrangedFile)),
 		versions.In(state).CanRead(),
 	)
 }

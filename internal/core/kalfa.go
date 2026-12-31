@@ -68,6 +68,9 @@ func (s *Server) kalfaRoutes(mux *http.ServeMux) {
 	})
 	operators("DELETE /api/agents/{name}", func(w http.ResponseWriter, r *http.Request) {
 		change, err := s.kalfa.RemoveAgent(r.Context(), r.PathValue("name"))
+		if err == nil {
+			s.forgetPlace(r.PathValue("name"))
+		}
 		s.reply(w, err, change)
 	})
 	mux.HandleFunc("GET /api/kalfa/modules/{name}/switch", func(w http.ResponseWriter, r *http.Request) {
