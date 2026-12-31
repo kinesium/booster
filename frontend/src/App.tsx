@@ -101,7 +101,7 @@ import { Strip } from "./Strip";
 import { SwitchProject } from "./SwitchProject";
 import { otherEnd, signOf, signTip, syncWords, type SyncClick } from "./sync";
 import { SyncFace, type HeldAt } from "./SyncFace";
-import { fellWords, signOfUpdate, updatedWord, updateWords } from "./update";
+import { fellWords, originOf, signOfUpdate, updatedWord, updateWords, versionHere } from "./update";
 import { UpdatedFace, UpdateFace } from "./UpdateFace";
 import { KalfaRows, UpdateRows } from "./UpdateRows";
 import { AddProject } from "./AddProject";
@@ -2197,6 +2197,7 @@ function WindowPage() {
             name={params.name}
             frame={frame}
             actions={wails}
+            version={update.view ? { short: versionHere(update.view), tip: `booster ${versionHere(update.view)}\n${originOf(update.view)}`, onOpen: () => showSetting("updates.auto") } : undefined}
             update={newVersion ? { number: newVersion, onOpen: () => run({ do: "update" }) } : undefined}
             island={
               <Island

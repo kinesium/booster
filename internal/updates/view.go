@@ -14,8 +14,12 @@ import (
 // View is what the windows know of the versions of booster.
 type View struct {
 	// Number is that of the version that runs; "" for a local build.
-	Number string `json:"number,omitempty"`
-	Commit string `json:"commit,omitempty"`
+	Number  string `json:"number,omitempty"`
+	Commit  string `json:"commit,omitempty"`
+	Changed bool   `json:"changed,omitempty"`
+	// InDevelop says whether develop has the commit of a local build; nil where no look
+	// said it.
+	InDevelop *bool `json:"inDevelop,omitempty"`
 	// Page is what is new in it, on the web; "" for a local build.
 	Page string `json:"page,omitempty"`
 	// Is says where a build with no number came from, and Branch is that of a try.

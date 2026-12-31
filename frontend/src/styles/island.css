@@ -131,5 +131,5 @@
 
 /* A desktop window that is narrow keeps every button and drops words. */
 @media (max-width: 68rem) {
-  .window-strip .home .name { display: none; }
+  .window-strip .home :is(.name, .this-version) { display: none; }
 }
