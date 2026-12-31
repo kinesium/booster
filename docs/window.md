@@ -125,11 +125,22 @@ the mark opens the Agent, or starts its main session where none runs
 ([Main sessions](agents.md#main-sessions)). It stands in its place again as soon as something goes on
 in it. The Agent that was on the screen last never goes to the foot by itself.
 
-Lines run from the mark to
-the sessions they started and branch off to each orchestrator, or worker that started a part
-of its Task, with its workers and a line for each request thread it sent, to each request thread the Agent
-received, with that thread's workers, and to Yours, the sessions the Operator
-started. A row names its repository when that is not the Agent's store. It goes
+Lines run from the Agent's mark to its rows. A row is one piece of work with the session that
+holds it, and its mark says three things:
+
+- The sign is the type: a hammer for a worker, a plan for an orchestrator or a worker that
+  started a part of its Task, an arrow for a request that the Agent received, and a speech
+  bubble for a session that you opened.
+- The colour is that of the Agent that the work is for. A request and its workers have the
+  colour of the Agent that asked.
+- The dot in the corner is the state: blue works, amber asks you, a grey ring is at rest, and a
+  blue ring waits for work that it gave away, or for a task in the background.
+
+The mark says the type and the Agent in words on hover. The workers of an orchestrator and of a
+request hang below it. A request has a row only at the Agent that does the work, and only while
+a session works on it or it waits for your release, in amber. The Agent that sent it has no
+line for it; the [map](#the-map) shows every request. A row names its repository when that is not
+the Agent's store. It goes
 when its Task is closed or its request has ended, and is there again while the agent
 works or asks ([Finished sessions](agents.md#finished-sessions)). An Agent has one Project,
 the repository that is its store; a button at its header's end, there with the
@@ -141,8 +152,7 @@ its end does so always, and the button before it makes the Project an Agent
 rests as an Agent does. With no Agents at all the tree lists every Project.
 Sessions of no Project and no Agent are the tabs of [the Desk](agents.md#the-desk) and have no
 row here. A click on a row opens its session and leaves the keys
-where they are; a click on a thread, also on a sent one, goes to the session on
-it, else to the main one of the Agent that received it. A session is named by
+where they are; on a request that no session works on yet it opens the Agent's main one. A session is named by
 what the Operator called it, else by its work ([The name of a session](agents.md#the-name-of-a-session)),
 else by the program's title, and after the name stands
 the [short id](agents.md#the-short-id-of-a-sessions-work) of its work:

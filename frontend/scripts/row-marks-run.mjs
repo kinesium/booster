@@ -2,7 +2,7 @@ import { agentsScene } from "./agents-scene.mjs";
 
 const [folder] = process.argv.slice(2);
 if (!folder) throw new Error("usage, after make build: node frontend/scripts/row-marks-run.mjs <empty folder with a short path>");
-const { at, boosterIn, writesRequests, get, post, header, isSeen, middleOf, mouse, clicks, mainOf, openingEnds, opens, comesUp, startsMain, send, evaluate, shot, until, isTrue, run } = await agentsScene(folder, "row-marks");
+const { base, at, boosterIn, writesRequests, get, post, header, isSeen, middleOf, mouse, clicks, mainOf, openingEnds, opens, comesUp, startsMain, send, evaluate, shot, until, isTrue, run } = await agentsScene(folder, "row-marks");
 
 const groupOf = (name) => `document.querySelector('[aria-label="The Agent ${name}"]')`;
 const colourOf = (name) => `getComputedStyle(${header(name)}.querySelector(".pmark")).backgroundColor`;
@@ -62,7 +62,6 @@ await run(async () => {
   await stands("each row says its type, the Agent that the work is for, and its state; one that waits for a release is there, and one that nobody works on is not", "harbor", [...harborsOwn, ...ofRequest, `request | ledger | waiting | ${rules}: waits`, tour]);
   isTrue("the two Agents have two colours", await evaluate(`${colourOf("harbor")} !== ${colourOf("ledger")}`));
   isTrue("a mark says the same in words", (await evaluate(`[...${groupOf("harbor")}.querySelectorAll(".kind > i")].map((i) => i.title).join()`)) === "Worker,Orchestrator,Worker,Request for ledger,Worker for ledger,Request for ledger,Your own session");
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
   await shot("1-the-types");
 
   await opens("ledger");
@@ -83,4 +82,8 @@ await run(async () => {
   await opens("harbor");
   await stands("released, it is the row of the session that works on it, in its place", "harbor", [...harborsOwn, ...ofRequest, "request | ledger | working | The new release rules", tour]);
   await shot("4-released");
+
+  await fetch(`${base}/api/settings/theme`, { method: "PUT", body: JSON.stringify("frost") });
+  await until("the light theme is on", `document.documentElement.dataset.ground === "light"`);
+  await shot("5-light");
 });

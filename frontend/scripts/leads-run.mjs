@@ -73,7 +73,7 @@ await steps(async () => {
   await send("Page.reload");
   await until("the page has the Agents again", says("harbor"));
   await click("ha", { within: `[aria-label="The Agent harbor"]` });
-  await until("the worker leads: its part stands below it, and its mark is that of an orchestrator", `${branchOf(lead)}?.querySelector('[data-session="${part.id}"]') && ${branchOf(lead)}.querySelector(".gr.lead .kind.orchestrator")`, slow);
+  await until("the worker leads: its part stands below it, and its mark is that of an orchestrator", `!!${branchOf(lead)}?.querySelector('[data-session="${part.id}"]') && !!${branchOf(lead)}.querySelector(".gr.lead .kind.orchestrator")`, slow);
   isTrue("the request that it sent has no line there", !(await evaluate(`${branchOf(lead)}.innerText`)).includes("What does the pier cost"));
   isTrue("it is the session that it was", (await now(lead)).kalfaRole === "worker" && (await now(lead)).dir === lead.dir);
   await shot("1-leads");
