@@ -1,11 +1,20 @@
 import type { AgentsTree, Card, CardEnd, CardPart, CardResult } from "./core";
+import { isTopic } from "./joined";
 import { listed, plural } from "./overview";
 
-export type ProjectMode = "none" | "closed" | "open";
+export type ProjectMode = "none" | "unowned" | "closed" | "open";
 
-export function modeOf(project: string, tree: Pick<AgentsTree, "agents"> | null): ProjectMode {
-  if (!tree?.agents.some((a) => a.autonomous)) return "none";
-  return tree.agents.some((a) => a.autonomous && a.repositories.some((r) => r.project === project)) ? "open" : "closed";
+type Agents = Pick<AgentsTree, "agents"> | null;
+
+export const agentOf = (project: string, tree: Agents) => tree?.agents.find((a) => a.repositories.some((r) => r.project === project));
+
+export const projectsWith = (project: string, tree: Agents): string[] => [...new Set((agentOf(project, tree)?.repositories ?? []).flatMap((r) => (r.project ? [r.project] : [])))];
+
+export function modeOf(project: string, tree: Agents): ProjectMode {
+  if (!tree?.agents.some((a) => a.autonomous !== undefined)) return "none";
+  const agent = agentOf(project, tree);
+  if (!agent) return "unowned";
+  return agent.autonomous ? "open" : "closed";
 }
 
 export const isAutonomous = (c: Card) => !!c.mode;
@@ -16,9 +25,25 @@ const partNames: Partial<Record<CardPart, string>> = { goal: "a goal", doneWhen:
 
 const needed = (c: Card) => listed((c.needs ?? []).map((part) => partNames[part] ?? part));
 
-export const needsText = (c: Card) => (c.needs?.length ? `Needs ${needed(c)}` : "");
+const withinASentence = (question: string) => question.replace(/^(What|Which|Who|Whose|When|Where|Why|How|Is|Are|Does|Do|Should|Can|May|Must)\b/, (word) => word.toLowerCase());
 
-export const needsSays = (c: Card) => (c.needs?.length ? { text: `It starts by itself once it has ${needed(c)}.`, next: "The agent that sorts Inbox writes what it can." } : null);
+export function needsText(c: Card): string {
+  if (!c.needs?.length) return "";
+  return c.asks ? `Needs from you: ${withinASentence(c.asks)}` : `Needs ${needed(c)}`;
+}
+
+export function needsSays(c: Card): { text: string; ask?: string; next: string } | null {
+  if (!c.needs?.length) return null;
+  const text = `It starts by itself once it has ${needed(c)}.`;
+  if (c.asks) return { text, ask: `It needs one answer from you: ${withinASentence(c.asks)}`, next: c.needs.includes("doneWhen") ? "Without it no check can prove that the work is done." : "Without it nobody can say what is to be done." };
+  return { text, next: c.fresh ? "The agent that sorts Inbox writes what it can." : `The agent that sorts Inbox did not find ${c.needs.length > 1 ? "them" : "it"} in your words. Edit says more.` };
+}
+
+const isOnItsWay = (c: Card) => ["given", "queued", "starting"].includes(c.start?.state ?? "");
+
+export const mayChooseMode = (c: Card) => !!c.project && !isOnItsWay(c) && !c.personal && !c.made && !c.task && !c.reply && !c.later && !c.mark && !isTopic(c) && (c.column === "inbox" || c.column === "ready");
+
+export const isAsked = (c: Card) => isAutonomous(c) && c.column === "inbox" && !!c.asks;
 
 export function startsIn(starts: string | undefined, now: Date): string {
   if (!starts) return "";

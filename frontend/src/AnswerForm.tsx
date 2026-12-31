@@ -1,4 +1,5 @@
 import { useLayoutEffect, useReducer, useRef, useState } from "react";
+import { isAsked } from "./autonomous";
 import type { CardMode } from "./board";
 import { changesOf, goOnText, isRefused, mayGoOn, noAnswer, sendLabel, takesAnswer, turned, written, type CardAnswer } from "./cardAnswer";
 import type { Card, CardBrief } from "./core";
@@ -59,7 +60,7 @@ export function useAnswering(card: Card, board: BoardWays, mode: CardMode, answe
   };
 }
 
-function AnswerField({ keys, label, placeholder, begins, text, onChange, onWrite, onSend }: { keys: FieldKeys; label: string; placeholder: string; begins: boolean; text: string; onChange(text: string): void; onWrite(): void; onSend(): void }) {
+export function AnswerField({ keys, label, placeholder, begins, text, onChange, onWrite, onSend }: { keys: FieldKeys; label: string; placeholder: string; begins: boolean; text: string; onChange(text: string): void; onWrite(): void; onSend(): void }) {
   const field = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     if (begins && document.activeElement !== field.current) keys.begin(field.current);
@@ -85,6 +86,40 @@ function AnswerField({ keys, label, placeholder, begins, text, onChange, onWrite
       }}
     />
   );
+}
+
+export interface Asked {
+  ready: boolean;
+  send(): void;
+  field: JSX.Element;
+}
+
+export function useAsked(card: Card, board: BoardWays, mode: CardMode): Asked | null {
+  const [, draw] = useReducer((n: number) => n + 1, 0);
+  if (!isAsked(card)) return null;
+  const text = board.answers.get(card.id) ?? "";
+  const ready = text.trim() !== "";
+  const send = () => ready && board.answerAsk(card, text.trim());
+  return {
+    ready,
+    send,
+    field: (
+      <AnswerField
+        key={card.id}
+        keys={board.fieldKeys}
+        label="Your answer"
+        placeholder="Your answer"
+        begins={mode === "answer"}
+        text={text}
+        onChange={(text) => {
+          board.answers.set(card.id, text);
+          draw();
+        }}
+        onWrite={() => mode === "read" && board.change({ do: "card", card: card.id, mode: "answer" })}
+        onSend={send}
+      />
+    ),
+  };
 }
 
 export function Decisions({ brief, answering }: { brief: CardBrief; answering?: Answering | null }) {

@@ -461,6 +461,7 @@ export interface Card {
   mode?: { at?: string; changed?: string };
   reply?: CardReply;
   needs?: CardPart[];
+  asks?: string;
   /** What the Operator found missing in the last result. */
   sentBack?: { words: string; at: string; session: { id: string; title: string }; task: { project: string; id: string } };
 }
@@ -1821,6 +1822,14 @@ export class Core {
     return this.call("POST", cardPath(id, "reply"), { is, text });
   }
 
+  makeAutonomous(id: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "autonomous"));
+  }
+
+  answerAsk(id: string, text: string): Promise<Card> {
+    return this.call("POST", cardPath(id, "asked"), { text });
+  }
+
   guideCard(id: string): Promise<Card> {
     return this.call("POST", cardPath(id, "guided"));
   }
@@ -2161,6 +2170,10 @@ export class Core {
 
   removalPlan(agent: string, signal?: AbortSignal): Promise<AgentChange> {
     return this.call("GET", `/api/agents/${encodeURIComponent(agent)}/removal`, undefined, signal);
+  }
+
+  letAutonomous(agent: string, open: boolean): Promise<AgentChange> {
+    return this.call("POST", `/api/agents/${encodeURIComponent(agent)}/autonomous`, { open });
   }
 
   removeAgent(agent: string): Promise<AgentChange> {

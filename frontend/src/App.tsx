@@ -6,7 +6,7 @@ import { AgentsTool, hasRow } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
 import { arranged, beforeStep, hiddenAgent, movedAgent, placeOfAgent } from "./arrange";
 import { AskDrawer } from "./AskDrawer";
-import { modeOf } from "./autonomous";
+import { agentOf, mayChooseMode, modeOf, projectsWith } from "./autonomous";
 import { answeredProjects, awaitsAnswer } from "./cardAnswer";
 import { plural } from "./overview";
 import { OverviewPage } from "./OverviewPage";
@@ -143,6 +143,7 @@ import { useIslandNews } from "./useIslandNews";
 import { useKalfaBuilds } from "./useKalfaBuilds";
 import { useKalfaUpdate } from "./useKalfaUpdate";
 import { MapView } from "./MapView";
+import { ProjectModes, type Modes } from "./ModeSwitch";
 import { MovedStrip } from "./MovedStrip";
 import type { Rising } from "./useTreeMotion";
 import { useLook } from "./useLook";
@@ -319,7 +320,7 @@ function WindowPage() {
   const closeElsewhere = useCallback(() => dispatch({ type: "dialog", dialog: null, only: "elsewhere" }), []);
   const away = useElsewhere({ core, open: ui.dialog?.kind === "elsewhere" ? ui.dialog.work : null, sessions, onClose: closeElsewhere });
   /** The core's Agents tree, which the Agents and Activity views, the agents' room, the Overview and Switch Project share. */
-  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || opens("agents") || opens("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast, worksThere(away.state), ui.dialog?.kind === "note" || cardSource.cards.some(awaitsAnswer));
+  const agents = useAgentsTree(core, prefs.ready && (ui.map || room === "agents" || onOverview || onSetup || opens("agents") || opens("activity") || ui.dialog?.kind === "switch"), connected, ui.feed, recentPast, worksThere(away.state), ui.dialog?.kind === "note" || cardSource.cards.some((c) => awaitsAnswer(c) || (c.id === ui.board.open && mayChooseMode(c))));
   useEffect(() => {
     const projects = answeredProjects(agents.tree);
     setAnswered((was) => (was.join("\n") === projects.join("\n") ? was : projects));
@@ -328,6 +329,19 @@ function WindowPage() {
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
   const setup = useSetup(core, onSetup, ui.feed, () => agents.read(true));
+  const projectModes = useMemo<Modes>(
+    () => ({
+      of: (project) => modeOf(project, agents.tree),
+      opensWith: (project) => projectsWith(project, agents.tree),
+      open: async (project) => {
+        const agent = agentOf(project, agents.tree)!.name;
+        const { refused } = await core.letAutonomous(agent, true);
+        if (refused) throw new Error(refused.message);
+        agents.opened(agent);
+      },
+    }),
+    [core, agents.tree, agents.opened],
+  );
   const agentChanged = useCallback(
     (change: AgentChange, gone: boolean) => {
       agents.took(change, gone);
@@ -1863,7 +1877,6 @@ function WindowPage() {
           <NoteDialog
             initial={draft.current!}
             projects={projectNames}
-            modeOf={(project) => modeOf(project, agents.tree)}
             onChange={(d) => keepDraft({ ...draft.current!, ...d })}
             onSave={(d) => {
               const saved = { ...draft.current!, ...d };
@@ -2184,6 +2197,7 @@ function WindowPage() {
 
   return (
     <ProjectMarks.Provider value={projectMarks}>
+    <ProjectModes.Provider value={projectModes}>
       <div className={["window", onBoard && "on-board", ui.map && "on-map"].filter(Boolean).join(" ")} {...slotDrag.handlers}>
         <Glass frame={frame} />
         <Region name="The strip" line frame={(view) => <header className="window-strip">{view}</header>}>
@@ -2558,6 +2572,7 @@ function WindowPage() {
           />
         )}
       </Region>
+    </ProjectModes.Provider>
     </ProjectMarks.Provider>
   );
 }

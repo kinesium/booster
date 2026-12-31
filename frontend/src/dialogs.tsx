@@ -1,12 +1,12 @@
-import { FilePen, Hand, Inbox, Navigation, Square, SquareTerminal, X } from "lucide-react";
-import { useRef, useState } from "react";
-import type { ProjectMode } from "./autonomous";
+import { FilePen, Inbox, Square, SquareTerminal, X } from "lucide-react";
+import { useContext, useRef, useState } from "react";
 import { endAsks } from "./closing";
 import type { Session, ShellCommand } from "./core";
 import { islandQuestion } from "./islandQuestion";
 import { keepFocus } from "./input";
 import { isKey, keyOf } from "./keys";
 import { fileFields } from "./match";
+import { ModeSwitch, ProjectModes, WhyClosed } from "./ModeSwitch";
 import { tabTitle } from "./model";
 import { isWritten } from "./newNote";
 import { KeyBox } from "./popup";
@@ -99,7 +99,6 @@ export interface NoteDraft {
 interface NoteProps {
   initial: NoteDraft;
   projects: string[];
-  modeOf(project: string): ProjectMode;
   /** Each change, so that the draft outlives the box. */
   onChange(draft: NoteDraft): void;
   onSave(draft: NoteDraft): void;
@@ -111,7 +110,7 @@ interface NoteProps {
  * have the keys; a title is a line above them that may stay empty. The key
  * "submit" saves; Esc closes, and the draft stays.
  */
-export function NoteDialog({ initial, projects, modeOf, onChange, onSave, onDismiss }: NoteProps) {
+export function NoteDialog({ initial, projects, onChange, onSave, onDismiss }: NoteProps) {
   const [draft, setDraft] = useState(initial);
   const words = useRef<HTMLTextAreaElement>(null);
   const change = (d: NoteDraft) => {
@@ -119,7 +118,7 @@ export function NoteDialog({ initial, projects, modeOf, onChange, onSave, onDism
     onChange(d);
   };
   const ready = isWritten(draft) && draft.project !== "";
-  const mode = modeOf(draft.project);
+  const mode = useContext(ProjectModes).of(draft.project);
   const autonomous = draft.autonomous && mode === "open";
   const save = () => ready && onSave({ ...draft, autonomous });
   return (
@@ -137,7 +136,7 @@ export function NoteDialog({ initial, projects, modeOf, onChange, onSave, onDism
         <textarea ref={words} data-first value={draft.text} rows={4} spellCheck aria-label="The note" placeholder="What should not get lost?" onChange={(ev) => change({ ...draft, text: ev.target.value })} />
         <div className="note-line">
           <ProjectPicker project={draft.project} projects={projects} title="The Project the note is for" onChoose={(project) => change({ ...draft, project })} />
-          {mode !== "none" && <ModeSwitch autonomous={autonomous} closed={mode === "closed"} onSwitch={(autonomous) => change({ ...draft, autonomous })} />}
+          {mode !== "none" && <ModeSwitch autonomous={autonomous} closed={mode !== "open"} onSwitch={(autonomous) => change({ ...draft, autonomous })} />}
         </div>
       </div>
       <footer>
@@ -145,8 +144,10 @@ export function NoteDialog({ initial, projects, modeOf, onChange, onSave, onDism
           <span className="hint">A note needs a Project; booster has none yet.</span>
         ) : autonomous ? (
           <span className="note-says">An agent starts it by itself, 15 minutes after it has a goal, and brings you a brief.</span>
-        ) : mode === "closed" ? (
-          <span className="note-says">{draft.project} is closed for autonomous cards.</span>
+        ) : mode === "closed" || mode === "unowned" ? (
+          <span className="note-says">
+            <WhyClosed project={draft.project} />
+          </span>
         ) : (
           <span className="hint">
             <Inbox />
@@ -159,20 +160,5 @@ export function NoteDialog({ initial, projects, modeOf, onChange, onSave, onDism
         </button>
       </footer>
     </KeyBox>
-  );
-}
-
-function ModeSwitch({ autonomous, closed, onSwitch }: { autonomous: boolean; closed: boolean; onSwitch(autonomous: boolean): void }) {
-  return (
-    <div className="ways" role="group" aria-label="Who starts it">
-      <button type="button" aria-pressed={!autonomous} onMouseDown={keepFocus} onClick={() => onSwitch(false)}>
-        <Hand />
-        Guided
-      </button>
-      <button type="button" className="is-self" aria-pressed={autonomous} disabled={closed} onMouseDown={keepFocus} onClick={() => onSwitch(true)}>
-        <Navigation />
-        Autonomous
-      </button>
-    </div>
   );
 }

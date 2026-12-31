@@ -7,6 +7,7 @@ import type { Session, ShellCommand } from "./core";
 import { DeleteCard } from "./DeleteCard";
 import { CloseDialog, CloseFileDialog, NoteDialog } from "./dialogs";
 import { card, session, shell } from "./fixtures";
+import { ProjectModes } from "./ModeSwitch";
 import { Question } from "./Question";
 
 const noop = () => {};
@@ -75,15 +76,20 @@ test("a yes that cannot be given yet is off", () => {
 });
 
 test("in a new note the words have the keys, and not the title above them", () => {
-  const html = renderToStaticMarkup(<NoteDialog initial={{ project: "p", title: "", text: "", autonomous: false }} projects={["p"]} modeOf={() => "none"} onChange={noop} onSave={noop} onDismiss={noop} />);
+  const html = renderToStaticMarkup(<NoteDialog initial={{ project: "p", title: "", text: "", autonomous: false }} projects={["p"]} onChange={noop} onSave={noop} onDismiss={noop} />);
   expect(html.match(/<(\w+)[^>]*data-first/)?.[1]).toBe("textarea");
   expect(html.indexOf('aria-label="Title"')).toBeLessThan(html.indexOf('aria-label="The note"'));
 });
 
 describe("the switch of the note box", () => {
-  const box = (mode: ProjectMode, autonomous = false) => renderToStaticMarkup(<NoteDialog initial={{ project: "ledger", title: "", text: "the sums", autonomous }} projects={["ledger"]} modeOf={() => mode} onChange={noop} onSave={noop} onDismiss={noop} />);
+  const box = (mode: ProjectMode, autonomous = false) =>
+    renderToStaticMarkup(
+      <ProjectModes.Provider value={{ of: () => mode, opensWith: () => ["ledger"], open: async () => {} }}>
+        <NoteDialog initial={{ project: "ledger", title: "", text: "the sums", autonomous }} projects={["ledger"]} onChange={noop} onSave={noop} onDismiss={noop} />
+      </ProjectModes.Provider>,
+    );
 
-  test("is not there while no Project is open to autonomous cards", () => {
+  test("is not there with a kalfa that knows no autonomous cards", () => {
     expect(box("none", true)).not.toContain("Autonomous");
     expect(box("none", true)).toContain("It goes to Inbox. Esc keeps the draft.");
   });
@@ -99,6 +105,9 @@ describe("the switch of the note box", () => {
     for (const had of [false, true]) {
       expect(box("closed", had)).toMatch(/class="is-self" aria-pressed="false" disabled=""/);
       expect(box("closed", had)).toContain("ledger is closed for autonomous cards.");
+      expect(box("closed", had)).toContain("Open ledger</button>");
+      expect(box("unowned", had)).toMatch(/class="is-self" aria-pressed="false" disabled=""/);
+      expect(box("unowned", had)).toContain("ledger has no Agent, so its cards stay guided.");
     }
   });
 });

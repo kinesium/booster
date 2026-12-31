@@ -4,7 +4,7 @@
  * keys. No DOM, no React.
  */
 
-import { isStopped, startsItself } from "./autonomous";
+import { isAsked, isAutonomous, isStopped, startsItself } from "./autonomous";
 import { awaitsWords, takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
 import { beforeWork, cardsText, mayGiveAgain, mayGo, mayStartNow, mayPlace, mayTake, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
@@ -44,6 +44,7 @@ export type CardCommand =
   | "answer"
   | "undoWork"
   | "guided"
+  | "autonomous"
   | "leave"
   /** The session that works on it or has it, and the sessions that can get it. */
   | "session"
@@ -174,12 +175,15 @@ export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
     ];
   }
   if (c.column === "inbox") {
+    const later: Way = c.later ? { command: "outOfLater", label: "Out of Deferred", tip: "Back to its topic (L)" } : { command: "later", label: "Defer", tip: "Not for now: it goes to the foot of Inbox (L)" };
+    const rest: Way[] = [later, { command: "hand", label: "Done by hand", tip: "No agent does it: the card goes to Done" }, ...(maySplit(c) ? [splitWay(c)] : [])];
+    if (isAutonomous(c)) {
+      return [...(isAsked(c) ? [{ command: "answer" as const, label: "Answer", tip: `The agent that sorts Inbox reads it with your words (${keyOf("submit")})`, primary: true }] : []), { command: "edit", label: "Edit", tip: "Change its words (F2)", primary: !isAsked(c) }, ...rest];
+    }
     return [
       { command: "ready", label: "Move to Ready", tip: `Your yes to it: an agent starts it ${c.project ? "now" : "once it has a Project"} (${keyOf("moveRight")})`, primary: true },
       { command: "edit", label: "Edit", tip: "Change its words (F2)" },
-      c.later ? { command: "outOfLater", label: "Out of Deferred", tip: "Back to its topic (L)" } : { command: "later", label: "Defer", tip: "Not for now: it goes to the foot of Inbox (L)" },
-      { command: "hand", label: "Done by hand", tip: "No agent does it: the card goes to Done" },
-      ...(maySplit(c) ? [splitWay(c)] : []),
+      ...rest,
     ];
   }
   if (c.column === "ready") {
