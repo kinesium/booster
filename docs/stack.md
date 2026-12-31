@@ -263,6 +263,12 @@ lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines eac
 the middle of a command and with an open question. The window attaches again by
 itself.
 
+Of the memory sync a takeover waits only for the run that goes on when it begins
+(2026-12-31). The core begins no other one from then on, since the next core starts with
+one. A sync of another process does not count, because it runs on through the takeover.
+kalfa's answer says `busy` for that one too, and the core keeps the answer until its next
+run: with many sessions at work this held eight takeovers of one day for the whole minute.
+
 On macOS the core does not use Go's `syscall.Exec`, which waits without a limit until
 each preemption signal that Go sent has arrived (Go issue 41702). One can be lost:
 macOS runs a callback on a dispatch thread that blocks `SIGURG`, and Go lets the signal
