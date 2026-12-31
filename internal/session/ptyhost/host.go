@@ -375,6 +375,7 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 		answered: make(chan struct{}),
 		input:    input{source: prog.Input},
 		aside:    prog.Aside,
+		stopSubs: prog.StopSubagents,
 		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged, paused: h.paused, passes: func() { h.passes(r.ID) }},
 		tasks:    tasks{poll: h.opts.tasksPoll},
 		scopes:   h.opts.Scopes,
@@ -603,6 +604,29 @@ func (h *Host) Interrupt(id string) error {
 		interrupt := []byte{esc}
 		s.agent.Input(interrupt)
 		return s.write(interrupt)
+	})
+}
+
+const betweenStops = 400 * time.Millisecond
+
+func (h *Host) StopSubagents(id string) error {
+	return h.on(id, func(s *ptySession) error {
+		if s.agent == nil || s.stopSubs == "" {
+			return nil
+		}
+		s.delivery.typing.Lock()
+		defer s.delivery.typing.Unlock()
+		if err := s.delivery.takes(); err != nil {
+			return err
+		}
+		if s.down.Load() || s.agent.Activity().Status.State == agentstate.Waiting {
+			return nil
+		}
+		if err := s.write([]byte(s.stopSubs)); err != nil {
+			return err
+		}
+		time.Sleep(betweenStops)
+		return s.write([]byte(s.stopSubs))
 	})
 }
 

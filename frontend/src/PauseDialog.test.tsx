@@ -17,6 +17,10 @@ test("the sessions are those that think, those that run a command and those that
   expect([thinks, runs, asks].map((list) => list.map((s) => s.id))).toEqual([["thinks"], ["tests"], ["asks"]]);
   expect(pausedText(all)).toBe("1 ends a command");
   expect(pausedText([all[0]])).toBe("");
+  const helper = (command: string, ended?: string) => ({ ...at("sends", "working"), tool: { name: "Agent", detail: "", since: "" }, subagents: [{ id: "a", tool: command ? { name: "Bash", detail: command, since: "" } : undefined, ended }] });
+  expect(workNow([helper("")]).thinks).toHaveLength(1);
+  expect(workNow([helper("npm test")]).runs).toHaveLength(1);
+  expect(workNow([helper("npm test", "2026-12-31T10:00:00Z")]).thinks).toHaveLength(1);
 });
 
 test("before the yes it says what stops at once and what first ends its command", () => {

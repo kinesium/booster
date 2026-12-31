@@ -16,6 +16,7 @@ import (
 type world struct {
 	sessions     []session.Info
 	interrupted  []string
+	subsStopped  []string
 	told         []string
 	startsPaused bool
 	at           time.Time
@@ -32,8 +33,9 @@ func agent(id string, state agentstate.State, tool string) session.Info {
 func (w *world) open(t *testing.T, file string) *Pause {
 	t.Helper()
 	p, err := Open(file, Sources{
-		Sessions:  func() []session.Info { return w.sessions },
-		Interrupt: func(id string) error { w.interrupted = append(w.interrupted, id); return nil },
+		Sessions:      func() []session.Info { return w.sessions },
+		Interrupt:     func(id string) error { w.interrupted = append(w.interrupted, id); return nil },
+		StopSubagents: func(id string) error { w.subsStopped = append(w.subsStopped, id); return nil },
 		Prompt: func(id string, p session.Prompt) (session.Delivery, error) {
 			if !slices.ContainsFunc(w.sessions, func(s session.Info) bool { return s.ID == id }) {
 				return session.Delivery{}, session.ErrNoSession
@@ -195,6 +197,70 @@ func TestAPromptThatTheProgramPlannedIsNotTheOperators(t *testing.T) {
 	p.Heard("a", agentstate.Report{Event: agentstate.Finished})
 	begins()
 	same(t, "the Operator's prompt, and one that waited for its end", w.interrupted, "a", "a")
+}
+
+func TestSubagentsAreStoppedOnceNoneRunsACommand(t *testing.T) {
+	rests := agent("rests", agentstate.Working, "")
+	rests.Status.Rests = true
+	rests.Subagents = []agentwork.Subagent{{ID: "old", Ended: time.Unix(1, 0), Tool: &agentwork.Tool{Name: "Bash"}}, {ID: "a", Tool: &agentwork.Tool{Name: "Bash"}}, {ID: "b"}}
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{rests}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.look()
+	same(t, "stopped while one runs a command", w.subsStopped)
+	w.sessions[0].Subagents[1].Tool = &agentwork.Tool{Name: "Bash", Since: w.at.Add(time.Second)}
+	p.look()
+	p.look()
+	same(t, "stopped after it", w.subsStopped, "rests")
+	same(t, "an Esc into a session whose turn is over", w.interrupted)
+	for range 2 * mostKeys {
+		w.at = w.at.Add(keysAgain)
+		p.look()
+	}
+	same(t, "tried again, and not for ever", w.subsStopped, "rests", "rests", "rests")
+	p.Heard("rests", agentstate.Report{Event: agentstate.Prompted, Woken: true})
+	w.sessions[0].Status.Rests = false
+	p.look()
+	p.look()
+	same(t, "the turn that their end woke", w.interrupted, "rests")
+	same(t, "the keys again before their end was heard", w.subsStopped, "rests", "rests", "rests")
+	do(t, p.GoOn())
+	same(t, "told to go on", w.told, "rests")
+}
+
+func TestOnlyACommandFromBeforeThePauseMayEnd(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("runs", agentstate.Working, "Bash")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	w.at = w.at.Add(time.Minute)
+	tool := w.sessions[0].Tool
+	tool.Oldest, tool.Since = time.Unix(1000, 0), w.at
+	p.look()
+	same(t, "while one from before runs beside a new one", w.interrupted)
+	tool.Oldest = w.at
+	p.look()
+	same(t, "once the one from before ended", w.interrupted, "runs")
+}
+
+func TestAnAgentThatWaitsForItsSubagentIsStoppedWithIt(t *testing.T) {
+	waits := agent("waits", agentstate.Working, startsSubagent)
+	waits.Subagents = []agentwork.Subagent{{ID: "a", Tool: &agentwork.Tool{Name: "Bash"}}}
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{waits}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.look()
+	same(t, "an Esc while the subagent runs a command", w.interrupted)
+	w.sessions[0].Subagents[0].Tool = nil
+	p.look()
+	same(t, "an Esc after it", w.interrupted, "waits")
+	p.look()
+	same(t, "keys right behind the Esc, which would make one key of both", w.subsStopped)
+	w.at = w.at.Add(escAlone)
+	p.look()
+	same(t, "the keys for a subagent that runs on", w.subsStopped, "waits")
+	w.at = w.at.Add(stopAgain)
+	p.look()
+	same(t, "one Esc is enough while subagents run", w.interrupted, "waits")
 }
 
 func TestATurnThatNoReportTellsOfIsStoppedLater(t *testing.T) {

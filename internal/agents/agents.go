@@ -19,6 +19,10 @@ const (
 	EnvSocket  = "BOOSTER_SOCKET"
 )
 
+// ClaudeStopSubagents stops the background subagents of Claude Code once it is
+// pressed twice (Ctrl+X Ctrl+K, 2.1.354).
+const ClaudeStopSubagents = "\x18\x0b"
+
 // The keys that set the unsent text in an agent's input aside. The agent puts
 // it back after the next prompt: Claude Code by itself (chat:stash, 2.1.346;
 // it keeps one text, with its folded pastes), pi through booster's extension,

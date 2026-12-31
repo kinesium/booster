@@ -68,6 +68,40 @@ func TestASubagentRunsThenEnds(t *testing.T) {
 
 // TestTheEndOfATurnNamesWhatRuns: an interrupted subagent reports no end, and
 // the list at the end of a turn says which ones run.
+func TestASubagentsToolIsFollowedWhileItRuns(t *testing.T) {
+	l, c := newTestLog(nil)
+	take := func(what string, r Report, since, oldest time.Time, runs int) {
+		t.Helper()
+		l.Report(r)
+		got := l.Subagents()
+		if len(got) != 1 || len(Running(got)) != runs {
+			t.Fatalf("%s: %+v", what, got)
+		}
+		if tool := got[0].Tool; (tool == nil) != since.IsZero() || tool != nil && (!tool.Since.Equal(since) || !tool.Began().Equal(oldest)) {
+			t.Errorf("%s: %+v, want one since %v, the oldest %v", what, tool, since, oldest)
+		}
+	}
+	tool := func(e Event, id, by string) Report {
+		return Report{Tool: &ToolReport{Event: e, ID: id, Name: "Bash", By: by}}
+	}
+	none, one := time.Time{}, noon
+	take("the start", subagent(Started, "a", "Explore", ""), none, none, 1)
+	take("a command", tool(Started, "t1", "a"), one, one, 1)
+	two := c.after(time.Minute)
+	take("another beside it", tool(Started, "t2", "a"), two, one, 1)
+	take("the first ends", tool(Ended, "t1", "a"), two, two, 1)
+	take("an end before its start", tool(Ended, "t3", "a"), two, two, 1)
+	take("and the start after it", tool(Started, "t3", "a"), two, two, 1)
+	take("a tool of the agent's own", tool(Started, "t4", ""), two, two, 1)
+	take("the end of the agent's turn", Report{Tool: &ToolReport{Event: Ended}}, two, two, 1)
+	take("a task that is no subagent ended", Report{Gone: []string{"shell"}}, two, two, 1)
+	take("it was stopped", Report{Gone: []string{"shell", "a"}}, none, none, 0)
+	take("a late start", tool(Started, "t5", "a"), none, none, 0)
+	if (Report{Gone: []string{"a"}}).Empty() {
+		t.Error("a report of an end says nothing")
+	}
+}
+
 func TestTheEndOfATurnNamesWhatRuns(t *testing.T) {
 	l, c := newTestLog(nil)
 	l.Report(subagent(Started, "cut", "Explore", ""))

@@ -463,7 +463,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Paused: func() bool { return pauses.Holds() },
 		Passes: func(id string) { pauses.Passes(id) },
 	})
-	pauses, err = pause.Open(filepath.Join(state, "pause.json"), pause.Sources{Sessions: host.List, Interrupt: host.Interrupt, Prompt: host.Prompt, PauseStarts: deck.Pause, OnChange: feeds.Changed})
+	pauses, err = pause.Open(filepath.Join(state, "pause.json"), pause.Sources{Sessions: host.List, Interrupt: host.Interrupt, StopSubagents: host.StopSubagents, Prompt: host.Prompt, PauseStarts: deck.Pause, OnChange: feeds.Changed})
 	if err != nil {
 		return nil, err
 	}
@@ -975,7 +975,7 @@ func programs(files agents.Files) map[session.Kind]ptyhost.Program {
 		return ptyhost.Program{Argv: []string{name, "--extension", files.PiExtension}, Start: []string{"--session-id", "{id}"}, Prompt: []string{"--", "{prompt}"}, FileMark: "@", Env: []string{"PI_PROGRAM_STATUS=1"}, Source: source, Input: ptyhost.InputReported, Aside: agents.PiAside}
 	}
 	return map[session.Kind]ptyhost.Program{
-		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles, Input: ptyhost.InputClaude, Aside: agents.ClaudeAside},
+		session.KindClaude: {Argv: []string{"claude", "--settings", files.ClaudeSettings}, Start: []string{"--session-id", "{id}"}, Resume: []string{"--resume", "{id}"}, Prompt: []string{"{prompt}"}, Source: agentstate.Titles, Input: ptyhost.InputClaude, Aside: agents.ClaudeAside, StopSubagents: agents.ClaudeStopSubagents},
 		session.KindPi:     onPi("pi", agentstate.Programs),
 		session.KindCastro: onPi("castro", agentstate.ProgramsLate),
 		session.KindShell:  {Argv: []string{shell, "-l"}, Env: shellEnv, Marks: isZsh},

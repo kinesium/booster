@@ -157,6 +157,24 @@ func TestClaudeBackground(t *testing.T) {
 	script(t, Titles, "title ✳ x => idle", "report finished +2 => idle +2", "title ◐ x => working", "report prompted => working", "title ✳ x => idle")
 }
 
+func TestAnAgentRestsWhileOnlyItsSubagentsWork(t *testing.T) {
+	tr := NewTracker(Titles, nil)
+	rests := func(what string, want bool) {
+		t.Helper()
+		if got := tr.Activity().Status; got.State != Working || got.Rests != want {
+			t.Errorf("%s: %+v, want rests %v", what, got, want)
+		}
+	}
+	tr.Title("◐ x")
+	rests("before the report of the prompt", false)
+	tr.Report(Report{Event: Prompted})
+	rests("in its turn", false)
+	tr.Report(Report{Event: Finished, Background: 1, Subagents: true})
+	rests("after its turn, with a subagent", true)
+	tr.Report(Report{Event: Prompted, Woken: true})
+	rests("woken", false)
+}
+
 func TestClaudeSubagentAsks(t *testing.T) {
 	script(t, Titles,
 		"title ◐ x => working", "report prompted => working",

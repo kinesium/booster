@@ -25,7 +25,7 @@ func TestTheToolThatRunsNow(t *testing.T) {
 	long := &Tool{Name: "Bash", Detail: "go test -race ./...", Since: noon}
 	take("a start", tool(Started, "1", "Bash", "go test\n  -race ./..."), true, long)
 	take("the same start again", tool(Started, "1", "Bash", "go test -race ./..."), false, long)
-	edit := &Tool{Name: "Edit", Detail: "/src/a.go", Since: c.at}
+	edit := &Tool{Name: "Edit", Detail: "/src/a.go", Since: c.at, Oldest: noon}
 	take("a second one beside it", tool(Started, "2", "Edit", "/src/a.go"), true, edit)
 	take("the end of the second", tool(Ended, "2", "", ""), true, long)
 	take("an end before its start", tool(Ended, "3", "", ""), false, long)

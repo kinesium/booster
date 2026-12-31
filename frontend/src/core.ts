@@ -183,6 +183,8 @@ export interface Subagent {
   started?: string;
   /** None while it runs. */
   ended?: string;
+  /** The long tool that it runs now, such as a command. */
+  tool?: ToolNow;
 }
 
 /** A part of the account's usage limits: how much is used, and when it starts anew. */

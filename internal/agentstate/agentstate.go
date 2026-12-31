@@ -43,6 +43,9 @@ type Status struct {
 	// Background counts the background tasks an idle agent left running; it
 	// wakes by itself when they end.
 	Background int `json:"background,omitempty"`
+	// Rests says of a working agent that its own turn is over, and only its
+	// background subagents work.
+	Rests bool `json:"rests,omitempty"`
 }
 
 // AtStart is the Detail of an agent that waits before it reported once: for a
@@ -379,6 +382,8 @@ func (t *Tracker) update() {
 		}
 	case Idle:
 		next.Background = t.background
+	case Working:
+		next.Rests = t.glyph == spinner && !t.turn && t.running() > 0
 	}
 	next.Since = t.status.Since
 	if next.State != t.status.State {

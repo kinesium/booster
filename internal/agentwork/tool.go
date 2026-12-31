@@ -11,6 +11,16 @@ type Tool struct {
 	// Detail says what the tool works on: a command, a file, a question.
 	Detail string    `json:"detail,omitempty"`
 	Since  time.Time `json:"since"`
+	// Oldest is when the first of several that run at once began; none for one.
+	Oldest time.Time `json:"oldest,omitzero"`
+}
+
+// Began is when the first of the tools that run now began.
+func (t Tool) Began() time.Time {
+	if t.Oldest.IsZero() {
+		return t.Since
+	}
+	return t.Oldest
 }
 
 // ToolReport is the start or the end of a tool. An end with no id ends every
@@ -20,6 +30,8 @@ type ToolReport struct {
 	ID     string `json:"id,omitempty"`
 	Name   string `json:"name,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// By is the subagent whose tool it is; none for the agent's own.
+	By string `json:"by,omitempty"`
 }
 
 // tools are the tools that run now. Each report comes from a process of its
@@ -65,6 +77,9 @@ func (t *tools) last() *Tool {
 		return nil
 	}
 	tool := t.running[len(t.running)-1].Tool
+	if len(t.running) > 1 {
+		tool.Oldest = t.running[0].Since
+	}
 	return &tool
 }
 

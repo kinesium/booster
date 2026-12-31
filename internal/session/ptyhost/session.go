@@ -40,6 +40,7 @@ type ptySession struct {
 	agent    *agentstate.Tracker // nil for a program that is no agent
 	input    input               // what stands in the agent's input
 	aside    string              // Program.Aside
+	stopSubs string              // Program.StopSubagents
 	work     *agentwork.Log      // nil for a program that is no agent
 	delivery delivery            // prompts that wait for the agent's next turn
 	tasks    tasks               // programs that run on after the agent's turn
