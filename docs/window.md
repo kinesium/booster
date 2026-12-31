@@ -142,7 +142,8 @@ The mark says the type and the Agent in words on hover. A session has the same m
 
 Below the name stands in at most five words what goes on: what the agent does, what it asks you,
 in amber, or what it waits for, such as another card (by its short id), a part, another Agent or the
-checks. At rest it says what is finished. A small model writes the words with [the
+checks. A part that [asks its owner](agents.md#parts-and-stuck-work) says whom, such as "asks
+b2n9". At rest it says what is finished. A small model writes the words with [the
 card](agents.md#what-a-session-is-about), and anew every five minutes while the agent works and
 you can see its row. Without the model the line has the words of the agent's program, such as the
 command that it runs or the start of its question.
