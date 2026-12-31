@@ -200,7 +200,8 @@ func (p *Pause) Heard(id string, r agentstate.Report) {
 	switch r.Event {
 	case agentstate.Prompted:
 		by := other
-		if !r.Woken && !r.Untyped && p.words.take(id, p.clock()) {
+		mayBeTyped := r.ByCommand || !r.Woken && !r.Untyped
+		if mayBeTyped && p.words.take(id, p.clock()) {
 			by = operator
 		}
 		p.turns[id] = turn{by: by}

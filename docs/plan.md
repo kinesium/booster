@@ -657,7 +657,7 @@ The Operator said on 2026-12-31 that the pause is done as a whole. Steps (e) and
 - [x] (c) The list in the pause: what still ends a command with Cut off now, what is paused, what asks and what waits, and the two bars on the rows of the tree. Seen with six sessions of a stand-in agent (`pause-list-run.mjs`), and Cut off now with a real one.
 - [x] (d) pi stops and goes on in the same way. Seen with three sessions of the installed pi and a scripted model (`pause-pi-run.mjs`).
 - [ ] (e) Form C, once the global session is built: the list beside its talk. Seen when the Operator asks for a pause there and clicks it.
-- [ ] (f) castro, which has the same extension as pi. Seen with `pause-pi-run.mjs <empty folder> castro` on a machine that has it.
+- [x] (f) castro, which has the same extension as pi, also when the Operator hands a paused session off to a new conversation. Seen with castro 0.12.0 and a scripted model (`pause-pi-run.mjs <empty folder> castro`).
 
 ## 21. The global session
 

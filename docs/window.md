@@ -86,8 +86,9 @@ phone does not, so its turn is stopped too.
 The pause is for this machine and stays over a restart of booster. Only the window pauses the
 work, so no agent can do it.
 
-All of this holds for Claude Code. pi stops at the same points and goes on in the same way, and castro
-has the same extension but was not tried yet.
+All of this holds for Claude Code. pi and castro stop at the same points and go on in the same way. A
+`/handoff` that you type in castro during the pause moves the session to a new conversation, which
+stays paused until Go on. A handoff that castro begins by itself is stopped.
 
 ## The Overview
 

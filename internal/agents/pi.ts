@@ -15,6 +15,7 @@ interface Report {
   prompt?: string;
   text?: string;
   woken?: boolean;
+  byCommand?: boolean;
 }
 
 // What outlives this load of the extension: /new and /reload load it anew.
@@ -154,12 +155,14 @@ export default function (pi: any) {
   // not tell the two apart.
   let woken: true | undefined;
   let handsOff = false;
+  let byCommand: true | undefined;
   pi.on("before_agent_start", (event: any) => {
     woken = event?.messageType === "custom" || undefined;
     handsOff = event?.message?.customType === "castro-handoff-request";
+    byCommand = (handsOff && event.message.details?.reason === "asked") || undefined;
   });
   pi.on("agent_start", () => {
-    if (shown) report({ event: "prompted", prompt, woken });
+    if (shown) report({ event: "prompted", prompt, woken, byCommand });
     prompt = undefined;
   });
   // agent_end is not the end: pi may retry, compact or go on with a queued
