@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { askedText, clockOf } from "./activity";
 import { arranged, beforeStep, holdsPrompt, isAtFoot, isOpenIn, isProjectAtFoot, projectCounts, rowCounts, wantsYou, type Counts, type TreeLook } from "./arrange";
 import { useToday } from "./clock";
-import type { AgentsTree, Core, PastSession, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
+import type { AgentsTree, Core, PastSession, PauseState, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { isEnded } from "./ended";
 import { keepFocus, takeKey } from "./input";
 import { isKey, keyOf } from "./keys";
@@ -14,6 +14,7 @@ import { SessionNameField } from "./NameField";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { plural } from "./overview";
 import { cameOf } from "./past";
+import { pausedRow } from "./pauseWork";
 import { PastMark } from "./PastMark";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
@@ -58,6 +59,8 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   live: Session[];
   /** The results that wait for a session. */
   results: readonly WaitingResult[];
+  /** The pause of all work, while one holds. */
+  pause?: PauseState;
   home: string;
   /** The session on the screen. */
   current: string | null;
@@ -259,13 +262,23 @@ export function AgentsTool(p: AgentsToolProps) {
   };
   const field = (s: Session) => <SessionNameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
 
+  const markOf = (s: Session) => (pausedRow(s, p.pause).paused ? "paused" : sessionState(s));
+  const markOfHeader = (g: TreeGroup) => {
+    const state = headerState(g);
+    return g.main && state !== "waiting" && state !== "working" ? markOf(g.main.session) : state;
+  };
+  const wordOf = (s: Session): ReactNode => {
+    const { ends } = pausedRow(s, p.pause);
+    return endWord(s) ?? (ends ? <span className="end" title={ends}>ends {ends}</span> : null);
+  };
+
   /** A session's row: on the first line of its group, or a step in on a branch, where an orchestrator's is the heading. */
   const row = (r: TreeRow, on: "line" | "branch" | "lead", last: boolean): ReactNode => (
     <Leaves key={r.session.id} by={(el) => rowGoes(r.session.id, el)}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"))}</Leaves>
   );
 
   const stationRow = (r: TreeRow, where: string): ReactElement => {
-    const state = sessionState(r.session);
+    const state = markOf(r.session);
     const here = r.session.id === current;
     const place = words(where, state === "waiting" && "waits", here && "here", r.moved && "moved");
     if (r.session.id === renaming) {
@@ -292,7 +305,7 @@ export function AgentsTool(p: AgentsToolProps) {
         <span className="name">{tabTitle(r.session)}</span>
         <ShortId of={r.session} />
         <ResultMark of={newIn(results, r.session.id)} />
-        {endWord(r.session) ?? (r.end && <span className="end">{r.end}</span>)}
+        {wordOf(r.session) ?? (r.end && <span className="end">{r.end}</span>)}
       </button>
     );
   };
@@ -364,7 +377,7 @@ export function AgentsTool(p: AgentsToolProps) {
         </span>
         <ShortId of={session} />
         {thread.session && <ResultMark of={newIn(results, thread.session)} />}
-        {isHeld(thread) ? held : session && endWord(session)}
+        {isHeld(thread) ? held : session && wordOf(session)}
       </>,
       session?.id,
     );
@@ -472,7 +485,7 @@ export function AgentsTool(p: AgentsToolProps) {
       );
       return secondLine("asks", question);
     }
-    return secondLine("", tabTitle(main.session), endWord(sessions.find(wantsYou) ?? main.session));
+    return secondLine("", tabTitle(main.session), wordOf(sessions.find(wantsYou) ?? main.session));
   };
 
   /** An Agent's group, in its place or, with none, at the foot. */
@@ -492,7 +505,7 @@ export function AgentsTool(p: AgentsToolProps) {
           {
             group: agent.name,
             name: agent.name,
-            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={headerState(g)} />,
+            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={markOfHeader(g)} />,
             open,
             counts: rowCounts(g),
             waiting: newOf(results, agent.name),

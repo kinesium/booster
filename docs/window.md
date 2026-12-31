@@ -61,12 +61,15 @@ island with what a pause will do: which agents stop at once, which first end the
 runs, and which ask you and keep their question open. **Pause all** (Enter) begins it, and
 **Only the starts of cards** is the [pause of the Board](board.md).
 
-In the pause the island says so on every screen, with how many agents still end a command and
-with **Go on** beside it. A click on the word shows what stands. No card starts, and a turn that an
-agent begins by itself, for example at the end of a background task, is stopped too. What you
-type in a session yourself still gets its answer; after it the agent stands still again.
-Background tasks run on to their end. Go on tells each agent that was stopped to go on where it
-was, and lets the cards start.
+In the pause the island says so on every screen, with how many agents still end a command and with
+**Go on** beside it. A click on the word shows what stands: each command that still runs, with **Cut
+off now** to end it at once, the agents that are paused, those that ask you, whose background tasks
+run on, and what waits for Go on. In the [Agents tree](#the-agents-tree) two bars mark a session
+that was stopped, and the row of one that still works names the command that it ends. No card
+starts, and a turn that an agent begins by itself, for example at the end of a background task, is
+stopped too. What you type in a session yourself still gets its answer; after it the agent stands
+still again. Background tasks run on to their end. Go on tells each agent that was stopped to go on
+where it was, and lets the cards start.
 
 Subagents in the background stop as well, once the command that ran at the pause has ended, and
 Go on tells their agent to start them again. Claude Code has one key for this. In that session the

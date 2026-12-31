@@ -1505,6 +1505,7 @@ function WindowPage() {
     rising: rising.current,
     live: everySession,
     results: ui.feed?.results ?? noResults,
+    pause: ui.feed?.pause,
     home: params.home,
     current: shown?.id ?? null,
     offers,
@@ -2002,7 +2003,7 @@ function WindowPage() {
       case "restart":
         return own("restart", <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />);
       case "pause":
-        return own("pause", <PauseDialog core={core} sessions={sessions} pause={ui.feed?.pause} onDismiss={dismiss} />);
+        return own("pause", <PauseDialog core={core} sessions={sessions} cards={cardSource.cards} home={params.home} pause={ui.feed?.pause} onDismiss={dismiss} />);
       case "sync":
         return sync && syncOpen(sync, true);
       case "update":

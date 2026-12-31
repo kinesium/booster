@@ -2,6 +2,7 @@ package pause
 
 import (
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -240,6 +241,47 @@ func TestOnlyACommandFromBeforeThePauseMayEnd(t *testing.T) {
 	tool.Oldest = w.at
 	p.look()
 	same(t, "once the one from before ended", w.interrupted, "runs")
+}
+
+func TestCutOffNowEndsACommandAtOnce(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("runs", agentstate.Working, "Bash"), agent("other", agentstate.Working, "Bash")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	if err := p.Cut("runs"); !errors.Is(err, ErrNotPaused) {
+		t.Errorf("a cut with no pause: %v", err)
+	}
+	do(t, p.All())
+	p.look()
+	same(t, "before the cut", w.interrupted)
+	if err := p.Cut("none"); !errors.Is(err, session.ErrNoSession) {
+		t.Errorf("a cut of a session that is not there: %v", err)
+	}
+	do(t, p.Cut("runs"))
+	p.look()
+	same(t, "the cut", w.interrupted, "runs")
+
+	p.Passes("runs")
+	p.Heard("runs", agentstate.Report{Event: agentstate.Prompted})
+	w.at = w.at.Add(time.Minute)
+	p.look()
+	same(t, "the Operator's own word after the cut", w.interrupted, "runs")
+	do(t, p.Cut("runs"))
+	p.look()
+	same(t, "a cut of the Operator's own turn", w.interrupted, "runs", "runs")
+}
+
+func TestCutOffNowEndsTheCommandOfASubagent(t *testing.T) {
+	rests := agent("rests", agentstate.Working, "")
+	rests.Status.Rests = true
+	rests.Subagents = []agentwork.Subagent{{ID: "a", Tool: &agentwork.Tool{Name: "Bash"}}}
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{rests}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.look()
+	same(t, "before the cut", w.subsStopped)
+	do(t, p.Cut("rests"))
+	p.look()
+	same(t, "the cut", w.subsStopped, "rests")
+	same(t, "an Esc into a session at rest", w.interrupted)
 }
 
 func TestAnAgentThatWaitsForItsSubagentIsStoppedWithIt(t *testing.T) {

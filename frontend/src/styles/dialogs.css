@@ -57,11 +57,21 @@
 .pause-face > header h2 { font-size: 17px; }
 .pause-face > header svg.lucide { width: 16px; height: 16px; }
 .pause-face > header span { color: var(--color-muted); font-size: 12.5px; }
-.pause-face > section { max-height: 26dvh; padding: 14px var(--at-text) 0; overflow-y: auto; }
+.pause-list { max-height: 56dvh; padding: 0 var(--at-text); overflow-y: auto; }
+.pause-list > section { padding-top: 14px; }
+.pause-list > p { margin: 6px 0 0; }
 .pause-face h3 { margin-bottom: 4px; color: var(--color-muted); font-size: 12.5px; font-weight: 400; }
-.pause-face li { display: flex; align-items: baseline; gap: 10px; min-height: 26px; color: var(--color-ink); font-size: 13.5px; }
-.pause-face code { min-width: 0; overflow: hidden; color: var(--color-ink-2); font: 12.5px var(--font-code); text-overflow: ellipsis; white-space: nowrap; }
-.pause-face > p { margin: 14px 0 0; padding: 0 var(--at-text); color: var(--color-ink-2); font-size: 13px; line-height: 19px; }
+.pause-face li { display: flex; align-items: center; gap: 10px; min-height: 32px; color: var(--color-ink); font-size: 13.5px; }
+.pause-face li b { flex: 0 1 auto; min-width: 5ch; overflow: hidden; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+.pause-face li > .pmark, .pause-face li > .short-id, .pause-face li > .act { flex: none; }
+.pause-face li .says { min-width: 0; overflow: hidden; color: var(--color-waiting-text); text-overflow: ellipsis; white-space: nowrap; }
+.pause-face li .end { flex: none; order: 1; margin-left: auto; color: var(--color-faint); font-size: 12px; white-space: nowrap; }
+.pause-face li .act.cut { order: 2; height: 26px; padding: 0 11px; border-radius: 9px; font-size: 12.5px; font-weight: 500; }
+.pause-face li .act.cut:disabled { opacity: 0.45; }
+.pause-face .names { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.pause-face code { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--color-ink-2); font: 12.5px var(--font-code); text-overflow: ellipsis; white-space: nowrap; }
+.pause-face p { color: var(--color-ink-2); font-size: 13px; line-height: 19px; }
+.pause-face > p { margin: 14px 0 0; padding: 0 var(--at-text); }
 
 /* Recent: one line from now into the past, lit as far as the chosen one. */
 .recent-face { width: min(620px, calc(100vw - 24px)); }

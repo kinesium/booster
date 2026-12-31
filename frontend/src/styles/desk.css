@@ -35,8 +35,10 @@
 .new-tab:hover { background: color-mix(in oklab, var(--color-ink) 7%, transparent); color: var(--color-ink); }
 .new-tab svg { width: 15px; height: 15px; }
 
-.state.asleep { display: grid; place-items: center; width: 12px; height: 12px; margin-inline: 0; border-radius: 0; color: var(--color-faint); }
-.state.asleep svg { width: 11px; height: 11px; color: inherit; }
+.state:is(.asleep, .paused) { display: grid; place-items: center; width: 12px; height: 12px; margin-inline: 0; border-radius: 0; color: var(--color-faint); }
+.state:is(.asleep, .paused) svg { width: 11px; height: 11px; color: inherit; }
+.state.paused { color: var(--color-ink-2); }
+.state.paused svg { stroke-width: 3; }
 
 .stage.covered .term { opacity: 0; }
 .talk-bar { position: absolute; inset: 0; z-index: 1; overflow: hidden; outline: none; container-type: size; }
