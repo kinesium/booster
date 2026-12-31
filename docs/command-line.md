@@ -106,9 +106,11 @@ starts the new version.
 Those who work on booster can have each change as soon as it is merged, with no release in
 between. `booster follow dev` sets that for the machine, once; every other machine follows
 the releases and sees nothing of it. booster then looks at `develop` at its start, after a
-wake, when the network returns and each minute while a window is open. It takes the newest
-commit whose CI is good, builds it on the machine and says in the window that it is here,
-with the first seven signs of the commit in the place of a number. From there on it is
+wake, when the network returns, each minute while a window is open and every ten minutes
+with none. It takes the newest commit whose CI is good, builds it on the machine and says in
+the window that it is here, with the first seven signs of the commit in the place of a
+number. With no window open it takes over as soon as it is built, so a commit runs some
+eleven minutes and the time of a build after its CI ended, at the latest. From there on it is
 [an update](#an-update) like any other: a click, or five quiet minutes with **Update by
 itself** on, a minute on trial, and the way back. It also replaces a build that
 `make install` put in place.
@@ -119,6 +121,9 @@ build. A commit whose CI is red is not taken, but the newest good one below it i
 where it does not build on this machine. Such a build comes again after half an hour, or at
 **Look now**. A commit that was taken back, by a fall or by the way back, does not come
 again by itself, and an older one does not come in its place.
+
+`core.log` says how often booster looks, and why, each time that this changes. A booster
+that does not look at all says the reason there and in **Settings, Updates**.
 
 The machine needs what a build [from the source](install.md#from-the-source) needs. The
 builds are made in `devbuild` in the instance's state folder, at a low priority, from a

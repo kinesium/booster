@@ -2383,9 +2383,9 @@ again all that it has from kalfa, and only then the sync comes.
 - booster's look for its own version waits for the sync, and so for kalfa, on every machine. It
   looks for a wake first too. A click on **Look now** or on the new version ends that wait.
 
-While a window is open kalfa is asked each minute, and no sync waits for that run. A kalfa
-that follows its releases, or that has no such command, builds nothing, so it is asked each
-ten minutes.
+While a window is open kalfa is asked each minute, and every ten minutes with none; no sync
+waits for that run. A kalfa that follows its releases, or that has no such command, builds
+nothing, so it is asked each ten minutes in both cases.
 
 **The window tells three things of it:** a block, a fall, and what the new kalfa changed in
 the settings of the coding agents (`live.installed`), which nobody was asked about. Each has a

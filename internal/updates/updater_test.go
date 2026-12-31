@@ -2,9 +2,11 @@ package updates
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -294,11 +296,27 @@ func TestTheNewsAreToldOnce(t *testing.T) {
 	}
 }
 
+func logged(t *testing.T) (said func() string) {
+	t.Helper()
+	var text strings.Builder
+	was := log.Writer()
+	log.SetOutput(&text)
+	t.Cleanup(func() { log.SetOutput(was) })
+	return text.String
+}
+
 func TestABuildOfACheckoutDoesNotLook(t *testing.T) {
 	o := operator{on: true, rests: true}
 	u := o.updater(t, Source{API: "http://nobody.invalid"})
 	u.opts.Every = 0
+	said := logged(t)
 	u.Run(t.Context()) // ends at once
+	if text := said(); !strings.Contains(text, neverLooks) {
+		t.Errorf("the log says %q", text)
+	}
+	if v := New(u.opts).View(); v.Looks || v.Idle != neverLooks {
+		t.Errorf("the windows know of %+v", v)
+	}
 	for what, ask := range map[string]func() error{"look": u.Look, "update": u.Update, "back": u.Back} {
 		if err := ask(); !errors.Is(err, ErrNever) {
 			t.Errorf("%s: %v", what, err)

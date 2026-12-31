@@ -8,7 +8,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stevetosak/booster/internal/devbuild"
@@ -322,6 +324,52 @@ func TestATryEndsWithDevelop(t *testing.T) {
 	}
 	if from := versions.In(o.state).OriginOf("head"); from.Is != versions.Dev {
 		t.Errorf("the next core takes it for %+v", from)
+	}
+}
+
+type countedLooks struct {
+	develop
+	looks atomic.Int32
+}
+
+func (c *countedLooks) Newest(ctx context.Context, own devbuild.Own) (devbuild.Found, error) {
+	c.looks.Add(1)
+	return c.develop.Newest(ctx, own)
+}
+
+func TestDevelopIsLookedAtWithNoWindow(t *testing.T) {
+	said := logged(t)
+	d, o := &countedLooks{}, operator{}
+	u := o.onDev(t, &d.develop)
+	u.opts.Develop = d
+	synctest.Test(t, func(t *testing.T) {
+		window := atomic.Bool{}
+		u.opts.Window = window.Load
+		ctx, stop := context.WithCancel(t.Context())
+		u.wake = make(chan struct{}, 1)
+		go u.Run(ctx)
+		has := func(when string, looks int32) {
+			t.Helper()
+			synctest.Wait()
+			if got := d.looks.Load(); got != looks {
+				t.Errorf("%s it looked %d times, want %d", when, got, looks)
+			}
+		}
+		time.Sleep(9 * time.Minute)
+		has("9 minutes after the start", 1)
+		time.Sleep(3 * time.Minute)
+		has("12 minutes after the start", 2)
+		time.Sleep(11 * time.Minute)
+		has("23 minutes after the start", 3)
+		window.Store(true)
+		time.Sleep(3 * time.Minute)
+		has("with a window for 3 minutes", 6)
+		stop()
+		synctest.Wait()
+	})
+	alone, watched := "only every 10m0s, since no window is open", "every 1m0s, since a window is open"
+	if text := said(); strings.Count(text, alone) != 1 || strings.Count(text, watched) != 1 || strings.Index(text, alone) > strings.Index(text, watched) {
+		t.Errorf("the log says %q", text)
 	}
 }
 
