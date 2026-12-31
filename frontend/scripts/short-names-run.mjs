@@ -28,7 +28,7 @@ await steps(async () => {
   for (const name of ["harbor", "ledger"]) run("booster", ["project", "add", "-name", name, at("home/code", name)]);
   const main = { id: startsSession("-dir", harbor, "-agent", "harbor", "-role", "main", "-prompt", "Good morning"), dir: harbor, kalfaAgent: "harbor", kalfaRole: "main" };
   await eventually("the main session had its prompt", async () => promptsOf(main.id).length === 1, slow);
-  await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 2, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.reload");
   await until("the page has the Agents", says("harbor"), slow);
   await click("ha", { within: `[aria-label="The Agent harbor"]` });
