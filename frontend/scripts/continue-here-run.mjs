@@ -121,9 +121,16 @@ const lastRun = async (m) => {
   const { sync } = await m.api("sync");
   return sync && !sync.busy ? sync.tried : undefined;
 };
-async function onScreen(m, name) {
+/** The row of a session in the Agents tree; only an open Agent has its rows. */
+async function hasRow(m, name) {
   const row = `[...document.querySelectorAll(".atree .gr")].find((e) => e.innerText.includes(${JSON.stringify(name)}))`;
+  await m.page.until("the Agent harbor", m.page.says("harbor", ".atree"));
+  if (!(await m.page.evaluate(`!!${row}`))) await m.page.evaluate(`document.querySelector(".atree .ag-group .gname").click()`);
   await m.page.until(`the row ${name} on ${m.name}`, `!!${row}`);
+  return row;
+}
+async function onScreen(m, name) {
+  const row = await hasRow(m, name);
   await m.page.evaluate(`${row}.click()`);
 }
 
@@ -301,7 +308,7 @@ async function trial() {
   isTrue("the commits and the edits are here, and what git does not know is not", read(desk, "table.md") === "the table\n" && existsSync(join(desk.tree(branch), "now.md")) && read(desk, "tides.md").includes("edited") && !existsSync(join(desk.tree(branch), "mine.txt")));
   await eventually("the new session has its prompt", () => told(desk).includes("goes on with Task feat-tide-table"));
   isTrue("the new session has its prompt, and nothing is in the list any more", (await desk.works()).length === 0);
-  await desk.page.until("its row", desk.page.says("Tide table", ".atree"));
+  await hasRow(desk, "Tide table");
   await wait(6500); // the word goes by itself
   await desk.page.shot("4-row");
 
