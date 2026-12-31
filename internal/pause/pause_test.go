@@ -1,8 +1,10 @@
 package pause
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,6 +90,15 @@ func TestAPauseStopsWhatThinksAndLeavesTheRest(t *testing.T) {
 	}
 }
 
+func TestAPauseThatStoppedNobodySaysSoWithAList(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0)}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	if said, err := json.Marshal(p.State()); err != nil || !strings.Contains(string(said), `"stopped":[]`) {
+		t.Errorf("the window gets %s, %v", said, err)
+	}
+}
+
 func TestATurnThatBeginsByItselfIsStopped(t *testing.T) {
 	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("woken", agentstate.Idle, "")}}
 	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
@@ -112,6 +123,37 @@ func TestTheOperatorsOwnWordPassesForOneTurn(t *testing.T) {
 	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted, Woken: true}, false)
 	p.look()
 	same(t, "interrupted in the next turn", w.interrupted, "asked")
+}
+
+func TestTheOperatorsOwnWordPassesWhenTheTitleComesBeforeTheReport(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("asked", agentstate.Working, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	p.look()
+	same(t, "stopped by the pause", w.interrupted, "asked")
+	w.sessions[0].Status.State = agentstate.Idle
+	p.look()
+	w.at = w.at.Add(time.Minute)
+	w.sessions[0].Status.State = agentstate.Working
+	p.look()
+	w.at = w.at.Add(hearsWithin - time.Second)
+	p.look()
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, true)
+	w.at = w.at.Add(time.Hour)
+	p.look()
+	same(t, "still only stopped once", w.interrupted, "asked")
+}
+
+func TestATurnThatNoReportTellsOfIsStoppedLater(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("a", agentstate.Idle, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	do(t, p.All())
+	w.sessions[0].Status.State = agentstate.Working
+	p.look()
+	same(t, "interrupted at once", w.interrupted)
+	w.at = w.at.Add(hearsWithin)
+	p.look()
+	same(t, "interrupted later", w.interrupted, "a")
 }
 
 func TestATurnThatEndsByItselfIsNotToldToGoOn(t *testing.T) {
@@ -142,9 +184,11 @@ func TestThePauseOutlivesTheCore(t *testing.T) {
 	do(t, w.open(t, file).All())
 	w.sessions = []session.Info{agent("runs", agentstate.Idle, "")}
 	next := w.open(t, file)
-	if s := next.State(); s == nil || !s.Since.Equal(w.at) {
+	s := next.State()
+	if s == nil || !s.Since.Equal(w.at) {
 		t.Fatalf("the next core has the pause %+v", s)
 	}
+	same(t, "stopped before the restart", s.Stopped, "gone", "runs")
 	do(t, next.GoOn())
 	same(t, "told to go on", w.told, "runs")
 	if w.open(t, file).State() != nil {
