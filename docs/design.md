@@ -2791,7 +2791,10 @@ status bar. What these said went to where it is looked for: the place to the
 island, the cursor and the language server to the foot of the code, and the
 account's limits to two rings at the foot of the left side, whose tip has the
 numbers. A fault that lasts, such as notifications that the system holds back, is a
-button beside the rings for as long as it lasts.
+button beside the rings for as long as it lasts. The version that runs is a small grey line
+under booster's name, with its kind in one word. The Operator picked it on 2026-12-31 over
+the same line beside the name, which takes more of the island's room, and over a tip alone,
+which has to be known to be found.
 
 **The island** at rest names the place and the session on the screen, with its
 state, and holds the switch between the agent and the code. An agent's question

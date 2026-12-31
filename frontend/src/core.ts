@@ -753,6 +753,9 @@ export interface UpdateView {
   /** The number of the one that runs; none for a build that is no release. */
   number?: string;
   commit?: string;
+  changed?: boolean;
+  /** Whether develop has the commit of a build that was made by hand; none where no look said it. */
+  inDevelop?: boolean;
   /** Where a build with no number came from: by hand, from develop, or from the branch that is tried. */
   is?: "local" | "dev" | "try";
   branch?: string;

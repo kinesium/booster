@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/past"
@@ -66,8 +67,10 @@ func (k known) pastProject(one past.Session) int {
 	if i, _ := project.Locate(one.Dir, k.projects); i >= 0 {
 		return i
 	}
-	i, _ := k.madeWorktree(one.Dir)
-	return i
+	if i, _ := k.madeWorktree(one.Dir); i >= 0 {
+		return i
+	}
+	return slices.IndexFunc(k.projects, func(p project.Detail) bool { return one.Repository != "" && repositoryOf(p) == one.Repository })
 }
 
 // madeWorktree finds the Project of a worktree that kalfa made beside its main
@@ -118,27 +121,66 @@ func (k known) onBranchOf(one past.Session) func(kalfa.Task) bool {
 }
 
 // lastTask is the last Task of a kind that began before a past session ended,
-// since the name of a branch or of a Task can come again.
+// since the name of a branch or of a Task can come again. Where the
+// session's repository is not known or is no Project, it looks in those of its Agent. Two
+// of them can have a Task with the same id, and then it is the one that names the session
+// or has its branch, else none.
 func (k known) lastTask(one past.Session, isOwn func(kalfa.Task) bool) (int, *kalfa.Task) {
-	at := k.pastProject(one)
+	if at := k.pastProject(one); at >= 0 {
+		if t := lastBefore(one.Ended, k.work[at].all, isOwn); t != nil {
+			return at, t
+		}
+		return -1, nil
+	}
+	found := map[int]*kalfa.Task{}
 	for i, w := range k.work {
-		if at >= 0 && i != at {
+		if a, ok := ownerOf(k.projects[i], k.agents.agents); !ok || a.Name != one.KalfaAgent {
 			continue
 		}
-		if a, ok := ownerOf(k.projects[i], k.agents.agents); at < 0 && (!ok || a.Name != one.KalfaAgent) {
-			continue // the Task of another Agent may have the same id
+		if t := lastBefore(one.Ended, w.all, isOwn); t != nil {
+			found[i] = t
 		}
-		var found *kalfa.Task
-		for _, t := range w.all {
-			if isOwn(t) && !t.StartedMoment().After(one.Ended) && (found == nil || t.StartedMoment().After(found.StartedMoment())) {
-				found = &t
-			}
-		}
-		if found != nil {
-			return i, found
+	}
+	namesIt := func(t kalfa.Task) bool { return is(t.Session, one.ID) }
+	signs := []func(kalfa.Task) bool{
+		func(kalfa.Task) bool { return true },
+		namesIt,
+		func(t kalfa.Task) bool { return one.Branch != "" && t.Branch == one.Branch },
+	}
+	if one.Repository != "" {
+		signs = []func(kalfa.Task) bool{namesIt} // any other Task here is of another repository
+	}
+	for _, isCertain := range signs {
+		if i, ok := onlyOne(found, isCertain); ok {
+			return i, found[i]
 		}
 	}
 	return -1, nil
+}
+
+func lastBefore(end time.Time, tasks []kalfa.Task, isOwn func(kalfa.Task) bool) *kalfa.Task {
+	var last *kalfa.Task
+	for _, t := range tasks {
+		if isOwn(t) && !t.StartedMoment().After(end) && (last == nil || t.StartedMoment().After(last.StartedMoment())) {
+			last = &t
+		}
+	}
+	return last
+}
+
+// onlyOne is the place of the one Task that is certain; ok is false for none and for
+// several.
+func onlyOne(tasks map[int]*kalfa.Task, isCertain func(kalfa.Task) bool) (at int, ok bool) {
+	for i, t := range tasks {
+		if !isCertain(*t) {
+			continue
+		}
+		if ok {
+			return -1, false
+		}
+		at, ok = i, true
+	}
+	return at, ok
 }
 
 // threadOf is the thread that kalfa started a request session for.

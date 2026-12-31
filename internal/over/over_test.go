@@ -217,6 +217,23 @@ func TestAResultOfAnotherTaskWithTheSameIDEndsNothing(t *testing.T) {
 	w.over("w")
 }
 
+func TestAReportHoldsTheSessionOfItsOwnRepository(t *testing.T) {
+	w := newWorld(t, worker("shop", "m"), worker("yard", "m"))
+	for _, id := range []string{"shop", "yard"} {
+		w.kalfaSays(id, "cart", true)
+		works := w.works[id]
+		works.SameID, works.Repository = true, "o/"+id
+		w.works[id] = works
+	}
+	w.now = w.now.Add(time.Second)
+	w.reportOn("cart")
+	w.reports[0].Repository = "o/yard"
+	w.after(time.Second)
+	w.over("yard")
+	w.reports = nil
+	w.after(time.Second, "end yard")
+}
+
 func TestATurnThatMayHaveOpenedTheTaskIsReadFirst(t *testing.T) {
 	w := newWorld(t, worker("w", "m"))
 	w.reportOn("cart")

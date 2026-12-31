@@ -128,7 +128,7 @@ func New(opts Options) *Updater {
 		opts.Follows = func() Follows { return Releases }
 	}
 	u := &Updater{opts: opts, wake: make(chan struct{}, 1), subs: map[chan View]struct{}{}, follows: opts.Follows()}
-	u.view = View{Number: opts.Own.Number, Commit: opts.Own.Commit, Looks: opts.Every != 0, Follows: u.follows}
+	u.view = View{Number: opts.Own.Number, Commit: opts.Own.Commit, Changed: opts.Own.Changed, Looks: opts.Every != 0, Follows: u.follows}
 	if opts.Own.Number != "" {
 		u.view.Page = releasePage + opts.Own.Number
 	}
@@ -417,7 +417,7 @@ func (u *Updater) follow() bool {
 		return false
 	}
 	u.follows, u.newest, u.waits, u.got = now, nil, nil, nil
-	u.change(func(v *View) { v.Follows, v.Fault = now, "" })
+	u.change(func(v *View) { v.Follows, v.Fault, v.InDevelop = now, "", nil })
 	return true
 }
 
@@ -527,6 +527,9 @@ func (u *Updater) findOnDevelop(ctx context.Context) (*candidate, error) {
 		}
 		log.Print("develop has the branch of this try, so the next good commit takes its place")
 		u.tellOrigin()
+	}
+	if own.Commit != "" && u.opts.Own.Number == "" && u.origin.Is == versions.Local {
+		u.change(func(v *View) { v.InDevelop = &found.InDevelop })
 	}
 	u.waits = nil
 	if w := found.Waits; w != nil {

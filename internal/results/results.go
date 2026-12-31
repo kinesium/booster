@@ -30,6 +30,7 @@ import (
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/oneline"
+	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -49,9 +50,13 @@ type Result struct {
 	Agent string `json:"agent"`
 	// Session is the one that started the work; none when that was outside
 	// booster.
-	Session string    `json:"session,omitempty"`
-	Text    string    `json:"text"` // one line
-	At      time.Time `json:"at"`
+	Session string `json:"session,omitempty"`
+	// Repository is the kalfa project key of the Task's repository, since two of an
+	// Agent's can have a Task with the same id; none for a request, and from a kalfa
+	// that does not name it.
+	Repository string    `json:"repository,omitempty"`
+	Text       string    `json:"text"` // one line
+	At         time.Time `json:"at"`
 	// SeenIn is the session in which the Operator saw that it waits. When that
 	// one does not get it any more, they did not see it where it waits now.
 	SeenIn string `json:"seenIn,omitempty"`
@@ -106,7 +111,8 @@ func (r Result) waiting(live []session.Info) Waiting {
 // Report is a result as the Operator reads it, also once its agent has it.
 type Report struct {
 	Waiting
-	At time.Time
+	Repository string // as in Result
+	At         time.Time
 	// Waits says that the next prompt still brings it to the agent.
 	Waits bool
 }
@@ -183,15 +189,19 @@ func Open(path string, onChange func()) (*Store, error) {
 }
 
 // Add keeps a new result for the session, or with none for the Agent. A session that
-// does not live is no fault.
-func (s *Store) Add(agent, session, text string) error {
+// does not live is no fault. repository is the one of a Task, by its kalfa project key;
+// "" where kalfa names none.
+func (s *Store) Add(agent, session, repository, text string) error {
 	if agent == "" {
 		return fmt.Errorf("%w: it names no Agent", ErrInvalid)
 	}
 	if err := kalfa.CheckAgent(agent, ""); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
-	r := Result{ID: newID(), Agent: agent, Session: session, Text: oneline.Of(text, maxText), At: s.now()}
+	if repository != "" && !project.IsKey(repository) {
+		return fmt.Errorf("%w: %q is not the key of a repository", ErrInvalid, repository)
+	}
+	r := Result{ID: newID(), Agent: agent, Session: session, Repository: repository, Text: oneline.Of(text, maxText), At: s.now()}
 	if r.Text == "" {
 		return fmt.Errorf("%w: it has no text", ErrInvalid)
 	}
@@ -206,7 +216,7 @@ func (s *Store) Add(agent, session, text string) error {
 func isOfSameWork(old, r Result) bool {
 	work, id, ok := Names(old.Text)
 	newWork, newID, isNamed := Names(r.Text)
-	return ok && isNamed && work == newWork && id == newID && old.Agent == r.Agent && old.Session == r.Session
+	return ok && isNamed && work == newWork && id == newID && old.Repository == r.Repository && old.Agent == r.Agent && old.Session == r.Session
 }
 
 // Waiting gives the results that wait, the oldest first, each with the one of
@@ -229,7 +239,7 @@ func (s *Store) Reports(live []session.Info) []Report {
 	out := make([]Report, 0, len(s.kept.Reports))
 	for _, r := range s.young(s.kept.Reports) {
 		waits := slices.ContainsFunc(s.kept.Results, func(w Result) bool { return w.ID == r.ID })
-		out = append(out, Report{Waiting: r.waiting(live), At: r.At, Waits: waits})
+		out = append(out, Report{Waiting: r.waiting(live), Repository: r.Repository, At: r.At, Waits: waits})
 	}
 	return out
 }

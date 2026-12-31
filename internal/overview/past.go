@@ -155,7 +155,7 @@ type RecentSession struct {
 func (o *Overview) Ended(s session.Info, at time.Time) {
 	before, _ := o.src.Past.Find(s.ID)
 	one := past.Of(s, at)
-	one.Project, one.Branch = before.Project, before.Branch
+	one.Project, one.Repository, one.Branch = before.Project, before.Repository, before.Branch
 	o.src.Past.Add(one)
 	go func() {
 		at, unread := o.placeOf(s)
@@ -189,9 +189,12 @@ func (o *Overview) placeOf(s session.Info) (at past.Place, unread bool) {
 	}
 	i, j := project.Locate(s.ProjectDir(), overview.Projects)
 	if i < 0 {
+		if dir := s.ProjectDir(); dir != "" {
+			at.Repository = project.KeyAround(dir)
+		}
 		return at, false
 	}
-	at.Project, at.Branch = overview.Projects[i].Name, overview.Projects[i].Worktrees[j].Branch
+	at.Project, at.Repository, at.Branch = overview.Projects[i].Name, repositoryOf(overview.Projects[i]), overview.Projects[i].Worktrees[j].Branch
 	tasks := o.Tasks(nil, overview.Projects)
 	if _, task := tasks.taskOf(s); task != nil {
 		at.Task = task.ID

@@ -57,6 +57,9 @@ func TestTheWorkOfASession(t *testing.T) {
 		if ok != (c.task+c.thread != "") || got.Task != c.task || got.Thread != c.thread || got.Open != c.isOpen || got.SameID != (c.task == "feat") || ok && got.Began.IsZero() {
 			t.Errorf("%s: %+v, %v", c.s.ID, got, ok)
 		}
+		if want := map[bool]string{true: "o/booster"}[c.task != ""]; got.Repository != want {
+			t.Errorf("%s: the repository %q, want %q", c.s.ID, got.Repository, want)
+		}
 		if ok && !c.isOpen && !got.Ended.Equal(noon.Add(c.ended)) {
 			t.Errorf("%s ended at %v", c.s.ID, got.Ended)
 		}

@@ -8,12 +8,19 @@ import { useLook } from "./useLook";
 /** What the window can do to itself. */
 export type WindowActions = Pick<Platform, "minimize" | "toggleMaximize" | "close" | "windowMenu">;
 
+export interface VersionSign {
+  short: string;
+  tip: string;
+  onOpen(): void;
+}
+
 interface Props {
   name: string;
   frame: WindowFrame;
   actions: WindowActions;
   island: ReactNode;
   ways: ReactNode;
+  version?: VersionSign;
   /** A new version of booster, whose number stands beside the name. */
   update?: { number: string; onOpen(): void };
   /** The buttons at the right end. */
@@ -30,7 +37,7 @@ const besideKeys = 16;
  * the desktop has for a title bar. Where the page draws the frame, the window's
  * own buttons stand at the ends that the desktop names.
  */
-export function Strip({ name, frame, actions, island, ways, update, children }: Props) {
+export function Strip({ name, frame, actions, island, ways, version, update, children }: Props) {
   const look = useLook(frame);
   const onGround = (ev: MouseEvent) => look.own && !(ev.target as Element).closest("button");
   return (
@@ -51,8 +58,15 @@ export function Strip({ name, frame, actions, island, ways, update, children }: 
       <div className="start on-glass" style={look.systemKeys ? { paddingLeft: look.systemKeys + besideKeys } : undefined}>
         <WindowKeys keys={look.left} maximized={look.maximized} actions={actions} />
         <span className="home">
-          <i className="mark" aria-hidden="true" />
-          <span className="name">{name}</span>
+          <i className="mark" aria-hidden="true" title={version?.tip} />
+          {version ? (
+            <button className="this-version" type="button" title={version.tip} onClick={version.onOpen}>
+              <span className="name">{name}</span>
+              <span className="version">{version.short}</span>
+            </button>
+          ) : (
+            <span className="name">{name}</span>
+          )}
           {update && (
             <button className="new-version" type="button" title={`booster ${update.number} is here`} onClick={update.onOpen}>
               {update.number}

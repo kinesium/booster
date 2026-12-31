@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -131,8 +133,36 @@ func TestABuildWithChangesIsALocalOne(t *testing.T) {
 	}
 	opts := o.nextOnDev(d, "own").opts
 	opts.Own.Changed = true
-	if v := New(opts).View(); v.Is != versions.Local || v.Branch != "" {
+	if v := New(opts).View(); v.Is != versions.Local || v.Branch != "" || !v.Changed {
 		t.Errorf("the windows know of %+v", v)
+	}
+}
+
+func TestTheWindowsKnowWhetherDevelopHasALocalBuild(t *testing.T) {
+	for is, want := range map[versions.Kind][]string{versions.Local: {"unknown", "false", "true", "unknown"}, versions.Dev: {"unknown", "unknown", "unknown", "unknown"}} {
+		d, o := &develop{}, operator{}
+		o.updater(t, Source{API: "http://nobody.invalid"})
+		if err := versions.In(o.state).Comes(versions.Origin{Is: is, Commit: "own"}); err != nil {
+			t.Fatal(err)
+		}
+		u := o.nextOnDev(d, "own")
+		knows := func() string {
+			if in := u.View().InDevelop; in != nil {
+				return strconv.FormatBool(*in)
+			}
+			return "unknown"
+		}
+		got := []string{knows()}
+		for _, in := range []bool{false, true} {
+			d.found.InDevelop = in
+			u.looks(t)
+			got = append(got, knows())
+		}
+		u.opts.Follows = func() Follows { return Releases }
+		u.looks(t)
+		if got = append(got, knows()); !slices.Equal(got, want) {
+			t.Errorf("a %s build: before a look, without it, with it and with the releases the windows know %v, want %v", is, got, want)
+		}
 	}
 }
 

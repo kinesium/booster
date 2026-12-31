@@ -264,11 +264,16 @@ func Owner(p project.Detail, agents []kalfa.Agent) string {
 	return a.Name
 }
 
-func ownerOf(p project.Detail, agents []kalfa.Agent) (kalfa.Agent, bool) {
+// repositoryOf is the kalfa project key of a Project; "" where git does not say it.
+func repositoryOf(p project.Detail) string {
 	if len(p.Worktrees) == 0 {
-		return kalfa.Agent{}, false
+		return ""
 	}
-	i, ok := ownersOf(agents).repos[p.Worktrees[0].Key]
+	return p.Worktrees[0].Key
+}
+
+func ownerOf(p project.Detail, agents []kalfa.Agent) (kalfa.Agent, bool) {
+	i, ok := ownersOf(agents).repos[repositoryOf(p)]
 	if !ok {
 		return kalfa.Agent{}, false
 	}
@@ -453,7 +458,8 @@ type taskID struct {
 // WorkedTask is a Task with where it is worked on.
 type WorkedTask struct {
 	kalfa.Task
-	Project string
+	Project    string
+	Repository string // its kalfa project key
 	// Checkout is the one that has the Task's branch, and for a Task with no
 	// branch, an orchestrator's or a worker's, the main one; none when no
 	// checkout has it.
@@ -583,7 +589,7 @@ func (t Tasks) Live() []WorkedTask {
 
 func (t Tasks) worked(i int, task kalfa.Task) WorkedTask {
 	p := t.projects[i]
-	out := WorkedTask{Task: task, Project: p.Name, Session: t.on[taskID{i, task.ID}], Fault: t.last[i].fault}
+	out := WorkedTask{Task: task, Project: p.Name, Repository: repositoryOf(p), Session: t.on[taskID{i, task.ID}], Fault: t.last[i].fault}
 	at := worktreeWith(task.Branch, p.Worktrees)
 	if task.Branch == "" && len(p.Worktrees) > 0 {
 		at = 0

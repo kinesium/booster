@@ -54,17 +54,17 @@ func TestAConversationSleepsAndGetsItsResults(t *testing.T) {
 		t.Errorf("the tabs as they were arranged: %+v, %v", list, err)
 	}
 	for _, id := range []string{plain.ID, "unknown", ""} {
-		if err := c.Result("", id, "x"); err == nil || !strings.Contains(err.Error(), "invalid result") {
+		if err := c.Result("", id, "", "x"); err == nil || !strings.Contains(err.Error(), "invalid result") {
 			t.Errorf("a result with no Agent for %q: %v", id, err)
 		}
 	}
-	if err := c.Result("", talk.ID, "while it sleeps"); err != nil {
+	if err := c.Result("", talk.ID, "", "while it sleeps"); err != nil {
 		t.Error(err)
 	}
 	if err := c.Close(talk.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Result("", talk.ID, "after its close"); err != nil {
+	if err := c.Result("", talk.ID, "", "after its close"); err != nil {
 		t.Error(err)
 	}
 	if got := srv.results.Waiting(nil); len(got) != 2 || got[1].Text != "after its close" || got[1].OfAgent {
