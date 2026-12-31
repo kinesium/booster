@@ -77,6 +77,7 @@ type Card struct {
 	// SentBack is what the Operator found missing in the last result of the
 	// card's work.
 	SentBack *SentBack `json:"sentBack,omitempty"`
+	Settled  *Settled  `json:"-"`
 	// PullRequest is the address of the pull request with the work.
 	PullRequest string  `json:"pullRequest,omitempty"`
 	Closed      *Closed `json:"closed,omitempty"` // on each card of Done
@@ -194,6 +195,11 @@ type SentBack struct {
 	Session Session `json:"session"`
 	// Task is the one whose result it was.
 	Task Task `json:"task"`
+}
+
+type Settled struct {
+	Task Task
+	At   time.Time
 }
 
 // Session names an agent session, which may have ended since.
@@ -326,7 +332,7 @@ func (c Card) clone() Card {
 	c.Notes, c.Yours = slices.Clone(c.Notes), slices.Clone(c.Yours)
 	c.Mark, c.Approved, c.Task, c.Closed, c.Archived = copied(c.Mark), copied(c.Approved), copied(c.Task), copied(c.Closed), copied(c.Archived)
 	c.Mode, c.Reply = copied(c.Mode), copied(c.Reply)
-	c.SentBack, c.Joined = copied(c.SentBack), c.Joined.clone()
+	c.SentBack, c.Settled, c.Joined = copied(c.SentBack), copied(c.Settled), c.Joined.clone()
 	return c
 }
 
@@ -356,6 +362,10 @@ func (c Card) closedAt() time.Time {
 	return c.Closed.At
 }
 
+func (c Card) isAccepted() bool {
+	return c.Closed != nil && c.Closed.How == Accepted && c.Task != nil
+}
+
 func (c *Card) checkOpen() error {
 	if c.Closed != nil {
 		return fmt.Errorf("%w: put it back first", ErrClosed)
@@ -378,6 +388,9 @@ type Back struct {
 // putBack makes a closed card an open one of Inbox: what the Operator puts back
 // is theirs to say yes to again.
 func (c *Card) putBack(b Back) {
+	if c.isAccepted() {
+		c.Settled = &Settled{Task: *c.Task, At: c.Closed.At}
+	}
 	c.Column, c.Closed, c.Archived, c.Approved, c.ReadyOn = Inbox, nil, nil, nil, ""
 	c.unmark()
 	if c.Mark != nil && !b.Mark {

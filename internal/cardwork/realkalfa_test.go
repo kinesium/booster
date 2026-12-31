@@ -1735,6 +1735,10 @@ func TestAnAnswerWithARealKalfa(t *testing.T) {
 	if c.Task != nil || c.Mode != nil || c.Reply != nil || c.Column != cards.Inbox || h.note(c.ID)["task"] != nil {
 		t.Errorf("a card that is put back: %+v, kalfa has %v", c, h.note(c.ID))
 	}
+	block, _ := h.note(c.ID)["booster"].(map[string]any)
+	if settled, _ := block["settled"].(map[string]any); settled["at"] == nil || !reflect.DeepEqual(settled["task"], map[string]any{"id": "month-two"}) {
+		t.Errorf("the other machines read %v", block)
+	}
 	c = must(s.Edit(c.ID, cards.Edit{Text: new("a line for each month")}))(t)
 	if got, want := words(c.ID), []string{"[undo month-two]", "a line for each month"}; !slices.Equal(got, want) {
 		t.Errorf("after an edit kalfa has the words %q\nwant %q", got, want)

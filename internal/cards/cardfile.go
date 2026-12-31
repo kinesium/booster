@@ -54,6 +54,7 @@ type (
 		Yours       []Part       `json:"yours,omitempty"`
 		Task        *taskDoc     `json:"task,omitempty"`
 		SentBack    *sentBackDoc `json:"sentBack,omitempty"`
+		Settled     *settledDoc  `json:"settled,omitempty"`
 		PullRequest string       `json:"pullRequest,omitempty"`
 		Closed      *closedDoc   `json:"closed,omitempty"`
 		Joined      *joinedDoc   `json:"joined,omitempty"`
@@ -91,6 +92,10 @@ type (
 		At      time.Time  `json:"at"`
 		Session sessionDoc `json:"session"`
 		Task    *taskDoc   `json:"task,omitempty"`
+	}
+	settledDoc struct {
+		Task *taskDoc  `json:"task"`
+		At   time.Time `json:"at"`
 	}
 	closedDoc struct {
 		How     How         `json:"how"`
@@ -207,6 +212,11 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 	if b := c.SentBack; b != nil {
 		doc.SentBack = &sentBackDoc{Words: b.Words, At: b.At, Session: w.sessionIn(c, b.Session, &out)}
 		doc.SentBack.Task, out.BackTask = w.taskIn(c, &b.Task)
+	}
+	if d := c.Settled; d != nil {
+		if of, _ := w.taskIn(c, &d.Task); of != nil {
+			doc.Settled = &settledDoc{Task: of, At: d.At}
+		}
 	}
 	if e := c.Closed; e != nil {
 		doc.Closed = &closedDoc{How: e.How, At: e.At, Day: e.Day, Result: e.Result, Verdict: e.Verdict, Done: e.Done}
@@ -338,6 +348,9 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 		if t := w.task(b.Task, project, own.BackTask); t != nil {
 			c.SentBack.Task = *t
 		}
+	}
+	if d := doc.Settled; d != nil && d.Task != nil {
+		c.Settled = &Settled{Task: *w.task(d.Task, project, nil), At: d.At}
 	}
 	if e := doc.Closed; e != nil {
 		c.Closed = &Closed{How: e.How, At: e.At, Day: e.Day, Result: e.Result, Verdict: e.Verdict, Done: e.Done}

@@ -280,6 +280,75 @@ func TestACardIsPutBack(t *testing.T) {
 	}
 }
 
+func TestTheOtherMachineReadsThatACardWasPutBack(t *testing.T) {
+	leave := func(d *autonomousDesk, id string) error { _, _, err := d.Leave(id); return err }
+	for name, one := range map[string]struct {
+		does         func(d *autonomousDesk, id string) error
+		isAnswer     bool
+		isKalfasTime bool
+	}{
+		"put back": {does: leave, isAnswer: true},
+		"put back, and at work again": {isAnswer: true, does: func(d *autonomousDesk, id string) error {
+			err := leave(d, id)
+			d.task(id, "map-two")
+			return err
+		}},
+		"put back, and made one with another card": {isAnswer: true, does: func(d *autonomousDesk, id string) error {
+			if err := leave(d, id); err != nil {
+				return err
+			}
+			_, err := d.Merge([]string{id, d.ready("harbor", "the tide")}, false, "")
+			return err
+		}},
+		"accepted, and put back from Done": {isAnswer: true, isKalfasTime: true, does: func(d *autonomousDesk, id string) error {
+			if _, err := d.Close(id, cards.Closing{How: cards.Accepted}); err != nil {
+				return err
+			}
+			_, err := d.PutBack(id, cards.Back{})
+			return err
+		}},
+		"untied by an agent": {does: func(d *autonomousDesk, id string) error {
+			if _, err := d.Guide(id); err != nil {
+				return err
+			}
+			_, err := d.Link(id, cards.Links{Task: &cards.Task{}})
+			return err
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newAutonomousDesk(t)
+			id := d.ended("the map", "map-one", stopped)
+			before := time.Now()
+			if err := one.does(d, id); err != nil {
+				t.Fatal(err)
+			}
+			other := cards.New(t.TempDir(), d.home, nil)
+			other.UseNotes(d.home)
+			if err := other.Load(); err != nil {
+				t.Fatal(err)
+			}
+			for machine, store := range map[string]*cards.Store{"this machine": d.Store, "the other one": other} {
+				at := store.Answered("harbor", "map-one")
+				isRight := !at.Before(before) && !at.After(time.Now())
+				switch {
+				case !one.isAnswer:
+					isRight = at.IsZero()
+				case one.isKalfasTime:
+					isRight = at.Equal(d.home.clock)
+				}
+				if !isRight {
+					t.Errorf("%s: the answer to the Task is of %v", machine, at)
+				}
+				for what, of := range map[string]cards.Task{"another Task": {Project: "harbor", ID: "map-zero"}, "another Project": {Project: "ledger", ID: "map-one"}} {
+					if at := store.Answered(of.Project, of.ID); !at.IsZero() {
+						t.Errorf("%s: %s has an answer of %v", machine, what, at)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestTheFirstLineOfAnAnswerIsHiddenAndKept(t *testing.T) {
 	d := newAutonomousDesk(t)
 	id := d.ended("the map of the harbor", "map-one", nil)

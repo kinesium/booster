@@ -62,6 +62,14 @@ func acceptedElsewhere(note map[string]any) {
 	delete(note, "mode")
 }
 
+func putBackElsewhere(note map[string]any) {
+	untiedElsewhere(note)
+	delete(note, "mode")
+	note["booster"] = map[string]any{"schema": 1, "settled": map[string]any{"task": map[string]any{"id": "feat-gate"}, "at": time.Now()}}
+}
+
+func untiedElsewhere(note map[string]any) { delete(note, "task") }
+
 func waitUntil(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	for end := time.Now().Add(10 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
@@ -98,7 +106,18 @@ func (a answersCore) follows(t *testing.T, onLooked func(cardwork.ProjectsRead))
 }
 
 func TestAnAnswerThatComesWithTheNotesSettlesTheOldSession(t *testing.T) {
-	for name, isInItsTurn := range map[string]bool{"at rest": false, "in its last turn": true} {
+	answered := answeredElsewhere(kalfa.ReplyGoOn, "Yes, buy them.")
+	for name, one := range map[string]struct {
+		comes     func(note map[string]any)
+		inItsTurn bool
+		asksOn    bool
+	}{
+		"answered, at rest":           {comes: answered},
+		"answered, in its last turn":  {comes: answered, inItsTurn: true},
+		"put back, at rest":           {comes: putBackElsewhere},
+		"put back, in its last turn":  {comes: putBackElsewhere, inItsTurn: true},
+		"untied by an agent, at rest": {comes: untiedElsewhere, asksOn: true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			a := autonomousCore(t, &kalfa.End{Is: kalfa.EndStopped, For: "payment"})
 			c := NewClient(a.Paths)
@@ -128,23 +147,30 @@ func TestAnAnswerThatComesWithTheNotesSettlesTheOldSession(t *testing.T) {
 				}
 				t.Fatalf("%s: it shows %+v, want %s with %q", when, last, state, question)
 			}
-			a.follows(t, nil)
+			var looks atomic.Int64
+			a.follows(t, func(cardwork.ProjectsRead) { looks.Add(1) })
 
 			asks := agentstate.Report{Event: agentstate.Finished, Text: aStop}
 			report(agentstate.Report{Event: agentstate.Prompted})
-			if !isInItsTurn {
+			if !one.inItsTurn {
 				report(asks)
 			}
 			waitCard(t, a.Paths, "c1", "the stop, with its session", func(c cardwork.Card) bool {
 				return c.Work != nil && c.Work.Result != nil && c.Work.Session == worker.ID
 			})
-			if !isInItsTurn {
+			if !one.inItsTurn {
 				shows("before the answer", agentstate.Waiting, "May I buy the tiles?")
 			}
-			a.home.comes(t, answeredElsewhere(kalfa.ReplyGoOn, "Yes, buy them."))
-			waitCard(t, a.Paths, "c1", "the answer of the other machine", func(c cardwork.Card) bool { return c.Reply != nil })
-			if isInItsTurn {
+			a.home.comes(t, one.comes)
+			waitCard(t, a.Paths, "c1", "the Note of the other machine", func(c cardwork.Card) bool { return c.Reply != nil || c.Task == nil })
+			if one.inItsTurn {
 				report(asks)
+			}
+			if one.asksOn {
+				from := looks.Load()
+				waitUntil(t, "two looks", func() bool { return looks.Load() >= from+2 })
+				shows("after two looks", agentstate.Waiting, "May I buy the tiles?")
+				return
 			}
 			shows("after the answer", agentstate.Idle, "")
 
@@ -171,8 +197,11 @@ func TestAnAnswerThatComesWithTheNotesTakesTheReportAway(t *testing.T) {
 			delete(note, "reply")
 			note["task"] = map[string]any{"id": "feat-gate-green"}
 		}},
-		"Answer":        {end: stopped, comes: answeredElsewhere(kalfa.ReplyGoOn, "Yes, buy them.")},
-		"Undo the work": {comes: answeredElsewhere(kalfa.ReplyUndo, "")},
+		"Answer":                               {end: stopped, comes: answeredElsewhere(kalfa.ReplyGoOn, "Yes, buy them.")},
+		"Undo the work":                        {comes: answeredElsewhere(kalfa.ReplyUndo, "")},
+		"Put it back":                          {comes: putBackElsewhere},
+		"Put it back, and the card is deleted": {comes: putBackElsewhere, isDeleted: true},
+		"untied by an agent":                   {comes: untiedElsewhere, stays: true},
 		"new words with no answer": {stays: true, comes: func(note map[string]any) {
 			note["words"] = append([]map[string]any{{"text": "Also the lamp.", "written": time.Now()}}, note["words"].([]map[string]any)...)
 		}},
