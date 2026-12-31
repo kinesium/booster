@@ -607,7 +607,7 @@ that the Operator opened does the work itself.
 The pause beside Ready holds the starts of cards, and work that runs goes on to its end. With ten
 agents at work that is no pause: the laptop stays busy and the limit of the plan goes on falling.
 The statements of a pause that stops running work too, and its steps, stand in
-[plan.md](plan.md#20-a-pause-of-all-work). Nothing of it is built yet. The pause of the starts
+[plan.md](plan.md#20-a-pause-of-all-work). The pause of the starts
 stays beside it, since it lets running work finish while nothing new begins.
 
 **An agent stops between two steps.** Four ways to stop a turn were tried on 2026-12-31 with

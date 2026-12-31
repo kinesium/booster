@@ -574,6 +574,11 @@ export interface Report {
   by?: string;
 }
 
+export interface PauseState {
+  since: string;
+  stopped: string[];
+}
+
 export interface Feed {
   projects: Project[];
   sessions: Session[];
@@ -588,6 +593,7 @@ export interface Feed {
   cardProblems?: string[];
   sort?: SortState;
   startsPaused?: string;
+  pause?: PauseState;
   /** The repositories of kalfa's Agents that no Project has. None from a core older than them. */
   offers?: Offer[];
   limits?: Limits;
@@ -1790,6 +1796,10 @@ export class Core {
 
   startNow(id: string): Promise<Card> {
     return this.call("POST", cardPath(id, "now"));
+  }
+
+  pauseAll(paused: boolean): Promise<void> {
+    return this.call("POST", "/api/pause", { paused });
   }
 
   pauseStarts(paused: boolean): Promise<void> {

@@ -32,6 +32,7 @@ export type Dialog =
   | { kind: "removeAgent"; agent: string }
   | { kind: "icon"; project: string }
   | { kind: "restart" }
+  | { kind: "pause" }
   /** The work of the other machines, with the chosen one by its key. */
   | { kind: "elsewhere"; work: string }
   /** How the Operator's machines stand to each other, and what blocks their sync. */

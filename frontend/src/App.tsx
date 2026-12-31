@@ -1,4 +1,4 @@
-import { CircleExclamationPoint, NotebookPen, Plus, Search, Settings as SettingsIcon } from "lucide-react";
+import { CircleExclamationPoint, NotebookPen, Pause, Plus, Search, Settings as SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { actionsAt } from "./actions";
 import { ActivityTool } from "./ActivityTool";
@@ -121,6 +121,8 @@ import { addProjectText } from "./folders";
 import { followHands, Hands, tellLongRest, whenTheyRest } from "./hands";
 import { agentsOnly, restartsDue } from "./restart";
 import { RestartDialog } from "./RestartDialog";
+import { PauseDialog } from "./PauseDialog";
+import { pausedText } from "./pauseWork";
 import { SendDialog } from "./SendDialog";
 import { ShareDialog } from "./ShareDialog";
 import { RoomBar } from "./RoomBar";
@@ -1290,6 +1292,8 @@ function WindowPage() {
           return groupProject && dispatch({ type: "dialog", dialog: { kind: "icon", project: groupProject.name } });
         case "restart":
           return dispatch({ type: "dialog", dialog: { kind: "restart" } });
+        case "pause":
+          return dispatch({ type: "dialog", dialog: { kind: "pause" } });
         case "elsewhere":
           return openElsewhere();
         case "sync":
@@ -2014,6 +2018,8 @@ function WindowPage() {
       }
       case "restart":
         return own("restart", <RestartDialog core={core} sessions={sessions} onDismiss={dismiss} />);
+      case "pause":
+        return own("pause", <PauseDialog core={core} sessions={sessions} pause={ui.feed?.pause} onDismiss={dismiss} />);
       case "sync":
         return sync && syncOpen(sync, true);
       case "update":
@@ -2218,6 +2224,7 @@ function WindowPage() {
                 waits={countsIn(waits)}
                 onForYou={() => run({ do: "forYou" })}
                 sync={sync && syncSign && { sign: syncSign, tip: signTip(sync, kalfa.update, now, countWords(away.state.works)), onOpen: () => run({ do: away.state.works.length > 0 ? "elsewhere" : "sync" }) }}
+                pause={ui.feed?.pause && { still: pausedText(sessions), onOpen: () => run({ do: "pause" }), onGoOn: () => attempt(core.pauseAll(false)) }}
                 lost={lost}
                 pill={pill}
               />
@@ -2226,6 +2233,7 @@ function WindowPage() {
           >
             <ViewKeys of={sidesAway ? ["bottom"] : ["rightTop", "rightBottom"]} at={slotsAt} badges={badges} commands={viewCommands} drag={slotDrag} covered={ui.map} />
             <i className="gap" />
+            {!ui.feed?.pause && agentsOnly(sessions).length > 0 && <GlassKey title="Pause all work" keys="" icon={<Pause />} onClick={() => run({ do: "pause" })} />}
             <GlassKey title="Search Everywhere" keys="Shift Shift" icon={<Search />} onClick={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })} />
             <GlassKey title="Write a note" keys={keyOf("note")} icon={<NotebookPen />} onClick={openNote} />
             {room && group && !past && <GlassKey title={onDesk ? "New tab" : "New session"} keys={threadsHere ? "" : keyOf("new")} icon={<Plus />} onClick={() => run({ do: "newSession" })} />}

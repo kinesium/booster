@@ -56,6 +56,17 @@
 .island > button.short-id:hover { background: rgb(255 255 255 / 0.12); color: var(--color-ink); }
 .island > button.short-id:active { background: rgb(255 255 255 / 0.24); }
 
+.island .paused { display: flex; flex: none; align-items: center; gap: 10px; margin-left: 4px; padding-left: 14px; border-left: 1px solid rgb(255 255 255 / 0.18); }
+.island .paused:last-child { margin-right: -10px; }
+.island .paused button { display: flex; align-items: center; height: 26px; font-size: 13px; }
+.island .paused .says { gap: 7px; color: var(--color-ink-2); }
+.island .paused .says:hover { color: var(--color-ink); }
+.island .paused strong { color: var(--color-ink); font-weight: 640; }
+.island .paused .says svg.lucide { width: 13px; height: 13px; }
+.island .paused .go-on { gap: 6px; padding: 0 12px 0 10px; border-radius: 13px; background: var(--color-working); color: oklch(0.18 0.04 235); font-size: 12.5px; font-weight: 640; }
+.island .paused .go-on:hover { filter: brightness(1.08); }
+.island .paused .go-on svg.lucide { width: 11px; height: 11px; stroke-width: 3; }
+
 /* The agent and its code: the plate lies under the one on the screen. */
 .room-switch { position: relative; display: flex; flex: none; height: 28px; border-radius: 14px; background: rgb(255 255 255 / 0.1); }
 .room-switch::before { content: ""; position: absolute; left: 0; top: 0; width: 36px; height: 28px; border-radius: 14px; background: rgb(255 255 255 / 0.22); transition: transform 420ms var(--ease-spring); }

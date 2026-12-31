@@ -1,4 +1,4 @@
-import { CodeXml, Terminal, Unplug } from "lucide-react";
+import { CodeXml, Pause, Play, Terminal, Unplug } from "lucide-react";
 import type { RefObject } from "react";
 import { keepFocus } from "./input";
 import { keyOf } from "./keys";
@@ -12,6 +12,12 @@ export interface Rooms {
   waiting: number;
   changed: number;
   onRoom(room: Room): void;
+}
+
+export interface PauseAtRest {
+  still: string;
+  onOpen(): void;
+  onGoOn(): void;
 }
 
 interface Props {
@@ -38,6 +44,7 @@ interface Props {
   onForYou(): void;
   /** How this machine stands with the Operator's others; none where there is no other to tell of. */
   sync: SyncAtRest | null;
+  pause?: PauseAtRest;
   /** The core does not answer. */
   lost: boolean;
   /** The pill, which the open island grows from. */
@@ -51,7 +58,7 @@ interface Props {
  * The sign before it is that of the memory sync.
  * What opens in the island lies over it (OpenIsland.tsx).
  */
-export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, rooms, waiting, waits, onForYou, sync, lost, pill }: Props) {
+export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, rooms, waiting, waits, onForYou, sync, pause, lost, pill }: Props) {
   const says = (
     <>
       {lost ? <Unplug className="lost" /> : state && <StateMark state={state} />}
@@ -77,6 +84,7 @@ export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, room
             {shortId}
           </button>
         )}
+        {pause && !lost && <Paused {...pause} />}
         {rooms && <RoomSwitch {...rooms} />}
       </div>
       {waiting > 0 && (
@@ -87,6 +95,20 @@ export function Island({ name, what, shortId, onCopy, state, tip, onSwitch, room
     </div>
   );
 }
+
+const Paused = ({ still, onOpen, onGoOn }: PauseAtRest) => (
+  <span className="paused">
+    <button className="says" type="button" title="All work on this machine is paused. A click shows what stands" onMouseDown={keepFocus} onClick={onOpen}>
+      <Pause />
+      <strong>Paused</strong>
+      {still && <span>{still}</span>}
+    </button>
+    <button className="go-on" type="button" title="Each agent that was stopped goes on, and cards start again" onMouseDown={keepFocus} onClick={onGoOn}>
+      <Play />
+      Go on
+    </button>
+  </span>
+);
 
 /** The agents' room and the code room, one key apart; the tip of each says what it holds. */
 function RoomSwitch({ room, waiting, changed, onRoom }: Rooms) {

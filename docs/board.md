@@ -26,6 +26,7 @@ The two bars beside the name of Ready pause every start on this machine, and Go 
 place lets the cards start again. In the pause each card of Ready says that it is held, while
 work that runs goes on to its end. The pause stays over a restart of booster. Start now, on
 an open card and in its menu, starts that one card all the same.
+[Pausing all work](window.md#pausing-all-work) stops the running work too.
 
 In work and For you follow from the card's kalfa Task and its session, and nobody
 sets them ([docs/design.md](design.md#in-work-and-for-you)). A card there
