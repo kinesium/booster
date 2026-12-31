@@ -9,18 +9,21 @@ const program = execFileSync("/usr/bin/which", [name], { encoding: "utf8" }).tri
 const { at, env } = scratchHome(resolve(folder), `pause-${name}`);
 const model = at("home/model.ts");
 writeFileSync(model, `
+import { writeFileSync } from "node:fs";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
 const wordsOf = (content) => (typeof content === "string" ? content : content.map((part) => part.text ?? "").join(""));
 const says = (text) => fauxAssistantMessage([fauxText(text)]);
 const runs = (command) => fauxAssistantMessage([fauxToolCall("bash", { command })]);
-const thinks = (signal) => new Promise((done) => { const t = setTimeout(done, 120_000); signal?.addEventListener("abort", () => { clearTimeout(t); done(); }); });
+const thinks = (signal) => new Promise((done) => { if (signal?.aborted) return done(); const t = setTimeout(done, 120_000); signal?.addEventListener("abort", () => { clearTimeout(t); done(); }); });
 async function answerTo(context, options) {
   await new Promise((done) => setTimeout(done, 1000));
   const last = context.messages.at(-1);
   const asked = context.messages.filter((m) => m.role === "user").map((m) => wordsOf(m.content));
+  if (asked.at(-1) === "read a lot" && context.messages.filter((m) => m.role === "toolResult").length < 4) return runs("yes 'The harbour has a long pier, and the lamp at its end is lit in every night of the year.' | head -c 48000");
   if (last.role === "toolResult") return asked.at(-1).startsWith("run: ") && context.messages.at(-2).content.some((part) => part.arguments?.command?.startsWith("sleep")) ? runs("echo after > after.txt") : says("It is done.");
   const words = asked.at(-1);
   if (words.startsWith("The user asked to hand off now")) return says("## What I was doing\\n\\nI thought.\\n\\n## What comes next\\n\\nI think on.");
+  if (words.includes("hand off now")) { writeFileSync("handoff.txt", words); await thinks(options?.signal); return says("## What I was doing\\n\\nNothing."); }
   if (words === "think") { await thinks(options?.signal); return says("Thought."); }
   if (words.startsWith("run: ")) return runs(words.slice(5));
   if (words.startsWith("The Operator paused all work")) return runs(asked.includes("think") ? "echo thought > thought.txt" : "echo went-on >> went-on.txt");
@@ -36,7 +39,10 @@ mkdirSync(at(`home/.${name}/agent`), { recursive: true });
 writeFileSync(at(`home/.${name}/agent/auth.json`), '{"booster-test":{"type":"api_key","key":"scripted"}}');
 writeFileSync(at("bin", name), `#!/bin/bash\nexport PI_OFFLINE=1 PI_TELEMETRY=0 CASTRO_RELEASES_URL=http://127.0.0.1:1\nexec "${program}" -e "${model}" --model booster-test/scripted "$@"\n`);
 chmodSync(at("bin", name), 0o755);
-if (name === "castro") writeFileSync(at("home/.castro/kalfa.json"), '{"use":"off"}');
+if (name === "castro") {
+  writeFileSync(at("home/.castro/kalfa.json"), '{"use":"off"}');
+  writeFileSync(at("home/.castro/config.toml"), "[handoff]\nthreshold = 30_000\n");
+}
 const harbour = at("home/code/harbour");
 mkdirSync(harbour);
 execFileSync("git", ["init", "-q"], { cwd: harbour, env });
@@ -66,6 +72,8 @@ await run(async () => {
   const state = async (id) => (await one(id)).status?.state;
   const thinks = await starts("Thinks", "think");
   await comes("one thinks", async () => (await state(thinks)) === "working");
+  const rests = name === "castro" ? await starts("Rests", "run: echo rested > rested.txt") : undefined;
+  if (rests) await comes("one is at rest", async () => made("rested.txt") && (await state(rests)) === "idle");
   const ends = await starts("Ends a command", "run: sleep 14; echo ended > ended.txt");
   const long = await starts("Has a long command", "run: sleep 98.41; echo late > late.txt");
   for (const id of [ends, long]) await comes("one runs a command, and says which", async () => (await one(id)).tool?.detail?.startsWith("sleep"));
@@ -92,9 +100,21 @@ await run(async () => {
     isTrue("the moved session took no next step", !made("thought.txt"));
     await until("the moved session is still paused", says("3 are paused", "[role=dialog]"));
     await shot("1-paused-handed-off");
+    const atRest = (await one(rests)).agent;
+    await fetch(`${base}/api/sessions/${rests}/prompt`, { method: "POST", body: JSON.stringify({ text: "read a lot", submit: true }) });
+    await comes("castro begins a handoff by itself after the Operator's prompt", () => made("handoff.txt"), 30_000);
+    await comes("that handoff is stopped", async () => (await state(rests)) === "idle", 6_000);
+    await wait(2_000);
+    isTrue("it goes on in its conversation", (await one(rests)).agent === atRest && (await state(rests)) === "idle");
+    await until("an agent whose handoff was stopped is not paused, since it had no work", says("3 are paused", "[role=dialog]"));
+    await shot("1-paused-handoff-stopped");
   }
   await key("Enter");
   await comes("each goes on", async () => made("thought.txt") && made("went-on.txt") && readFileSync(join(harbour, "went-on.txt"), "utf8").trim().split("\n").length === 2, 30_000);
   await comes("all are at rest", async () => (await Promise.all([thinks, ends, long].map(state))).every((s) => s === "idle"));
+  if (rests) {
+    await wait(3_000);
+    isTrue("the one at rest was not told to go on", readFileSync(join(harbour, "went-on.txt"), "utf8").trim().split("\n").length === 2 && (await state(rests)) === "idle");
+  }
   await shot("2-goes-on");
 });

@@ -16,6 +16,7 @@ interface Report {
   text?: string;
   woken?: boolean;
   byCommand?: boolean;
+  fromRest?: boolean;
 }
 
 // What outlives this load of the extension: /new and /reload load it anew.
@@ -112,6 +113,8 @@ function goesOnFrom(ctx: any): string | undefined {
   return entries.find((e: any) => e?.type === "custom_message" && e.customType === "castro-handoff")?.details?.from;
 }
 
+const handoffsFromRest = ["asked", "idle", "threshold", "switch"];
+
 export default function (pi: any) {
   if (!socketPath || !session) return;
   // A session without a terminal (print mode, a subagent's own runtime) is not
@@ -156,13 +159,16 @@ export default function (pi: any) {
   let woken: true | undefined;
   let handsOff = false;
   let byCommand: true | undefined;
+  let fromRest: true | undefined;
   pi.on("before_agent_start", (event: any) => {
     woken = event?.messageType === "custom" || undefined;
     handsOff = event?.message?.customType === "castro-handoff-request";
-    byCommand = (handsOff && event.message.details?.reason === "asked") || undefined;
+    const reason = handsOff ? event.message.details?.reason : undefined;
+    byCommand = reason === "asked" || undefined;
+    fromRest = handoffsFromRest.includes(reason) || undefined;
   });
   pi.on("agent_start", () => {
-    if (shown) report({ event: "prompted", prompt, woken, byCommand });
+    if (shown) report({ event: "prompted", prompt, woken, byCommand, fromRest });
     prompt = undefined;
   });
   // agent_end is not the end: pi may retry, compact or go on with a queued

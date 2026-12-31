@@ -122,6 +122,7 @@ type Pause struct {
 	stoppedAt map[string]time.Time
 	keysTo    map[string]keys
 	cuts      map[string]bool
+	fromRest  map[string]bool
 
 	stop    context.CancelFunc
 	ctx     context.Context
@@ -129,7 +130,7 @@ type Pause struct {
 }
 
 func Open(file string, src Sources) (*Pause, error) {
-	p := &Pause{file: file, src: src, clock: time.Now, wake: make(chan struct{}, 1), turns: map[string]turn{}, stoppedAt: map[string]time.Time{}, keysTo: map[string]keys{}, cuts: map[string]bool{}}
+	p := &Pause{file: file, src: src, clock: time.Now, wake: make(chan struct{}, 1), turns: map[string]turn{}, stoppedAt: map[string]time.Time{}, keysTo: map[string]keys{}, cuts: map[string]bool{}, fromRest: map[string]bool{}}
 	if _, err := jsonfile.Read(file, &p.now); err != nil {
 		return nil, fmt.Errorf("the pause: %w", err)
 	}
@@ -194,6 +195,7 @@ func (p *Pause) State() *State {
 func (p *Pause) Heard(id string, r agentstate.Report) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.hearRest(id, r)
 	if p.now.Since == nil {
 		return
 	}
@@ -225,6 +227,16 @@ func (p *Pause) Heard(id string, r agentstate.Report) {
 	}
 }
 
+func (p *Pause) hearRest(id string, r agentstate.Report) {
+	switch r.Event {
+	case agentstate.Prompted, agentstate.Finished:
+		delete(p.fromRest, id)
+		if r.FromRest {
+			p.fromRest[id] = true
+		}
+	}
+}
+
 func (p *Pause) All() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -236,8 +248,13 @@ func (p *Pause) All() error {
 	}
 	since := p.clock()
 	next := saved{Since: &since, Owed: map[string]bool{}}
+	working := map[string]turn{}
 	for _, s := range p.src.Sessions() {
-		if works(s) {
+		if !works(s) {
+			continue
+		}
+		working[s.ID] = turn{by: other}
+		if !p.fromRest[s.ID] {
 			next.Owed[s.ID] = true
 		}
 	}
@@ -247,10 +264,7 @@ func (p *Pause) All() error {
 	p.now = next
 	p.holds.Store(true)
 	p.words.clear()
-	clear(p.turns)
-	for id := range next.Owed {
-		p.turns[id] = turn{by: other}
-	}
+	p.turns = working
 	clear(p.stoppedAt)
 	clear(p.keysTo)
 	clear(p.cuts)
@@ -311,10 +325,12 @@ func (p *Pause) look() {
 	changed := false
 	for _, s := range p.src.Sessions() {
 		var err error
+		cutsWork := true
 		switch subagents := agentwork.Running(s.Subagents); {
 		case p.mayStop(s) && p.escapes(s.ID, len(subagents) > 0):
 			if err = p.src.Interrupt(s.ID); err == nil {
 				p.stoppedAt[s.ID] = p.clock()
+				cutsWork = !p.fromRest[s.ID]
 				log.Printf("session %s: the pause stopped its turn", s.ID)
 			}
 		case p.mayStopSubagents(s, subagents):
@@ -329,7 +345,7 @@ func (p *Pause) look() {
 			log.Printf("session %s: the pause did not stop it: %v", s.ID, err)
 			continue
 		}
-		if !p.now.Owed[s.ID] {
+		if cutsWork && !p.now.Owed[s.ID] {
 			p.now.Owed[s.ID] = true
 			p.save()
 		}

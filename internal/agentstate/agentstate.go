@@ -93,6 +93,7 @@ type Report struct {
 	// prompt.
 	Woken     bool `json:"woken,omitempty"`
 	ByCommand bool `json:"byCommand,omitempty"`
+	FromRest  bool `json:"fromRest,omitempty"`
 	// Untyped says that the agent's program gave the prompt by itself: what a
 	// background task or another session says.
 	Untyped bool `json:"untyped,omitempty"`
