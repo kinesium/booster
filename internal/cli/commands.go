@@ -467,7 +467,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Start:    host.Create,
 	}, keeper.Options{})
 	gives = cardwork.NewGiver(deck, cardwork.GiverSources{
-		Owner:      tasks.Owner,
+		Owner:      tasks.OwnerAmong,
 		KnownOwner: tasks.KnownOwner,
 		Open: func(ctx context.Context, agent string) (session.Info, error) {
 			return keep.OpenFor(ctx, agent, session.Size{}, "a card of the Board is to start")
@@ -480,7 +480,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			return kalfaCLI.StartOwner(ctx, e.paths().Socket, s)
 		},
 		Changed:  tasks.Changed,
-		OnLooked: func() { putAwayStarted(told, kept, waiting, live(), projects.Overview) },
+		OnLooked: func(all cardwork.ProjectsRead) { putAwayStarted(told, kept, waiting, live(), all) },
 		OnChange: feeds.Changed,
 		Limits:   func() *agentwork.Limits { return host.Limits() },
 	})

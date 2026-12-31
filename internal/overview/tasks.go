@@ -143,7 +143,12 @@ func (o *Overview) Owner(ctx context.Context, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	i := projectNamed(name, overview.Projects)
+	return o.OwnerAmong(ctx, overview.Projects, name)
+}
+
+// OwnerAmong is Owner for the Projects as the caller has them.
+func (o *Overview) OwnerAmong(ctx context.Context, projects []project.Detail, name string) (string, error) {
+	i := projectNamed(name, projects)
 	if i < 0 {
 		return "", fmt.Errorf("booster has no Project %s", name)
 	}
@@ -152,7 +157,7 @@ func (o *Overview) Owner(ctx context.Context, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		a, ok := ownerOf(overview.Projects[i], r.agents)
+		a, ok := ownerOf(projects[i], r.agents)
 		switch {
 		case ok:
 			return a.Name, nil
@@ -182,21 +187,17 @@ func (o *Overview) registry(ctx context.Context, force bool) (_ registry, fresh 
 	}
 }
 
-// KnownOwner is the Agent that owns a Project's repository, by the registry as
-// it was read last; it runs no kalfa.
-func (o *Overview) KnownOwner(name string) (string, bool) {
-	overview, err := o.src.Projects()
-	if err != nil {
-		return "", false
-	}
-	i := projectNamed(name, overview.Projects)
+// KnownOwner is the Agent that owns one of these Projects' repository, by the
+// registry as it was read last; it runs no kalfa and no git.
+func (o *Overview) KnownOwner(projects []project.Detail, name string) (string, bool) {
+	i := projectNamed(name, projects)
 	if i < 0 {
 		return "", false
 	}
 	o.mu.Lock()
 	agents := o.owners
 	o.mu.Unlock()
-	a, ok := ownerOf(overview.Projects[i], agents)
+	a, ok := ownerOf(projects[i], agents)
 	return a.Name, ok
 }
 
