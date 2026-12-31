@@ -278,7 +278,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		case id := <-win.show:
 			msg = showMessage{"show", id}
 		case <-changed:
-			c := watch.Take()
+			c, ok := watch.Take()
+			if !ok {
+				continue
+			}
 			s.changes.Refresh(c.Dir)
 			msg = filesMessage{"files", c}
 		case <-shown.Ready():

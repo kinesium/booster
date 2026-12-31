@@ -20,11 +20,16 @@ func newWatch(t *testing.T) *Watch {
 
 // changes waits for a report; none within the time gives false.
 func changes(w *Watch, within time.Duration) (Changes, bool) {
-	select {
-	case <-w.Ready():
-		return w.Take(), true
-	case <-time.After(within):
-		return Changes{}, false
+	end := time.After(within)
+	for {
+		select {
+		case <-w.Ready():
+			if c, ok := w.Take(); ok {
+				return c, true
+			}
+		case <-end:
+			return Changes{}, false
+		}
 	}
 }
 
@@ -104,5 +109,55 @@ func TestANewCheckoutDropsTheOldChanges(t *testing.T) {
 	got, ok := changes(w, 2*time.Second)
 	if !ok || got.Dir != string(two) || !slices.Equal(got.Paths, []string{"b.go"}) {
 		t.Fatalf("changes: %+v %v", got, ok)
+	}
+}
+
+func noteIn(t *testing.T, w *Watch, c Checkout, name string) *time.Timer {
+	t.Helper()
+	top, _, ok := c.folder("")
+	if !ok {
+		t.Fatalf("no folder at the top of %s", c)
+	}
+	w.note(filepath.Join(top, name), false)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.timer
+}
+
+func TestTheTimerOfTheOldCheckoutReportsNothingForTheNewOne(t *testing.T) {
+	one := checkout(t, map[string]string{"a.go": ""})
+	two := checkout(t, map[string]string{"b.go": ""})
+	w := newWatch(t)
+	w.Set(one, []string{""})
+	old := noteIn(t, w, one, "a.go")
+	w.Set(two, []string{""})
+	if old.Stop() {
+		t.Error("the timer of the old checkout still runs")
+	}
+	current := noteIn(t, w, two, "b.go")
+	current.Stop()
+	old.Reset(0)
+	select {
+	case <-w.Ready():
+		got, ok := w.Take()
+		t.Fatalf("the old timer reports: %+v %v", got, ok)
+	case <-time.After(settle):
+	}
+	current.Reset(0)
+	if got, ok := changes(w, 2*time.Second); !ok || got.Dir != string(two) || !slices.Equal(got.Paths, []string{"b.go"}) {
+		t.Fatalf("the new checkout: %+v %v", got, ok)
+	}
+}
+
+func TestAReportThatWaitsIsNoneOnceTheCheckoutIsNew(t *testing.T) {
+	one := checkout(t, map[string]string{"a.go": ""})
+	two := checkout(t, map[string]string{"b.go": ""})
+	w := newWatch(t)
+	w.Set(one, []string{""})
+	noteIn(t, w, one, "a.go").Reset(0)
+	<-w.Ready()
+	w.Set(two, []string{""})
+	if got, ok := w.Take(); ok {
+		t.Fatalf("a report with nothing in it: %+v", got)
 	}
 }
