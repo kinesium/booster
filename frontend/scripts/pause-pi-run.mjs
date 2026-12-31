@@ -20,6 +20,7 @@ async function answerTo(context, options) {
   const asked = context.messages.filter((m) => m.role === "user").map((m) => wordsOf(m.content));
   if (last.role === "toolResult") return asked.at(-1).startsWith("run: ") && context.messages.at(-2).content.some((part) => part.arguments?.command?.startsWith("sleep")) ? runs("echo after > after.txt") : says("It is done.");
   const words = asked.at(-1);
+  if (words.startsWith("The user asked to hand off now")) return says("## What I was doing\\n\\nI thought.\\n\\n## What comes next\\n\\nI think on.");
   if (words === "think") { await thinks(options?.signal); return says("Thought."); }
   if (words.startsWith("run: ")) return runs(words.slice(5));
   if (words.startsWith("The Operator paused all work")) return runs(asked.includes("think") ? "echo thought > thought.txt" : "echo went-on >> went-on.txt");
@@ -35,6 +36,7 @@ mkdirSync(at(`home/.${name}/agent`), { recursive: true });
 writeFileSync(at(`home/.${name}/agent/auth.json`), '{"booster-test":{"type":"api_key","key":"scripted"}}');
 writeFileSync(at("bin", name), `#!/bin/bash\nexport PI_OFFLINE=1 PI_TELEMETRY=0 CASTRO_RELEASES_URL=http://127.0.0.1:1\nexec "${program}" -e "${model}" --model booster-test/scripted "$@"\n`);
 chmodSync(at("bin", name), 0o755);
+if (name === "castro") writeFileSync(at("home/.castro/kalfa.json"), '{"use":"off"}');
 const harbour = at("home/code/harbour");
 mkdirSync(harbour);
 execFileSync("git", ["init", "-q"], { cwd: harbour, env });
@@ -61,11 +63,11 @@ async function starts(called, prompt) {
 }
 
 await run(async () => {
+  const state = async (id) => (await one(id)).status?.state;
   const thinks = await starts("Thinks", "think");
+  await comes("one thinks", async () => (await state(thinks)) === "working");
   const ends = await starts("Ends a command", "run: sleep 14; echo ended > ended.txt");
   const long = await starts("Has a long command", "run: sleep 98.41; echo late > late.txt");
-  const state = async (id) => (await one(id)).status?.state;
-  await comes("one thinks", async () => (await state(thinks)) === "working");
   for (const id of [ends, long]) await comes("one runs a command, and says which", async () => (await one(id)).tool?.detail?.startsWith("sleep"));
   await click("Pause all work");
   await until("the island tells them apart", says("2 first end the command that runs", "[role=dialog]"));
@@ -82,6 +84,15 @@ await run(async () => {
   await until("the island says who is paused", says("3 are paused", "[role=dialog]"));
   isTrue("nothing ends a command any more", !(await evaluate(says("Cut off now", "[role=dialog]"))));
   await shot("1-paused");
+  if (name === "castro") {
+    const before = (await one(thinks)).agent;
+    await fetch(`${base}/api/sessions/${thinks}/prompt`, { method: "POST", body: JSON.stringify({ text: "/handoff", submit: true }) });
+    await comes("the Operator's /handoff moves a paused session to a new conversation", async () => (await one(thinks)).agent !== before && (await state(thinks)) === "idle");
+    await wait(2_000);
+    isTrue("the moved session took no next step", !made("thought.txt"));
+    await until("the moved session is still paused", says("3 are paused", "[role=dialog]"));
+    await shot("1-paused-handed-off");
+  }
   await key("Enter");
   await comes("each goes on", async () => made("thought.txt") && made("went-on.txt") && readFileSync(join(harbour, "went-on.txt"), "utf8").trim().split("\n").length === 2, 30_000);
   await comes("all are at rest", async () => (await Promise.all([thinks, ends, long].map(state))).every((s) => s === "idle"));
