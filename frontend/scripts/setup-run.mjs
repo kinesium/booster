@@ -41,10 +41,11 @@ await run(async () => {
   await shot("2-setup");
   const toggle = `[role=switch][aria-labelledby]`;
   const meter = `[...document.querySelectorAll(${JSON.stringify(toggle)})].find((e) => document.getElementById(e.getAttribute("aria-labelledby")).innerText === "meter")`;
-  for (const on of [true, false]) {
+  const isOnAtFirst = await evaluate(`${meter}.ariaChecked === "true"`);
+  for (const on of [!isOnAtFirst, isOnAtFirst]) {
     await evaluate(`${meter}.click()`);
     await until("what the switch does", says(`This turns meter ${on ? "on" : "off"} for this machine`, ".setup-modules"));
-    if (on) await shot("3-module");
+    if (on !== isOnAtFirst) await shot("3-module");
     isTrue(`nothing is written before the yes to ${on ? "on" : "off"}`, (await evaluate(`${meter}.ariaChecked`)) === String(!on));
     await click(`Turn it ${on ? "on" : "off"}`);
     await until("the switch", `${meter}.ariaChecked === "${on}"`);

@@ -647,21 +647,22 @@ Code, because kalfa names it when it starts one.
 ## The Agents tree
 
 A calmer form of the tree has the Operator's yes (2026-12-30) and is built in
-steps: [The calm tree](#the-calm-tree). Its first step is there: the row of a
-session goes with its work. What follows here is the tree as it is until the next ones.
+steps: [The calm tree](#the-calm-tree). Three are there: the row of a session goes with
+its work, one Agent is open while the others are headers or marks at the foot, and the
+Agents stand in the Operator's own order. What follows here is the tree as it is until the next ones.
 
 The tree answers two questions: whom to talk to, and who started what. Each
 Agent of kalfa's registry is one group, and its header is its main session:
-the Agent's name, then under it what the main session does now. A click on the
+the Agent's name, then under it the name of the main session or, in amber, what that asks. A click on the
 header goes to the main session, so an Agent has one entry and no separate row
-for it. A folded group ends its header with the count of the sessions that work
-or, in amber, of those that wait; in an open one their rows say it. An inbox mark
+for it. A shut group ends its header with how many of its rows ask and how many
+work; in an open one the rows say it. An inbox mark
 stands there while a result waits that the Operator has not seen, with the number
 of more than one.
 
 An Agent has a main session from when the Operator opens the Agent until they
-close it. Before that the Agent is one line, its name in the grey of things that
-are off, and a click starts the session and shows it; so does the mark of its
+close it. Before that the Agent is a mark at the foot, and in the first hour one line, its name in the grey of things that
+are off. A click on either starts the session and shows it; so does the mark of its
 Project in Switch Project. The card beside that line says what the Agent keeps,
 that no main session runs, and what a click does about it.
 A word at the line's end names only what is out of the ordinary: that the
@@ -791,13 +792,12 @@ session. The header ends with Make it an Agent, New session and the way into the
 room, and Right goes from one to the next. An action on the Project gets its place there.
 The group has no lines, since no main session holds it together.
 
-Many such Projects must not hide the rest. They come after the Agents, and one
-with no session is one line. Beside Agents only the first five of those are
-listed, and "4 more Projects" opens the others. A Project with a session and the
-one on the screen are always listed. With no Agents there is nothing to make room
-for, and all are listed. Rejected: one fold over all of them, which hides a
-session at work or a Project just added; and all of them folded at first, for the
-same reason.
+Many such Projects must not hide the rest. They come after the Agents, and one where
+nothing went on for an hour is a mark at the foot, as an Agent is
+([The calm tree](#the-calm-tree)). A Project just added stands with its name for its first
+hour. With no Agents there is nothing to make room for, and all are listed. Before the
+marks, the first five with no session were listed and a line opened the others, which said
+the same with more lines. Rejected: one fold over all of them, which hides a session at work.
 
 The tree is dense, so that ten Agents need little scrolling. A header with a
 main session is 42 px high, one line for the name and one for what the session
@@ -822,7 +822,7 @@ has a place of its own under the count, so that no click on the count meets it.
 
 The tree takes the keys as a JetBrains tool window does: Ctrl+Shift+1 opens it
 on the row of the session on the screen, and pressed again there it folds and
-gives the keys back. On a header Left folds the group and Right opens it, and
+gives the keys back. On a header Left shuts the group and Right opens it, and
 Right once more goes to the mark of the repository, so a quiet Agent is one stop
 on the way down. A click does not take the keys, so the Operator types on in the
 session a click opened. The Projects view has no key of its own.
@@ -851,7 +851,7 @@ waits for its turn. In the Operator's session nothing moves, and it must be said
 elsewhere. Two things say it, for two moments. The mark in the tree and the
 notification are for an Operator who looks somewhere else, and go once they open
 the session. The mark is on the Agent's header, which shows also when its group
-is folded or no main session runs, and on the session's row when the result is
+is shut or no main session runs, and on the session's row when the result is
 not for the main one. The [report](#threads-owners-and-reports) beside the
 session says "Your next prompt tells the agent of it" until that prompt, also
 when the Operator was there when the result came. Neither is amber: the mark has
@@ -894,7 +894,13 @@ The tree shows **work that goes on or needs the Operator**, and no longer each s
 lives. The Agent on the screen is open, and each other one is its header, with the question
 of its main session and with how many of its rows ask and work. So the eye has one Agent
 to read, as the talk is with one at a time, and the questions of all of them are in
-[For you](#threads-owners-and-reports). On that evening 34 rows and 1084 px became 10 rows
+[For you](#threads-owners-and-reports). The open one is the Agent that was on the screen
+last, so a look at the Board or the Overview shuts nothing. An arrow opens one more, for a
+look at another Agent beside the talk, until the next one comes on the screen. The window
+keeps none of this for its next start, since a tree that remembers what was once opened
+grows long again by itself. A row counts as asking for whatever it says in amber, also a prompt that waits
+and a program that ended, and a row that is idle is in no count. The question takes the place of the session's
+name, since the mark and the Agent's name already say whose it is. On that evening 34 rows and 1084 px became 10 rows
 and 563 px, which a window of 900 px shows without scrolling. Two other forms were drawn
 with the same evening. All Agents open, with only their live work, shows each worker without
 a click, but was 893 px high. A list by state, with the work on top, was 676 px high, had
@@ -962,7 +968,18 @@ the Agent as before. An Agent is at rest when it has no row and its main session
 and has done nothing for an hour, so none jumps to the foot at the end of a turn, and the one on the
 screen never does. The Projects that no Agent owns follow the same rule. Rows stand in the
 order in which their work began, and Agents in [the Operator's
-own](#the-order-of-the-agents-and-the-hidden-ones), so a change of state moves neither.
+own](#the-order-of-the-agents-and-the-hidden-ones), so a change of state moves neither. An Agent
+moves for two reasons only: an hour with nothing, and the first thing that goes on in it after that.
+
+The hour counts from the last thing known of the Agent: a turn or a start of its main session, the
+end of a session's work, and what [Activity](#the-activity-feed) has of it. A session that was
+closed by hand leaves no such trace, and neither does a Project that was just added, so the
+window also remembers when it last saw a row there. The hidden Agents and
+those at rest share the line and the order, and the tip of a mark says which of the two it is. When the hour ends while
+the keys are on a header, they go to the mark with it. A result that was not seen keeps no
+Agent from its rest, since For you has it.
+`node frontend/scripts/one-open-run.mjs <empty folder>` shows this step in headless Chrome after
+`make build`, with twelve invented Agents, two Projects and a clock that the run moves.
 
 ### The order of the Agents, and the hidden ones
 
@@ -1000,7 +1017,7 @@ does not fill the tree again. Rejected: an end of the hiding with the first visi
 session on the screen that the tree does not show.
 
 The map keeps all Agents, since it is the place that shows everything at once. Projects with
-no Agent have an order of their own and a line that folds those with no session, so they
+no Agent have an order of their own and go to the foot once nothing goes on in them, so they
 cannot be hidden.
 
 The core keeps both in `agents-tree.json` in its state folder, by the Agents' names, so they
@@ -1013,9 +1030,10 @@ is not replaced: the Agents then stand in the registry's order, none is hidden, 
 of the tree says why. An Agent that the registry leaves out for a while keeps its place, and
 one that was removed in the window comes again as a new one.
 
-The step of the calm tree that shuts all Agents but one stands on this: the foot, its marks
-and the rule for the Agent on the screen are there, and an Agent at rest only needs to join
-the hidden ones ([`?foot=later`](../design/mockup/tree-calm.html?foot=later)).
+The Agents at rest join the hidden ones on this line
+([`?foot=later`](../design/mockup/tree-calm.html?foot=later)). A hidden Agent goes back to the
+foot as soon as the Operator leaves it, also for the Board, and one at rest only when another
+Agent comes on the screen: the one was sent away, and the other was not.
 `node frontend/scripts/arrange-run.mjs <empty folder>` shows all of it in headless Chrome
 after `make build`, with twelve invented Agents and a restart of the core.
 
@@ -1131,9 +1149,8 @@ Two ways lead to one. A button in the tree's header, or P with the keys in the
 tree, shows the **recent** ones where they belong; **All past sessions**, a row
 that comes with them under the Overview, opens the list of every one. Both are
 also in Search Everywhere. The tree does not show them at first and is then as
-high as before. The window remembers the switch beside which groups are folded,
-and not in the settings file, which an older booster would refuse for a key that
-it does not know.
+high as before. The window remembers the switch itself, and not in the settings
+file, which an older booster would refuse for a key that it does not know.
 
 In the tree a past session stands under the orchestrator, the thread or the
 session of the Operator's own that started it, while that has a place there.
@@ -3094,7 +3111,7 @@ Each movement waits for the one that it follows from. The row of a new worker
 opens, then the light comes down to it, and only when it is there does the
 worker's mark spring in, with a ring that goes out from it. When a worker is
 done, its check springs in, a green light goes up to the session that got the
-result and ends there as a ring, and then the island says it. A start in a folded
+result and ends there as a ring, and then the island says it. A start in a shut
 group has no light, and no light runs for what the tree shows at first.
 
 The plate is one piece on one curve, with a soft start and a soft end, and it
