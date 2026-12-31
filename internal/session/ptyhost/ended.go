@@ -25,9 +25,9 @@ func (h *Host) keepsPlace(s *ptySession, exitErr error) bool {
 	}
 	info := s.snapshotInfo()
 	switch {
-	case isMain(info):
+	case info.IsThread():
 		if time.Since(s.launched) >= h.opts.timing.mainBack {
-			log.Printf("session %s: %s's main session ended by itself and comes back in its conversation", info.ID, info.KalfaAgent)
+			log.Printf("session %s: a thread of %s ended by itself and comes back in its conversation", info.ID, info.KalfaAgent)
 			s.again.Store(true)
 			h.startAgain(s)
 			return true

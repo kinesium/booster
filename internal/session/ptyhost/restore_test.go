@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stevetosak/booster/internal/jsonfile"
+	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -444,10 +445,9 @@ func TestABadKalfaAgentIsRefused(t *testing.T) {
 	}
 }
 
-// TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt: the saved list keeps
-// the main session of an Agent whose program ended by itself, and no other
-// session that ended.
-func TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt(t *testing.T) {
+// TestAThreadIsDueUntilItRunsOrTheOperatorClosesIt: the saved list keeps each thread
+// of an Agent whose program ended by itself, and no other session that ended.
+func TestAThreadIsDueUntilItRunsOrTheOperatorClosesIt(t *testing.T) {
 	opts := restoreOptions(t)
 	h := New(opts)
 	t.Cleanup(h.Shutdown)
@@ -470,7 +470,7 @@ func TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt(t *testing.T) {
 		t.Helper()
 		eventually(t, what, func() bool {
 			got := []string{}
-			for _, s := range h.DueMains() {
+			for _, s := range h.DueThreads() {
 				got = append(got, s.ID)
 			}
 			return reflect.DeepEqual(got, due) && reflect.DeepEqual(savedIDs(t, opts.StateFile), saved)
@@ -480,20 +480,29 @@ func TestAMainSessionIsDueUntilOneRunsOrTheOperatorClosesIt(t *testing.T) {
 	check("a worker that ended is not due", []string{}, []string{})
 	first, second := start("main"), start("main")
 	exit(first)
-	check("only the second main session is left, and none is due beside it", []string{}, []string{second.ID})
+	check("the first is due beside the second, and both are saved", []string{first.ID}, []string{first.ID, second.ID})
 	exit(second)
-	check("the second one is due, and saved", []string{second.ID}, []string{second.ID})
+	check("both are due", []string{first.ID, second.ID}, []string{first.ID, second.ID})
 	third := start("main")
-	check("a new one takes its place", []string{}, []string{third.ID})
-	if err := h.Close(third.ID); err != nil {
-		t.Fatal(err)
-	}
-	check("the Operator closed it", []string{}, []string{})
+	check("a new one takes the place of none", []string{first.ID, second.ID}, []string{first.ID, second.ID, third.ID})
 
-	exit(start("main"))
-	eventually(t, "it is due", func() bool { return len(h.DueMains()) == 1 })
-	h.DropMain("infra")
-	check("it was given up", []string{}, []string{})
+	second.Dir = t.TempDir()
+	again, err := h.StartDue(second)
+	if err != nil || again.ID != second.ID || again.Dir != realpath.Or(second.Dir) || !again.Started.Equal(second.Started) {
+		t.Fatalf("the second started again as %+v, %v", again, err)
+	}
+	check("the second runs again", []string{first.ID}, []string{first.ID, second.ID, third.ID})
+	if _, err := h.StartDue(second); !errors.Is(err, session.ErrNoSession) {
+		t.Errorf("one that runs was started again: %v", err)
+	}
+	for _, id := range []string{second.ID, third.ID} {
+		if err := h.Close(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("the Operator closed two", []string{first.ID}, []string{first.ID})
+	h.DropThread(first.ID)
+	check("the first was given up", []string{}, []string{})
 }
 
 // TestCloseReturnsOnceTheSessionLeftTheList: the next reader of the list, such

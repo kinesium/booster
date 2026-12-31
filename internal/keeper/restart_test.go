@@ -57,7 +57,7 @@ func (m *machine) start() *core {
 	talks := filepath.Join(m.dir, "talks")
 	c.Host = ptyhost.New(ptyhost.Options{
 		Programs: map[session.Kind]ptyhost.Program{
-			session.KindClaude: {Argv: []string{"bash", "-c", standIn, talks}, Start: []string{"new", "{id}"}, Resume: []string{"resume", "{id}"}},
+			session.KindClaude: {Argv: []string{"bash", "-c", standIn, talks}, Start: []string{"new", "{id}"}, Resume: []string{"resume", "{id}"}, Prompt: []string{"{prompt}"}},
 			session.KindShell:  {Argv: []string{"cat"}},
 		},
 		Env: os.Environ(), StateFile: m.state(),
@@ -72,7 +72,7 @@ func (m *machine) start() *core {
 	c.Keeper = New(Sources{
 		Agents:   func(context.Context) ([]kalfa.Agent, error) { return agents, nil },
 		Projects: func() (project.Overview, error) { return project.Overview{Projects: checkouts}, nil },
-		Sessions: c.List, Due: c.DueMains, Drop: c.DropMain, Start: c.Create,
+		Sessions: c.List, Due: c.DueThreads, Again: c.StartDue, Drop: c.DropThread, Start: c.Create,
 	}, Options{})
 	c.Keeper.now = func() time.Time { return c.now }
 	m.t.Cleanup(c.Shutdown)
@@ -200,10 +200,53 @@ func TestARestartWhileOneIsDown(t *testing.T) {
 	c = m.start()
 	same(t, "after the restart", c.list(), []string{infra.ID + " infra/main"})
 
-	// And in the same core a round starts it, as a session of its own.
+	// And in the same core a round starts it, as the same session.
 	c.now = c.now.Add(time.Hour)
 	c.exit(infra.ID)
 	check(t, "an hour later", c.Keep(ctx), "infra@"+filepath.Join(m.dir, "infra"))
+	same(t, "after the round", c.list(), []string{infra.ID + " infra/main"})
+}
+
+// TestEachThreadLivesOverARestart: one that talks, one that did not yet and one that is
+// down, with the order that the Operator gave them.
+func TestEachThreadLivesOverARestart(t *testing.T) {
+	m := newMachine(t, "infra")
+	c := m.start()
+	first := open(t, c.Keeper, "infra")
+	begin := func(words string) session.Info {
+		t.Helper()
+		info, err := c.Begin(ctx, "infra", session.Spec{Kind: session.KindClaude, Prompt: words})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	second, third := begin("The tide table"), begin("The price of a berth")
+	c.talk(first)
+	c.Arrange([]string{third.ID, first.ID, second.ID})
+	c.exit(first.ID)
+	want := []string{first.ID + " infra/main", second.ID + " infra/main", third.ID + " infra/main"}
+	same(t, "while one is down", c.list(), want[1:])
+	for range 2 {
+		c.Shutdown()
+		c = m.start()
+		same(t, "after the restart", c.list(), want)
+		for i, s := range c.List() {
+			if place := []int{2, 3, 1}[i]; s.Tab != place {
+				t.Errorf("%s stands at %d, want %d", s.ID, s.Tab, place)
+			}
+		}
+		if got := c.List()[2].First; got != "The price of a berth" {
+			t.Errorf("the words that no agent took: %q", got)
+		}
+	}
+	if got := open(t, c.Keeper, "infra"); got.ID != first.ID {
+		t.Errorf("the Agent opens at %s, want the first thread %s", got.ID, first.ID)
+	}
+	c.close(first.ID)
+	if got := open(t, c.Keeper, "infra"); got.ID != second.ID {
+		t.Errorf("then it opens at %s, want %s", got.ID, second.ID)
+	}
 }
 
 // TestAnOrchestratorIsNoMainSession: the next core has it with its role, as it
@@ -225,7 +268,7 @@ func TestAnOrchestratorIsNoMainSession(t *testing.T) {
 	c.exit(o.ID)
 	c.now = c.now.Add(time.Hour)
 	check(t, "an hour after it ended by itself", c.Keep(ctx))
-	if d := c.DueMains(); len(d) != 0 {
+	if d := c.DueThreads(); len(d) != 0 {
 		t.Errorf("due: %+v", d)
 	}
 	c.Shutdown()
@@ -252,7 +295,7 @@ func TestAMainSessionThatTheCoreCannotStartIsNotLost(t *testing.T) {
 	}
 	c.now = c.now.Add(time.Hour)
 	check(t, "once it is back", c.Keep(ctx), "infra@"+dir)
-	if d := c.DueMains(); len(d) != 0 {
+	if d := c.DueThreads(); len(d) != 0 {
 		t.Errorf("still due: %+v", d)
 	}
 }

@@ -11,9 +11,9 @@ import (
 
 // toldResults is what the watcher knows of the results that wait. Their
 // notices are apart from those of the sessions' states: one for each session
-// that results wait for, and one for each Agent whose main session gets them,
-// also while none lives. Such a notice stays until the Operator looks at that
-// session, or its next prompt brings the results.
+// that results wait for, and one for each Agent with results that are its own,
+// also while no thread of it lives. Such a notice stays until the Operator looks at
+// a session that gets them, or the next prompt there brings them.
 type toldResults struct {
 	waiting  []results.Waiting // of the last view, as sessions
 	sessions []feed.Session
@@ -62,10 +62,10 @@ func (w *Watcher) unseenResults() map[Subject][]results.Waiting {
 	for _, r := range w.results.waiting {
 		switch {
 		case r.Seen:
-		case r.Session != "" && (before[r.ID] == r.Session || w.focused(r.Session)):
-			seen[r.ID] = r.Session
-			if before[r.ID] != r.Session {
-				sees[r.Session] = true
+		case w.seenIn(r, before[r.ID]) != "":
+			seen[r.ID] = w.seenIn(r, before[r.ID])
+			if before[r.ID] != seen[r.ID] {
+				sees[seen[r.ID]] = true
 			}
 		default:
 			unseen[subjectOf(r)] = append(unseen[subjectOf(r)], r)
@@ -78,17 +78,33 @@ func (w *Watcher) unseenResults() map[Subject][]results.Waiting {
 	return unseen
 }
 
-// subjectOf names the Agent alone when its main session gets the result, so
-// that the notice stays the same when that one starts.
+// seenIn is the session in which the Operator saw a result, or sees it now; "" for
+// none. before is where they saw it at the last view.
+func (w *Watcher) seenIn(r results.Waiting, before string) string {
+	now := ""
+	for _, s := range w.results.sessions {
+		switch {
+		case !r.IsFor(s.Info):
+		case s.ID == before:
+			return before
+		case now == "" && w.focused(s.ID):
+			now = s.ID
+		}
+	}
+	return now
+}
+
+// subjectOf names the Agent alone where the result is the Agent's, so that the
+// notice stays the same when a thread starts.
 func subjectOf(r results.Waiting) Subject {
-	if r.Main {
+	if r.OfAgent {
 		return Subject{Agent: r.Agent}
 	}
 	return Subject{Session: r.Session, Agent: r.Agent}
 }
 
 func resultsNotice(about Subject, waiting []results.Waiting, sessions []feed.Session) Notice {
-	n := Notice{About: about, Title: about.Agent + " · main session"}
+	n := Notice{About: about, Title: about.Agent}
 	if about.Agent == kalfa.RoleConversation {
 		n.Title = "A closed conversation"
 	}

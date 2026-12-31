@@ -46,7 +46,7 @@ func outlines(g Group) map[string]string {
 			out[name] = s
 		}
 	}
-	add("main", g.Main)
+	add("main", strings.Join(g.Mains, " "))
 	add("workers", outline(g.Workers))
 	add("yours", outline(g.Yours))
 	for _, o := range g.Orchestrators {
@@ -148,9 +148,9 @@ func TestTheTreeShowsWhoStartedWhat(t *testing.T) {
 			want:     map[string]string{"yours": "y"},
 		},
 		{
-			name:     "only the first main session is the header",
-			sessions: []session.Info{of("m", main, ""), of("m2", main, ""), of("w", worker, "m2")},
-			want:     map[string]string{"main": "m", "yours": "m2(w)"},
+			name:     "what any thread started stands at the Agent, and a thread has no row",
+			sessions: []session.Info{of("m", main, ""), of("m2", main, ""), of("w", worker, "m2"), of("w2", worker, "m"), of("o", orchestrator, "m2"), {ID: "plain", Dir: "/src/kalfa", StartedBy: "m2"}},
+			want:     map[string]string{"main": "m m2", "workers": "w w2 plain", "o": "→"},
 		},
 		{
 			name:     "a request session is its thread's, and its workers stand there",
@@ -578,8 +578,8 @@ func TestEachSessionIsInTheTreeOnce(t *testing.T) {
 	got, seen := w.tree(t), map[string]int{}
 	count(got.Folders, seen)
 	for _, g := range got.Agents {
-		if g.Main != "" {
-			seen[g.Main]++
+		for _, id := range g.Mains {
+			seen[id]++
 		}
 		count(g.Workers, seen)
 		for _, o := range g.Orchestrators {

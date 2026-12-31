@@ -292,7 +292,7 @@ func (s *Server) handleSendBack(w http.ResponseWriter, r *http.Request) {
 }
 
 // workerOf is the session that goes on with the work of a card: the one of its
-// Task, else the one that started the Task, else the main session of the Agent
+// Task, else the one that started the Task, else the first thread of the Agent
 // that owns the Task's Project, which starts when none lives.
 func (s *Server) workerOf(ctx context.Context, c cardwork.Card, size session.Size) (session.Info, error) {
 	for _, id := range []string{c.Work.Session, c.Work.Starter} {

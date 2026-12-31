@@ -79,6 +79,7 @@ func commands() []command {
 		{"window", "[-session ID] [-x X -y Y]", "open the window, or bring it to the front (the default); start the core if none runs", runWindow},
 		{"core", "", "run the core in the foreground", runCore},
 		{"list", "[-json]", "list the core's sessions", runList},
+		{"transcript", "<id>", "print the end of the talk in an agent's session, live or past, as plain text, for the agent of another one", runTranscript},
 		{"new", "[-kind claude|pi|shell] [-dir D] [-agent A] [-temp]", "start a session and print its id; -temp: a shell that closes after its last command; -role main|worker with -agent; -prompt P: the agent's first; -role conversation -prompt P, with no Agent and no folder: a conversation, in a new folder of its own", runNew},
 		{"prompt", "[-submit=false] [-now | -if-ready] <id> <text | ->", "send an Action prompt to a session, as its agent's next turn unless -now; -if-ready: at once or not at all (status 3)", runPrompt},
 		{"result", "[-agent <name>] [-session ID] <text | ->", "say that the result of an Agent's work waits for a session, else for the Agent's main session; with no -agent the session is a conversation (kalfa runs it)", runResult},

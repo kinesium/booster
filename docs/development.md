@@ -59,7 +59,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
 | `internal/kalfasetup` | kalfa set up from the window: an Agent for a Project, the Modules, kalfa in the settings of the coding agents; each with its plan |
-| `internal/keeper` | Starts the main session of a kalfa Agent that the Operator opens, and starts a new one when it ended by itself with no conversation to go on with |
+| `internal/keeper` | Starts the threads (main sessions) of a kalfa Agent that the Operator opens, and starts one again when it ended by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |
 | `internal/agentwork` | What an agent's work shows beside its state: its model and context, its subagents, the files it wrote, and the account's limits |
 | `internal/brief` | What the work of a session is for and where it stands, in two sentences that a small model writes |

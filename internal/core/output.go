@@ -42,6 +42,11 @@ func (s *Server) outputRoutes(mux *http.ServeMux) {
 			s.reply(w, err, nil)
 			return
 		}
+		if r.URL.Query().Get("end") == "1" {
+			end, err := s.transcripts.End(r.Context(), kind, agent)
+			s.reply(w, err, conversation{end.Turns})
+			return
+		}
 		turns, err := s.transcripts.Read(r.Context(), kind, agent)
 		s.reply(w, err, conversation{turns})
 	})

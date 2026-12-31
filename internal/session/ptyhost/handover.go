@@ -294,7 +294,7 @@ func (h *Host) TakeOver(g Handover, beside Beside) ([]session.Info, []error) {
 		h.limits = h.limits.Join(*g.Limits)
 	}
 	for _, r := range g.Due {
-		h.due[r.KalfaAgent] = r
+		h.due[r.ID] = r
 	}
 	for kind, t := range g.Trials {
 		h.trials[kind] = &trial{session: t.Session, proven: t.Proven}

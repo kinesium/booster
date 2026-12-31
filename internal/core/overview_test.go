@@ -99,7 +99,7 @@ func TestOpenAnAgentOverSocket(t *testing.T) {
 			},
 			Projects: cfg.Projects.Overview,
 			Sessions: cfg.Backend.List,
-			Start:    cfg.Backend.Create,
+			Start:    cfg.Backend.Create, Due: func() []session.Info { return nil },
 		}, keeper.Options{})
 	})
 	c := NewClient(p)
@@ -122,6 +122,23 @@ func TestOpenAnAgentOverSocket(t *testing.T) {
 	}
 	if list, err := c.List(); err != nil || len(list) != 1 {
 		t.Errorf("the sessions: %+v, %v", list, err)
+	}
+
+	const threads = "/api/agents/app/threads"
+	words := session.Spec{Kind: session.KindClaude, Prompt: "The tide table", Size: session.Size{Cols: 90, Rows: 20}}
+	if err := c.do(http.MethodPost, threads, words, nil); err == nil || !strings.Contains(err.Error(), errOperator.Error()) {
+		t.Errorf("an agent began a thread: %v", err)
+	}
+	var second session.Info
+	if status := callAsWindow(t, p, http.MethodPost, threads, words, &second); status != http.StatusOK || second.ID == first.ID || !second.IsThreadOf("app") || second.Dir != app || second.First != "The tide table" {
+		t.Errorf("the window began %+v, status %d", second, status)
+	}
+	words.Prompt = ""
+	if status := callAsWindow(t, p, http.MethodPost, threads, words, nil); status != http.StatusBadRequest {
+		t.Errorf("a thread with no words: status %d", status)
+	}
+	if err := c.do(http.MethodPost, "/api/agents/app/main", size, &again); err != nil || again.ID != first.ID {
+		t.Errorf("opened beside the second one: %+v, %v, want %s", again, err, first.ID)
 	}
 }
 

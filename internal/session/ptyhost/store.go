@@ -43,7 +43,7 @@ type record struct {
 	KalfaRole  string `json:"kalfaRole,omitempty"`
 	KalfaPlace string `json:"kalfaPlace,omitempty"`
 	StartedBy  string `json:"startedBy,omitempty"`
-	// First is the first prompt of a tab of the Desk until its agent takes it. Until
+	// First is the first prompt of a tab of the Desk or a thread until its agent takes it. Until
 	// then there is no talk to resume.
 	First string `json:"first,omitempty"`
 	// Asleep is since when a conversation sleeps. A booster from before it starts
@@ -97,7 +97,7 @@ func (r record) info() session.Info {
 	}
 }
 
-// save writes the live sessions and the due main ones to the state file. While
+// save writes the live sessions and the due threads to the state file. While
 // the host shuts down the file keeps the list as it was, for the next core.
 func (h *Host) save() {
 	if h.opts.StateFile == "" {

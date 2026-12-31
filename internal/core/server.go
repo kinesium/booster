@@ -70,7 +70,7 @@ type Config struct {
 	Kalfa    *kalfasetup.Setup
 	NewAgent *newagent.Maker
 	Overview *overview.Overview
-	// Keeper starts the main session of an Agent that the Operator opens.
+	// Keeper starts the threads of the Agents.
 	Keeper *keeper.Keeper
 	Feed   *feed.Feed
 	Cards  *cardwork.Deck
@@ -531,7 +531,7 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		_ = json.NewEncoder(w).Encode(shareReply{Error: err.Error(), Share: share.Share})
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, errFolder), errors.Is(err, errNoShell),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, session.ErrBadThread), errors.Is(err, errFolder), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours), errors.Is(err, cards.ErrMode):
