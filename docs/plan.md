@@ -568,7 +568,7 @@ for their look.
 - [ ] (c) booster: the marks with sign, colour and state, and a request as one row with no line at its sender. Seen with each type, and with a worker of a request.
 - [ ] (d) booster: the second line. Seen in a day of real work, with the runs of that day counted beside the estimate in the design.
 - [ ] (e) booster: the same marks on the map, in Recent and in For you, and the entry in CHANGELOG.md for the whole. Seen in each place with the same session.
-- [x] (f) booster: the Operator's order of the Agents, and the hidden ones as marks at the foot. Seen with twelve Agents, by mouse and by keys, over a restart of the core and of the window. (PR #232)
+- [x] (f) booster: the Operator's order of the Agents, and the hidden ones as marks at the foot. Seen with twelve Agents, by mouse and by keys, over a restart of the core and of the window. (PR #233)
 
 ## 19. Agents go on, and Inbox is the Operator's
 
