@@ -19,6 +19,13 @@ type answer struct {
 	text string
 }
 
+// Requests are the live request threads as they were read last.
+func (o *Overview) Requests() []kalfa.Request {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.threads
+}
+
 // ThreadsChanged says that a request thread moved: the threads are read again,
 // by a read that begins after this call. It does not block.
 func (o *Overview) ThreadsChanged() {

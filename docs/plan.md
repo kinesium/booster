@@ -531,6 +531,15 @@ Added while step (d) was built, on 2026-12-31:
 - e. A prompt that booster sends to an Agent and to no certain session goes to its first thread.
 - f. An Agent with one thread has no row of tabs and works as before.
 
+Added while step (e) was built, on 2026-12-31:
+
+- g. A part is work that was started by a session which has work of its own that goes on. That session is its owner, and what a part asks at the end of a turn goes to the owner as a prompt.
+- h. What a program asks by itself, such as a permission, is the Operator's, also in a part: no agent may answer it.
+- i. A part that is stuck is told to its owner once for each stop. When the owner rests too, the whole is stuck, in one row that names the part.
+- j. An owner names what it waits for with `[a card, a part that goes on, a background task, a planned wakeup]`. After a minute at rest with none of these it is stuck. In a pause of all work, on the screen and on another machine nothing is.
+- k. A request on which no session works is stuck too.
+- l. The Operator can leave a stuck one. It comes back with the next stop.
+
 The form in the window, what changes from today and the reasons are in
 [design.md](design.md#threads-owners-and-reports). The Operator said yes to the statements
 and to the picture on 2026-12-30. Each step names who builds it; kalfa's part is asked for

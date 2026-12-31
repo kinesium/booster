@@ -67,6 +67,10 @@
 .for-you h3 { margin: 14px 6px 4px; color: var(--color-muted); font-size: 12px; font-weight: 400; }
 .for-you .results { max-height: min(66dvh, 560px); margin: 0 -8px -8px; padding: 0 8px 8px; overflow-y: auto; }
 .for-you .wait { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 70px; align-items: center; gap: 1px 11px; width: 100%; padding: 7px 6px; border-radius: 12px; color: var(--color-ink-2); font-size: 13.5px; line-height: 19px; text-align: left; }
+.for-you .wait-row { position: relative; }
+.for-you .wait-row:has(.leave) .wait { padding-right: 82px; }
+.for-you .leave { position: absolute; top: 12px; right: 6px; width: 70px; height: 28px; border-radius: 9px; color: var(--color-muted); font-size: 12.5px; }
+.for-you .leave:hover { background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink); }
 .for-you .wait[aria-current="true"] { background: color-mix(in oklab, var(--color-ink) 9%, transparent); }
 .for-you .wait:disabled { opacity: 1; cursor: default; }
 .for-you .wait > :is(.pmark, svg) { justify-self: center; }

@@ -17,6 +17,8 @@ interface Props {
   onReport(of: Wait): void;
   onSeen(of: Report): void;
   onStart(of: Report, next: NextCard): void;
+  /** Puts a stuck one away until it moves again. */
+  onLeave?(key: string): void;
   onDismiss(): void;
 }
 
@@ -27,7 +29,7 @@ const parts = [
 ] as const;
 
 /** For you: all that waits for the Operator, of every Agent and of the Desk, in one list, the oldest question first. */
-export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onStart, onDismiss }: Props) {
+export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onStart, onLeave, onDismiss }: Props) {
   /** By its key, so that a row that goes above it does not move the choice. */
   const [chosen, setChosen] = useState("");
   /** A report with no session to lie beside opens here. */
@@ -52,6 +54,7 @@ export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onSta
         const next = moved(ev, at, rows.length, "ArrowUp", "ArrowDown");
         if (next !== null) setChosen(rows[next].key);
         else if (ev.key === "Enter") open(rows[at]);
+        else if (ev.key.toLowerCase() === "l" && !ev.metaKey && !ev.ctrlKey && !(ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) && rows[at]?.leaves) onLeave?.(rows[at].leaves);
       }}
     >
       <h2>
@@ -67,18 +70,25 @@ export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onSta
                   read === w.key && w.report ? (
                     <ReportCard key={w.key} report={w.report} open now={now} sessions={sessions} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} onStart={(next) => onStart(w.report!, next)} onSession={onSession} />
                   ) : (
-                    <button key={w.key} type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onMouseMove={() => rows[at] !== w && setChosen(w.key)} onClick={() => open(w)}>
-                      {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}
-                      <span className="who">
-                        <b>{w.name}</b>
-                        <ShortId of={w} />
-                      </span>
-                      <time dateTime={w.since}>{w.since && ageText(w.since, now)}</time>
-                      <span className="says">
-                        {w.says} {w.code && <code>{w.code}</code>}
-                      </span>
-                      <span className="does">{act}</span>
-                    </button>
+                    <div key={w.key} className="wait-row">
+                      <button type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onMouseMove={() => rows[at] !== w && setChosen(w.key)} onClick={() => open(w)}>
+                        {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}
+                        <span className="who">
+                          <b>{w.name}</b>
+                          <ShortId of={w} />
+                        </span>
+                        <time dateTime={w.since}>{w.since && ageText(w.since, now)}</time>
+                        <span className="says">
+                          {w.says} {w.code && <code>{w.code}</code>}
+                        </span>
+                        <span className="does">{act}</span>
+                      </button>
+                      {w.leaves && onLeave && (
+                        <button type="button" tabIndex={-1} className="leave" title="It goes from here until its session has another turn (L)" onClick={() => onLeave(w.leaves!)}>
+                          Leave it
+                        </button>
+                      )}
+                    </div>
                   ),
                 )}
               </section>

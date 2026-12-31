@@ -16,6 +16,7 @@ type Held struct {
 	Detail     string    `json:"detail,omitempty"`
 	Background int       `json:"background,omitempty"`
 	Wakeups    int       `json:"wakeups,omitempty"`
+	Planned    int       `json:"planned,omitempty"`
 	Down       string    `json:"down,omitempty"`
 	Status     Status    `json:"status"`
 	Begun      uint64    `json:"begun,omitempty"`
@@ -36,7 +37,7 @@ func (t *Tracker) Held() Held {
 		Launched: t.launched, Heard: t.heard, Glyph: string(t.glyph),
 		Program: string(t.program.state), Asking: t.program.detail,
 		Turn: t.turn, Asks: t.asks, Detail: t.detail,
-		Background: t.background, Wakeups: t.wakeups, Down: t.down,
+		Background: t.background, Wakeups: t.wakeups, Planned: t.planned, Down: t.down,
 		Status: t.status, Begun: t.begun, Last: t.last,
 		Question: t.question, Dialog: t.dialog,
 		Programs: t.programs, Ended: t.ended, Typed: t.typed, TypedAt: t.typedAt,
@@ -50,7 +51,7 @@ func (t *Tracker) GoOn(h Held) {
 	t.launched, t.heard, t.glyph = h.Launched, h.Heard, glyph(h.Glyph)
 	t.program = programStatus{state: programState(h.Program), detail: h.Asking}
 	t.turn, t.asks, t.detail = h.Turn, h.Asks, h.Detail
-	t.background, t.wakeups, t.down = h.Background, h.Wakeups, h.Down
+	t.background, t.wakeups, t.planned, t.down = h.Background, h.Wakeups, h.Planned, h.Down
 	t.status, t.begun, t.last = h.Status, h.Begun, h.Last
 	t.question, t.dialog = h.Question, h.Dialog
 	t.programs, t.ended, t.typed, t.typedAt = h.Programs, h.Ended, h.Typed, h.TypedAt

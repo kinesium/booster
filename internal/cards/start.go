@@ -189,6 +189,24 @@ func (s *state) moveWaits(from []string, to string) {
 
 // Board gives the cards of the Board in its order, with what became of those of
 // Ready, at one moment.
+func (s *Store) WaitsForCard(project, task string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.state.listed() {
+		w, waits := s.state.starts.Waits[c.ID]
+		if waits && !w.Over && c.Task != nil && c.Task.ID == task && w.Task == task && strings.EqualFold(c.Task.Project, project) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) Machine() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state.machine
+}
+
 func (s *Store) Board() ([]Card, Starts) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

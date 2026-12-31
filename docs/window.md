@@ -182,8 +182,11 @@ has the numbers and the resets.
 
 For you is the one list of what waits for you, of every Agent and of the Desk. The amber bead
 opens it in the island. First come the questions, the oldest on top: each agent that asks,
-also one with no Task, and each request that waits for your release. Under Stuck stand the
-agents whose program ended. The bead counts these two. The reports come last and are not
+also one with no Task, and each request that waits for your release. A part of a larger work
+asks the session that holds the whole, so you read its question there, once. Under Stuck stand
+the agents whose program ended and the work that [stands still](agents.md#parts-and-stuck-work)
+while nothing says what it waits for. "Leave it", or L, takes such a row away until its session
+has another turn. The bead counts these two. The reports come last and are not
 counted, since amber is what asks you to act. Up and Down choose a row, and Enter or a click
 goes to its session. With nothing that asks there is no bead; "For you" in Search Everywhere
 opens the list then too. Ctrl+Shift+J still goes from one agent that waits to the next.

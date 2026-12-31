@@ -104,6 +104,8 @@ const turn = async (prompt) => {
     asks = true;
     state(false);
     draw();
+  } else if (prompt.startsWith("says: ")) {
+    finish({ last_assistant_message: prompt.slice("says: ".length) });
   } else finish(prompt === "task" ? { background_tasks: [{ id: "b", type: "monitor", status: "running" }] } : prompt === "wake" ? { session_crons: [{ id: "w", schedule: "5 9 22 12 *", recurring: false }] } : {});
 };
 
