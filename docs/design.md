@@ -2117,15 +2117,20 @@ Operator's words, and its brief also shows what the Tasks before it did. A card 
 was undone is in Inbox again, guided and with no Task.
 
 A card that is made guided while an agent works on it keeps its Task. kalfa says what
-changes for that agent, and booster types it into the session of the Task. Where an agent did
-it with `booster card shape`, the card also keeps its place among the two in work until its Task
+changes for that agent, and booster types it into the session of the Task. Where it was not
+done in booster's window, the card also keeps its place among the two in work until its Task
 has a result, since its owner still changes the repository. That result then counts among the
 five ends, and the card keeps its Task, until the Operator answers it: the count is there for
 the one person who reads the results, so no agent lowers it. The same holds for a result that is
-there already, and for one whose answer goes away with the mark. booster keeps this with the
-starts of the machine, so another machine counts such a card as guided. A card that the
-Operator makes guided or sends back as a guided one is out of both counts. Rejected: to refuse
-the command on a card in work or with a result, since that takes away a way that works today.
+there already, and for one whose answer goes away with the mark. Each machine writes down the
+cards that have a mark and a Task while it sees the mark. So it does not matter whether `booster
+card shape`, kalfa's own command or another machine takes the mark away, and a find or a wrong
+link of a guided card never counts. A card that the Operator makes guided in the window or sends
+back as a guided one is out of both counts, and its Note says so to the other machines. kalfa
+does not keep who took a mark away, so its command frees no place for the Operator either.
+Rejected: to refuse the command on a card in work or with a result, since that takes away a way
+that works today; and to read the mode of the open Task from kalfa, which cannot tell a wrong
+link from the card itself.
 
 **One thing holds a card**, and the card names it. Several can hold it at once, so they have
 an order: the pause, the other card, the limit of the plan, five ends, the fifteen minutes,

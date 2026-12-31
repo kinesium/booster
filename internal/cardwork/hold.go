@@ -297,7 +297,7 @@ func (h holds) aheadOf(project string, c cards.Card) (ahead string) {
 }
 
 func (n now) keepsPlace(c cards.Card) bool {
-	return c.Closed == nil && (c.Mode != nil || n.starts.GuidedInWork[c.ID])
+	return c.Closed == nil && (c.Mode != nil || n.starts.Counted[c.ID])
 }
 
 func (d *Deck) boardNow(projects ProjectsRead) (now, error) {

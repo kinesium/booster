@@ -82,8 +82,9 @@ that one in work waits for starts in the place of the one that waits, so In work
 more than two while two work; until a place is free again, that wait is not taken back. An
 autonomous card also keeps its Task until you have answered its result, so `booster card link`
 can neither free its place while its owner works nor take the result out of For you. A card
-that an agent makes guided once its work has begun keeps all of this: its place, its Task, and
-its result among the five. Only what you do with the result takes it out of them.
+that is made guided once its work has begun, with `booster card shape` or with kalfa, keeps all
+of this: its place, its Task, and its result among the five. Only what you do with the result
+takes it out of them.
 
 The answer is given there too. Change beside a decision takes the other way, with a field
 for more, and one Send gives every change; Accept takes the card as it is, and Undo the

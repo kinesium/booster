@@ -433,7 +433,9 @@ func (s *Store) SendBack(id, words string, to Session, of Task) (Card, error) {
 			return err
 		}
 		c.SentBack = &SentBack{Words: words, At: s.clock(), Session: to, Task: of}
-		delete(st.starts.GuidedInWork, id)
+		if c.Mode == nil && st.starts.Counted[id] {
+			c.Freed = true
+		}
 		return nil
 	})
 }
@@ -513,7 +515,7 @@ func (s *state) shape(c *Card, sh Shape) error {
 	if err := c.shapeOwner(sh.Owner); err != nil {
 		return err
 	}
-	if err := s.shapeMode(c, sh.Mode); err != nil {
+	if err := c.shapeMode(sh.Mode); err != nil {
 		return err
 	}
 	if len(c.Needs()) == 0 {
@@ -778,6 +780,7 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 			s.read(s.known.where)
 		}
 		base, next := &s.known, s.known.clone()
+		next.countMarked()
 		if c.edit != nil {
 			next.by = c.by
 			if err := c.edit(&next); err != nil {
@@ -791,7 +794,7 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 		next.settleMarks()
 		next.dropWaits()
 		next.dropStartsNow()
-		next.dropGuidedInWork()
+		next.dropCounted()
 		next.archiveDue(s.clock())
 		if c.edit != nil && !c.migrates {
 			share := next.leaving(base)
