@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -252,6 +253,21 @@ func (c *Client) runAs(ctx context.Context, dir string, stdin []byte, args ...st
 }
 
 func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, stdin []byte, args ...string) ([]byte, error) {
+	return c.runSaying(ctx, limit, dir, stdin, &buffers{}, args...)
+}
+
+// saying is where a run writes what it says.
+type saying interface {
+	writers() (out, err io.Writer)
+	said() (out, err []byte)
+}
+
+type buffers struct{ out, err bytes.Buffer }
+
+func (b *buffers) writers() (out, err io.Writer) { return &b.out, &b.err }
+func (b *buffers) said() (out, err []byte)       { return b.out.Bytes(), b.err.Bytes() }
+
+func (c *Client) runSaying(ctx context.Context, limit time.Duration, dir string, stdin []byte, to saying, args ...string) ([]byte, error) {
 	command, timeout := c.command(), cmp.Or(c.Timeout, limit)
 	// With no folder, exec would name the program as the missing file.
 	if _, err := os.Stat(dir); err != nil {
@@ -272,9 +288,9 @@ func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, st
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return endGroup(cmd.Process.Pid) }
 	cmd.WaitDelay = time.Second
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Stdout, cmd.Stderr = to.writers()
 	err := cmd.Run()
+	stdout, stderr := to.said()
 	// A fault stands in the window, where the folders that were asked for only fill it.
 	what := strings.Join(slices.DeleteFunc(slices.Clone(args), func(a string) bool {
 		return a == "--json" || filepath.IsAbs(a) || strings.HasPrefix(a, folderOption+"=")
@@ -284,12 +300,12 @@ func (c *Client) runFor(ctx context.Context, limit time.Duration, dir string, st
 		return nil, ErrNotInstalled
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("kalfa %s did not answer within %s", what, within)
-	case err != nil && isUnknown(stderr.String()):
+	case err != nil && isUnknown(string(stderr)):
 		return nil, fmt.Errorf("kalfa %s: %w", what, errUnknown)
 	case err != nil:
-		return nil, &exitError{code: cmd.ProcessState.ExitCode(), stdout: stdout.Bytes(), says: reason(err, stderr.String()), what: what}
+		return nil, &exitError{code: cmd.ProcessState.ExitCode(), stdout: stdout, says: reason(err, string(stderr)), what: what}
 	}
-	return stdout.Bytes(), nil
+	return stdout, nil
 }
 
 // endGrace is how long the programs of a run that is ended have to clean up.

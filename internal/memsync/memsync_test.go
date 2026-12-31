@@ -34,6 +34,7 @@ type machine struct {
 	others []string // the other machines, and why kalfa does not say them
 	unsaid error
 	file   string // what the Operator was told
+	first  func(context.Context)
 
 	states []time.Duration // when kalfa was asked with no network, since the start
 	named  []time.Duration // when it was asked for the other machines
@@ -98,6 +99,7 @@ func inBubble(t *testing.T, set func(*machine), test func(*machine)) {
 			Window: func() (open bool) { held(func() { open = m.window }); return open },
 			Took:   func(paths []string) { held(func() { m.took = append(m.took, paths) }) },
 			File:   m.file,
+			First:  m.first, FirstAtMost: firstAtMost,
 		})
 		m.clock.wall = func() (now time.Time) { held(func() { now = time.Now().Add(m.slept) }); return now }
 		m.clock.way = func() (way string) { held(func() { way = m.way }); return way }

@@ -42,10 +42,23 @@ use it, so there the other runs do the work.
 [design.md](design.md#the-memory-sync) has the rules, and what `GET /api/sync`
 says.
 
-Another instance than the main one starts no sync. `booster core -syncs` turns it on for
-a trial, with an `XDG_DATA_HOME` of its own. A copy of a Shared home still has its
-remote: take that off the copy first, or the trial sends to your real one. No sleep waits
-for a trial, unless `DBUS_SYSTEM_BUS_ADDRESS` names a system bus of its own.
+Another instance than the main one starts no sync and brings no kalfa up to date.
+`booster core -syncs` and `-kalfa-first 5m` turn them on for a trial, with an
+`XDG_DATA_HOME` of its own. A copy of a Shared home still has its remote: take that off the
+copy first, or the trial sends to your real one. No sleep waits for a trial, unless
+`DBUS_SYSTEM_BUS_ADDRESS` names a system bus of its own.
+
+### kalfa comes first
+
+A machine whose kalfa follows its own `develop` (`kalfa setup update`) has the newest kalfa
+before its memory is synced. When booster starts, when the machine wakes and when the network
+comes back, booster has kalfa bring itself up to date, then syncs, and then looks for a new
+version of itself. The sync waits five minutes at most. It comes with the kalfa that is live
+when the new one does not hold, when GitHub does not answer, or when the build takes longer.
+
+While a window is open booster asks kalfa each minute too, and no sync waits for that.
+**Update kalfa** has such a kalfa look at once, since there is no checkout to bring to main.
+On a machine whose kalfa follows its releases, or is too old for this, nothing changes.
 
 ## Continue here
 

@@ -25,32 +25,39 @@ const (
 	mainBranch = "main"
 )
 
-// Update brings the checkout that kalfa runs from to the newest main and builds it. That
-// kalfa is then the one of every session, so it comes only at the Operator's click, and a
-// checkout in which somebody works is refused. A harness can have changes of its settings
-// after it, which wait for the Operator (Install).
+// Develop brings a kalfa that follows its develop to the newest build.
+type Develop interface {
+	Follows(ctx context.Context) bool
+	Update(ctx context.Context) error
+}
+
+// Update brings kalfa to its newest build where it follows develop, and else the checkout
+// that it runs from to the newest main. That kalfa is then the one of every session, so this
+// comes only at the Operator's click, and a checkout in which somebody works is refused. A
+// harness can have changes of its settings after it, which wait for the Operator (Install).
 func (s *Setup) Update(ctx context.Context) (State, error) {
 	if !s.writing.TryLock() {
 		return State{}, errors.New("kalfa is being changed at this moment")
 	}
 	defer s.writing.Unlock()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), updateLimit) // a window that closes stops nothing
-	defer cancel()
-	dir := s.opts.Kalfa.Checkout()
-	done := func(bool) {}
-	err := updatable(dir)
-	if err == nil {
-		if s.opts.Updating != nil {
-			done = s.opts.Updating()
-		}
-		err = s.renew(ctx, dir)
+	ctx = context.WithoutCancel(ctx) // a window that closes stops nothing
+	renew, from := s.ofCheckout, s.opts.Kalfa.Checkout()
+	if s.opts.Develop != nil && s.opts.Develop.Follows(ctx) {
+		renew, from = func(ctx context.Context, _ string) error { return s.opts.Develop.Update(ctx) }, "its develop"
+	} else if err := updatable(from); err != nil {
+		log.Printf("kalfa: the update in %q: %v", from, err)
+		return State{}, err
 	}
-	if err != nil {
-		log.Printf("kalfa: the update in %q: %v", dir, err)
+	done := func(bool) {}
+	if s.opts.Updating != nil {
+		done = s.opts.Updating()
+	}
+	if err := renew(ctx, from); err != nil {
+		log.Printf("kalfa: the update from %q: %v", from, err)
 		done(false)
 		return State{}, err
 	}
-	log.Printf("kalfa: updated in %s", dir)
+	log.Printf("kalfa: updated from %s", from)
 	state := s.State(ctx, true)
 	done(true)
 	return state, nil
@@ -81,9 +88,11 @@ func updatable(dir string) error {
 	return nil
 }
 
-// renew runs what a person would type. What fails leaves the kalfa of before, since the
+// ofCheckout runs what a person would type. What fails leaves the kalfa of before, since the
 // build writes its files at its end, and the same click goes on.
-func (s *Setup) renew(ctx context.Context, dir string) error {
+func (s *Setup) ofCheckout(ctx context.Context, dir string) error {
+	ctx, cancel := context.WithTimeout(ctx, updateLimit)
+	defer cancel()
 	said, err := gitcli.Talk(ctx, dir, s.environ(), func(string) {}, "pull", "--quiet", "--no-rebase", "--ff-only")
 	if err != nil {
 		return failed(ctx, "git pull", strings.Join(said, "\n"), err)

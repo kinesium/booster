@@ -45,6 +45,10 @@ func newSyncingCore(t *testing.T) *syncingCore {
 case "$1 $2" in
 "sync run") if [ -e "`+dir+`/first" ]; then . "`+dir+`/first"; fi; exec cat "`+dir+`/says" ;;
 "sync "*) exec cat "`+dir+`/says" ;;
+"setup update") cd "`+dir+`"
+	if [ "$3" = state ]; then exec cat state; fi
+	if [ -e update ]; then . ./update; exit; fi
+	echo "kalfa setup: there is no command 'update'" >&2; exit 2 ;;
 "agents continue") # an old kalfa has no list
 	if [ "$3" != --json ]; then . "`+dir+`/click"; exit; fi
 	if [ -e "`+dir+`/works" ]; then exec cat "`+dir+`/works"; fi
@@ -263,10 +267,16 @@ func TestAnotherInstanceStartsNoSync(t *testing.T) {
 		t.Errorf("kalfa ran %q", got)
 	}
 
-	cmd := exec.Command(os.Args[0], "core", "-syncs")
-	cmd.Env = append(c.environ, "XDG_DATA_HOME="+filepath.Join(c.dir, ".local", "share"), instance.EnvName+"=other")
-	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "no data folder of its own") {
-		t.Errorf("with the Operator's own data folder: %v, %s", err, out)
+	if got := c.ranOf("setup update"); len(got) != 0 {
+		t.Errorf("it brings the Operator's kalfa up to date: %q", got)
+	}
+
+	for _, flags := range [][]string{{"-syncs"}, {"-kalfa-first", "1m"}} {
+		cmd := exec.Command(os.Args[0], append([]string{"core"}, flags...)...)
+		cmd.Env = append(c.environ, "XDG_DATA_HOME="+filepath.Join(c.dir, ".local", "share"), instance.EnvName+"=other")
+		if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "no data folder of its own") {
+			t.Errorf("%q with the Operator's own data folder: %v, %s", flags, err, out)
+		}
 	}
 }
 

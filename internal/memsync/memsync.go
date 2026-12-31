@@ -6,8 +6,9 @@
 // focus or shows how the sync stands, the network that came back, or a card that booster
 // itself wrote. Beside them a run comes every two minutes while a window is open, and one
 // before the machine sleeps. Events that come together share one run, and there is one run
-// at a time. Each run takes unfinished code too, which the Operator may have edited with
-// no agent.
+// at a time. The run for the start, a wake and the network waits for what Options.First does
+// before it. Each run takes unfinished code too, which the Operator may have edited with no
+// agent.
 package memsync
 
 import (
@@ -42,6 +43,9 @@ const (
 	timer  Event = "the timer"
 	retry  Event = "the wait after a failed run"
 )
+
+// comesAfterFirst says that its run waits for Options.First.
+func (e Event) comesAfterFirst() bool { return e == Start || e == Wake || e == Network }
 
 // isLook says that the Operator looks at booster. They can do it many times in a minute,
 // and nothing changed by it here.
@@ -90,6 +94,11 @@ type Options struct {
 	// Woke runs at each wake and return of the network, once the Runner knows of it, also
 	// where nothing syncs; nil for nothing.
 	Woke func()
+	// First is what comes before the run for the start, a wake and the network, also where
+	// nothing syncs; nil for nothing. Its context ends after FirstAtMost, and the run comes
+	// then, whatever First did.
+	First       func(ctx context.Context)
+	FirstAtMost time.Duration
 }
 
 // Stand says whether there is a sync to tell of.
@@ -148,8 +157,17 @@ type Runner struct {
 	others   []string      // the names of the other machines; nil until kalfa said them
 	told     told          // the block that the Operator was told of last
 	update   update
+	first    *first // nil while no run waits for it
 	view     View
 	subs     map[chan View]struct{}
+}
+
+// first is what Options.First does now, and the events whose run waits for it.
+type first struct {
+	ctx   context.Context
+	stop  context.CancelFunc
+	calls int
+	by    []Event
 }
 
 func New(opts Options) *Runner {
@@ -192,6 +210,45 @@ func (r *Runner) Subscribe() (views <-chan View, stop func()) {
 func (r *Runner) Say(e Event) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	switch {
+	case r.opts.First != nil && e.comesAfterFirst():
+		r.doFirst(e)
+	case e == Focus && r.first != nil && r.view.Stand == Asking:
+		// The window that opens with the core says it at once, and the run of the start comes.
+	default:
+		r.say(e)
+	}
+}
+
+// doFirst has the run of an event wait for Options.First. The lock is held.
+func (r *Runner) doFirst(e Event) {
+	if r.first == nil {
+		ctx, stop := context.WithTimeout(context.Background(), r.opts.FirstAtMost)
+		r.first = &first{ctx: ctx, stop: stop}
+	}
+	f := r.first
+	f.calls++
+	if !slices.Contains(f.by, e) {
+		f.by = append(f.by, e)
+	}
+	go func() {
+		r.opts.First(f.ctx)
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if f.calls--; f.calls > 0 {
+			return
+		}
+		f.stop()
+		r.first = nil
+		for _, e := range f.by {
+			r.say(e)
+		}
+		r.poke()
+	}()
+}
+
+// say keeps an event. The lock is held.
+func (r *Runner) say(e Event) {
 	if !r.wants(e) {
 		return
 	}
@@ -302,7 +359,8 @@ func (r *Runner) poke() {
 	}
 }
 
-// Settled returns once no run goes on and no event waits for one, or when ctx ends.
+// Settled returns once no run goes on and no event waits for one or for Options.First, or
+// when ctx ends.
 func (r *Runner) Settled(ctx context.Context) {
 	for r.stirs() {
 		select {
@@ -316,13 +374,14 @@ func (r *Runner) Settled(ctx context.Context) {
 func (r *Runner) stirs() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return len(r.one) > 0 || !r.due.IsZero()
+	return len(r.one) > 0 || !r.due.IsZero() || r.first != nil
 }
 
 // Run starts the syncs until ctx ends.
 func (r *Runner) Run(ctx context.Context) {
 	if r.opts.Kalfa == nil {
-		if r.opts.Woke != nil {
+		if r.opts.Woke != nil || r.opts.First != nil {
+			r.Say(Start)
 			r.clock.run(ctx)
 		}
 		return
@@ -353,16 +412,21 @@ func (r *Runner) next() time.Time {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	at := r.timed
-	if !window && !r.failedAt.IsZero() {
+	if !window && !r.failedAt.IsZero() && r.first == nil {
 		at = earliest(at, time.Now().Add(againInWindow))
 	}
 	return earliest(at, r.comes(window))
 }
 
 // comes is when the next run comes as far as it is known; zero for one that needs an
-// event. The lock is held.
+// event. While a run waits for Options.First, none comes by its time alone: it would be the
+// first one after the wake. The lock is held.
 func (r *Runner) comes(window bool) time.Time {
-	at := earliest(r.due, r.lookDue(), r.retryDue(window))
+	at := earliest(r.due, r.lookDue())
+	if r.first != nil {
+		return at
+	}
+	at = earliest(at, r.retryDue(window))
 	if window && r.view.Sync != nil {
 		return earliest(at, r.timed)
 	}
@@ -383,6 +447,9 @@ func earliest(times ...time.Time) (at time.Time) {
 func (r *Runner) turn(ctx context.Context) {
 	r.one <- struct{}{}
 	defer func() { <-r.one }()
+	if r.opts.First != nil {
+		r.clock.look() // before a run by its time alone, which would be the first after a wake
+	}
 	if r.isDue(r.window()) {
 		r.do(ctx, kalfa.SyncAsk{Code: true, Limit: limit})
 	}
@@ -393,7 +460,7 @@ func (r *Runner) isDue(window bool) bool {
 	defer r.mu.Unlock()
 	now := time.Now()
 	came := func(t time.Time) bool { return !t.IsZero() && !now.Before(t) }
-	if came(r.retryDue(window)) {
+	if r.first == nil && came(r.retryDue(window)) {
 		r.isFor(retry)
 		return true
 	}
@@ -404,7 +471,7 @@ func (r *Runner) isDue(window bool) bool {
 		return false
 	}
 	r.timed = now.Add(every)
-	if !window || r.view.Sync == nil {
+	if !window || r.view.Sync == nil || r.first != nil {
 		return false
 	}
 	r.isFor(timer)

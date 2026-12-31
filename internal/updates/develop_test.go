@@ -319,6 +319,28 @@ func TestDevelopIsLookedAtWithAWindow(t *testing.T) {
 	}
 }
 
+func TestALookThatIsClickedWaitsForNothing(t *testing.T) {
+	d, o := &develop{}, operator{}
+	u := o.onDev(t, d)
+	waits := make(chan struct{})
+	u.opts.Before = func(ctx context.Context) { close(waits); <-ctx.Done() }
+	u.due = time.Now()
+	ended := make(chan struct{})
+	go func() { defer close(ended); u.step(t.Context()) }()
+	<-waits
+	if err := u.Look(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the click waits for what comes before a look")
+	}
+	if len(d.asked) != 1 {
+		t.Errorf("it looked %d times", len(d.asked))
+	}
+}
+
 func TestTheMachineFollowsAnother(t *testing.T) {
 	d, o := &develop{}, operator{on: true, rests: true}
 	u := o.updater(t, out(t, "1.2.0"))

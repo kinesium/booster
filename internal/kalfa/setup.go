@@ -243,6 +243,8 @@ func (c *Client) Build() string {
 	return fmt.Sprintf("%s %d %d", p.path, p.size, p.at.UnixNano())
 }
 
+func (c *Client) Program() string { return programOf(c.command()).path }
+
 func (c *Client) Checkout() string {
 	dist, program := filepath.Split(programOf(c.command()).path)
 	root := filepath.Dir(filepath.Clean(dist))

@@ -1999,6 +1999,33 @@ than ten seconds late by the time of day, the machine slept. The address with wh
 machine would reach the internet is looked up without sending anything; a new one, or
 one after none, is the network that came back.
 
+**kalfa comes first** where it follows its own `develop` (`internal/kalfabuilds`). A sync
+with an old kalfa can be blocked by what a newer one wrote on the other machine, so the run
+for the start, a wake and the network waits until `kalfa setup update` has ended. kalfa
+builds, tries and switches itself, and booster reads its document alone. A document whose
+`live.program` or `live.since` is another one than before means a switch: booster then reads
+again all that it has from kalfa, and only then the sync comes.
+
+- Events that come together share one wait, which ends after five minutes. The run comes then
+  with the kalfa that is live, and one more comes when the new kalfa is there.
+- The other events wait for nothing, since the Operator or a sleep waits for them. One case is
+  apart: the window that opens with the core says its focus at once, and that focus shares the
+  run of the start. Else the first sync would nearly always run with the old kalfa.
+- The two minutes and the wait after a failed run hold back meanwhile, and look for a wake
+  first, because they can be over in the seconds before a wake is seen.
+- booster's look for its own version waits for the sync, and so for kalfa, on every machine. A
+  click on **Look now** ends that wait.
+
+While a window is open kalfa is asked each minute, and no sync waits for that run. A kalfa
+that follows its releases, or that has no such command, builds nothing, so it is asked each
+ten minutes.
+
+A build of kalfa takes minutes, and booster itself can take over in between. The run is in a
+process group of its own with its output in files, so it goes on. The next version sees in
+kalfa's document that a run is `busy`, asks `kalfa setup update state` every three seconds
+until it is not, and its first sync waits for that. A core that stops for good ends the run:
+kalfa switches in one step at the end, so nothing half is live.
+
 **Before a sleep** the machine waits for a run of its own (`internal/sleep`). Every
 system tells its programs of a sleep and waits a while for those that asked for it. On
 Linux that is logind's delay inhibitor, which is used up by each sleep and is taken anew
@@ -2078,9 +2105,10 @@ No sync holds anything up here. A machine that does not sync shows none and star
 none, and a kalfa from before the commands leaves booster as it was; both are asked
 about again when the Operator comes back to the window, once a minute at most.
 
-**An instance that is not main starts no sync** and holds no sleep, because it would
-send and change the Operator's memory. `booster core -syncs` turns it on for a trial and
-is refused without an `XDG_DATA_HOME` beside the Operator's. That is no guard against a
+**An instance that is not main starts no sync**, holds no sleep and brings no kalfa up to
+date, because it would send and change the Operator's memory, or change the kalfa of their
+sessions. `booster core -syncs` and `-kalfa-first 5m` turn these on for a trial and are
+refused without an `XDG_DATA_HOME` beside the Operator's. That is no guard against a
 copy: a copied Shared home still has its remote, which has to be taken off it first.
 Such a trial holds the sleep only where `DBUS_SYSTEM_BUS_ADDRESS` names a bus, so that
 it cannot keep the real laptop awake.
@@ -2127,7 +2155,9 @@ block is then booster's own, with no time, until kalfa is updated.
 
 **Update kalfa** (`POST /api/kalfa/update`) does what kalfa's own notes say: `git pull`,
 `npm ci` and `npm run build` in the checkout that `kalfa` runs from. What is built there is
-the kalfa of every session at once, so it comes only at the Operator's click. It is refused
+the kalfa of every session at once, so it comes only at the Operator's click. Where kalfa
+follows its `develop` there is no such checkout, and the click runs `kalfa setup update
+--again`, which also tries a commit again that did not build. The other way is refused
 with its reason where kalfa runs from no checkout, on another branch than main, with
 changes that are not committed, and where main cannot simply go forward. kalfa writes its
 build at the end, so a step that fails leaves the kalfa of before, and the same click goes

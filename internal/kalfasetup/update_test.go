@@ -1,6 +1,8 @@
 package kalfasetup
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -196,5 +198,35 @@ func TestTwoClicksUpdateOnce(t *testing.T) {
 	write(t, filepath.Join(filepath.Dir(c.dir), "go"), "")
 	if err := <-first; err != nil {
 		t.Errorf("the first click: %v", err)
+	}
+}
+
+type develop struct {
+	follows bool
+	fault   error
+	updated int
+}
+
+func (d *develop) Follows(context.Context) bool { return d.follows }
+
+func (d *develop) Update(context.Context) error { d.updated++; return d.fault }
+
+func TestTheClickOfAKalfaThatFollowsDevelop(t *testing.T) {
+	for name, d := range map[string]*develop{
+		"it does":            {follows: true},
+		"it does not":        {},
+		"it did not come up": {follows: true, fault: errors.New("the newest kalfa did not hold")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newCheckout(t)
+			c.opts.Develop = d
+			_, err := c.Update(t.Context())
+			if !errors.Is(err, d.fault) || (d.updated == 1) != d.follows || (len(c.ran()) == 0) != d.follows {
+				t.Errorf("%v: %d updates of develop, npm ran %q", err, d.updated, c.ran())
+			}
+			if c.began != 1 || c.updated+c.failed != 1 || (c.failed == 1) != (d.fault != nil) {
+				t.Errorf("told: %d began, %d done, %d failed", c.began, c.updated, c.failed)
+			}
+		})
 	}
 }

@@ -58,6 +58,7 @@ The build is in [Install](install.md). The other pages for work on booster:
 | `internal/sleep` | Has the machine wait with its sleep until something is done: logind's inhibitor on Linux, IOKit on macOS |
 | `internal/overview` | The Overview: kalfa's answers kept per Project, joined with the worktrees and the live sessions; the Tasks, and the Plan of a card that is one, read again at a sign, for the cards; the Agents with their sessions and threads, and the Agents tree by who started what |
 | `internal/kalfa` | Runs kalfa and reads its JSON |
+| `internal/kalfabuilds` | Brings a kalfa that follows its `develop` up to date, one run at a time, and keeps what the window told of it |
 | `internal/kalfasetup` | kalfa set up from the window: an Agent for a Project, the Modules, kalfa in the settings of the coding agents; each with its plan |
 | `internal/keeper` | Starts the threads (main sessions) of a kalfa Agent that the Operator opens, and starts one again when it ended by itself |
 | `internal/agentstate` | An agent's state, from its reports, its title or program status, and the Operator's Esc; the question in its last text, and what the Operator is shown; its activity (turns begun, the last thing it did) |

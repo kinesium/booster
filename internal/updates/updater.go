@@ -49,7 +49,8 @@ type Options struct {
 	// Develop is for a machine whose Follows says so; nil Follows is one of releases.
 	Develop Develop
 	Follows func() Follows
-	// Window says that a window is open, and Before does what comes before a look.
+	// Window says that a window is open, and Before does what comes before a look that nobody
+	// clicked for.
 	Window func() bool
 	Before func(context.Context)
 	// OnTrial says that the version that runs came just now.
@@ -85,6 +86,7 @@ type Updater struct {
 	mu   sync.Mutex
 	asks asks
 	stop context.CancelFunc // ends the look or the build that goes on; nil for none
+	skip context.CancelFunc // ends what goes on before a look; nil for nothing
 	view View
 	subs map[chan View]struct{}
 
@@ -233,6 +235,9 @@ func (u *Updater) Soon() {
 func (u *Updater) Look() error {
 	return u.ask(func(v *View) error {
 		u.asks.look, v.Looking = true, true
+		if u.skip != nil {
+			u.skip()
+		}
 		return nil
 	})
 }
@@ -378,14 +383,31 @@ func (u *Updater) finds(ctx context.Context, asked asks) {
 	case u.follow(), asked.look:
 		u.look(ctx)
 	case asked.soon, !time.Now().Before(u.due) && u.isWatched():
-		if u.follows == Dev && u.opts.Before != nil {
-			u.opts.Before(ctx)
-		}
+		u.before(ctx)
 		u.look(ctx)
 	case !time.Now().Before(u.due):
 		u.due = time.Now().Add(u.every())
 	}
 	u.build(ctx)
+}
+
+// before does what comes before a look, until the Operator asks for one.
+func (u *Updater) before(ctx context.Context) {
+	if u.opts.Before == nil {
+		return
+	}
+	ctx, skip := context.WithCancel(ctx)
+	defer skip()
+	u.mu.Lock()
+	if u.asks.look {
+		skip()
+	}
+	u.skip = skip
+	u.mu.Unlock()
+	u.opts.Before(ctx)
+	u.mu.Lock()
+	u.skip = nil
+	u.mu.Unlock()
 }
 
 // follow takes in what the machine follows now, and says whether that is new.

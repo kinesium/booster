@@ -120,8 +120,6 @@ func (s *Source) lock(ctx context.Context) (free func(), err error) {
 	}
 }
 
-// git runs git with no login and without the user's configuration: the repository is
-// public, and which login or address git finds there would depend on the folder.
 // dropLocks removes the lock files of a git that was ended in its work: while booster has
 // the copy for itself no other git works there, and one that stays stops each later one.
 func (s *Source) dropLocks() {
@@ -138,6 +136,8 @@ func (s *Source) dropLocks() {
 	})
 }
 
+// git runs git with no login and without the user's configuration: the repository is
+// public, and which login or address git finds there would depend on the folder.
 func (s *Source) git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := s.command(ctx, dir, "git", append([]string{"-c", "credential.helper="}, args...)...)
 	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GIT_OPTIONAL_LOCKS=0")
