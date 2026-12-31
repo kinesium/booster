@@ -3,6 +3,8 @@
 package gittest
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,6 +58,35 @@ func Worktree(t testing.TB, repo, dir, branch string) string {
 	t.Helper()
 	Run(t, repo, "worktree", "add", "-q", "-b", branch, dir)
 	return dir
+}
+
+// CountRuns has the tested code run git through a script that notes each run; runs
+// gives the arguments of those since the last call. A test that calls it cannot run
+// in parallel.
+func CountRuns(t testing.TB) (runs func() []string) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := Dir(t)
+	log := filepath.Join(dir, "runs")
+	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> '%s'\nexec '%s' \"$@\"\n", log, git)
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return func() []string {
+		t.Helper()
+		out, err := os.ReadFile(log)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err := errors.Join(err, os.Remove(log)); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Split(strings.TrimSpace(string(out)), "\n")
+	}
 }
 
 // Run runs git in dir and returns its stdout; a failure ends the test. This git
