@@ -1,9 +1,6 @@
 package project
 
 import (
-	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -11,32 +8,6 @@ import (
 
 	"github.com/stevetosak/booster/internal/gittest"
 )
-
-func countGit(t *testing.T) (runs func() []string) {
-	t.Helper()
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := gittest.Dir(t)
-	log := filepath.Join(dir, "runs")
-	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> '%s'\nexec '%s' \"$@\"\n", log, git)
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return func() []string {
-		t.Helper()
-		out, err := os.ReadFile(log)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Remove(log); err != nil {
-			t.Fatal(err)
-		}
-		return strings.Split(strings.TrimSpace(string(out)), "\n")
-	}
-}
 
 func keysOf(t *testing.T, dir string) string {
 	t.Helper()
@@ -70,7 +41,7 @@ func TestARepositoryIsAskedOnceForItsOrigin(t *testing.T) {
 	gittest.Worktree(t, bare, bare+"-four", "four")
 	gittest.Worktree(t, bare, bare+"-five", "five")
 
-	runs := countGit(t)
+	runs := gittest.CountRuns(t)
 	const key = "github.com/someone/project"
 	for _, c := range []struct{ dir, want string }{
 		{app, strings.Join([]string{key, key, key, key}, " ")},
@@ -102,7 +73,7 @@ func TestWorktreesWithAConfigOfTheirOwn(t *testing.T) {
 	gittest.Run(t, repo, "config", "--worktree", "remote.origin.url", "git@github.com:someone/app.git")
 	gittest.Run(t, fork, "config", "--worktree", "remote.origin.url", "git@github.com:other/app.git")
 
-	runs := countGit(t)
+	runs := gittest.CountRuns(t)
 	if got, want := keysOf(t, repo), "github.com/someone/app github.com/other/app"; got != want {
 		t.Errorf("the keys %s, want %s", got, want)
 	}
