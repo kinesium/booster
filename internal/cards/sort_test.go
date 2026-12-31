@@ -62,7 +62,7 @@ func TestWhatIsFresh(t *testing.T) {
 	}
 	*now = now.Add(time.Second)
 	during := add(t, s, "a bell for fog")
-	sorted(t, s, Sorting{At: r.At})
+	sorted(t, s, r.Sorting())
 	for name, s := range map[string]*Store{"this core": s, "the next core": again(t, s)} {
 		if n := s.News(); n.Own != 1 || n.All != 1 || !n.Newest.Equal(during.Notes[0].Written) || !n.Sorted.Equal(r.At) {
 			t.Errorf("%s: %+v", name, n)
@@ -70,6 +70,59 @@ func TestWhatIsFresh(t *testing.T) {
 		if r := s.Read(Kind{}); !slices.Equal(ids(r.Fresh), []string{during.ID}) {
 			t.Errorf("%s: the next sort reads %v", name, ids(r.Fresh))
 		}
+	}
+}
+
+func TestALateNoteIsForTheNextSort(t *testing.T) {
+	for name, isInTheRun := range map[string]bool{"stored during the run": true, "stored after the run": false} {
+		t.Run(name, func(t *testing.T) {
+			s, now := clocked(t, t.TempDir())
+			add(t, s, "the gate sticks")
+			*now = now.Add(time.Minute)
+			r := s.Read(Kind{})
+			if !isInTheRun {
+				sorted(t, s, r.Sorting())
+			}
+			*now = r.At.Add(-time.Second)
+			late := add(t, s, "a bell for fog")
+			if isInTheRun {
+				sorted(t, s, r.Sorting())
+			}
+			for name, s := range map[string]*Store{"this core": s, "the next core": again(t, s)} {
+				if r := s.Read(Kind{}); !slices.Equal(ids(r.Fresh), []string{late.ID}) || s.News().Own != 1 {
+					t.Errorf("%s: the next sort reads %v, want %s", name, ids(r.Fresh), late.ID)
+				}
+			}
+			sorted(t, s, s.Read(Kind{}).Sorting())
+			if n := s.News(); n.Own != 0 {
+				t.Errorf("after the next sort: %+v", n)
+			}
+		})
+	}
+}
+
+func TestWhatAnOlderBoosterSorted(t *testing.T) {
+	s, now := clocked(t, t.TempDir())
+	before := add(t, s, "the gate sticks")
+	missed := add(t, s, "paint the pier")
+	r := s.Read(Kind{})
+	*now = now.Add(time.Minute)
+	after := add(t, s, "a bell for fog")
+	here := s.disk.here
+	here.Sorted, here.Missed = r.At, []string{missed.ID}
+	if err := s.disk.saveHere(here); err != nil {
+		t.Fatal(err)
+	}
+	s = again(t, s)
+	r = s.Read(Kind{})
+	if got := ids(r.Fresh); len(got) != 2 || !slices.Contains(got, missed.ID) || !slices.Contains(got, after.ID) {
+		t.Errorf("the first sort reads %v, want %s and %s", got, missed.ID, after.ID)
+	}
+	so := r.Sorting()
+	delete(so.Seen, before.ID)
+	sorted(t, s, so)
+	if r := again(t, s).Read(Kind{}); len(r.Fresh) != 0 {
+		t.Errorf("after it %v is new", ids(r.Fresh))
 	}
 }
 

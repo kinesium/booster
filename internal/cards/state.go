@@ -27,9 +27,13 @@ type state struct {
 	at    map[string]Folder
 	// machine is the name of this one.
 	machine string
-	// sorted is when the last sort read the cards, the zero time for never, and
-	// missed the cards that were new then and that it did not get.
+	// sorted is when the last sort read the cards, the zero time for never. read has
+	// when each card that a sort read came to be as it was then, by its id: a card can
+	// be stored long after the time that it has. It is nil until the first sort of a
+	// booster that keeps it; until then missed has the cards older than sorted that no
+	// sort got.
 	sorted time.Time
+	read   map[string]time.Time
 	missed map[string]bool
 	// taken are the ids of what came in from the files of an older booster.
 	taken map[string]bool
@@ -51,7 +55,7 @@ type state struct {
 func (s state) clone() state {
 	s.board, s.archive = clones(s.board), clones(s.archive)
 	s.topics, s.starts, s.gone = slices.Clone(s.topics), s.starts.clone(), nil
-	s.at, s.missed, s.taken = maps.Clone(s.at), maps.Clone(s.missed), maps.Clone(s.taken)
+	s.at, s.read, s.missed, s.taken = maps.Clone(s.at), maps.Clone(s.read), maps.Clone(s.missed), maps.Clone(s.taken)
 	for i := range s.topics {
 		s.topics[i].Yours = slices.Clone(s.topics[i].Yours)
 	}

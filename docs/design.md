@@ -1717,8 +1717,11 @@ line and writes the proof itself, as the pull request and its day, so a branch
 that is still open or an invented commit proves nothing. What is refused leaves
 its card as it was and does not stop the rest.
 
-The time of the last sort is the moment the run read the cards, and each machine
-keeps its own: a note written during a run is new for the next one, and a restart
+A card is new until a sort has read it, and each machine keeps which cards its sorts
+read, with the newest note that each had then. So a note that was not there when the
+run read the cards is new for the next one, also when its own time is before that
+moment: kalfa gives a Note its time first, and the core sees it later. The time of the
+last sort alone would call such a note read, and no sort would ever get it. A restart
 of the core neither forgets a wait nor sorts twice. By itself a core sorts only the
 cards that were written on its machine, else two would shape one card at the same
 time; Sort now takes the new cards of every machine. A run that fails (no login, the

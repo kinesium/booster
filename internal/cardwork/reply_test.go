@@ -324,21 +324,26 @@ func TestTheFirstLineOfAnAnswerIsHiddenAndKept(t *testing.T) {
 }
 
 func TestAnAnswerMakesNoCardNewForASort(t *testing.T) {
-	for first, want := range map[string]bool{"[undo map-one]\n": false, "": true} {
+	for _, c := range []struct {
+		first   string
+		written time.Duration
+		want    bool
+	}{{"[undo map-one]\n", time.Minute, false}, {"", time.Minute, true}, {"", -time.Second, true}} {
 		d := newAutonomousDesk(t)
 		id := d.ended("the map", "map-one", nil)
-		sorted := time.Now().Add(time.Minute)
-		if _, err := d.Sort(cards.Sorting{At: sorted}); err != nil {
+		so := d.Read(cards.Kind{}).Sorting()
+		so.At = time.Now().Add(time.Minute)
+		if _, err := d.Sort(so); err != nil {
 			t.Fatal(err)
 		}
 		d.home.edit(id, func(n map[string]any) {
-			n["words"] = append([]map[string]any{{"text": first + "It broke the search.", "written": sorted.Add(time.Minute)}}, wordsOf(n)...)
+			n["words"] = append([]map[string]any{{"text": c.first + "It broke the search.", "written": so.At.Add(c.written)}}, wordsOf(n)...)
 			delete(n, "task")
 			delete(n, "mode")
 		})
 		d.core()
-		if c := d.get(id); c.Fresh != want || c.Column != cards.Inbox {
-			t.Errorf("with the newest words %q: fresh %v, %s", first, c.Fresh, c.Column)
+		if got := d.get(id); got.Fresh != c.want || got.Column != cards.Inbox {
+			t.Errorf("with the newest words %q, written %s after the sort: fresh %v, %s", c.first, c.written, got.Fresh, got.Column)
 		}
 	}
 }

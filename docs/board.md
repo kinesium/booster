@@ -43,7 +43,8 @@ Autonomous, and each new note begins as Guided. A guided card goes the way above
 autonomous one needs no move to Ready: the sort gives it a goal, a Done when and a kind
 of work, and once it has all three it stands in Ready with a small arrow and the time of
 its start, fifteen minutes after its last change. Until then Back to Inbox takes it back,
-and the mark goes with it. In Inbox the card names what it still needs.
+and the mark goes with it. In Inbox the card names what it still needs. A payment that
+the work needs keeps nothing back here: its agent stops before that step and asks.
 
 Its agent asks nothing on the way. The card comes to For you with its end in a word: done,
 design ready, or stopped with the reason, and only a stopped one is amber. The open card
@@ -232,6 +233,10 @@ key. Settings, Inbox switches it off and sets its model and effort. Another
 instance sorts by itself only with `booster core -sort-after 5m`. When a sort
 fails, the core's log says why, with no text of a card.
 
+`BOOSTER_TEST_SORT=3 go test -run ARealSort -v ./internal/sorter` has the real Claude Code
+sort each of three invented autonomous notes that often, for a change of the words in
+`internal/sorter/autonomous.md`. It takes some of the plan.
+
 ## The files of the cards
 
 Each card is a file of its own, `<id>.json`, and each topic one too,
@@ -269,7 +274,7 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | File | What it holds |
 |---|---|
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
-| `cards-here.json` | The name of this machine, when Inbox was sorted last, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
+| `cards-here.json` | The name of this machine, when Inbox was sorted last, which cards the sorts have read, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
 | `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, from which report one was started, since when the starts are paused, and which held card the Operator had start now; no word of a card but the reason of a wait or of a refused start |
 | `card-results.json` | How the Tasks of the cards were closed, so that a card in For you keeps its result after kalfa has archived the Task |
