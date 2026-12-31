@@ -37,6 +37,7 @@ import (
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
 	"github.com/stevetosak/booster/internal/memsync"
+	"github.com/stevetosak/booster/internal/naming"
 	"github.com/stevetosak/booster/internal/newagent"
 	"github.com/stevetosak/booster/internal/offers"
 	"github.com/stevetosak/booster/internal/over"
@@ -44,6 +45,7 @@ import (
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/proposal"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/reports"
 	"github.com/stevetosak/booster/internal/results"
@@ -125,6 +127,9 @@ type Config struct {
 	Transcripts *transcript.Store
 	// Briefs writes what the sessions are about; nil for nobody.
 	Briefs *brief.Briefer
+	// Proposals offers new threads, and Names names the sessions; nil for nobody.
+	Proposals *proposal.Offers
+	Names     *naming.Namer
 	// Syncs starts the memory syncs; nil for one that starts none.
 	Syncs *memsync.Runner
 	// Builds brings kalfa up to date where it follows its develop; nil for nothing.
@@ -162,27 +167,29 @@ type looked struct {
 
 // Server serves the API on both listeners.
 type Server struct {
-	backend  session.Backend
-	pause    *pause.Pause
-	projects *project.Registry
-	offers   *offers.Offers
-	setup    *setup.Setup
-	kalfa    *kalfasetup.Setup
-	newAgent *newagent.Maker
-	overview *overview.Overview
-	arranged *arrangement.Store
-	keeper   *keeper.Keeper
-	feed     *feed.Feed
-	cards    *cardwork.Deck
-	sorter   *sorter.Sorter
-	results  *results.Store
-	reports  reports.Sources
-	ends     *over.Ends
-	past     *past.Store
-	returns  *bringback.Returns
-	recent   *recent.Store
-	settings *settings.Store
-	themes   *theme.Store
+	backend   session.Backend
+	pause     *pause.Pause
+	projects  *project.Registry
+	offers    *offers.Offers
+	setup     *setup.Setup
+	kalfa     *kalfasetup.Setup
+	newAgent  *newagent.Maker
+	overview  *overview.Overview
+	arranged  *arrangement.Store
+	keeper    *keeper.Keeper
+	proposals *proposal.Offers
+	names     *naming.Namer
+	feed      *feed.Feed
+	cards     *cardwork.Deck
+	sorter    *sorter.Sorter
+	results   *results.Store
+	reports   reports.Sources
+	ends      *over.Ends
+	past      *past.Store
+	returns   *bringback.Returns
+	recent    *recent.Store
+	settings  *settings.Store
+	themes    *theme.Store
 	// configDir is the folder of the settings file and the themes folder.
 	configDir string
 	files     files.Files
@@ -265,7 +272,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, pause: cfg.Pause, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
+		backend: cfg.Backend, pause: cfg.Pause, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, proposals: cmp.Or(cfg.Proposals, proposal.New(proposal.Options{})), names: cmp.Or(cfg.Names, naming.New(naming.Options{})), feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), builds: cmp.Or(cfg.Builds, kalfabuilds.New(kalfabuilds.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), stayed: cfg.Stayed, can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -386,6 +393,7 @@ func (s *Server) routes() http.Handler {
 	s.kalfaRoutes(mux)
 	s.buildRoutes(mux)
 	s.overviewRoutes(mux)
+	s.subjectRoutes(mux)
 	s.cardRoutes(mux)
 	s.resultRoutes(mux)
 	s.pastRoutes(mux)
@@ -552,9 +560,9 @@ func (s *Server) reply(w http.ResponseWriter, err error, v any) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
 		_ = json.NewEncoder(w).Encode(shareReply{Error: err.Error(), Share: share.Share})
-	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, arrangement.ErrNoAgent), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone):
+	case errors.Is(err, session.ErrNoSession), errors.Is(err, project.ErrNotFound), errors.Is(err, arrangement.ErrNoAgent), errors.Is(err, cards.ErrNotFound), errors.Is(err, cards.ErrNoTopic), errors.Is(err, transcript.ErrNone), errors.Is(err, errNoProposal):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, errNoAnswer), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, session.ErrBadThread), errors.Is(err, errFolder), errors.Is(err, errNoShell),
+	case errors.Is(err, session.ErrUnknownKind), errors.Is(err, session.ErrBadReport), errors.Is(err, session.ErrBadOver), errors.Is(err, session.ErrNoPrompt), errors.Is(err, errNoAnswer), errors.Is(err, errNoWords), errors.Is(err, session.ErrNotTemporary), errors.Is(err, session.ErrBadAgent), errors.Is(err, session.ErrBadConversation), errors.Is(err, session.ErrBadTab), errors.Is(err, session.ErrBadThread), errors.Is(err, errFolder), errors.Is(err, errNoShell),
 		errors.Is(err, project.ErrInvalid), errors.Is(err, arrangement.ErrInvalid), errors.Is(err, cards.ErrInvalid), errors.Is(err, results.ErrInvalid), errors.Is(err, settings.ErrInvalid), errors.Is(err, setup.ErrInvalid):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, errOperator), errors.Is(err, cards.ErrYours), errors.Is(err, cards.ErrMode):

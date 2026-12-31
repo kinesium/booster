@@ -12,7 +12,7 @@ const worker: Session = { ...session("w@infra:working"), title: "DMARC reports",
 const crew: Crew = { agent: agent("infra"), main, threads: [main], others: [worker] };
 const noop = () => {};
 const draw = (c: Crew, s = worker, more: { renaming?: boolean; changes?: { files: number; added: number; removed: number }; plate?: ReactNode; onThread?: () => void; onColumn?: () => void } = {}) =>
-  renderToStaticMarkup(<RoomBar crew={c} session={s} plate={more.plate} onThread={more.onThread} onColumn={more.onColumn} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
+  renderToStaticMarkup(<RoomBar crew={c} session={s} plate={more.plate} onThread={more.onThread} onColumn={more.onColumn} home="/p" renaming={more.renaming ?? false} changes={more.changes ?? null} onRenamed={noop} onMain={noop} onOffer={noop} onDeliver={noop} onNoAnswer={noop} onReview={noop} />);
 const says = (html: string) => html.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
 
 test("the main session's bar says where it runs, with no way back", () => {
@@ -27,6 +27,11 @@ test("another session's bar says where it runs, and leads back to the main one",
 
 test("the only thread has the button that begins one more", () => {
   expect(says(draw(crew, main, { onThread: noop }))).toEqual(["main", "~/infra", "New thread"]);
+});
+
+test("words that open another subject are offered a thread, in place of the button that begins an empty one", () => {
+  const offered = { ...main, proposes: { name: "Faster checks", at: "" } };
+  expect(says(draw(crew, offered, { onThread: noop }))).toEqual(["main", "~/infra", "Another subject: Faster checks", "New thread", "Stay here"]);
 });
 
 test("with no main session there is no way back, and a folder has no branch", () => {

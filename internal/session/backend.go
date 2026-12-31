@@ -121,6 +121,8 @@ type Info struct {
 	// and the core's list of the sessions add it. In the Info of a session that ended
 	// it is why Backend.End ended it.
 	Over *Over `json:"over,omitempty"`
+	// Proposes is the offer of a new thread that stands in this one.
+	Proposes *Proposal `json:"proposes,omitempty"`
 	// Temporary tells a shell that ends by itself after its last command (see
 	// Spec).
 	Temporary bool `json:"temporary,omitempty"`
@@ -134,6 +136,13 @@ type Info struct {
 	Tab   int    `json:"tab,omitempty"`
 	// Desk tells a tab of the Desk in a folder that the Operator chose.
 	Desk bool `json:"desk,omitempty"`
+}
+
+// Proposal is an offer of a new thread for the last words in one, which open another
+// subject.
+type Proposal struct {
+	Name string    `json:"name"`
+	At   time.Time `json:"at"`
 }
 
 // Brief is what a session is about, for whoever rests on its row.
@@ -423,6 +432,9 @@ type Prompt struct {
 	// Answers is the question that the Operator answers with it: the agent gets it
 	// only while it asks just that (ErrOtherQuestion).
 	Answers agentstate.Question `json:"-"`
+	// Words says that the Operator typed it in the window as their next words, so the
+	// turn that it begins is theirs, as one from the terminal.
+	Words bool `json:"-"`
 	// From is the id of the session whose program sends it, as that program says.
 	From string `json:"from,omitempty"`
 }

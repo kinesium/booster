@@ -84,8 +84,10 @@ type Session struct {
 type Sources struct {
 	Sessions func() []session.Info
 	// Over gives the live sessions whose work is over, by their ids; none without it.
-	Over     func() map[string]session.Over
-	Projects func() (project.Overview, error)
+	Over func() map[string]session.Over
+	// Proposals are the offers of a new thread that stand, by the ids of their threads.
+	Proposals func() map[string]session.Proposal
+	Projects  func() (project.Overview, error)
 	// ShortIDs gives kalfa's short ids of what the sessions work on, by the
 	// session's id; none without it.
 	ShortIDs func([]session.Info, []project.Detail) map[string]string
@@ -202,7 +204,7 @@ func (f *Feed) Run(ctx context.Context) {
 	}
 	start()
 	for {
-		sessions := f.withOver(f.src.Sessions())
+		sessions := f.withMore(f.src.Sessions())
 		// A new session may be in a worktree the last read did not have.
 		if ids := idsOf(sessions); !slices.Equal(ids, known) {
 			known = ids
@@ -260,15 +262,25 @@ func (f *Feed) sort() sorter.State {
 	return f.src.Sort()
 }
 
-func (f *Feed) withOver(sessions []session.Info) []session.Info {
-	if f.src.Over == nil {
+func (f *Feed) withMore(sessions []session.Info) []session.Info {
+	var over map[string]session.Over
+	var proposes map[string]session.Proposal
+	if f.src.Over != nil {
+		over = f.src.Over()
+	}
+	if f.src.Proposals != nil {
+		proposes = f.src.Proposals()
+	}
+	if len(over) == 0 && len(proposes) == 0 {
 		return sessions
 	}
-	over := f.src.Over()
 	out := slices.Clone(sessions)
 	for i := range out {
 		if o, ok := over[out[i].ID]; ok {
 			out[i].Over = &o
+		}
+		if p, ok := proposes[out[i].ID]; ok {
+			out[i].Proposes = &p
 		}
 	}
 	return out
@@ -298,7 +310,7 @@ func (f *Feed) withShortIDs(v View) View {
 // Named are the sessions with the short ids that the last view gave them, and with
 // the end of their work, so that a list of them says the same as the windows.
 func (f *Feed) Named(sessions []session.Info) []session.Info {
-	sessions = f.withOver(sessions)
+	sessions = f.withMore(sessions)
 	f.mu.Lock()
 	last := f.last
 	f.mu.Unlock()

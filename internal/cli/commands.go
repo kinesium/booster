@@ -55,6 +55,7 @@ import (
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
+	"github.com/stevetosak/booster/internal/proposal"
 	"github.com/stevetosak/booster/internal/realpath"
 	"github.com/stevetosak/booster/internal/recent"
 	"github.com/stevetosak/booster/internal/reports"
@@ -377,12 +378,25 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if runs[session.KindShell].Marks {
 		closesAfter = *temporaryAfter
 	}
-	feeds = feed.New(feed.Sources{Sessions: live, Over: func() map[string]session.Over { return ends.Over() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Pause: func() *pause.State { return pauses.State() }, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	var proposals *proposal.Offers
+	feeds = feed.New(feed.Sources{Sessions: live, Over: func() map[string]session.Over { return ends.Over() }, Proposals: func() map[string]session.Proposal { return proposals.Open() }, Projects: projects.Overview, ShortIDs: tasks.ShortIDs, Cards: deck.Cards, StartsPaused: deck.PausedSince, Pause: func() *pause.State { return pauses.State() }, Topics: deck.Topics, CardProblems: deck.Problems, Sort: sorts.State, Results: func(live []session.Info) []results.Waiting { return waiting.Waiting(hearing(live)) }, Reports: told.Reports, Offers: missing.List, Limits: func() *agentwork.Limits { return host.Limits() }, Notices: func() *feed.NoticeFault { return notifications.Fault() }, NotRestored: func() string { return host.NotRestored() }, Conversations: func() string { return talksAt().Dir }, TemporaryAfter: closesAfter})
+	proposals = proposal.New(proposal.Options{
+		Sessions: live,
+		On:       func() bool { return *nameSessions && settings.Get[bool](prefs, "threads.offers") },
+		Limits:   func() *agentwork.Limits { return host.Limits() },
+		Env:      environ,
+		Dir:      e.paths().Names,
+		OnChange: func() {
+			feeds.Changed()
+			names.Changed()
+		},
+	})
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
 		Set:       func(id, name string) { host.SetWorkName(id, name) },
 		On:        func() bool { return *nameSessions && settings.Get[bool](prefs, "sessions.names") },
+		Holds:     func(id string) bool { return proposals.Holds(id) },
 		Limits:    func() *agentwork.Limits { return host.Limits() },
 		Env:       environ,
 		Dir:       e.paths().Names,
@@ -456,6 +470,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			}
 		},
 		OnReport: func(id string, r agentstate.Report, own bool) {
+			proposals.Heard(id, r, own)
 			names.Heard(id, r, own)
 			briefs.Heard(id, r)
 			pauses.Heard(id, r)
@@ -550,6 +565,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Overview:  tasks,
 		Arranged:  arranged,
 		Keeper:    keep,
+		Proposals: proposals,
+		Names:     names,
 		Feed:      feeds,
 		Cards:     deck,
 		Sorter:    sorts,
@@ -681,6 +698,11 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		defer close(named)
 		names.Run(ctx, toName)
 	}()
+	judged := make(chan struct{})
+	go func() {
+		defer close(judged)
+		proposals.Run(ctx)
+	}()
 	briefed := make(chan struct{})
 	go func() {
 		defer close(briefed)
@@ -711,7 +733,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		stop()
 		limit := time.After(ownWorkEnds)
 		// A sort that runs ends with the core, and so do a run for a name and a brief.
-		for what, ended := range map[string]chan struct{}{"the sort of Inbox": sorted, "the names of sessions": named, "the briefs": briefed} {
+		for what, ended := range map[string]chan struct{}{"the sort of Inbox": sorted, "the names of sessions": named, "the offer of a thread": judged, "the briefs": briefed} {
 			select {
 			case <-ended:
 			case <-limit:
