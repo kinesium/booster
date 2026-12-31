@@ -23,11 +23,16 @@ const opens = (agent) => click(agent.slice(0, 2), { within: `[aria-label="The Ag
 const tab = (name) => click(name, { within: ".tab-row" });
 const named = (id, name) => run("booster", ["rename", id, name]);
 const verdict = "holds — the test is green.";
+const untilItTakesKeys = 300;
 
 async function saysInTerminal(text) {
   await until("the terminal has the keys", inTerminal);
   const current = await evaluate(`document.querySelector('[aria-label="The Agent harbor"] [data-session]').dataset.session`);
-  await eventually("the agent waits for words", async () => (await sessions()).find((s) => s.id === current).status?.state === "idle");
+  await eventually("its terminal is connected, and the agent waits for words", async () => {
+    const { clients, status } = (await sessions()).find((s) => s.id === current);
+    return clients > 0 && status?.state === "idle";
+  });
+  await wait(untilItTakesKeys);
   await type(text);
   await key("Enter");
 }
