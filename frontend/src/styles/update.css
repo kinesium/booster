@@ -37,6 +37,7 @@
 .update-face > .says { flex-wrap: wrap; justify-content: flex-end; }
 .update-face > .says > div:first-child { flex-basis: 260px; }
 .update-face .why.not { max-height: 30dvh; overflow-y: auto; }
+.kalfa-face > .says { margin-top: 0; }
 
 .page-link { color: var(--color-ink-2); text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); text-underline-offset: 3px; }
 .page-link:hover { color: var(--color-ink); text-decoration-color: currentColor; }

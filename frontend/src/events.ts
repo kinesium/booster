@@ -1,4 +1,4 @@
-import type { Changes, Core, Elsewhere, Feed, FileChanges, SettingsState, SyncView, ThemesState, UpdateView } from "./core";
+import type { Changes, Core, Elsewhere, Feed, FileChanges, KalfaBuildsView, SettingsState, SyncView, ThemesState, UpdateView } from "./core";
 
 /**
  * How long after a lost connection the page tries again. Each time in a row
@@ -31,6 +31,8 @@ export interface EventHandlers {
   sync(view: SyncView): void;
   /** The versions of booster: at once, and again at each change. */
   update(view: UpdateView): void;
+  /** The builds of a kalfa that follows its develop: at once, and again at each change. */
+  builds(view: KalfaBuildsView): void;
 }
 
 /** A Project's checkout, by its folder. */
@@ -170,6 +172,9 @@ export class Events {
       } else if (msg.type === "update") {
         const { type: _, ...view } = msg as UpdateView & { type: string };
         this.handlers.update(view);
+      } else if (msg.type === "builds") {
+        const { type: _, ...view } = msg as KalfaBuildsView & { type: string };
+        this.handlers.builds(view);
       }
     };
     ws.onclose = () => {
