@@ -1703,7 +1703,7 @@ function WindowPage() {
   /** What the main area shows: another place draws it again after a fault. */
   const mainPlace = [past ? `past ${past.session}` : "", room ? ui.group : ui.view, ui.room, shown?.id ?? "", transcript ? "transcript" : "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
   /** What the island says of the place, and what more its tip has. */
-  const said = placeText(ui.map ? "map" : past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view, { agent: crew.agent?.name, session: agentsSession(ui), code: inCode ? place.branch || undefined : undefined, only: ui.board.project, working: counts.working });
+  const said = placeText(ui.map ? "map" : past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view, { agent: crew.agent?.name, session: agentsSession(ui), begins: !!threadsHere && showsBar, code: inCode ? place.branch || undefined : undefined, only: ui.board.project, working: counts.working });
   const placeTip = [
     said.switches ? [place.branch, shortHome(place.dir)].filter(Boolean).join(", ") : ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "",
     counts.working > 0 ? workingText(counts) : "",
@@ -2318,7 +2318,7 @@ function WindowPage() {
                   label={threadsHere ? `The threads of ${threadsHere.name}` : "The tabs of the Desk"}
                   tabs={talk.tabs}
                   current={talk.current}
-                  news={talk.news.map((n) => ({ key: n.key, name: newTabName(n), folder: n.folder ? baseName(shortHome(n.folder.dir)) : "" }))}
+                  news={talk.news.map((n) => ({ key: n.key, name: newTabName(n, threadsHere ? "New thread" : undefined), folder: n.folder ? baseName(shortHome(n.folder.dir)) : "" }))}
                   start={{ name: threadsHere ? "New thread" : "New tab", keys: keyOf("new") }}
                   renaming={renamedInTabs ? renaming : null}
                   folderOf={(tab) => (threadsHere || tab.kalfaRole === "conversation" ? "" : baseName(shortHome(tab.dir)))}

@@ -14,6 +14,10 @@ test("a Project with no Agent goes by its own name, and says when nothing runs",
   expect(placeText(group)).toEqual({ name: "boats", what: "no session", state: undefined, switches: true });
 });
 
+test("the prompt bar of an Agent's room is that of a new thread", () => {
+  expect(placeText(group, { agent: "harbour", begins: true }).what).toBe("New thread");
+});
+
 test("the code room of a checkout alone goes by its branch", () => {
   expect(placeText(group, { session: null, code: "feat/tides" })).toEqual({ name: "boats", what: "feat/tides", state: undefined, switches: true });
 });

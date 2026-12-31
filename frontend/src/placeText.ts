@@ -19,15 +19,16 @@ const names: Record<Exclude<View, "sessions"> | "past" | "map", string> = { boar
 
 /**
  * The words for a room, by its Agent or its Project and the session that has
- * the agents' room, or for a place of its own. code is the branch in the code
+ * the agents' room, or for a place of its own. begins says that the prompt bar
+ * of a new thread stands there instead. code is the branch in the code
  * room, which can be there for a checkout alone. only is the one Project that
  * the Board shows; "" for every one, and working how many agents work.
  */
-export function placeText(place: Group | keyof typeof names, at: { agent?: string; session?: Session | null; code?: string; only?: string; working?: number } = {}): PlaceText {
+export function placeText(place: Group | keyof typeof names, at: { agent?: string; session?: Session | null; begins?: boolean; code?: string; only?: string; working?: number } = {}): PlaceText {
   if (typeof place === "string") {
     const what = place === "board" ? at.only || "every Project" : place === "overview" ? "every Project" : place === "map" ? `${at.working || "none"} at work` : "";
     return { name: names[place], what, switches: false };
   }
-  const { agent, session, code } = at;
-  return { name: agent ?? place.name, what: session ? tabTitle(session) : (code ?? (place.project ? "no session" : "")), shortId: session?.shortId, state: session ? sessionState(session) : undefined, switches: true };
+  const { agent, session, begins, code } = at;
+  return { name: agent ?? place.name, what: session ? tabTitle(session) : (code ?? (begins ? "New thread" : place.project ? "no session" : "")), shortId: session?.shortId, state: session ? sessionState(session) : undefined, switches: true };
 }
