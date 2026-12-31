@@ -55,6 +55,9 @@ before its memory is synced. When booster starts, when the machine wakes and whe
 comes back, booster has kalfa bring itself up to date, then syncs, and then looks for a new
 version of itself. The sync waits five minutes at most. It comes with the kalfa that is live
 when the new one does not hold, when GitHub does not answer, or when the build takes longer.
+Until then the window shows the memory as it was before, also when you go to the window or
+change a card. A click on the sign of the sync waits for nothing, and neither does the run
+before a sleep.
 
 While a window is open booster asks kalfa each minute too, and no sync waits for that.
 **Update kalfa** has such a kalfa look at once, since there is no checkout to bring to main.

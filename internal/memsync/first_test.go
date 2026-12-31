@@ -88,22 +88,118 @@ func TestTwoEventsShareTheRunAfterBoth(t *testing.T) {
 	})
 }
 
-func TestACardAndALookAndASleepWaitForNothing(t *testing.T) {
+func TestAClickAndASleepWaitForNothing(t *testing.T) {
 	afterFirst(t, 0, func(m *machine, b *before) {
 		m.after(time.Minute)
 		b.takes = 4 * time.Minute
 		m.Say(Wake)
 		m.after(5 * time.Second)
-		for _, e := range []Event{Card, Focus, Opened, Update} {
+		for _, e := range []Event{Opened, Update, Join} {
 			m.Say(e)
 			m.want(string(e), m.after(10*time.Second), gather)
 			m.after(fresh)
 		}
-		had := len(m.runs)
-		m.now(kalfa.SyncAsk{Limit: limit})
-		if len(m.runs) != had+1 {
-			t.Error("the run before a sleep did not come")
+		m.wantASleepAtOnce()
+	})
+}
+
+func (m *machine) wantASleepAtOnce() {
+	m.t.Helper()
+	had, at := len(m.runs), time.Since(m.began)
+	m.now(kalfa.SyncAsk{Limit: limit})
+	if len(m.runs) != had+1 || m.runs[had] != at {
+		m.t.Errorf("before a sleep at %v: runs at %v, want one at once", at, m.runs[had:])
+	}
+}
+
+func TestAFocusAndACardShareTheRunAfterTheWake(t *testing.T) {
+	for _, e := range []Event{Focus, Card} {
+		t.Run(string(e), func(t *testing.T) {
+			afterFirst(t, 0, func(m *machine, b *before) {
+				m.window = true
+				m.after(time.Minute)
+				b.takes = time.Minute
+				m.Say(Wake)
+				m.after(10 * time.Second)
+				m.Say(e)
+				m.want("while it goes on", m.after(50*time.Second-time.Millisecond))
+				m.want("after it", m.after(30*time.Second), time.Millisecond+gather)
+			})
+		})
+	}
+}
+
+func TestWhatIsDueAsTheClockSeesTheWakeWaitsToo(t *testing.T) {
+	for _, e := range []Event{Focus, Card} {
+		t.Run(string(e), func(t *testing.T) {
+			afterFirst(t, 0, func(m *machine, b *before) {
+				m.window = true
+				m.after(time.Minute + time.Second)
+				b.takes, b.calls, b.ended = 40*time.Second, nil, nil
+				m.slept = time.Hour
+				m.Say(e)
+				m.want("while it goes on", m.after(40*time.Second))
+				had := time.Since(m.began)
+				runs := m.after(30 * time.Second)
+				if len(b.calls) != 1 || len(b.ended) != 1 || len(runs) != 1 || had+runs[0] != b.ended[0]+gather {
+					t.Errorf("asked at %v and ended at %v, and the run came %v after %v", b.calls, b.ended, runs, had)
+				}
+			})
+		})
+	}
+}
+
+func TestAClickJustBeforeTheClockSeesTheWakeWaitsForNothing(t *testing.T) {
+	afterFirst(t, 0, func(m *machine, b *before) {
+		m.after(time.Minute + time.Second)
+		b.takes = time.Minute
+		m.slept = time.Hour
+		m.Say(Focus)
+		m.Say(Card)
+		m.Say(Opened)
+		m.want("the click", m.after(30*time.Second), gather)
+		if runs := m.after(time.Minute); len(runs) != 1 {
+			t.Errorf("for the wake, the focus and the card: runs after %v, want one", runs)
 		}
+	})
+}
+
+func TestTheRunOfTheWakeWaitsWithANetworkThatComesJustAfterIt(t *testing.T) {
+	afterFirst(t, 0, func(m *machine, b *before) {
+		m.after(time.Minute + time.Second)
+		m.Say(Wake)
+		m.after(gather / 2)
+		b.takes = time.Minute
+		m.way += "1"
+		m.want("while it goes on", m.after(time.Minute))
+		m.want("after it", m.after(30*time.Second), gather+gather/2)
+	})
+}
+
+func TestTheRunBeforeASleepLosesNothingThatWaits(t *testing.T) {
+	afterFirst(t, 0, func(m *machine, b *before) {
+		m.after(time.Minute)
+		b.takes = time.Minute
+		m.Say(Wake)
+		m.after(10 * time.Second)
+		m.Say(Focus)
+		m.Say(Card)
+		m.wantASleepAtOnce()
+		m.want("while it goes on", m.after(50*time.Second-m.takes))
+		m.want("after it", m.after(30*time.Second), gather)
+	})
+}
+
+func TestAFocusWaitsNoLongerThanTheLimit(t *testing.T) {
+	afterFirst(t, 0, func(m *machine, b *before) {
+		m.window = true
+		m.after(time.Minute)
+		b.takes = 9 * time.Minute
+		m.Say(Wake)
+		m.after(10 * time.Second)
+		m.Say(Focus)
+		m.want("before the limit", m.after(firstAtMost-10*time.Second))
+		m.want("after the limit", m.after(30*time.Second), gather)
 	})
 }
 
