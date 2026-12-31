@@ -836,11 +836,53 @@ func TestAWrongLinkIsTakenBack(t *testing.T) {
 	d.held("after both", ids[2], HoldWork, heldByWork)
 }
 
+func TestAResultStaysUntilTheOperatorAnswersIt(t *testing.T) {
+	d := newOwnerDesk(t)
+	var ends []string
+	for i, end := range []*kalfa.End{nil, stopped, {Is: kalfa.EndDesign, Page: "docs/form.md"}, nil, stopped} {
+		ends = append(ends, d.ended(fmt.Sprintf("the map %d", i), fmt.Sprintf("map-%d", i), end))
+	}
+	next := d.shaped("a berth")
+	d.kalfa.tasks = append(d.kalfa.tasks, kalfa.Task{ID: "feat-again", Status: kalfa.StatusOpen, StartedAt: at(9)})
+	d.reread()
+	for _, id := range ends {
+		for _, to := range []cards.Task{{}, {ID: "feat-again"}, {ID: "feat-nothing"}} {
+			d.keepsItsTask("with its result in For you", id, to)
+		}
+		if c := d.get(id); c.Column != ForYou || c.Work.Result == nil {
+			t.Errorf("its result is not shown any more: %s, %+v", c.Column, c.Work)
+		}
+	}
+	d.due()
+	d.held("five results still wait", next, HoldEnds, heldByEnds)
+	if len(d.calls) != 0 {
+		t.Errorf("a sixth card started: %+v", d.calls)
+	}
+	if c, err := d.Link(ends[0], cards.Links{Task: &cards.Task{ID: "map-0"}, PullRequest: new("https://github.com/harbor/app/pull/4")}); err != nil || c.Column != ForYou || c.PullRequest == "" {
+		t.Errorf("the same Task with a pull request: %+v, %v", c, err)
+	}
+	d.accept(ends[0])
+	d.looks()
+	d.inWork("once one is accepted", next, "w1")
+}
+
+func TestAResultThatIsNotReadYetKeepsItsTask(t *testing.T) {
+	d := newOwnerDesk(t)
+	id := d.ended("the map", "map-one", nil)
+	d.kalfa.tasks = append(d.kalfa.tasks, kalfa.Task{ID: "feat-again", Status: kalfa.StatusOpen, StartedAt: at(9)})
+	d.overviewAnew()
+	d.core()
+	for _, to := range []cards.Task{{}, {ID: "feat-again"}} {
+		d.keepsItsTask("before its result is read", id, to)
+	}
+}
+
 func TestACardThatWasSentBackTakesOnlyItsNextTask(t *testing.T) {
 	d := newOwnerDesk(t)
 	ids := d.several(3, "a berth")
 	d.due()
 	d.finish(ids[0], nil)
+	d.keepsItsTask("before the Operator answers", ids[0], cards.Task{})
 	d.home.clock = d.home.clock.Add(time.Minute)
 	if _, err := d.SendBack(ids[0], "it squeaks", func(Card, string) (cards.Session, error) { return cards.Session{ID: "w1"}, nil }); err != nil {
 		t.Fatal(err)
