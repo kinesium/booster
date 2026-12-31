@@ -48,6 +48,21 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
 .state.none { background: none; }
 .state.off { background: none; box-shadow: inset 0 0 0 1.5px var(--color-rule-strong); }
 .state.shell { background: none; box-shadow: inset 0 0 0 1.5px var(--color-idle); border-radius: 2.5px; }
+
+/* The mark of a session, the same wherever it shows: its type, in the colour of the Agent that the work is for. A round one is
+   one session, and one with corners can have others below it. It leaves room for the state in its corner, as an Agent's does. */
+.kind { position: relative; display: grid; flex: none; width: var(--kind); height: var(--kind); }
+.kind > i { display: grid; place-items: center; border-radius: 50%; }
+.kind:is(.orchestrator, .request) > i { border-radius: 6px; }
+.kind > i.plain { background: var(--color-paper-4); color: var(--color-ink-2); }
+.kind > i svg { width: 12px; height: 12px; stroke-width: 2.3; }
+:is(.kind, .tile.small):has(> .state) > :first-child { mask: radial-gradient(circle 6px at calc(100% - 1.5px) calc(100% - 1.5px), transparent 96%, black); }
+:is(.kind, .tile.small) > .state { position: absolute; right: -2.5px; bottom: -2.5px; }
+:is(.kind, .tile.small) > .state.waiting { box-shadow: none; }
+/* An Agent's own, as large as those of its sessions. */
+.tile.small { position: relative; display: grid; flex: none; width: var(--kind); height: var(--kind); }
+.tile.small > .pmark { width: 100%; height: 100%; border-radius: 6px; font-size: 0.5625rem; font-weight: 700; }
+
 @keyframes breathe {
   0% { opacity: 1; }
   5.36% { opacity: 0.903; }

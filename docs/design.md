@@ -1118,6 +1118,14 @@ An orchestrator or a request session whose turn has ended while its workers or i
 on is not idle, so its dot is the ring of work in the background. For what it waits comes with
 the second line.
 
+A session has **the same mark on the map and in Recent**, so what the eye learned in the tree
+holds there too, and one rule works all of them out. A main session has no sign there either: it
+has the mark of its Agent, as its header does. The map shows each request, so one on which nobody
+works has its arrow with no dot. The word "yours" is gone from the boxes, since the speech bubble
+says it. The chosen row of Recent had a lit dot in the place of its state. That would hide what the
+row is, so the mark stays and gets a lit ring. A session that the tree does not have shows its
+state alone.
+
 **A request is one row**, at the Agent that does the work, and the line under the
 orchestrator that sent it is gone. The row is that of the request session, with its name, its
 state and its workers. That orchestrator says in its own row that it waits. A
@@ -1130,6 +1138,7 @@ no second row, since a session is in one place only.
 
 `node frontend/scripts/row-marks-run.mjs <empty folder>` shows both in headless Chrome after
 `make build`, with each type of session, a request that is released, and its sender.
+`same-marks-run.mjs` beside it compares the marks of the same sessions in each place.
 
 **Agents at rest** are marks on one line at the foot, with the name on hover. A click opens
 the Agent as before. An Agent is at rest when it has no row and its main session asks nothing
@@ -3121,8 +3130,8 @@ asked, and a line of dots comes to it from the one that asks. An Agent with no
 session is a name at the foot, and a Project that no Agent owns stands there only
 while it has one.
 
-A box is clear glass in the light of its session's state, which falls from its
-mark; the one that waits for the Operator is amber as a whole. Under its name
+A box is clear glass in the light of its session's state, which falls from the
+[mark](#the-calm-tree) that its row in the tree has; the one that waits for the Operator is amber as a whole. Under its name
 stands what the session does now. The box under the pointer keeps its light, with
 its branch and the other ends of its threads, while the rest steps back; a moment
 later its card opens, as in the tree. The glass near the pointer shines.

@@ -2,7 +2,7 @@ import { agentsScene } from "./agents-scene.mjs";
 
 const [folder] = process.argv.slice(2);
 if (!folder) throw new Error("usage, after make build: node frontend/scripts/row-marks-run.mjs <empty folder with a short path>");
-const { base, at, boosterIn, writesRequests, get, post, header, isSeen, middleOf, mouse, clicks, mainOf, openingEnds, opens, comesUp, startsMain, send, evaluate, shot, until, isTrue, run } = await agentsScene(folder, "row-marks");
+const { base, header, isSeen, middleOf, mouse, clicks, mainOf, opens, comesUp, startsMain, startsSession, sentBy, takenBy, readsRequests, evaluate, shot, until, isTrue, run } = await agentsScene(folder, "row-marks");
 
 const groupOf = (name) => `document.querySelector('[aria-label="The Agent ${name}"]')`;
 const colourOf = (name) => `getComputedStyle(${header(name)}.querySelector(".pmark")).backgroundColor`;
@@ -18,42 +18,22 @@ const drawn = (agent) => `(() => {
 const stands = async (what, agent, rows) => isSeen(`${what}\n${rows.map((r) => `       ${r}`).join("\n")}`, `${drawn(agent)} === ${JSON.stringify(rows.join("\n"))}`);
 const counts = (name) => `(${groupOf(name)}.querySelector(".counts")?.getAttribute("aria-label") ?? "")`;
 
-async function starts(title, { agent, role, by, prompt, state }) {
-  const id = boosterIn(by, "new", "-kind", "claude", "-dir", at("home/code", agent), ...(role ? ["-agent", agent, "-role", role] : []), "-prompt", prompt).split(/\s/).at(-1);
-  await post(`/api/sessions/${id}/name`, { name: title });
-  await until(`${title} is ${state}`, `fetch("/api/sessions").then((r) => r.json()).then((all) => all.some((s) => s.id === ${JSON.stringify(id)} && (s.shown ?? s.status)?.state === ${JSON.stringify(state)}))`);
-  return id;
-}
-
-const sentBy = (session) => (id, summary, more = {}) => ({
-  id, summary, from: { agent: "ledger", session: { host: "booster", id: session } }, to: "harbor", status: "open", hops: 1, created: "2026-12-31T09:00:00Z", last: { verb: "request", by: "ledger", at: "2026-12-31T09:00:00Z" }, ...more,
-});
-const on = (session) => ({ status: "taken", sessions: { receiver: { host: "booster", id: session } } });
-const reads = async (requests) => {
-  writesRequests(requests);
-  await get("/api/agents?refresh=1");
-  await evaluate("window.isOld = true");
-  await send("Page.reload");
-  await until("the page is there again", `!window.isOld && !!${header("harbor")}`);
-  await openingEnds();
-};
-
 await run(async () => {
   await comesUp();
   await Promise.all(["harbor", "ledger"].map(startsMain));
   const [harbor, ledger] = [(await mainOf("harbor")).id, (await mainOf("ledger")).id];
-  await starts("A calmer arrivals board", { agent: "harbor", role: "worker", by: harbor, prompt: "work", state: "working" });
-  const plan = await starts("Berths that wait", { agent: "harbor", role: "orchestrator", by: harbor, prompt: "wait", state: "idle" });
-  await starts("What holds a berth", { agent: "harbor", role: "worker", by: plan, prompt: "work", state: "working" });
-  await starts("The guided tour", { agent: "harbor", prompt: "ask: Do you want a list of old tours?", state: "waiting" });
-  const tides = await starts("The tides inside harbor", { agent: "ledger", role: "orchestrator", by: ledger, prompt: "wait", state: "idle" });
-  const asked = await starts("The tides go by themselves", { agent: "harbor", role: "request", prompt: "wait", state: "idle" });
-  const request = sentBy(tides);
-  const taken = request("tides", "Harbor sends the tides by itself", on(asked));
+  await startsSession("A calmer arrivals board", { agent: "harbor", role: "worker", by: harbor, prompt: "work", state: "working" });
+  const plan = await startsSession("Berths that wait", { agent: "harbor", role: "orchestrator", by: harbor, prompt: "wait", state: "idle" });
+  await startsSession("What holds a berth", { agent: "harbor", role: "worker", by: plan, prompt: "work", state: "working" });
+  await startsSession("The guided tour", { agent: "harbor", prompt: "ask: Do you want a list of old tours?", state: "waiting" });
+  const tides = await startsSession("The tides inside harbor", { agent: "ledger", role: "orchestrator", by: ledger, prompt: "wait", state: "idle" });
+  const asked = await startsSession("The tides go by themselves", { agent: "harbor", role: "request", prompt: "wait", state: "idle" });
+  const request = sentBy("ledger", tides, "harbor");
+  const taken = request("tides", "Harbor sends the tides by itself", takenBy(asked));
   const rules = "Harbor takes the new release rules";
-  await reads([taken]);
-  await starts("The tide sign", { agent: "harbor", role: "worker", by: asked, prompt: "work", state: "working" });
-  await reads([taken, request("rules", rules, { waits: "operator" }), request("lamp", "A lamp for the pier")]);
+  await readsRequests([taken]);
+  await startsSession("The tide sign", { agent: "harbor", role: "worker", by: asked, prompt: "work", state: "working" });
+  await readsRequests([taken, request("rules", rules, { waits: "operator" }), request("lamp", "A lamp for the pier")]);
 
   await opens("harbor");
   const harborsOwn = ["worker | harbor | working | A calmer arrivals board", "orchestrator | harbor | waits | Berths that wait", "  worker | harbor | working | What holds a berth"];
@@ -77,8 +57,8 @@ await run(async () => {
   await clicks(rowOf("The tides go by themselves"));
   await isSeen("a click on a request opens the session that works on it", `${rowOf("The tides go by themselves")}.getAttribute("aria-current") === "true"`);
 
-  const released = await starts("The new release rules", { agent: "harbor", role: "request", prompt: "work", state: "working" });
-  await reads([taken, request("rules", rules, on(released))]);
+  const released = await startsSession("The new release rules", { agent: "harbor", role: "request", prompt: "work", state: "working" });
+  await readsRequests([taken, request("rules", rules, takenBy(released))]);
   await opens("harbor");
   await stands("released, it is the row of the session that works on it, in its place", "harbor", [...harborsOwn, ...ofRequest, "request | ledger | working | The new release rules", tour]);
   await shot("4-released");
