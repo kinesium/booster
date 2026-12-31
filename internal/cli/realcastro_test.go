@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,11 +38,11 @@ function answerTo(context) {
   const last = context.messages.at(-1);
   if (last.role === "toolResult") return fauxAssistantMessage([fauxText("It is written.")]);
   const words = wordsOf(last.content);
+  if (/hand(s|ing)? ?off/i.test(words)) return fauxAssistantMessage([fauxText("## What comes next\n\nThe lamp. Which colour shall it have?")]);
   if (words.includes("Task mend-the-pier")) return fauxAssistantMessage([fauxToolCall("write", { path: "pier.md", content: "It leans.\\n" })]);
   if (words.includes("Close the Task")) return fauxAssistantMessage([
     fauxToolCall("bash", { command: "printf '**Done when:** holds — the pier stands\\n\\n**Found:** nothing\\n' | kalfa planner task close --task mend-the-pier > \"$HOME/closed\" 2>&1" }),
   ]);
-  if (/hand(s|ing)? ?off/i.test(words)) return fauxAssistantMessage([fauxText("## What comes next\n\nThe lamp. Which colour shall it have?")]);
   return fauxAssistantMessage([fauxText("Heard: " + words.slice(0, 200))]);
 }
 
@@ -143,20 +144,24 @@ func (r *realCastroRun) presses(id, keys string) {
 	conn.Close(websocket.StatusNormalClosure, "")
 }
 
-func (r *realCastroRun) results() string {
+// waits reports whether a result with this text waits for a prompt. Its report
+// stays in the file beside it.
+func (r *realCastroRun) waits(text string) bool {
 	files, err := filepath.Glob(filepath.Join(r.dir, "state", "*", "results.json"))
+	if err != nil || len(files) != 1 {
+		r.t.Fatalf("the results are in %q: %v", files, err)
+	}
+	b, err := os.ReadFile(files[0])
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	var out strings.Builder
-	for _, file := range files {
-		b, err := os.ReadFile(file)
-		if err != nil {
-			r.t.Fatal(err)
-		}
-		out.Write(b)
+	var kept struct {
+		Results []struct{ Text string }
 	}
-	return out.String()
+	if err := json.Unmarshal(b, &kept); err != nil {
+		r.t.Fatal(err)
+	}
+	return slices.ContainsFunc(kept.Results, func(result struct{ Text string }) bool { return result.Text == text })
 }
 
 // givesWork is the Agent's main session that gives a worker its Task, which kalfa
@@ -231,12 +236,12 @@ func TestAHandoffWithARealCastro(t *testing.T) {
 	if now.WorkName != was.WorkName || now.ShortID != was.ShortID || now.FilesWritten != was.FilesWritten || now.KalfaRole != was.KalfaRole || now.Shown.Question != "" {
 		t.Errorf("after the handoff the session is %+v, shown %+v\nbefore %+v", now, now.Shown, was)
 	}
-	if !strings.Contains(r.results(), "The lamp is lit") {
+	if !r.waits("The lamp is lit") {
 		t.Error("the handoff took the result, which no prompt brought to the agent")
 	}
 	r.runs(0, "prompt", id, "And the boat")
 	r.within("the new conversation answers", func(s session.Info) bool { return rests(s) && strings.Contains(r.said(id), "Heard: And the boat") }, id)
-	if strings.Contains(r.results(), "The lamp is lit") {
+	if r.waits("The lamp is lit") {
 		t.Error("the result waits on after the prompt that brought it")
 	}
 
