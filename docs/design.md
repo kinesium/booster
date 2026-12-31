@@ -3014,6 +3014,11 @@ restart, or twice, and gives the same. Rejected: to settle once when a new answe
 would miss one that came while no core ran, and would take away a question that is newer than an
 answer whose sync was late.
 
+The same look takes the report on that work away for good, by the time at which its result came.
+Rejected: to leave the report out for as long as the card says that it was answered, as a closed
+card does until the next look, since the report would come back when the card is deleted. An answer
+whose card is gone before the sync cannot be known here, and that report waits for "Seen".
+
 A dialog, such as Claude Code's question with its options or a permission, does
 not outlive its program: the resumed agent stands at an empty input, in the
 middle of a turn that never ended, and asks nothing. Such a session looked idle,
