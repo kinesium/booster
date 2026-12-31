@@ -201,6 +201,50 @@ func TestACommandOfTheOperatorsPassesAndTheSessionStaysPaused(t *testing.T) {
 	same(t, "told to go on", w.told, "moves")
 }
 
+func TestAHandoffFromRestIsStoppedAndNotToldToGoOn(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("handsOff", agentstate.Working, ""), agent("rested", agentstate.Idle, ""), agent("worked", agentstate.Working, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	handoff := agentstate.Report{Event: agentstate.Prompted, Woken: true, FromRest: true}
+	p.Heard("handsOff", handoff)
+	do(t, p.All())
+	p.look()
+	same(t, "stopped as the pause began", w.interrupted, "handsOff", "worked")
+	for i := range w.sessions {
+		p.Heard(w.sessions[i].ID, agentstate.Report{Event: agentstate.Finished})
+		w.sessions[i].Status.State = agentstate.Idle
+	}
+	p.look()
+
+	w.at = w.at.Add(time.Hour)
+	for _, i := range []int{1, 2} {
+		p.Heard(w.sessions[i].ID, handoff)
+		w.sessions[i].Status.State = agentstate.Working
+	}
+	p.look()
+	same(t, "stopped later", w.interrupted, "handsOff", "worked", "rested", "worked")
+	same(t, "paused", p.State().Stopped, "worked")
+	do(t, p.GoOn())
+	same(t, "told to go on", w.told, "worked")
+}
+
+func TestWorkAfterAHandoffFromRestIsToldToGoOn(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("before", agentstate.Working, ""), agent("within", agentstate.Idle, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	handoff := agentstate.Report{Event: agentstate.Prompted, Woken: true, FromRest: true}
+	p.Heard("before", handoff)
+	p.Heard("before", agentstate.Report{Event: agentstate.Finished})
+	do(t, p.All())
+	p.Heard("within", handoff)
+	w.sessions[1].Status.State = agentstate.Working
+	p.look()
+	p.Heard("within", agentstate.Report{Event: agentstate.Finished})
+	p.Heard("within", agentstate.Report{Event: agentstate.Prompted, Woken: true})
+	p.look()
+	same(t, "interrupted", w.interrupted, "before", "within", "within")
+	do(t, p.GoOn())
+	same(t, "told to go on", w.told, "before", "within")
+}
+
 func TestAPromptThatTheProgramPlannedIsNotTheOperators(t *testing.T) {
 	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("a", agentstate.Idle, "")}}
 	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))

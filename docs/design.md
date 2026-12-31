@@ -728,6 +728,9 @@ pi and a scripted model, which costs nothing, and with castro when that is named
 
 castro writes a handoff in a turn that looks like one that began by itself, also when the Operator
 typed `/handoff`. The extension reports which of the two it is, since the pause stopped both before.
+It also reports that a handoff began from rest. The pause stops such a turn, but Go on tells the agent
+nothing, since it had no work and a turn on its large context is expensive. A handoff after the limit of an
+account is the exception: it comes in the middle of the work, so its agent is told to go on.
 
 The global session gets the same list beside its talk once it is built. A pause that is asked for
 in words there needs a click too, since no agent can pause the work.
