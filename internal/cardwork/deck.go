@@ -391,12 +391,13 @@ func (d *Deck) Guide(id string) (Card, error) {
 	return d.shown(d.Store.Guide(id))
 }
 
-func (d *Deck) Leave(id string) (Card, error) {
+func (d *Deck) Leave(id string) (now Card, left cards.Task, err error) {
 	c, err := d.withResult(id)
 	if err != nil {
-		return Card{}, err
+		return Card{}, cards.Task{}, err
 	}
-	return d.settled(c, func() (cards.Card, error) { return d.Store.Leave(id) })
+	now, err = d.settled(c, func() (cards.Card, error) { return d.Store.Leave(id) })
+	return now, *c.Task, err
 }
 
 // Shape changes a card as an agent asks. A card whose work has begun takes no

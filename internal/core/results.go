@@ -78,7 +78,7 @@ func (s *Server) putAwayReportsOn(task cards.Task) {
 		}
 	}
 	if err != nil {
-		log.Printf("reports: the one on work that is taken back stays: %v", err)
+		log.Printf("reports: the one on the work of an answered card stays: %v", err)
 	}
 }
 

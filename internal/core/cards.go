@@ -8,7 +8,6 @@ import (
 
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/cardwork"
-	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -174,7 +173,7 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 	operators("POST /api/cards/{id}/reply", func(w http.ResponseWriter, r *http.Request) {
 		changeCard(s, w, r, func(id string, a cardwork.Answer) (cardwork.Card, error) {
 			c, err := s.cards.Reply(id, a)
-			if err == nil && a.Is == kalfa.ReplyUndo && c.Task != nil {
+			if err == nil && c.Task != nil {
 				s.putAwayReportsOn(*c.Task)
 			}
 			return c, err
@@ -194,7 +193,10 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		s.reply(w, err, c)
 	})
 	operators("POST /api/cards/{id}/leave", func(w http.ResponseWriter, r *http.Request) {
-		c, err := s.cards.Leave(r.PathValue("id"))
+		c, left, err := s.cards.Leave(r.PathValue("id"))
+		if err == nil {
+			s.putAwayReportsOn(left)
+		}
 		s.reply(w, err, c)
 	})
 	operators("POST /api/cards/{id}/back", func(w http.ResponseWriter, r *http.Request) {

@@ -100,13 +100,12 @@ func TestAnAnsweredCardSettlesItsOldSession(t *testing.T) {
 		path      string
 		body      any
 		inItsTurn bool
-		mayEnd    bool
 		asksOn    bool
 	}{
 		"answered":                      {path: "reply", body: goOn},
-		"undone":                        {path: "reply", body: cardwork.Answer{Is: kalfa.ReplyUndo}, mayEnd: true},
+		"undone":                        {path: "reply", body: cardwork.Answer{Is: kalfa.ReplyUndo}},
 		"put back":                      {path: "leave"},
-		"accepted":                      {path: "close", body: cards.Closing{How: cards.Accepted}, mayEnd: true},
+		"accepted":                      {path: "close", body: cards.Closing{How: cards.Accepted}},
 		"answered before the last word": {path: "reply", body: goOn, inItsTurn: true},
 		"made guided":                   {path: "guided", asksOn: true},
 		"done by a main session":        {role: kalfa.RoleMain, path: "reply", body: goOn, asksOn: true},
@@ -164,36 +163,51 @@ func TestAnAnsweredCardSettlesItsOldSession(t *testing.T) {
 				shows("after it", agentstate.Waiting, "May I buy the tiles?")
 				return
 			}
-			if one.mayEnd {
-				if s, lives := find(); lives && s.Shown.State != agentstate.Idle {
-					t.Fatalf("after it: it shows %+v", s.Shown)
-				}
-				return
+			if s, lives := find(); lives && s.Shown.State != agentstate.Idle {
+				t.Fatalf("after it: it shows %+v", s.Shown)
 			}
-			shows("after it", agentstate.Idle, "")
-
-			report(agentstate.Report{Event: agentstate.Prompted})
-			report(agentstate.Report{Event: agentstate.Finished, Text: "Which colour?"})
-			shows("with a new question", agentstate.Waiting, "Which colour?")
 		})
 	}
 }
 
-func TestUndoTakesTheReportOnTheWorkAway(t *testing.T) {
-	p, _ := autonomousCore(t, nil)
-	info, err := ReadInfo(p)
-	if err != nil {
-		t.Fatal(err)
+func TestAnAnswerTakesTheReportOnTheWorkAway(t *testing.T) {
+	stopped := &kalfa.End{Is: kalfa.EndStopped, For: "payment"}
+	for name, one := range map[string]struct {
+		end   *kalfa.End
+		path  string
+		body  any
+		stays bool
+	}{
+		"Undo the work":  {path: "reply", body: cardwork.Answer{Is: kalfa.ReplyUndo}},
+		"Change":         {path: "reply", body: cardwork.Answer{Is: kalfa.ReplyGoOn, Text: "A green one."}},
+		"Answer":         {end: stopped, path: "reply", body: cardwork.Answer{Is: kalfa.ReplyGoOn, Text: "Yes, buy them."}},
+		"Put it back":    {end: stopped, path: "leave"},
+		"Make it guided": {end: stopped, path: "guided", stays: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := autonomousCore(t, one.end)
+			info, err := ReadInfo(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			window := listen(t, info)
+			window.until("the reports on both Tasks", func(e event) bool {
+				return e.Type == "feed" && len(e.Reports) == 2 && e.Reports[0].Task != "" && e.Reports[1].Task != ""
+			})
+			waitCard(t, p, "c1", "the result", func(c cardwork.Card) bool { return c.Work != nil && c.Work.Result != nil })
+			if code := callAsWindow(t, p, "POST", "/api/cards/c1/"+one.path, one.body, nil); code != http.StatusOK {
+				t.Fatalf("%s: %d", one.path, code)
+			}
+			if one.stays {
+				if err := NewClient(p).Result("harbour", "", "", "Task feat-later closed, Done when holds"); err != nil {
+					t.Fatal(err)
+				}
+				window.until("a later report beside both", func(e event) bool { return e.Type == "feed" && len(e.Reports) == 3 })
+				return
+			}
+			window.until("the report on the other Task alone", func(e event) bool {
+				return e.Type == "feed" && len(e.Reports) == 1 && e.Reports[0].Task == "feat-lamp"
+			})
+		})
 	}
-	window := listen(t, info)
-	window.until("the reports on both Tasks", func(e event) bool {
-		return e.Type == "feed" && len(e.Reports) == 2 && e.Reports[0].Task != "" && e.Reports[1].Task != ""
-	})
-	waitCard(t, p, "c1", "the result", func(c cardwork.Card) bool { return c.Work != nil && c.Work.Result != nil })
-	if code := callAsWindow(t, p, "POST", "/api/cards/c1/reply", cardwork.Answer{Is: kalfa.ReplyUndo}, nil); code != http.StatusOK {
-		t.Fatalf("undo: %d", code)
-	}
-	window.until("the report on the other Task alone", func(e event) bool {
-		return e.Type == "feed" && len(e.Reports) == 1 && e.Reports[0].Task == "feat-lamp"
-	})
 }

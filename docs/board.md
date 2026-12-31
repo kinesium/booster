@@ -91,8 +91,9 @@ for more, and one Send gives every change; Accept takes the card as it is, and U
 work has an agent take back what was merged. A stopped card has its question first, with
 Answer, Make it guided and Put it back. An answered card goes on by itself, before every
 new autonomous one, and comes back with a new brief; an undone one is in Inbox again,
-guided. With a kalfa from before these answers, and after a design, the card has Accept and
-Send back.
+guided. What each answer does with the report and the session of the last Task is in
+[Finished sessions](agents.md#finished-sessions). With a kalfa from before these answers, and
+after a design, the card has Accept and Send back.
 Work that needs a payment, a change of infrastructure, an install or a secret starts all
 the same: its agent does what it can without that yes, and the card comes back as stopped
 with the question.
