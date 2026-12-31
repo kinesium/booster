@@ -46,9 +46,10 @@ export function kalfaNewsWords({ builds }: KalfaBuildsView, news: KalfaBuildNews
   }
 }
 
-const looks = "It looks at its develop each minute while a window is open.";
+const itLooks = "It looks at its develop each minute while a window is open, and every ten minutes with none.";
 
-function stateText(builds: KalfaBuilds, now: Date, home: string): string {
+function stateText(builds: KalfaBuilds, idle: string | undefined, now: Date, home: string): string {
+  const looks = idle ? `It does not look for a newer one by itself: ${idle}` : itLooks;
   const { state, reason, block, live, looked, fell } = builds;
   const asOf = looked ? `, as of ${clockOf(looked, now)}` : "";
   switch (state) {
@@ -82,7 +83,7 @@ export function kalfaRows(view: KalfaBuildsView, update: KalfaUpdate | null, bac
     {
       key: "kalfa",
       name: kalfa(live),
-      says: [stateText(builds, now, home), installedText(builds, home)].filter(Boolean).join(" "),
+      says: [stateText(builds, view.idle, now, home), installedText(builds, home)].filter(Boolean).join(" "),
       fault: faultOf(view, update, home),
       button: { does: "look", text: isLooking ? "Looking…" : "Look now", ...((isLooking || goesBack) && { waits: true }) },
     },

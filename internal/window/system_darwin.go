@@ -5,6 +5,23 @@ package window
 #cgo LDFLAGS: -framework Cocoa -framework WebKit
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#import <objc/runtime.h>
+
+typedef id (*view_maker)(id NS_RELEASES_ARGUMENT, SEL, CGRect, WKWebViewConfiguration *) NS_RETURNS_RETAINED;
+static view_maker make_view;
+
+static id make_view_that_works_hidden(id NS_RELEASES_ARGUMENT, SEL, CGRect, WKWebViewConfiguration *) NS_RETURNS_RETAINED;
+static id make_view_that_works_hidden(id NS_RELEASES_ARGUMENT self, SEL made, CGRect frame, WKWebViewConfiguration *configuration) {
+	if (@available(macOS 14.0, *)) configuration.preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicyThrottle;
+	return make_view(self, made, frame, configuration);
+}
+
+// keep_hidden_pages_awake is for each web view that is made after it. WebKit takes the
+// policy only from the configuration that a view is made with, and Wails makes its own.
+static void keep_hidden_pages_awake(void) {
+	Method made = class_getInstanceMethod(WKWebView.class, @selector(initWithFrame:configuration:));
+	make_view = (view_maker)method_setImplementation(made, (IMP)make_view_that_works_hidden);
+}
 
 // serve_main lets the main thread's loop run for a moment.
 static void serve_main(void) { CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true); }
@@ -31,6 +48,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
+
+func keepHiddenPagesAwake() { C.keep_hidden_pages_awake() }
 
 // shouldQuit holds Cmd+Q, Quit in the Dock and a logout until the page has
 // saved. It never answers no, which would cancel a logout.

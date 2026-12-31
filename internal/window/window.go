@@ -103,6 +103,7 @@ func Run(opts Options) error {
 			options.Width, options.Height = s.Width, s.Height
 		}
 	}
+	keepHiddenPagesAwake()
 	dress := ownFrame(app, frame, &options, at, opts.Stands)
 	win := app.Window.NewWithOptions(options)
 	current.Store(win)

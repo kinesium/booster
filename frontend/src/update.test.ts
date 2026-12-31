@@ -116,6 +116,8 @@ test("a version that did not hold is named with the reason", () => {
 describe("Settings", () => {
   const rows = (view: UpdateView) => versionRows(view, now);
 
+  test("a booster that does not look says why", () =>
+    expect(rows({ number: "0.4.1", looks: false, idle: "it runs with -updates-every 0", looking: false, follows: "release" })[0].says).toBe("It is a release. It does not look for new versions: it runs with -updates-every 0."));
   test("a build of a checkout has no button", () => expect(rows({ looks: false, looking: false, follows: "release" })).toEqual([{ key: "this", name: "booster local", says: expect.stringContaining("does not update itself") }]));
 
   test("say what the last look found", () => {
@@ -186,8 +188,8 @@ describe("a machine that follows develop", () => {
       ["The version before", "Go back to 77aa0b1"],
     ]);
     expect(rows(ofDevelop)[1].says).toBe("The tree is calm. The sessions work on during the update.");
-    expect(rows(ofDevelop)[0].says).toBe("It is a build of develop. It looks for a new commit of develop each minute while a window is open.");
-    expect(rows({ ...ofDevelop, new: undefined, looked: "2026-12-28T14:05:00" })[0].says).toBe("It is a build of develop. There is no newer one, as of 14:05. It looks at develop each minute while a window is open.");
+    expect(rows(ofDevelop)[0].says).toBe("It is a build of develop. It looks for a new commit of develop each minute while a window is open, and every ten minutes with none.");
+    expect(rows({ ...ofDevelop, new: undefined, looked: "2026-12-28T14:05:00" })[0].says).toBe("It is a build of develop. There is no newer one, as of 14:05. It looks at develop each minute while a window is open, and every ten minutes with none.");
   });
 
   test("says why a commit is not here yet, which the island does not", () => {
