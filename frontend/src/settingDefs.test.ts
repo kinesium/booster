@@ -33,6 +33,7 @@ test("the shipped schema gives the twenty-one settings in its order, with their 
   expect(def("sessions.kind").choices).toEqual([
     { value: "claude", label: "Claude Code" },
     { value: "pi", label: "pi" },
+    { value: "castro", label: "castro" },
   ]);
   expect(def("ask.effort").choices.map((c) => c.label)).toEqual(["low", "medium", "high", "xhigh", "max"]);
   expect(def("terminal.fontSize")).toMatchObject({ integer: true, min: 8, max: 32, unit: "px", default: 14 });
