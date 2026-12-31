@@ -2197,6 +2197,12 @@ to that work now.
   It holds each start and nothing else: an owner that waits is still woken, and an answer or
   words that go back to a session still arrive.
 
+What holds a card on the machine lies in `cards-holds.json`, apart from what became of the
+starts in `cards-starts.json`. An older booster writes a file that it knows again whole, with
+its own fields alone, so a pause beside the starts was gone after a way back to 0.5.0 and
+forward again, and cards started with no word of it. A file that the older one does not know
+stays as it is. The same goes for each later field that has to outlive the way back.
+
 An answer is no new work, so an answered card waits neither for the five ends nor for the
 fifteen minutes. It takes the next place among the two before any new autonomous card, and a
 new card that waits in the line of a main session gives its place up for it. While the two

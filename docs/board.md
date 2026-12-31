@@ -303,7 +303,8 @@ What belongs to the machine is in `$XDG_STATE_HOME/booster`, for the user alone:
 | `cards/` | Cards and topics in the same form, while kalfa names no folder for them; all of them in an instance that is not main |
 | `cards-here.json` | The name of this machine, when Inbox was sorted last, which cards the sorts have read, what came in from an older booster, what the cards' files leave out, and the folders that kalfa named last |
 | `cards-waiting.json` | Your changes that kalfa, where it keeps the cards as Notes, has not answered yet; they go to it when it does |
-| `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, from which report one was started, since when the starts are paused, and which held card the Operator had start now; no word of a card but the reason of a wait or of a refused start |
+| `cards-starts.json` | Which owner was started for which card of Ready or which session got it, which card waits for another, and from which report one was started; no word of a card but the reason of a wait or of a refused start |
+| `cards-holds.json` | Since when the starts are paused, which held card the Operator had start now, and which cards and Tasks keep a place of the two in work; there once something of it was so |
 | `card-results.json` | How the Tasks of the cards were closed, so that a card in For you keeps its result after kalfa has archived the Task |
 | `cards.json`, `cards-archive.json`, `cards-joined.json` | The cards of a booster that kept them together (such as 7fd4904), which the core reads and never writes |
 | `notes.json` | The notes of a booster from before the cards (such as 5a748fe), read and never written too |
@@ -319,6 +320,9 @@ are there. An older booster can be installed again at any time: it finds its fil
 it left them and goes on with those, without what was written since. The next start
 of the newer one brings in the cards and the notes that are new there. What the older
 one changed on a card that had come in before stays in the older one's file.
+
+A booster up to 0.5.0 does not know the pause of the starts, so cards of Ready start while
+it runs. The pause is there again with the newer one.
 
 Another instance can have a trial with kalfa's folders by
 `booster core -kalfa-places`, which needs an `XDG_DATA_HOME` of its own, so that it
