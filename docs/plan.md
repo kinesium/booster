@@ -640,7 +640,7 @@ stopped then goes on where it was; and they say the part is done.
    - Stops: a command of its agent still runs. The agent stops when that command ends. Cut off now ends the command at once.
    - Paused: no turn runs.
 4. An agent that thinks or writes stops at once. An agent that asks the Operator keeps its question open.
-5. Background tasks, such as a server or a test run, go on to their end. When one ends, it wakes its agent, and booster stops that turn too. How a background subagent is stopped must still be found.
+5. Background tasks, such as a server or a test run, go on to their end. When one ends, it wakes its agent, and booster stops that turn too. A background subagent stops when its command ends, and its agent starts it again after Go on.
 6. What programs send to a session waits in its line: results, requests, woken cards. A worker that an agent starts waits with its first prompt.
 7. The Operator's own word passes the pause. The agent does that one prompt, then stands still again.
 8. Go on ends the pause. Each session that was stopped is told to go on, and the lines move again.
@@ -651,7 +651,7 @@ to the statements and picked the form on 2026-12-31, with form C, the same list 
 of the global session, for when that session is built.
 
 - [x] (a) The thinnest way through, in the island: Pause all and Go on, for an agent that thinks and one that runs a command, kept over a restart. Seen with three real Claude Code sessions in an instance of its own.
-- [ ] (b) Nothing starts by itself: the end of a background task, a planned wakeup, a background subagent, a prompt that a program sends, and a worker that an agent starts. Seen with one case of each.
+- [x] (b) Nothing starts by itself: the end of a background task, a planned wakeup, a background subagent, a prompt that a program sends, and a worker that an agent starts. Seen with one case of each, with real Claude Code sessions (`pause-run.mjs`, `pause-starts-run.mjs`).
 - [ ] (c) The list in the pause: what still ends a command with Cut off now, what is paused, what asks and what waits, and the two bars on the rows of the tree. Seen with six sessions.
 - [ ] (d) pi and castro stop and go on in the same way. Seen with one session of each.
 - [ ] (e) Form C, once the global session is built: the list beside its talk. Seen when the Operator asks for a pause there and clicks it.

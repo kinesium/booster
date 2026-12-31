@@ -1,9 +1,12 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 )
+
+var errPaused = errors.New("the Operator paused all work, and what waits is delivered when they say Go on")
 
 type pauseAllRequest struct {
 	Paused bool `json:"paused"`

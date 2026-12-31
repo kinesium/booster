@@ -215,25 +215,34 @@ func (h ClaudeHook) Work() (r agentwork.Report, ok bool) {
 	case "PostToolUse":
 		r = h.toolWork()
 	}
+	if h.Event == "UserPromptSubmit" {
+		for _, task := range endedTask.FindAllStringSubmatch(h.Prompt, -1) {
+			r.Gone = append(r.Gone, task[1])
+		}
+	}
 	r.Tool = h.toolNow()
 	return r, !r.Empty() && r.Check() == nil
 }
 
-// toolNow is what the event says of the tool the agent runs now. A subagent's
-// tools are its own: the agent runs the subagent.
+// endedTask finds the background tasks that a task-notification names: one that
+// was stopped reports its end nowhere else.
+var endedTask = regexp.MustCompile(`<task-notification>\s*<task-id>([^<\s]+)</task-id>`)
+
+// toolNow is what the event says of the tool that the agent, or its subagent,
+// runs now.
 func (h ClaudeHook) toolNow() *agentwork.ToolReport {
-	if h.Subagent != "" {
-		return nil
-	}
 	switch h.Event {
 	case "PreToolUse":
-		return &agentwork.ToolReport{Event: agentwork.Started, ID: h.ToolUse, Name: h.Tool, Detail: h.toolDetail()}
+		return &agentwork.ToolReport{Event: agentwork.Started, ID: h.ToolUse, Name: h.Tool, Detail: h.toolDetail(), By: h.Subagent}
 	case "PostToolUse", "PostToolUseFailure", "PermissionDenied":
 		if h.ToolUse == "" {
 			return nil // an end with no id would end the others too
 		}
-		return &agentwork.ToolReport{Event: agentwork.Ended, ID: h.ToolUse}
+		return &agentwork.ToolReport{Event: agentwork.Ended, ID: h.ToolUse, By: h.Subagent}
 	case "UserPromptSubmit", "Stop", "StopFailure": // the turn before may have ended with an Esc
+		if h.Subagent != "" {
+			return nil
+		}
 		return &agentwork.ToolReport{Event: agentwork.Ended}
 	}
 	return nil

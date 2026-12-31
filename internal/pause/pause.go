@@ -8,9 +8,11 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/agentwork"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -18,9 +20,13 @@ import (
 const (
 	lookEvery   = time.Second
 	stopAgain   = 3 * time.Second
+	keysAgain   = 5 * time.Second
+	escAlone    = time.Second
+	mostKeys    = 3
 	hearsWithin = 10 * time.Second
+	wordWithin  = time.Minute
 
-	GoOnText = "The Operator paused all work, and the pause is over. Go on with your work where it was cut off. A command that was cut off did not end, so look at what it left before you run it again."
+	GoOnText = "The Operator paused all work, and the pause is over. Go on with your work where it was cut off. A command that was cut off did not end, so look at what it left before you run it again. Subagents in the background that were stopped were stopped by the pause, not because their work is not wanted: start each one again for what it had left."
 )
 
 type State struct {
@@ -29,17 +35,21 @@ type State struct {
 }
 
 type Sources struct {
-	Sessions    func() []session.Info
-	Interrupt   func(id string) error
-	Prompt      func(id string, p session.Prompt) (session.Delivery, error)
-	PauseStarts func(paused bool) error
-	OnChange    func()
+	Sessions      func() []session.Info
+	Interrupt     func(id string) error
+	StopSubagents func(id string) error
+	Prompt        func(id string, p session.Prompt) (session.Delivery, error)
+	PauseStarts   func(paused bool) error
+	OnChange      func()
 }
 
 type saved struct {
 	Since *time.Time      `json:"since,omitempty"`
 	Owed  map[string]bool `json:"owed,omitempty"`
+	Own   map[string]bool `json:"own,omitempty"`
 }
+
+const startsSubagent = "Agent"
 
 type starter int
 
@@ -49,10 +59,51 @@ const (
 	other
 )
 
+type keys struct {
+	at    time.Time
+	times int
+}
+
 type turn struct {
 	by    starter
 	since time.Time
 	seen  bool
+}
+
+type words struct {
+	mu   sync.Mutex
+	sent map[string]time.Time
+}
+
+func (w *words) add(id string, at time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.sent == nil {
+		w.sent = map[string]time.Time{}
+	}
+	w.sent[id] = at
+}
+
+func (w *words) take(id string, now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	at, sent := w.sent[id]
+	delete(w.sent, id)
+	return sent && now.Sub(at) <= wordWithin
+}
+
+func (w *words) waited(id string, now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if _, sent := w.sent[id]; sent {
+		w.sent[id] = now
+	}
+}
+
+func (w *words) clear() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	clear(w.sent)
 }
 
 type Pause struct {
@@ -60,11 +111,14 @@ type Pause struct {
 	src   Sources
 	clock func() time.Time
 	wake  chan struct{}
+	holds atomic.Bool
+	words words
 
 	mu        sync.Mutex
 	now       saved
 	turns     map[string]turn
 	stoppedAt map[string]time.Time
+	keysTo    map[string]keys
 
 	stop    context.CancelFunc
 	ctx     context.Context
@@ -72,13 +126,17 @@ type Pause struct {
 }
 
 func Open(file string, src Sources) (*Pause, error) {
-	p := &Pause{file: file, src: src, clock: time.Now, wake: make(chan struct{}, 1), turns: map[string]turn{}, stoppedAt: map[string]time.Time{}}
+	p := &Pause{file: file, src: src, clock: time.Now, wake: make(chan struct{}, 1), turns: map[string]turn{}, stoppedAt: map[string]time.Time{}, keysTo: map[string]keys{}}
 	if _, err := jsonfile.Read(file, &p.now); err != nil {
 		return nil, fmt.Errorf("the pause: %w", err)
 	}
 	if p.now.Owed == nil {
 		p.now.Owed = map[string]bool{}
 	}
+	for id := range p.now.Own {
+		p.turns[id] = turn{by: operator}
+	}
+	p.holds.Store(p.now.Since != nil)
 	p.ctx, p.stop = context.WithCancel(context.Background())
 	return p, nil
 }
@@ -111,6 +169,14 @@ func (p *Pause) Wake() {
 	}
 }
 
+func (p *Pause) Holds() bool { return p != nil && p.holds.Load() }
+
+func (p *Pause) Passes(id string) {
+	if p.Holds() {
+		p.words.add(id, p.clock())
+	}
+}
+
 func (p *Pause) State() *State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -122,7 +188,7 @@ func (p *Pause) State() *State {
 	return &State{Since: *p.now.Since, Stopped: stopped}
 }
 
-func (p *Pause) Heard(id string, r agentstate.Report, own bool) {
+func (p *Pause) Heard(id string, r agentstate.Report) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.now.Since == nil {
@@ -131,12 +197,22 @@ func (p *Pause) Heard(id string, r agentstate.Report, own bool) {
 	switch r.Event {
 	case agentstate.Prompted:
 		by := other
-		if own {
+		if !r.Woken && !r.Untyped && p.words.take(id, p.clock()) {
 			by = operator
 		}
 		p.turns[id] = turn{by: by}
+		p.keepOwn()
+		p.keysTo[id] = keys{at: p.keysTo[id].at}
+		if _, wasStopped := p.stoppedAt[id]; wasStopped {
+			p.stoppedAt[id] = time.Time{}
+		}
+		p.Wake()
 	case agentstate.Finished:
+		if p.turns[id].by == operator {
+			p.words.waited(id, p.clock())
+		}
 		delete(p.turns, id)
+		p.keepOwn()
 		if _, wasStopped := p.stoppedAt[id]; !wasStopped && p.now.Owed[id] {
 			delete(p.now.Owed, id)
 			p.save()
@@ -164,11 +240,14 @@ func (p *Pause) All() error {
 		return err
 	}
 	p.now = next
+	p.holds.Store(true)
+	p.words.clear()
 	clear(p.turns)
 	for id := range next.Owed {
 		p.turns[id] = turn{by: other}
 	}
 	clear(p.stoppedAt)
+	clear(p.keysTo)
 	p.Wake()
 	p.src.OnChange()
 	return nil
@@ -183,7 +262,7 @@ func (p *Pause) GoOn() error {
 	var faults []error
 	for _, id := range slices.Sorted(maps.Keys(p.now.Owed)) {
 		key := fmt.Sprintf("pause:%d", p.now.Since.UnixNano())
-		_, err := p.src.Prompt(id, session.Prompt{Text: GoOnText, Submit: true, Key: key})
+		_, err := p.src.Prompt(id, session.Prompt{Text: GoOnText, Submit: true, Key: key, Operator: true})
 		if err != nil && !errors.Is(err, session.ErrNoSession) {
 			faults = append(faults, fmt.Errorf("session %s was not told to go on: %w", id, err))
 		}
@@ -193,8 +272,10 @@ func (p *Pause) GoOn() error {
 		return errors.Join(append(faults, err)...)
 	}
 	p.now = next
+	p.holds.Store(false)
 	clear(p.turns)
 	clear(p.stoppedAt)
+	clear(p.keysTo)
 	faults = append(faults, p.src.PauseStarts(false))
 	p.src.OnChange()
 	return errors.Join(faults...)
@@ -208,18 +289,25 @@ func (p *Pause) look() {
 	}
 	changed := false
 	for _, s := range p.src.Sessions() {
-		if !p.mayStop(s) {
+		var err error
+		switch subagents := agentwork.Running(s.Subagents); {
+		case p.mayStop(s) && p.escapes(s.ID, len(subagents) > 0):
+			if err = p.src.Interrupt(s.ID); err == nil {
+				p.stoppedAt[s.ID] = p.clock()
+				log.Printf("session %s: the pause stopped its turn", s.ID)
+			}
+		case p.mayStopSubagents(s, subagents):
+			if err = p.src.StopSubagents(s.ID); err == nil {
+				p.keysTo[s.ID] = keys{at: p.clock(), times: p.keysTo[s.ID].times + 1}
+				log.Printf("session %s: the pause stopped its background subagents", s.ID)
+			}
+		default:
 			continue
 		}
-		at, wasStopped := p.stoppedAt[s.ID]
-		if wasStopped && p.clock().Sub(at) < stopAgain {
-			continue
-		}
-		if err := p.src.Interrupt(s.ID); err != nil {
+		if err != nil {
 			log.Printf("session %s: the pause did not stop it: %v", s.ID, err)
 			continue
 		}
-		p.stoppedAt[s.ID] = p.clock()
 		if !p.now.Owed[s.ID] {
 			p.now.Owed[s.ID] = true
 			p.save()
@@ -228,6 +316,39 @@ func (p *Pause) look() {
 	}
 	if changed {
 		p.src.OnChange()
+	}
+}
+
+func (p *Pause) escapes(id string, hasSubagents bool) bool {
+	at, wasStopped := p.stoppedAt[id]
+	if !wasStopped || at.IsZero() {
+		return true
+	}
+	return !hasSubagents && p.clock().Sub(at) >= stopAgain
+}
+
+func (p *Pause) mayStopSubagents(s session.Info, running []agentwork.Subagent) bool {
+	if len(running) == 0 || s.Status == nil || s.Stopped != nil || s.Status.State == agentstate.Waiting || p.endsCommand(s) {
+		return false
+	}
+	escaped := p.stoppedAt[s.ID]
+	if works(s) && escaped.IsZero() || p.clock().Sub(escaped) < escAlone {
+		return false
+	}
+	sent := p.keysTo[s.ID]
+	return sent.times < mostKeys && p.clock().Sub(sent.at) >= keysAgain
+}
+
+func (p *Pause) keepOwn() {
+	own := map[string]bool{}
+	for id, t := range p.turns {
+		if t.by == operator {
+			own[id] = true
+		}
+	}
+	if !maps.Equal(own, p.now.Own) {
+		p.now.Own = own
+		p.save()
 	}
 }
 
@@ -245,7 +366,7 @@ func (p *Pause) mayStop(s session.Info) bool {
 	t.seen = true
 	p.turns[s.ID] = t
 	waitsForWord := t.by == unheard && p.clock().Sub(t.since) < hearsWithin
-	return s.Tool == nil && t.by != operator && !waitsForWord
+	return !p.endsCommand(s) && t.by != operator && !waitsForWord
 }
 
 func (p *Pause) save() {
@@ -255,5 +376,12 @@ func (p *Pause) save() {
 }
 
 func works(s session.Info) bool {
-	return s.Status != nil && s.Stopped == nil && s.Status.State == agentstate.Working
+	return s.Status != nil && s.Stopped == nil && s.Status.State == agentstate.Working && !s.Status.Rests
+}
+
+func (p *Pause) endsCommand(s session.Info) bool {
+	isFromBefore := func(t *agentwork.Tool) bool {
+		return t != nil && t.Name != startsSubagent && !t.Began().After(*p.now.Since)
+	}
+	return isFromBefore(s.Tool) || slices.ContainsFunc(agentwork.Running(s.Subagents), func(a agentwork.Subagent) bool { return isFromBefore(a.Tool) })
 }

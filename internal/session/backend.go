@@ -241,6 +241,7 @@ const (
 	WaitQueue WaitReason = "queue"
 	// WaitAsleep is only why a Prompt that is IfReady was refused.
 	WaitAsleep WaitReason = "asleep"
+	WaitPause  WaitReason = "pause" // the Operator paused all work
 
 	// These hold only a restart, which would end what they name.
 	WaitBackground WaitReason = "background" // background tasks run on after the turn
@@ -416,6 +417,9 @@ type Prompt struct {
 	// too: so it can be taken back until it is typed (Backend.Withdraw), and the
 	// host tells when it is. No client gives one.
 	Key string `json:"-"`
+	// Operator says that the Operator sends it, so it passes a pause of all work.
+	// The core sets it from who asks; no client can.
+	Operator bool `json:"-"`
 }
 
 // Delivery is what became of a prompt.

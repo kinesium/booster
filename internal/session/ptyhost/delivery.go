@@ -53,6 +53,10 @@ type delivery struct {
 	changed func(queue bool)
 	// told, when set, runs after a waiting prompt with a key was typed.
 	told func(key string)
+	// paused reports whether the Operator paused all work, and passes, which runs
+	// before a prompt of theirs is typed, that the turn it begins is theirs.
+	paused func() bool
+	passes func()
 
 	// typing is held while something is written into the program, so that a
 	// key of the Operator's comes before a prompt is looked at or after its
@@ -74,10 +78,11 @@ type delivery struct {
 }
 
 type waitingPrompt struct {
-	text   string
-	submit bool
-	key    string // see session.Prompt.Key
-	close  bool   // ends the program in place of typing a prompt
+	text     string
+	submit   bool
+	key      string // see session.Prompt.Key
+	operator bool   // see session.Prompt.Operator
+	close    bool   // ends the program in place of typing a prompt
 }
 
 type typedPrompt struct {
@@ -109,18 +114,42 @@ func (s *ptySession) deliver(p session.Prompt) (session.Delivery, error) {
 		d.dropCloses()
 	}
 	if p.Key != "" {
-		return s.wait(waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key})
+		return s.wait(waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator})
 	}
-	if !p.WhenIdle && !p.IfReady {
+	held := !p.Operator && d.paused()
+	if !p.WhenIdle && !p.IfReady && !held {
+		d.passesOf(p.Operator)
 		return session.Delivery{}, s.typeNow(p.Text, p.Submit)
 	}
 	switch reason := s.notReady(time.Now()); {
+	case held && p.IfReady:
+		return session.Delivery{NotReady: session.WaitPause}, nil
+	case held:
 	case reason == "":
+		d.passesOf(p.Operator)
 		return session.Delivery{}, s.typePrompt(p.Text, p.Submit)
 	case p.IfReady:
 		return session.Delivery{NotReady: reason}, nil
 	}
-	return s.wait(waitingPrompt{text: p.Text, submit: p.Submit})
+	return s.wait(waitingPrompt{text: p.Text, submit: p.Submit, operator: p.Operator})
+}
+
+func (d *delivery) passesOf(operator bool) {
+	if operator {
+		d.passes()
+	}
+}
+
+// joins puts p at the end of the line. In a pause a prompt of the Operator's
+// stands before those that the pause holds.
+func (d *delivery) joins(p waitingPrompt) {
+	at := len(d.waiting)
+	if p.operator && d.paused() {
+		if held := slices.IndexFunc(d.waiting, func(w waitingPrompt) bool { return !w.operator }); held >= 0 {
+			at = held
+		}
+	}
+	d.waiting = slices.Insert(d.waiting, at, p)
 }
 
 // takes says why the session takes nothing any more; the caller holds typing.
@@ -166,7 +195,7 @@ func (s *ptySession) wait(p waitingPrompt) (session.Delivery, error) {
 		d.mu.Unlock()
 		return session.Delivery{}, session.ErrQueueFull
 	}
-	d.waiting = append(d.waiting, p)
+	d.joins(p)
 	d.mu.Unlock()
 	s.look(time.Now())
 	d.tell(true)
@@ -237,6 +266,15 @@ func (s *ptySession) blocked(now time.Time) session.WaitReason {
 		return session.WaitQuiet
 	}
 	return ""
+}
+
+// holds says why the first prompt of the line may not be typed now; "" when it
+// may.
+func (s *ptySession) holds(next waitingPrompt, now time.Time) session.WaitReason {
+	if !next.close && !next.operator && s.delivery.paused() {
+		return session.WaitPause
+	}
+	return s.blocked(now)
 }
 
 // standing is what stands in the agent's input, and whether the screen was
@@ -368,6 +406,7 @@ func (s *ptySession) deliverNow() error {
 	if stands, _ := s.settled(func(now standing) bool { return now != standsElse }); stands == standsElse {
 		return session.ErrNoInput
 	}
+	d.passes()
 	if err := s.typeNow(next.text, next.submit); err != nil {
 		return err
 	}
@@ -489,7 +528,8 @@ func (s *ptySession) deliverNext(now time.Time) bool {
 			return false
 		}
 		log.Printf("session %s: the close when idle failed: %v", s.info.ID, err)
-	case s.blocked(now) == "":
+	case s.holds(next, now) == "":
+		d.passesOf(next.operator)
 		if err := s.typePrompt(next.text, next.submit); err != nil {
 			// It waits on: an editor that the agent opened takes no paste.
 			d.fails(s.info.ID, err)
@@ -521,7 +561,8 @@ func (d *delivery) fails(id string, err error) {
 // look keeps why the first prompt waits, and reports whether that changed.
 func (s *ptySession) look(now time.Time) bool {
 	d := &s.delivery
-	reason := s.blocked(now)
+	next, _ := d.first()
+	reason := s.holds(next, now)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if reason == "" {
@@ -538,7 +579,7 @@ func (s *ptySession) look(now time.Time) bool {
 // restore puts back the prompts that waited when the last core stopped.
 func (d *delivery) restore(prompts []savedPrompt) {
 	for _, p := range prompts {
-		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key})
+		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, operator: p.Operator})
 	}
 	d.reason = session.WaitTurn
 }
@@ -559,7 +600,7 @@ func (d *delivery) prompts() []savedPrompt {
 	var out []savedPrompt
 	for _, p := range d.waiting {
 		if !p.close {
-			out = append(out, savedPrompt{Text: p.text, Submit: p.submit, Key: p.key})
+			out = append(out, savedPrompt{Text: p.text, Submit: p.submit, Key: p.key, Operator: p.operator})
 		}
 	}
 	return out

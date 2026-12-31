@@ -72,6 +72,11 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// Paused, when set, reports whether the Operator paused all work: then what
+	// others than the Operator send waits. Passes, when set, runs before a prompt
+	// of the Operator's is typed, and at an Enter of theirs. Neither may block or call the Host.
+	Paused func() bool
+	Passes func(id string)
 	// ConversationFolder makes the folder of a new conversation from its first
 	// prompt; nil for a host that starts none.
 	ConversationFolder func(prompt string) (string, error)
@@ -304,7 +309,11 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	if r.First != "" {
 		how.resume, how.prompt = false, r.First
 	}
-	if !prog.takesFirst(how.prompt, h.opts.maxArgument) {
+	held := how.prompt != "" && r.StartedBy != "" && h.paused()
+	if how.prompt != "" && r.StartedBy == "" {
+		h.passes(r.ID)
+	}
+	if held || !prog.takesFirst(how.prompt, h.opts.maxArgument) {
 		how.line = append([]waitingPrompt{{text: how.prompt, submit: true}}, how.line...)
 		how.prompt, r.First = "", ""
 	}
@@ -366,7 +375,8 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 		answered: make(chan struct{}),
 		input:    input{source: prog.Input},
 		aside:    prog.Aside,
-		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
+		stopSubs: prog.StopSubagents,
+		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged, paused: h.paused, passes: func() { h.passes(r.ID) }},
 		tasks:    tasks{poll: h.opts.tasksPoll},
 		scopes:   h.opts.Scopes,
 	}
@@ -559,12 +569,23 @@ func (h *Host) Write(id string, input []byte) error {
 		}
 		s.input.typed(input, s.agent.Activity(), time.Now())
 		before := s.agent.Unanswered()
+		if agentstate.Submits(input) {
+			h.passes(id)
+		}
 		s.agent.Input(input)
 		if s.agent.Unanswered() != before {
 			h.save()
 		}
 		return s.write(input)
 	})
+}
+
+func (h *Host) paused() bool { return h.opts.Paused != nil && h.opts.Paused() }
+
+func (h *Host) passes(id string) {
+	if h.opts.Passes != nil {
+		h.opts.Passes(id)
+	}
 }
 
 func (h *Host) Interrupt(id string) error {
@@ -583,6 +604,29 @@ func (h *Host) Interrupt(id string) error {
 		interrupt := []byte{esc}
 		s.agent.Input(interrupt)
 		return s.write(interrupt)
+	})
+}
+
+const betweenStops = 400 * time.Millisecond
+
+func (h *Host) StopSubagents(id string) error {
+	return h.on(id, func(s *ptySession) error {
+		if s.agent == nil || s.stopSubs == "" {
+			return nil
+		}
+		s.delivery.typing.Lock()
+		defer s.delivery.typing.Unlock()
+		if err := s.delivery.takes(); err != nil {
+			return err
+		}
+		if s.down.Load() || s.agent.Activity().Status.State == agentstate.Waiting {
+			return nil
+		}
+		if err := s.write([]byte(s.stopSubs)); err != nil {
+			return err
+		}
+		time.Sleep(betweenStops)
+		return s.write([]byte(s.stopSubs))
 	})
 }
 

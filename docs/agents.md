@@ -453,7 +453,11 @@ no agent gets its prompt at once.
 a `/clear`: it is typed only where it would not have to wait. Otherwise nothing
 is typed or kept, and the command exits with status 3 and says `not ready:`
 with the reason on stderr: `turn`, `question`, `draft`, `panel` (a menu),
-`quiet`, or `queue` when other prompts wait before it.
+`quiet`, `queue` when other prompts wait before it, or `pause`.
+
+In a [pause of all work](window.md#pausing-all-work) every prompt that a program or an agent sends
+waits, also one with `-now`, and only the Operator's own goes through. A worker that an agent
+starts then begins with an empty input, and its first prompt waits as any other.
 
 Whether text stands in the input is read where it is certain: for Claude Code
 from its input box on the core's own screen of the session, where a hint is

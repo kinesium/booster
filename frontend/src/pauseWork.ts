@@ -8,11 +8,12 @@ export interface WorkNow {
 }
 
 const worksNow = (s: Session) => !s.stopped && s.status?.state === "working";
+const runsCommand = (s: Session) => (!!s.tool && s.tool.name !== "Agent") || !!s.subagents?.some((a) => !a.ended && !!a.tool);
 
 export function workNow(sessions: readonly Session[]): WorkNow {
   return {
-    thinks: sessions.filter((s) => worksNow(s) && !s.tool),
-    runs: sessions.filter((s) => worksNow(s) && !!s.tool),
+    thinks: sessions.filter((s) => worksNow(s) && !runsCommand(s)),
+    runs: sessions.filter((s) => worksNow(s) && runsCommand(s)),
     asks: sessions.filter((s) => !s.stopped && s.status?.state === "waiting"),
   };
 }

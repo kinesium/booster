@@ -292,7 +292,7 @@ func (s *Server) handleSendBack(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return cards.Session{}, err
 			}
-			_, err = s.backend.Prompt(info.ID, session.Prompt{Text: prompt, Submit: true, WhenIdle: true, KeepOpen: true})
+			_, err = s.backend.Prompt(info.ID, session.Prompt{Text: prompt, Submit: true, WhenIdle: true, KeepOpen: true, Operator: askedBy(r) == cards.Operator})
 			return s.named(info), err
 		})
 	})

@@ -3,6 +3,7 @@ package core
 import (
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stevetosak/booster/internal/pause"
@@ -25,6 +26,9 @@ func TestTheWindowPausesAllWorkAndGoesOn(t *testing.T) {
 	}
 	if code := callAsWindow(t, p, "POST", "/api/pause", pauseAllRequest{Paused: true}, nil); code != http.StatusOK || pauses.State() == nil {
 		t.Errorf("the pause: %d, %+v", code, pauses.State())
+	}
+	if err := NewClient(p).DeliverNow("any"); err == nil || !strings.Contains(err.Error(), errPaused.Error()) {
+		t.Errorf("an agent delivers in the pause: %v", err)
 	}
 	if code := callAsWindow(t, p, "POST", "/api/pause", pauseAllRequest{}, nil); code != http.StatusOK || pauses.State() != nil {
 		t.Errorf("go on: %d, %+v", code, pauses.State())

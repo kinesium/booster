@@ -50,9 +50,15 @@ type Subagent struct {
 	Task    string    `json:"task,omitempty"`   // what it was asked, in a few words
 	Started time.Time `json:"started,omitzero"` // none when only its end was seen
 	Ended   time.Time `json:"ended,omitzero"`   // none while it runs
+	Tool    *Tool     `json:"tool,omitempty"`   // the long tool that it runs now, such as a command
 }
 
 func (s Subagent) running() bool { return s.Ended.IsZero() }
+
+// Running are those that have not ended.
+func Running(all []Subagent) []Subagent {
+	return slices.DeleteFunc(slices.Clone(all), func(s Subagent) bool { return !s.running() })
+}
 
 // File is one file the agent wrote, or one of its subagents.
 type File struct {
@@ -93,6 +99,9 @@ type Report struct {
 	// Running is every subagent that runs when the agent's turn ends, with no
 	// times; an empty list says that none does, and nil says nothing.
 	Running []Subagent `json:"running,omitzero"`
+	// Gone are the ids of background tasks that ended, of which those that are
+	// subagents have ended too.
+	Gone []string `json:"gone,omitempty"`
 	// Files are the absolute paths of files just written, by the subagent By
 	// when it is set.
 	Files []string `json:"files,omitempty"`
@@ -101,7 +110,7 @@ type Report struct {
 
 // Empty says that the report says nothing.
 func (r Report) Empty() bool {
-	return r.Usage == nil && r.Limits == nil && r.Tool == nil && r.Subagent == nil && r.Running == nil && len(r.Files) == 0
+	return r.Usage == nil && r.Limits == nil && r.Tool == nil && r.Subagent == nil && r.Running == nil && len(r.Gone) == 0 && len(r.Files) == 0
 }
 
 // Check refuses a report that a Log cannot take.
@@ -148,9 +157,10 @@ type Log struct {
 
 	mu        sync.Mutex
 	usage     *Usage
-	tools     tools      // not saved: the program that ran them ends with the core
-	subagents []Subagent // the first started first
-	files     []File     // the first written first
+	tools     tools             // not saved: the program that ran them ends with the core
+	theirs    map[string]*tools // those of the subagents, by id; not saved either
+	subagents []Subagent        // the first started first
+	files     []File            // the first written first
 }
 
 // NewLog goes on from what a Log of the same session saved; nil for a new
@@ -178,7 +188,7 @@ func (l *Log) Report(r Report) bool {
 		l.usage, changed = &u, true
 	}
 	if r.Tool != nil {
-		changed = l.tools.take(*r.Tool, l.now()) || changed
+		changed = l.toolsOf(r.Tool.By).take(*r.Tool, l.now()) || changed
 	}
 	if r.Subagent != nil {
 		changed = l.subagent(*r.Subagent) || changed
@@ -189,11 +199,28 @@ func (l *Log) Report(r Report) bool {
 		}
 		changed = l.endExcept(r.Running) || changed
 	}
+	for _, id := range r.Gone {
+		changed = l.subagent(SubagentReport{Event: Ended, ID: id}) || changed
+	}
 	for _, path := range r.Files {
 		l.wrote(path, r.By)
 		changed = true
 	}
 	return changed
+}
+
+// toolsOf are the tools of the subagent by, or the agent's own with none.
+func (l *Log) toolsOf(by string) *tools {
+	if by == "" {
+		return &l.tools
+	}
+	if l.theirs == nil {
+		l.theirs = map[string]*tools{}
+	}
+	if l.theirs[by] == nil {
+		l.theirs[by] = &tools{}
+	}
+	return l.theirs[by]
 }
 
 // subagent takes one event of a subagent, and reports whether it changed the
@@ -253,6 +280,7 @@ func (l *Log) dropEnded() {
 		if ended <= maxEnded {
 			return
 		}
+		delete(l.theirs, l.subagents[first].ID)
 		l.subagents = slices.Delete(l.subagents, first, first+1)
 	}
 }
@@ -301,7 +329,14 @@ func (l *Log) Tool() *Tool {
 func (l *Log) Subagents() []Subagent {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return slices.Clone(l.subagents)
+	all := slices.Clone(l.subagents)
+	for i := range all {
+		all[i].Tool = nil
+		if t := l.theirs[all[i].ID]; t != nil && all[i].running() {
+			all[i].Tool = t.last()
+		}
+	}
+	return all
 }
 
 // Files are the files written, the first written first.

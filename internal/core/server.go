@@ -341,6 +341,10 @@ func (s *Server) routes() http.Handler {
 		s.reply(w, s.backend.Sleep(r.PathValue("id")), nil)
 	})
 	mux.HandleFunc("POST /api/sessions/{id}/deliver", func(w http.ResponseWriter, r *http.Request) {
+		if askedBy(r) != cards.Operator && s.pause.Holds() {
+			s.reply(w, errPaused, nil)
+			return
+		}
 		s.reply(w, s.backend.DeliverNow(r.PathValue("id")), nil)
 	})
 	// Only the Operator can say it: an agent could hide what it asks.
@@ -490,6 +494,7 @@ func (s *Server) handlePrompt(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	req.Operator = askedBy(r) == cards.Operator
 	delivery, err := s.backend.Prompt(r.PathValue("id"), req)
 	s.reply(w, err, delivery)
 }

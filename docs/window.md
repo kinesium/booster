@@ -68,6 +68,18 @@ type in a session yourself still gets its answer; after it the agent stands stil
 Background tasks run on to their end. Go on tells each agent that was stopped to go on where it
 was, and lets the cards start.
 
+Subagents in the background stop as well, once the command that ran at the pause has ended, and
+Go on tells their agent to start them again. Claude Code has one key for this. In that session the
+key also ends the replies to comments on artifacts, and Claude Code says so there. While an agent
+asks you something its subagents go on, since a key would answer the question.
+
+What programs send waits in the line of its session until Go on: a prompt from another agent, the
+result of a worker, a woken card, and the first prompt of a worker that an agent starts. The bar
+over the session says that all work is paused, and Deliver now there is yours alone. An agent that
+wakes itself at a time it planned is stopped like any other. Only what you type in a terminal and
+end with Enter, or send from the window, counts as your word. A prompt from the Claude app on a
+phone does not, so its turn is stopped too.
+
 The pause is for this machine and stays over a restart of booster. Only the window pauses the
 work, so no agent can do it.
 

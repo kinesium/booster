@@ -101,7 +101,7 @@ export interface Brief {
 }
 
 /** What a restart of a session waits for. */
-export type RestartHold = WaitingPrompts["reason"] | "queue" | "background" | "wakeup" | "trial" | "program";
+export type RestartHold = Exclude<WaitingPrompts["reason"], "pause"> | "queue" | "background" | "wakeup" | "trial" | "program";
 
 /** The harnesses that are installed now, for the kinds that have a session, and what holds the restart of each agent's session; none when nothing does. */
 export interface RestartPlan {
@@ -112,7 +112,7 @@ export interface RestartPlan {
 export interface WaitingPrompts {
   count: number;
   /** Why the first one waits now: the agent works or asks, the Operator's unsent text or a menu is in the input's place, or the agent is not quiet yet. */
-  reason: "turn" | "question" | "draft" | "panel" | "quiet";
+  reason: "turn" | "question" | "draft" | "panel" | "quiet" | "pause";
   /** How the first one starts, on one line. */
   first: string;
 }
@@ -183,6 +183,8 @@ export interface Subagent {
   started?: string;
   /** None while it runs. */
   ended?: string;
+  /** The long tool that it runs now, such as a command. */
+  tool?: ToolNow;
 }
 
 /** A part of the account's usage limits: how much is used, and when it starts anew. */

@@ -33,7 +33,7 @@ func TestClaudeWork(t *testing.T) {
 		`{"hook_event_name":"StopFailure"}`: turn,
 
 		`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"/src/a.go","content":"x"},"tool_response":{"type":"create"}}`:                                      files("", "/src/a.go"),
-		`{"hook_event_name":"PostToolUse","tool_name":"Edit","agent_id":"a1","agent_type":"Explore","tool_input":{"file_path":"/src/a.go"},"tool_response":{}}`:                             files("a1", "/src/a.go"),
+		`{"hook_event_name":"PostToolUse","tool_name":"Edit","agent_id":"a1","agent_type":"Explore","tool_input":{"file_path":"/src/a.go"},"tool_response":{}}`:                             {Files: []string{"/src/a.go"}, By: "a1"},
 		`{"hook_event_name":"PostToolUse","tool_name":"NotebookEdit","tool_input":{"notebook_path":"/src/n.ipynb"},"tool_response":{}}`:                                                     files("", "/src/n.ipynb"),
 		`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"a.go"}}`:                                                                                           nil,
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":"a"}}`:                                                                 nil,
@@ -41,6 +41,8 @@ func TestClaudeWork(t *testing.T) {
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"x"},"tool_response":{"bashEditDiff":{"changedFiles":["/src/b"],"deletedFiles":["/src/b"]}}}`:          nil,
 
 		`{"hook_event_name":"UserPromptSubmit","prompt":"hi"}`: turn,
+		`{"hook_event_name":"UserPromptSubmit","prompt":"<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>\n</task-notification>\n<task-notification><task-id>b2</task-id></task-notification>"}`: {Tool: turn.Tool, Gone: []string{"a1", "b2"}},
+		`{"hook_event_name":"UserPromptSubmit","prompt":"what is <task-id>a1</task-id>?"}`:                                                                                                                          turn,
 	} {
 		h, err := ReadClaudeHook(strings.NewReader(input))
 		if err != nil {
@@ -68,7 +70,8 @@ func TestClaudeToolNow(t *testing.T) {
 		`{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_use_id":"t1","tool_input":{"questions":[{"question":"Which one?"},{"question":"And?"}]}}`: started("AskUserQuestion", "Which one?"),
 		`{"hook_event_name":"PreToolUse","tool_name":"mcp__drive__list","tool_use_id":"t1","tool_input":{"page":2}}`:                                                   started("mcp__drive__list", ""),
 		`{"hook_event_name":"PreToolUse","tool_name":"mcp__drive__find","tool_use_id":"t1","tool_input":"text"}`:                                                       started("mcp__drive__find", ""),
-		`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"t1","agent_id":"a1","tool_input":{"command":"ls"}}`:                                         nil, // a subagent's
+		`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"t1","agent_id":"a1","tool_input":{"command":"ls"}}`:                                         {Event: agentwork.Started, ID: "t1", Name: "Bash", Detail: "ls", By: "a1"},
+		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"t1","agent_id":"a1"}`:                                                                      {Event: agentwork.Ended, ID: "t1", By: "a1"},
 		`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`:                                                                            nil, // no id to end it by
 		`{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"t1","tool_response":{"stdout":""}}`:                                                        ended,
 		`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_use_id":"t1","tool_input":{"file_path":"/src/a.go"}}`:                                              ended,
