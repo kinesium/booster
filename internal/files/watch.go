@@ -64,10 +64,14 @@ func NewWatch() (*Watch, error) {
 // Ready gets a value when changes wait to be taken.
 func (w *Watch) Ready() <-chan struct{} { return w.ready }
 
-// Take gives the changes that wait, and forgets them.
-func (w *Watch) Take() Changes {
+// Take gives the changes that wait, and forgets them; false when none do: a new
+// checkout can drop them after Ready told of them.
+func (w *Watch) Take() (Changes, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if !w.all && len(w.pending) == 0 {
+		return Changes{}, false
+	}
 	c := Changes{Dir: string(w.dir), All: w.all}
 	if !w.all {
 		for p := range w.pending {
@@ -76,7 +80,7 @@ func (w *Watch) Take() Changes {
 		slices.Sort(c.Paths)
 	}
 	w.pending, w.all = map[string]bool{}, false
-	return c
+	return c, true
 }
 
 // Set makes the watch watch these folders of a checkout ("" for its top)
@@ -93,6 +97,10 @@ func (w *Watch) Set(c Checkout, folders []string) {
 	defer w.mu.Unlock()
 	if c != w.dir {
 		w.pending, w.all, w.dir = map[string]bool{}, false, c
+		if w.timer != nil {
+			w.timer.Stop()
+			w.timer = nil
+		}
 	}
 	for abs := range w.folders {
 		if _, ok := want[abs]; !ok {
@@ -160,17 +168,23 @@ func (w *Watch) note(name string, all bool) {
 	} else {
 		return // the folder was let go meanwhile
 	}
-	if w.timer == nil {
-		w.timer = time.AfterFunc(settle, func() {
-			w.mu.Lock()
-			w.timer = nil
-			w.mu.Unlock()
-			select {
-			case w.ready <- struct{}{}:
-			default:
-			}
-		})
+	if w.timer != nil {
+		return
 	}
+	var timer *time.Timer
+	timer = time.AfterFunc(settle, func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if w.timer != timer {
+			return // it is of the checkout before
+		}
+		w.timer = nil
+		select {
+		case w.ready <- struct{}{}:
+		default:
+		}
+	})
+	w.timer = timer
 }
 
 // folder is a folder of the checkout by its real absolute path and by its
