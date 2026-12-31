@@ -16,6 +16,16 @@ const past = async (s) => (await get("/api/past")).sessions.find((o) => o.id ===
 const sees = async (what, expression) => isTrue(what, !!(await until(what, expression, slow)));
 const hasRow = (what, s) => sees(what, `!!${rowOf(s)}`);
 const hasNone = (what, s) => sees(what, `!${rowOf(s)}`);
+async function isNow(state, s) {
+  await eventually(`the agent is ${state}`, async () => {
+    const { status, waiting } = (await now(s)) ?? {};
+    return status?.state === state && !waiting;
+  }, slow);
+}
+const hasKeys = async (what) => {
+  await sees(what, `!!document.activeElement.closest(".stage .term")?.offsetParent`);
+  await wait(500);
+};
 const report = (name) => `[...document.querySelectorAll(".thread-column .report-card")].find((c) => c.querySelector("b").innerText === ${JSON.stringify(name)})`;
 const onHarbor = () => click("ha", { within: `[aria-label="The Agent harbor"]` });
 
@@ -63,19 +73,20 @@ async function closedTasks(main) {
   await hasNone("a turn that ended leaves no row", unmet);
 
   lets("work", unmet);
+  await isNow("working", unmet);
   await hasRow("a session whose agent works again has its row again", unmet);
   await shot("3-works-again");
   writeFileSync(at("home/turn-ends"), "");
   await hasNone("and loses it with the end of the turn", unmet);
   lets("ask", unmet);
+  await isNow("waiting", unmet);
   await hasRow("one whose agent asks has its row again", unmet);
   await opens("Print label");
   await until("the report has the way to its session", `!!${report("Print label")}.querySelector(".act.quiet")`);
   await evaluate(`${report("Print label")}.querySelector(".act.quiet").focus()`);
   await key("Enter");
   await sees("the way in the report shows the session, by the keys", `${rowOf(unmet)}?.getAttribute("aria-current") === "true"`);
-  await evaluate(`document.querySelector(".stage .term textarea").focus()`);
-  await wait(500);
+  await hasKeys("which has the keys");
   await key("Enter");
   await hasNone("once it has its answer the row goes", unmet);
 
@@ -91,8 +102,7 @@ async function closedTasks(main) {
   await shot("4-unsent-text");
   await evaluate(`${rowOf(unmet)}.click()`);
   await until("the session is on the screen", `${rowOf(unmet)}?.getAttribute("aria-current") === "true"`);
-  await evaluate(`document.querySelector(".stage .term textarea").focus()`);
-  await wait(500);
+  await hasKeys("which has the keys");
   await key("Enter");
   await eventually("the unsent text was not lost", async () => promptsOf(unmet.id).at(-1) === "Ask the office", slow);
   await onHarbor();
@@ -218,12 +228,13 @@ await steps(async () => {
   await send("Page.reload");
   await until("the page has the Agents", says("harbor"), slow);
   await onHarbor();
-  await closedTasks(main);
-  await wholeWithParts(main);
-  await asleep(main);
-  await noReport(main);
-  await requests(main);
-  if (startsOwners) await cards(main);
+  const faults = [];
+  for (const part of [closedTasks, wholeWithParts, asleep, noReport, requests, ...(startsOwners ? [cards] : [])]) {
+    console.log(`\n${part.name}`);
+    await onHarbor();
+    await part(main).catch((e) => faults.push(`${part.name}: ${e.message}`));
+  }
+  if (faults.length) throw new Error(faults.join("\n\n"));
   const words = wordsOfKalfa();
   const knows = words.some((l) => l.includes("-until-seen"));
   isTrue(knows ? "kalfa said the end of each Task and request in the new form" : `this kalfa has not the new form, and booster worked the ends out: ${words.length} calls of the old one`, !knows || ["feat-evening-reminder", "feat-print-label", "new-pier", "feat-pier-planks"].every((t) => words.some((l) => l.startsWith(`close -idle -until-seen -finished ${t} `))) && words.some((l) => l.startsWith("close -idle -until-seen -request ")));
