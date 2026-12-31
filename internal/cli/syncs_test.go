@@ -135,6 +135,49 @@ func (c *syncingCore) view() (v struct {
 	return v
 }
 
+// TestATakeoverWaitsForOneSync: for the one that goes on when it begins, and not for one that
+// a card asks for meanwhile, nor for the one of another process that kalfa tells of.
+func TestATakeoverWaitsForOneSync(t *testing.T) {
+	t.Parallel()
+	c := newSyncingCore(t)
+	c.says(`{"schema":2,"syncs":true,"state":"in-step","busy":true,"waiting":0,"old-kalfa-on":[]}`)
+	c.first(`while [ ! -e "` + c.dir + `/go" ] && [ $((waits += 1)) -lt 1200 ]; do sleep 0.05; done`)
+	c.start("-syncs", "-kalfa-places")
+	first := []string{"sync state --json", "sync run --json --limit 20 --code"}
+	eventually(t, "the first sync", func() bool { return slices.Equal(c.syncs(), first) })
+
+	next := copyOf(t, filepath.Join(c.dir, "booster-next"))
+	waits, over := make(chan string, 9), make(chan error, 1)
+	go func() {
+		over <- core.NewClient(core.PathsIn(filepath.Join(c.dir, "booster-try"))).TakeOver(next, func(what string) { waits <- what })
+	}()
+	select {
+	case what := <-waits:
+		if what != "the memory sync" {
+			t.Fatalf("the takeover waits for %s", what)
+		}
+	case err := <-over:
+		t.Fatalf("the takeover did not wait for the sync: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the takeover does not say what it waits for")
+	}
+	c.writesACard()
+	time.Sleep(1500 * time.Millisecond) // the run for the card is due
+	c.write("go", "")
+	select {
+	case err := <-over:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the takeover waits on, though the sync has ended")
+	}
+	eventually(t, "the sync of the next core", func() bool { return len(c.syncs()) >= 4 })
+	if got, want := c.syncs()[:4], append(first, first...); !slices.Equal(got, want) {
+		t.Errorf("kalfa ran %q, want %q", got, want)
+	}
+}
+
 // TestACoreSyncsByItself: at its start, after a card, and when the Operator comes to a
 // window, which hears how the machine stands. No system bus is there, so no sleep waits.
 func TestACoreSyncsByItself(t *testing.T) {

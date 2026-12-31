@@ -71,8 +71,8 @@ click it opens again as soon as no text waits to be sent.
 
 An update waits for no agent: turns, open questions, background tasks and
 commands in a shell run on ([how](stack.md#another-build-takes-over)). It waits only
-for short work of booster itself, as the clone of a repository or a memory sync, for
-a minute at most, and says so.
+for short work of booster itself, as the clone of a repository or the memory sync that
+goes on when it begins, for a minute at most, and says so.
 An open window saves its files, closes, and opens again as the new version: in its
 place, on its workspace, with the session that it showed, and without the keys when
 another window had them. It does so once nobody touched it for three seconds. Text
