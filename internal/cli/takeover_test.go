@@ -53,7 +53,7 @@ func scratchHome(t *testing.T) (dir string, environ []string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir, []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "SHELL=" + bash, "TERM=xterm", "XDG_RUNTIME_DIR=" + dir, "GORACE=atexit_sleep_ms=0", "TEST_RUN_BOOSTER=1"}
+	return dir, []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "SHELL=" + bash, "TERM=xterm", "XDG_RUNTIME_DIR=" + dir, "GORACE=atexit_sleep_ms=0", asBooster()}
 }
 
 // TestAnotherBuildTakesOver: the core becomes another program and stays the same

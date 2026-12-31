@@ -65,7 +65,7 @@ func boosterIn(t *testing.T, dir, socket string, args ...string) (status int, st
 	var out, errs strings.Builder
 	cmd := exec.Command(self, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "TEST_RUN_BOOSTER=1", agents.EnvSocket+"="+socket, instance.EnvName+"=",
+	cmd.Env = append(os.Environ(), asBooster(), agents.EnvSocket+"="+socket, instance.EnvName+"=",
 		"GORACE=atexit_sleep_ms=0") // the race detector waits 1 s at exit
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	var exit *exec.ExitError

@@ -188,7 +188,7 @@ func TestRelay(t *testing.T) {
 func TestCloseEndsTheGroup(t *testing.T) {
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "child")
-	script := fmt.Sprintf(`sleep 60 & echo $! > %s; trap '' TERM; while :; do sleep 0.1; done`, pidFile)
+	script := fmt.Sprintf(`sleep 60 & echo $! > %s; trap '' TERM; for i in $(seq 600); do sleep 0.1; done`, pidFile)
 	pool := NewPool([]Language{{Name: "stubborn", Command: "sh", Args: []string{"-c", script}}}, os.Environ())
 	_, err := pool.Start(pool.languages[0], dir)
 	if err != nil {

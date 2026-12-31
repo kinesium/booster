@@ -63,7 +63,7 @@ case "$1 $2" in
 esac
 `)
 	c.environ = []string{"HOME=" + dir, "PATH=" + filepath.Join(dir, "bin") + ":/usr/bin:/bin", "SHELL=/bin/sh", "TERM=dumb", "XDG_RUNTIME_DIR=" + dir, "XDG_DATA_HOME=" + filepath.Join(dir, "data"),
-		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=try", "TEST_RUN_BOOSTER=1", "GORACE=atexit_sleep_ms=0"}
+		"DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere", "DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nowhere", instance.EnvName + "=try", asBooster(), "GORACE=atexit_sleep_ms=0"}
 	return c
 }
 

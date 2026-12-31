@@ -26,7 +26,7 @@ path=$(printf %s "$last" | sed "s/^git-upload-pack '\/*\(.*\)'$/\1/")
 case $path in
 */denied.git) echo "git@github.com: Permission denied (publickey)." >&2; exit 255 ;;
 */slow.git) : >"$REMOTES/asked"; exec sleep 60 ;;
-*/late.git) : >"$REMOTES/asked"; while [ ! -e "$REMOTES/go" ]; do sleep 0.02; done ;;
+*/late.git) : >"$REMOTES/asked"; while [ ! -e "$REMOTES/go" ] && [ $((waits += 1)) -lt 3000 ]; do sleep 0.02; done ;;
 esac
 exec git-upload-pack "$REMOTES/$path"
 `
