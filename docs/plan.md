@@ -543,7 +543,7 @@ in a request when its step begins.
 - [ ] (e) Both: only the owner asks, and a stuck Task stands in For you. Seen with one case of each. That a remark reaches the owner is step (d) of [part 21](#21-the-global-session), and that a worker leads its Task is step (h).
 - [ ] (f) booster: a thread sleeps and wakes, and booster proposes a new one when the subject changes. Seen in a day with three subjects.
 - [x] (g) kalfa: a hook refuses a file change, a commit and a merge in a thread, and the rules and skills say thread and owner. Seen when an edit is refused and a card is still written. (kalfa PR #198; `frontend/scripts/leads-run.mjs`)
-- [ ] (h) Both: a worker that finds a second part starts it and leads its Task. It gets the result as a prompt, booster shows its parts below it, and they end with it. Seen with a worker that leads a part and a request. (`frontend/scripts/leads-run.mjs`)
+- [x] (h) Both: a worker that finds a second part starts it and leads its Task. It gets the result as a prompt, booster shows its parts below it, and they end with it. Seen with a worker that leads a part and a request. (kalfa PR #199, PR #255; `frontend/scripts/leads-run.mjs`)
 
 ## 18. The calm Agents tree
 

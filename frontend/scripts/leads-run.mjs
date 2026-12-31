@@ -69,6 +69,10 @@ await steps(async () => {
   const part = await gives(lead, "feat/pier-lamps", "The lamps of the pier");
   kalfaAs(lead, ["agents", "request", "new", "--to", "ledger", "--summary", "What does the pier cost"], "What: the cost.\n");
   isTrue("its Task names both parts", taskOf("feat-new-pier").parts?.map((p) => p.kind).join() === "task,thread");
+  await get("/api/agents?refresh=1"); // the core keeps what it read of the requests for a minute
+  await send("Page.reload");
+  await until("the page has the Agents again", says("harbor"));
+  await click("ha", { within: `[aria-label="The Agent harbor"]` });
   await until("the worker leads: its part and its request stand below it", `${branchOf(lead)}?.querySelector('[data-session="${part.id}"]') && ${branchOf(lead)}.querySelector(".gsent")?.innerText.includes("What does the pier cost")`, slow);
   isTrue("it is the session that it was", (await now(lead)).kalfaRole === "worker" && (await now(lead)).dir === lead.dir);
   await shot("1-leads");
