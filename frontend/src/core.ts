@@ -1669,6 +1669,11 @@ export class Core {
     return this.call("POST", `/api/agents/${encodeURIComponent(name)}/main`, { size });
   }
 
+  /** One more thread of a kalfa Agent, with its first prompt. */
+  beginThread(name: string, kind: AgentKind, prompt: string, size: Size): Promise<SessionInfo> {
+    return this.call("POST", `/api/agents/${encodeURIComponent(name)}/threads`, { kind, prompt, size });
+  }
+
   /** The shell of a checkout, or of a folder in no Project: the one that runs there, else a new one. */
   shellOf(dir: string, size: Size): Promise<SessionInfo> {
     return this.call("POST", "/api/sessions", { kind: "shell", dir, size, perCheckout: true });

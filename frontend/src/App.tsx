@@ -71,7 +71,7 @@ import { ForYou } from "./ForYou";
 import { asksIn, countsIn, forYouList } from "./forYouList";
 import type { ReportsProps } from "./ReportCard";
 import { ReportPlate } from "./ReportPlate";
-import { reportsOf } from "./reports";
+import { atLastThread, reportsOf } from "./reports";
 import { ThreadColumn } from "./ThreadColumn";
 import { runsOf } from "./threadRuns";
 import { useIsWide } from "./useWidth";
@@ -112,9 +112,9 @@ import { Paper } from "./CardWays";
 import { Bringing, type BringingDone } from "./bringing";
 import { EmptyRoom } from "./EmptyRoom";
 import { PromptBar } from "./PromptBar";
-import { movedTab } from "./desk";
+import { deskTabs, movedTab } from "./desk";
 import { TabRow } from "./TabRow";
-import { useDesk } from "./useDesk";
+import { useTabs, type TabPlace } from "./useTabs";
 import { Ways } from "./Ways";
 import { ImportProjects } from "./ImportProjects";
 import { addProjectText } from "./folders";
@@ -165,6 +165,7 @@ const draftKey = "booster.noteDraft";
 const noteProjectKey = "booster.noteProject";
 /** Where the page keeps the folded groups of the Agents tree. */
 const foldedKey = "booster.agentsFolded";
+const lastThreadsKey = "booster.lastThreads";
 /** The tree shows the recent past sessions: "1" or nothing. The core's settings file does not have it, since an older build would refuse the whole file. */
 const recentPastKey = "booster.recentPast";
 /** The last word on sessions that were not started again which the Operator dismissed. */
@@ -180,6 +181,15 @@ const columnNeeds = 820;
 const noOffers: Offer[] = [];
 
 /** The folded groups of the Agents tree. */
+function storedThreads(): Record<string, string> {
+  try {
+    const threads: unknown = JSON.parse(stored(lastThreadsKey));
+    return Object.fromEntries(Object.entries(threads ?? {}).filter((e): e is [string, string] => typeof e[1] === "string"));
+  } catch {
+    return {};
+  }
+}
+
 function storedFolded(): ReadonlySet<string> {
   try {
     const groups: unknown = JSON.parse(stored(foldedKey));
@@ -218,7 +228,7 @@ export function App() {
  * checkout. Closing the window leaves the sessions running in the core.
  */
 function WindowPage() {
-  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(deskTabKey), stored(agentsSeenKey) || new Date().toISOString()));
+  const [ui, dispatch] = useReducer(reduce, undefined, () => initial(stored(groupKey), params.session, stored(deskTabKey), stored(agentsSeenKey) || new Date().toISOString(), storedThreads()));
   const [connected, setConnected] = useState(true);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [unreachable, setUnreachable] = useState("");
@@ -324,7 +334,7 @@ function WindowPage() {
     const projects = answeredProjects(agents.tree);
     setAnswered((was) => (was.join("\n") === projects.join("\n") ? was : projects));
   }, [agents.tree]);
-  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, ui.feed?.projects), [agents.tree, sessions, ui.feed?.projects]);
+  const tree = useMemo(() => agents.tree && treeView(agents.tree, sessions, ui.feed?.projects, ui.lastThreads), [agents.tree, sessions, ui.feed?.projects, ui.lastThreads]);
   /** The Overview read kalfa again, so the core has the tree's part of it too. */
   const readTree = useCallback(() => agents.read(false), [agents.read]);
   const setup = useSetup(core, onSetup, ui.feed, () => agents.read(true));
@@ -369,7 +379,19 @@ function WindowPage() {
   const shows = (id: ViewId) => isOpen(layoutHere, slotPlace, id, !!projectAt);
   const showSession = useCallback((id: string) => dispatch({ type: "session", id }), []);
   const giveKeysBack = useRef(() => {});
-  const talk = useDesk({ core, sessions, tree, open: showsDesk, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onAgent: (name) => openAgent(name), onKeys: () => giveKeysBack.current() });
+  /** The Agent whose threads have the room on the screen, with the checkout of its store. */
+  const threadsHere = useMemo(() => {
+    const store = room === "agents" && !past ? crew.agent?.repositories.find((r) => r.key === crew.agent?.store && r.project && r.dir) : undefined;
+    return crew.agent && store ? { name: crew.agent.name, project: store.project!, dir: store.dir! } : null;
+  }, [crew.agent, room, past]);
+  const tabPlace = useMemo((): TabPlace | null => {
+    if (showsDesk) return { key: desk, tabs: deskTabs(sessions, tree) };
+    return threadsHere && { key: `agent ${threadsHere.name}`, tabs: crew.threads, agent: threadsHere.name };
+  }, [showsDesk, sessions, tree, threadsHere, crew.threads]);
+  const showsBar = showsDesk ? !shown : !!threadsHere && ui.bar === ui.group;
+  const talk = useTabs({ core, sessions, place: tabPlace, showsBar, shown, firstKind: page.sessionKind, terminal: () => pool.current?.shown(), measure, onShow: showSession, onAgent: (name) => openAgent(name), onKeys: () => giveKeysBack.current() });
+  /** The Desk always has its row; an Agent has one from its second thread on, and while a new one has not begun. */
+  const showsTabs = showsDesk || (!!threadsHere && (crew.threads.length > 1 || talk.news.length > 0));
   const mainId = crew.main?.id ?? "";
   const mainArea = useRef<HTMLElement>(null);
   const columnFits = useIsWide(mainArea, columnNeeds);
@@ -387,6 +409,10 @@ function WindowPage() {
     setColumnFolded(folded);
   };
   useEffect(() => dispatch({ type: "main", id: mainId }), [mainId]);
+  useEffect(() => {
+    if (talk.strayBar && mainId) dispatch({ type: "session", id: mainId });
+  }, [talk.strayBar, mainId]);
+  useEffect(() => store(lastThreadsKey, JSON.stringify(ui.lastThreads)), [ui.lastThreads]);
   const [folded, setFolded] = useState(storedFolded);
   const [footOpen, setFootOpen] = useState(false);
   /** The Agents view is to take the keys, once it is there. */
@@ -820,15 +846,15 @@ function WindowPage() {
     [attempt],
   );
 
-  /** The session whose name is a field now: in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
+  /** The session whose name is a field now: in its tab, else in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
   const renaming = ui.dialog?.kind === "rename" ? ui.dialog.session : null;
   const agentOnScreen = room ? crew.agent?.name : undefined;
   const treeLook = useMemo(() => ({ folded, agent: agentOnScreen, foot: footOpen }), [folded, agentOnScreen, footOpen]);
   const inTree = useCallback((id: string) => isOpen(layoutHere, slotPlace, "agents", false) && hasRow(tree, treeLook, id), [layoutHere, slotPlace, tree, treeLook]);
-  const renamedInTree = renaming !== null && inTree(renaming);
   const renamedInShells = shellsOpen && ui.shells.some((s) => s.id === renaming);
-  const inTabs = useCallback((id: string | null) => showsDesk && talk.tabs.some((s) => s.id === id), [showsDesk, talk.tabs]);
+  const inTabs = useCallback((id: string | null) => showsTabs && talk.tabs.some((s) => s.id === id), [showsTabs, talk.tabs]);
   const renamedInTabs = inTabs(renaming);
+  const renamedInTree = renaming !== null && !renamedInTabs && inTree(renaming);
   const renameNowhere = renaming !== null && !renamedInTree && !renamedInTabs && !renamedInShells && renaming !== shown?.id;
   useEffect(() => {
     if (renameNowhere) dispatch({ type: "dialog", dialog: null, only: "rename" });
@@ -976,12 +1002,14 @@ function WindowPage() {
   /** Shows an Agent's main session, which the core starts when none lives; the banner says why none can. */
   const openAgent = useCallback(
     (name: string) => {
+      const thread = tree?.groups.find((g) => g.agent.name === name)?.main;
+      if (thread) return dispatch({ type: "session", id: thread.session.id });
       if (opening.has(name)) return;
       setOpening((all) => new Set(all).add(name));
       const opened = core.openAgent(name, pool.current!.measure()).then((s) => dispatch({ type: "session", id: s.id }));
       attempt(opened.finally(() => setOpening((all) => new Set([...all].filter((a) => a !== name)))));
     },
-    [opening, attempt],
+    [opening, attempt, tree],
   );
   /** A session picked in the tree. */
   const openSession = (id: string) => {
@@ -1131,16 +1159,27 @@ function WindowPage() {
     talk.bar.current?.focus();
   }, [talk.bar]);
   const newTab = useCallback((folder?: DeskFolder) => {
-    talk.add(folder);
+    talk.add(desk, folder);
     toBar();
   }, [talk.add, toBar]);
-  /** Shows a tab of the Desk, also one whose agent has not begun. */
+  const toThreadBar = useCallback((project: string) => {
+    inShells.current = false;
+    dispatch({ type: "newThread", group: project });
+    talk.bar.current?.focus();
+  }, [talk.bar]);
+  const newThread = useCallback(() => {
+    if (!threadsHere || !tabPlace) return;
+    talk.add(tabPlace.key);
+    toThreadBar(threadsHere.project);
+  }, [threadsHere, tabPlace, talk.add, toThreadBar]);
+  /** Shows a tab of the row, also one whose agent has not begun. */
   const showTab = useCallback((id: string | null | undefined) => {
     if (!id) return;
     if (!talk.news.some((n) => n.key === id)) return dispatch({ type: "session", id });
     talk.show(id);
-    toBar();
-  }, [talk.news, talk.show, toBar]);
+    if (threadsHere) toThreadBar(threadsHere.project);
+    else toBar();
+  }, [talk.news, talk.show, threadsHere, toThreadBar, toBar]);
   const closeNew = useCallback((key: string) => {
     const left = talk.stops.filter((s) => s !== key);
     if (left.length === 0) return;
@@ -1172,8 +1211,14 @@ function WindowPage() {
         case "switch":
           return dispatch({ type: "dialog", dialog: { kind: "switch" } });
         case "new":
+          if (threadsHere && !ui.map) return newThread();
           if (ui.group === desk) return newTab();
           return openNew(ui.group, projectPlace(ui)?.dir);
+        case "newSession":
+          if (ui.group === desk) return newTab();
+          return openNew(ui.group, projectPlace(ui)?.dir);
+        case "newThread":
+          return newThread();
         case "desk":
           return goToWay(!showsDesk || ui.map);
         case "newTab":
@@ -1189,7 +1234,7 @@ function WindowPage() {
           if (pastShown) return dispatch({ type: "leavePast" });
           if (reading) return dispatch({ type: "transcript", at: null });
           if (inCode) return closeFile(code.checkout()?.active ?? null);
-          return shown ? close(shown) : showsDesk && talk.current && closeNew(talk.current);
+          return shown ? close(shown) : showsBar && talk.current && closeNew(talk.current);
         case "copy":
           return void (reading ? document.execCommand("copy") : ui.map || terminal?.copy());
         case "paste":
@@ -1199,7 +1244,7 @@ function WindowPage() {
           return inCode && !ui.map ? code.tab(c.index) : toSession(seatOf(crew, c.index)?.id);
         case "step":
           if (showsDesk && !ui.map) return showTab(neighbor(talk.stops, talk.current, c.step));
-          return inCode && !ui.map ? code.step(c.step) : toSession(neighbor(members.map((s) => s.id), currentSession(ui)?.id ?? null, c.step));
+          return inCode && !ui.map ? code.step(c.step) : showTab(neighbor([...(threadsHere ? talk.stops : crew.threads.map((s) => s.id)), ...crew.others.map((s) => s.id)], talk.current ?? currentSession(ui)?.id ?? null, c.step));
         case "travel":
           return code.travel(c.step);
         case "save":
@@ -1295,7 +1340,7 @@ function WindowPage() {
           return seen && questionIn(seen) && dropQuestion(seen.id);
       }
     },
-    [ui, seen, shown, room, crew, members, newTab, showTab, closeNew, talk.stops, talk.current, goToWay, onDesk, showsDesk, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, openTemporaryShell, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
+    [ui, seen, shown, room, crew, threadsHere, newThread, showsBar, newTab, showTab, closeNew, talk.stops, talk.current, goToWay, onDesk, showsDesk, close, deliver, dropQuestion, openNew, openNote, inCode, code, closeFile, toggleView, resetLayout, openConfig, editingConfig, config.back, config.room, askAbout, agentsKey, shellsKey, shownShell, shellTerminals, shellSearch, openShellHere, openTemporaryShell, followShells, transcript, pastShown, switchOrder, onBoard, onSetup, openAdd, openNewAgent, openImport, openOffers, board.root, sendCards, startCards, openArchive, attempt, nextWaiting, openElsewhere],
   );
 
   useEffect(() => {
@@ -1352,7 +1397,7 @@ function WindowPage() {
 
   const all = groups(ui);
   const counts = stateCounts(sessions);
-  const waits = forYouList(sessions, agents.tree, reports, params.home);
+  const waits = forYouList(sessions, agents.tree, atLastThread(reports, ui.lastThreads, sessions), params.home);
   const place = group && room ? placeIn(ui, group) : { branch: "", dir: "" };
   const active = checkout.files.find((f) => f.path === checkout.active);
   const dialog = ui.dialog;
@@ -1684,7 +1729,7 @@ function WindowPage() {
   /** What the main area shows: another place draws it again after a fault. */
   const mainPlace = [past ? `past ${past.session}` : "", room ? ui.group : ui.view, ui.room, shown?.id ?? "", transcript ? "transcript" : "", inCode ? (checkout.active ?? "") : (config.file?.path ?? "")].join("\n");
   /** What the island says of the place, and what more its tip has. */
-  const said = placeText(ui.map ? "map" : past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view, { agent: crew.agent?.name, session: agentsSession(ui), code: inCode ? place.branch || undefined : undefined, only: ui.board.project, working: counts.working });
+  const said = placeText(ui.map ? "map" : past ? "past" : ui.view === "sessions" ? (group ?? "board") : ui.view, { agent: crew.agent?.name, session: agentsSession(ui), begins: !!threadsHere && showsBar, code: inCode ? place.branch || undefined : undefined, only: ui.board.project, working: counts.working });
   const placeTip = [
     said.switches ? [place.branch, shortHome(place.dir)].filter(Boolean).join(", ") : ui.feed ? `${plural(ui.feed.projects.length, "Project", "Projects")}, ${plural(sessions.length, "session", "sessions")}` : "",
     counts.working > 0 ? workingText(counts) : "",
@@ -1792,7 +1837,7 @@ function WindowPage() {
               sessions: everySession,
               cards: everyCard,
               settings: settingHits,
-              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, desk: onDesk, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, column: atThread && columnFits, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
+              actions: actionsAt({ group: !!room && !!group, project: !!room && !!group?.project, desk: onDesk, threads: !!threadsHere && !ui.map, code: inCode && !ui.map, session: !!seen, prompt: !!seen && !!heldOf(seen)?.deliverable, question: !!seen && !!questionIn(seen), transcript: !!transcript, ordered: showsWrites && !!order?.session, picked: onBoard ? ui.board.picked.length : 0, unsorted: !cardSource.sort.running && cardSource.cards.some((c) => c.column === "inbox" && groupOf(c, cardSource) === "new"), agent: room === "agents" && !!crew.agent && !!crew.main, column: atThread && columnFits, file: inCode && !!checkout.active, shellKept: shells.shown.kept, temporary: shells.temporaryStays !== "", offers: offers.length > 0, owner: !groupProject || !agents.tree ? undefined : groupOwner ? "agent" : "none", agents: agentsOnly(sessions).length > 0, sync: !!syncSign, elsewhere: away.state.works.length > 0, update: !!update.view?.new }),
             }}
             files={projectAt ? { project: projectAt.project, load: () => core.paths(projectAt.project, projectAt.dir) } : null}
             symbols={
@@ -2115,7 +2160,7 @@ function WindowPage() {
   const doneOpen = (word: Word): Open => ({ key: word.key, action: "done", face: <DoneFace word={word} />, leaves: { after: stays.word, onLeave: news.leave } });
   /** The reports beside the session on the screen, for the column and for the plate. */
   const reportsHere: ReportsProps = {
-    reports: shown ? reportsOf(reports, shown.id) : noReports,
+    reports: shown ? reportsOf(reports, shown) : noReports,
     chosen: chosenReport,
     now,
     onChoose: setChosenReport,
@@ -2178,7 +2223,7 @@ function WindowPage() {
             <i className="gap" />
             <GlassKey title="Search Everywhere" keys="Shift Shift" icon={<Search />} onClick={() => dispatch({ type: "dialog", dialog: { kind: "everywhere" } })} />
             <GlassKey title="Write a note" keys={keyOf("note")} icon={<NotebookPen />} onClick={openNote} />
-            {room && group && !past && <GlassKey title={onDesk ? "New tab" : "New session"} keys={keyOf("new")} icon={<Plus />} onClick={() => run({ do: "new" })} />}
+            {room && group && !past && <GlassKey title={onDesk ? "New tab" : "New session"} keys={threadsHere ? "" : keyOf("new")} icon={<Plus />} onClick={() => run({ do: "newSession" })} />}
             <GlassKey title="Settings" keys={keyOf("settings")} icon={<SettingsIcon />} pressed={onSettings} onClick={() => dispatch({ type: "settings" })} />
           </Strip>
         </Region>
@@ -2309,17 +2354,17 @@ function WindowPage() {
                   onOpen={openConfig}
                 />
               )}
-              {showsDesk && (
+              {showsTabs && (
                 <TabRow
-                  label="The tabs of the Desk"
+                  label={threadsHere ? `The threads of ${threadsHere.name}` : "The tabs of the Desk"}
                   tabs={talk.tabs}
                   current={talk.current}
-                  news={talk.news.map((n) => ({ key: n.key, name: newTabName(n), folder: n.folder ? baseName(shortHome(n.folder.dir)) : "" }))}
-                  start={{ name: "New tab", keys: keyOf("new") }}
+                  news={talk.news.map((n) => ({ key: n.key, name: newTabName(n, threadsHere ? "New thread" : undefined), folder: n.folder ? baseName(shortHome(n.folder.dir)) : "" }))}
+                  start={{ name: threadsHere ? "New thread" : "New tab", keys: keyOf("new") }}
                   renaming={renamedInTabs ? renaming : null}
-                  folderOf={(tab) => (tab.kalfaRole === "conversation" ? "" : baseName(shortHome(tab.dir)))}
+                  folderOf={(tab) => (threadsHere || tab.kalfaRole === "conversation" ? "" : baseName(shortHome(tab.dir)))}
                   onOpen={openSession}
-                  onNew={() => newTab()}
+                  onNew={() => (threadsHere ? newThread() : newTab())}
                   onShowNew={showTab}
                   onCloseNew={closeNew}
                   onRename={(id) => dispatch({ type: "dialog", dialog: { kind: "rename", session: id } })}
@@ -2336,6 +2381,7 @@ function WindowPage() {
                   crew={crew}
                   session={shown}
                   plate={!showsColumn && <ReportPlate {...reportsHere} open={openPlate === shown.id} onOpen={(open) => setOpenPlate(open ? shown.id : "")} />}
+                  onThread={atThread && !showsTabs ? newThread : undefined}
                   onColumn={atThread && columnFits && columnFolded ? () => foldColumn(false) : undefined}
                   home={params.home}
                   renaming={renaming === shown.id && !renamedInTree && !renamedInTabs}
@@ -2352,7 +2398,7 @@ function WindowPage() {
               <Kept className={["stage", shown && isEnded(shown) && "ended", talk.covers && "covered"].filter(Boolean).join(" ")} element={terminals} style={{ display: room === "agents" && !transcript && !past ? undefined : "none" }}>
                 {talk.atBar && (
                   <PromptBar
-                    key={talk.here.key}
+                    key={`${tabPlace?.key} ${talk.here.key}`}
                     handle={talk.bar}
                     core={core}
                     home={params.home}
@@ -2361,6 +2407,7 @@ function WindowPage() {
                     sent={!!talk.here.sent}
                     fault={talk.here.fault}
                     talks={shortHome(ui.feed?.conversations ?? "")}
+                    agent={threadsHere ?? undefined}
                     folder={talk.here.folder}
                     onText={(text) => talk.edit({ text })}
                     onKind={talk.setKind}
@@ -2369,7 +2416,7 @@ function WindowPage() {
                     onOpen={talk.end}
                   />
                 )}
-                {room === "agents" && !past && !shown && group?.project && <EmptyRoom project={group.name} onNew={() => openNew(group.key)} />}
+                {room === "agents" && !past && !shown && !talk.atBar && group?.project && <EmptyRoom project={group.name} agent={threadsHere?.name} onNew={() => openNew(group.key)} />}
                 {shown && attach[shown.id] === "lost" && <p className="lost-note">The connection to this session is lost; attaching again…</p>}
               </Kept>
               {shown && movedRow?.moved && room === "agents" && !transcript && !past && (

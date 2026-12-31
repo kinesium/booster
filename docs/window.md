@@ -63,11 +63,13 @@ Project.
 ## The Agents tree
 
 On the left the Agents tree (Ctrl+Shift+1) has one group for each kalfa Agent.
-Its header is the Agent's main session, and the Agent's mark in it folds the
+Its header stands for the Agent's main session, or for all its [threads](#the-agents-room)
+when it has several: it names the one that was on the screen last, a click opens that one, and
+it is amber when any of them asks. The Agent's mark in it folds the
 group, whose header then counts the sessions that wait, work or are idle. An
 Agent where nothing runs is one grey line, and a click
 on it starts its main session ([Main sessions](agents.md#main-sessions)). Lines run from the mark to
-the sessions it started and branch off to each orchestrator, with its workers
+the sessions they started and branch off to each orchestrator, with its workers
 and a line for each request thread it sent, to each request thread the Agent
 received, with that thread's workers, and to Yours, the sessions the Operator
 started. A row names its repository when that is not the Agent's store. It goes
@@ -141,15 +143,16 @@ the report away and ends that session; so does your yes to the card on the Board
 click on another opens that one. What a report is made from is in
 [Reports](agents.md#reports) of the page on the agents.
 
-Beside an Agent's main session they lie in a column at the right of the terminal, under what
-runs for the session: its workers, its orchestrators and the requests that it sent, each with
+Beside a thread of an Agent they lie in a column at the right of the terminal, under what
+runs for that thread: its workers, its orchestrators and the requests that it sent, each with
 its state. The button at the top of the column folds it, and the window remembers that. While
 it is folded, or while the terminal would get too narrow beside it, the newest report is a
 plate in the bar over the terminal. A click on the plate opens the reports over the terminal,
 which keeps its width, and a click beside them shuts them. The column never opens by itself,
 since the terminal would wrap its text anew while you write. Every other session has the plate
-alone, a tab of the Desk too. The report of a session that is closed lies at the Agent's main
-session; where none runs, For you has it and opens it in the list.
+alone, a tab of the Desk too. The report of a session that is closed, or of a card that you
+moved to Ready, belongs to the Agent: it lies beside each of its threads and once in For you,
+and one "Seen" takes it from all. Where no thread runs, For you has it and opens it in the list.
 
 ## The map
 
@@ -222,7 +225,18 @@ runs then goes on, and the feed tells of its end.
 The agents' room is the selected Agent's main session, with the Activity view
 (Ctrl+Shift+4) at its right. Another session, opened from the tree or the feed,
 takes its place, and the bar over it, which says where a session runs, leads back; when that session
-ends, the main session returns. Activity lists what the Agent's sessions did,
+ends, the main session returns.
+
+An Agent can have several main sessions side by side, its threads, each for a subject of its
+own. Ctrl+Shift+T, or New thread in the bar over the terminal, opens the prompt bar beside
+the thread that runs: type what the thread is about, Tab changes what runs, and Enter starts
+it in the Agent's store. From then on the threads are tabs over the terminal, with a name, a
+state and the menu, the keys and the moves of the tabs of [the Desk](agents.md#the-desk), and
+the column and the reports are those of the thread on the screen. A closed thread is a past
+session, and with one left the row goes. What the threads share and what each one keeps is in
+[Several threads](agents.md#several-threads).
+
+Activity lists what the Agent's sessions did,
 the newest first: the starts, the closed Sections and Tasks, and the moves of
 its request threads, each with its time. What waits for the Operator stands on
 top, with the question, until it is answered; a button in its head narrows the
@@ -361,7 +375,8 @@ files and 20 folders.
 
 ## New session
 
-New session (Ctrl+Shift+T, or the + at the top right) opens in the island as the
+New session (the + at the top right, Search Everywhere, or Ctrl+Shift+T where no Agent owns
+the Project) opens in the island as the
 branch that it becomes: the checkouts of the Agent's repositories hang from the
 Agent, the one on the screen first, each with the marks of the agents that run in
 it, and a lit line goes through the chosen one (Tab picks the next) to a text
