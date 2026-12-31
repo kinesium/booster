@@ -85,8 +85,8 @@ the design has beyond it, such as the switch on an open card, is not built yet
 ([docs/design.md](design.md#what-is-there-of-the-autonomous-cards)). `node
 frontend/scripts/autonomous-run.mjs <empty folder> <kalfa.mjs>` shows the way from the
 mark to the brief in headless Chrome after a `make build`, `autonomous-answers-run.mjs`
-beside it the three answers, and `holds-run.mjs` what holds a card, in three parts side by
-side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
+beside it the three answers, `finds-run.mjs` where the finds of a worker stand, and
+`holds-run.mjs` what holds a card, in three parts side by side. Each has a home of its own in that folder, with the real kalfa and a stand-in for
 Claude Code. The folder needs a short path, since a socket lies in it.
 
 ## The keys on a card
@@ -115,7 +115,8 @@ A card that an agent wrote by itself, such as a fault that it found, stands in t
 agents under New and not among your own. The number of Inbox does not count it, and its topic
 does not show it. The open row has the cards by Project, the newest first, each with its name
 and one sentence, and at its foot what agents put off. A dot marks the cards that came since
-you last closed the row.
+you last closed the row. What a worker finds on its way stands here too, also when it names its
+own Task on the find: For you has only the card that the Task works on.
 
 Nothing starts such a card but you. Under the pointer, on the open card and in its menu stand
 three ways: Start moves it to Ready, Take makes it yours, so that it stands in its topic, on
