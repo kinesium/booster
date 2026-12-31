@@ -8,7 +8,8 @@
 .activity-tool .happening:not(:disabled, .waits):hover { background: var(--color-paper-3); }
 .activity-tool .happening:focus-visible { outline-offset: -2px; }
 .activity-tool .happening > svg { width: 13px; height: 13px; justify-self: center; }
-.activity-tool .happening[data-sign="task"] > svg { color: var(--color-ok); stroke-width: 2.25; }
+.activity-tool .happening:is([data-sign="done"], [data-sign="unmet"]) > svg { color: var(--color-ink-2); stroke-width: 2.25; }
+.activity-tool .happening[data-sign="done"] > svg { color: var(--color-ok); }
 .activity-tool .says { display: flex; align-items: baseline; column-gap: 8px; min-width: 0; }
 .activity-tool .says > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-tool .happening:not(.waits) .says > .by { flex: none; max-width: calc(100% - 40px); }

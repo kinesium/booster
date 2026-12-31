@@ -25,6 +25,12 @@ test("a line of a session that ended opens nothing, and one of a live session do
   expect(h).not.toMatch(/class="happening waits"[^>]*disabled=""/);
 });
 
+test("a Task that is not met has a cross, and one that holds a check", () => {
+  const closed = (verdict: "holds" | "not met") => html(tree([agent("infra", { activity: [{ kind: "task", at: new Date().toISOString(), task: "The end", verdict }] })]), []);
+  expect(closed("holds")).toMatch(/data-sign="done"[^>]*><svg[^>]*lucide-check/);
+  expect(closed("not met")).toMatch(/data-sign="unmet"[^>]*><svg[^>]*lucide-x/);
+});
+
 test("the button that narrows the feed says what it shows", () => {
   expect(html(events, [])).toMatch(/<button class="icon-btn"[^>]*aria-haspopup="menu" aria-expanded="false" aria-pressed="false" title="Show: All">/);
 });

@@ -67,6 +67,9 @@ async function closedTasks(main) {
   await hasNone("a Task that is not met takes its row away too", unmet);
   await until("both have a report", `${reportsIn(".thread-column")} === "Print label is not done | Evening reminder is done"`, slow);
   isTrue("the sessions live, and booster knows that their work is over", (await Promise.all([holds, unmet].map(now))).every((s) => s?.over?.task));
+  const signOf = (goal) => `[...document.querySelectorAll(".activity-tool .happening")].find((l) => l.dataset.key.startsWith("task ") && l.querySelector("b").innerText === ${JSON.stringify(goal)})?.dataset.sign`;
+  await sees("Activity has the check for the Task that holds", `${signOf("Evening reminder")} === "done"`);
+  await sees("and the cross for the one that is not met", `${signOf("Print the label")} === "unmet"`);
   await shot("2-no-rows");
   await answers("the session of a Task that holds answers a prompt before Seen", holds, "Which test is it?");
   await answers("and so does that of a Task that is not met", unmet, "Which printer is it?");

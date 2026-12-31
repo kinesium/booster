@@ -1540,6 +1540,17 @@ feed has no read of its own, since each read runs kalfa for every Project: it
 comes with the tree, so a closed Section shows at the tree's next read, while a
 start and a question show at once.
 
+A closed Task has a green check only where its Done when holds, a cross where it
+does not, as its report has, and a dash where booster does not know it or the
+close does not say it; the tip says which. kalfa's list of the Tasks has no answer
+to that, so the core takes it from the closes that it reads for the cards and the
+reports, and reads each other one once, in the background, after a read of the
+Tasks. The activity log keeps the answers for as long as the feed goes back. Until
+2026-12-31 every closed Task had the check. Rejected: only the closes that booster
+reads anyway, with a dash for the others, since those of a worker on a request
+thread and of a main session are not among them, and they were about half of those
+that did not hold.
+
 A layout from before the feed names Ask about code and not Activity. Activity
 then goes first in the right top slot and opens in the agents' room unless
 another view is open there; the rest stays.

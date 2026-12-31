@@ -1,6 +1,8 @@
 package overview
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -292,6 +294,66 @@ func TestTheActivityOfNoAgentIsCutForEachProjectAndNamesIt(t *testing.T) {
 	}
 	if want := map[string]int{"app": 1, "lib": maxEvents, "": 1}; !maps.Equal(got, want) {
 		t.Errorf("events by Project %v, want %v", got, want)
+	}
+}
+
+func (w *world) verdicts(t *testing.T, agent string) string {
+	t.Helper()
+	var out []string
+	for _, g := range w.tree(t).Agents {
+		for _, e := range g.Activity {
+			if g.Name == agent && e.Kind == EventTask {
+				out = append(out, e.Task+" "+cmp.Or(string(e.Verdict), "-"))
+			}
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+func TestAClosedTaskSaysWhetherItsDoneWhenHolds(t *testing.T) {
+	w := treeWorld(of("m", kalfa.RoleMain, ""))
+	w.now = noon.Add(8 * time.Hour)
+	ended := func(id string, at *time.Time) kalfa.Task {
+		return kalfa.Task{ID: id, Goal: id, Status: kalfa.StatusClosed, Started: "2026-12-01", Closed: "2026-12-01", ClosedAt: at}
+	}
+	long := noon.Add(-activity.Kept)
+	w.work(ended("reported", at(13, 50)), ended("holds", at(13, 40)), ended("unmet", at(13, 30)), ended("silent", at(13, 20)), ended("broken", at(13, 10)), ended("long-ago", &long), kalfa.Task{ID: "open", Status: kalfa.StatusOpen})
+	w.src.Linked = func(string) []string { return []string{"reported"} }
+	says := func(id, text string) {
+		w.kalfa.closings["/src/booster "+id] = []kalfa.Part{{Name: kalfa.PartDoneWhen, Text: text}}
+	}
+	w.kalfa.closings = map[string][]kalfa.Part{}
+	says("reported", "not met — no key")
+	says("holds", "holds — it is green")
+	says("unmet", "not met — it is red")
+	says("silent", "done")
+	w.kalfa.errs = map[string]error{"closing /src/booster broken": errors.New("the record is broken")}
+
+	w.viewUntilTheTasksAreKept(t)
+	if got, want := w.verdicts(t, "kalfa"), "reported not met, holds -, unmet -, silent -, broken -"; got != want {
+		t.Errorf("before the closes are read:\n got %s\nwant %s", got, want)
+	}
+	w.SettleActivity(ctx)
+	w.SettleActivity(ctx)
+	if got, want := w.verdicts(t, "kalfa"), "reported not met, holds holds, unmet not met, silent not answered, broken -"; got != want {
+		t.Errorf("after it:\n got %s\nwant %s", got, want)
+	}
+	if n := w.kalfa.runsOf("closing"); n != 5 {
+		t.Errorf("%d closes read, want each of the 5 once", n)
+	}
+
+	w.now = w.now.Add(unreadFor)
+	w.kalfa.errs = nil
+	says("broken", "holds — it is mended")
+	says("unmet", "holds — it is green now")
+	w.kalfa.tasks["/src/booster"][2].ClosedAt = at(13, 35)
+	w.viewUntilTheTasksAreKept(t)
+	w.SettleActivity(ctx)
+	if got, want := w.verdicts(t, "kalfa"), "reported not met, holds holds, unmet holds, silent not answered, broken holds"; got != want {
+		t.Errorf("one that was closed again, and one that kalfa gives now:\n got %s\nwant %s", got, want)
+	}
+	if n := w.kalfa.runsOf("closing"); n != 7 {
+		t.Errorf("%d closes read, want 2 more", n)
 	}
 }
 

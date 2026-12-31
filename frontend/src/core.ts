@@ -1150,6 +1150,8 @@ export interface ActivityEvent {
   project?: string;
   /** The Task's goal, in short. */
   task?: string;
+  /** Whether the Done when of a closed Task holds; none until the core read its close, and from an older core. */
+  verdict?: Verdict;
   section?: string;
   thread?: ThreadEvent;
 }

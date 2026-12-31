@@ -347,6 +347,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			feeds.Changed()
 			gives.Wake() // a card may wait for a Task that is closed now
 			names.Changed()
+			go tasks.SettleActivity(context.Background())
 		},
 		OnAgents: func() {
 			feeds.Changed() // the registry may name a repository that is not here

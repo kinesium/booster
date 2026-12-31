@@ -2,12 +2,15 @@ package overview
 
 import (
 	"cmp"
+	"context"
+	"log"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/stevetosak/booster/internal/activity"
+	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
@@ -16,6 +19,9 @@ import (
 // maxEvents is how many events the activity of an Agent holds, or of a Project
 // that no Agent owns.
 const maxEvents = 100
+
+// unreadFor is how long a close that kalfa did not give is left alone.
+const unreadFor = time.Hour
 
 // EventKind says what an Event tells.
 type EventKind string
@@ -43,10 +49,13 @@ type Event struct {
 	// Place is where Session started: its Project, or its folder's name.
 	Place string `json:"place,omitempty"`
 	// Project is the one that Session started in, or that the Task is of.
-	Project string       `json:"project,omitempty"`
-	Task    string       `json:"task,omitempty"` // the Task's goal, in short
-	Section string       `json:"section,omitempty"`
-	Thread  *ThreadEvent `json:"thread,omitempty"`
+	Project string `json:"project,omitempty"`
+	Task    string `json:"task,omitempty"` // the Task's goal, in short
+	// Verdict says whether the Done when of a closed Task holds; none until its
+	// close was read.
+	Verdict kalfa.Verdict `json:"verdict,omitempty"`
+	Section string        `json:"section,omitempty"`
+	Thread  *ThreadEvent  `json:"thread,omitempty"`
 }
 
 // Actor is a session in an Event. The feed names one that lives; of one that
@@ -77,7 +86,11 @@ type historian struct {
 	worked map[worktreeID][]workTime  // the same in each checkout, the first started first
 	ended  []activity.Session         // those of agents
 	moves  map[string][]activity.Move // of each thread, the last one last
+	closes map[closedTask]activity.Close
 }
+
+// closedTask names a Task by its Project's name and its id.
+type closedTask struct{ project, id string }
 
 // workTime is a session of an agent with its time in a checkout.
 type workTime struct {
@@ -86,7 +99,7 @@ type workTime struct {
 }
 
 func newHistorian(p *placer, all []session.Info, past *activity.Log) *historian {
-	h := &historian{placer: p, actors: map[string]Actor{}, times: map[string]workTime{}, worked: map[worktreeID][]workTime{}, moves: map[string][]activity.Move{}}
+	h := &historian{placer: p, actors: map[string]Actor{}, times: map[string]workTime{}, worked: map[worktreeID][]workTime{}, moves: map[string][]activity.Move{}, closes: closesIn(past)}
 	for _, s := range all {
 		h.actors[s.ID] = actorOf(s)
 	}
@@ -117,6 +130,24 @@ func newHistorian(p *placer, all []session.Info, past *activity.Log) *historian 
 		h.moves[m.Thread] = append(h.moves[m.Thread], m)
 	}
 	return h
+}
+
+func closesIn(l *activity.Log) map[closedTask]activity.Close {
+	out := map[closedTask]activity.Close{}
+	for _, c := range l.Closes() {
+		out[closedTask{c.Project, c.Task}] = c
+	}
+	return out
+}
+
+// verdictOf says whether the Done when of a closed Task holds; "" where its last close
+// was not read.
+func verdictOf(closes map[closedTask]activity.Close, project string, t kalfa.Task) kalfa.Verdict {
+	c, ok := closes[closedTask{project, t.ID}]
+	if !ok || !c.At.Equal(t.ClosedMoment()) {
+		return ""
+	}
+	return c.Verdict
 }
 
 func actorOf(s session.Info) Actor {
@@ -203,6 +234,9 @@ func (h *historian) taskEvents(project int, t kalfa.Task, add func(int, Event)) 
 		if m.at != nil {
 			e.Day = ""
 		}
+		if kind == EventTask {
+			e.Verdict = verdictOf(h.closes, e.Project, t)
+		}
 		agent, owned := noAgent, false
 		if doer := h.doerOf(project, t, m); doer != nil {
 			e.Session, agent = h.actor(doer.ID), h.agentOf(doer.Info)
@@ -218,6 +252,58 @@ func (h *historian) taskEvents(project int, t kalfa.Task, add func(int, Event)) 
 	}
 	for i, title := range slices.Backward(t.SectionTitles) {
 		event(EventSection, sections[i], title)
+	}
+}
+
+// closesOf are the closes that were read of a Project's Tasks, for the activity.
+func closesOf(project string, read map[string]closings.Closed) []activity.Close {
+	out := make([]activity.Close, 0, len(read))
+	for id, c := range read {
+		out = append(out, closeOf(project, id, c.Task.ClosedMoment(), c.Parts))
+	}
+	return out
+}
+
+func closeOf(project, id string, at time.Time, parts []kalfa.Part) activity.Close {
+	verdict, _ := kalfa.Answer(Closing{Parts: parts}.Text(kalfa.PartDoneWhen))
+	return activity.Close{Project: project, Task: id, At: at, Verdict: verdict}
+}
+
+// SettleActivity reads how the Tasks in the activity were closed that no card and no
+// report waited for: one run of kalfa after the other, each close once, and one that
+// kalfa did not give again after some time.
+func (o *Overview) SettleActivity(ctx context.Context) {
+	o.settling.Lock()
+	defer o.settling.Unlock()
+	overview, err := o.src.Projects()
+	if err != nil {
+		return
+	}
+	closes := closesIn(o.src.Activity)
+	for i, last := range o.Tasks(nil, overview.Projects).last {
+		if last.list == nil {
+			continue
+		}
+		p := overview.Projects[i]
+		var read []activity.Close
+		for _, t := range last.list.all {
+			id, at := closedTask{p.Name, t.ID}, t.ClosedMoment()
+			if t.Status != kalfa.StatusClosed || o.now().Sub(at) > activity.Kept || verdictOf(closes, p.Name, t) != "" || o.now().Sub(o.unread[id]) < unreadFor {
+				continue
+			}
+			var end kalfa.Close
+			o.side(func() { end, err = o.src.Kalfa.Closing(ctx, p.Dir, t.ID) })
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil {
+				log.Printf("activity: how a Task of %s was closed: %v", p.Name, err)
+				o.unread[id] = o.now()
+				continue
+			}
+			read = append(read, closeOf(p.Name, t.ID, at, end.Parts))
+		}
+		o.src.Activity.Closed(read)
 	}
 }
 
