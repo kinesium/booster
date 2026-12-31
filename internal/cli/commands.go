@@ -506,6 +506,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Paused:        func() bool { return pauses.Holds() },
 		Passes:        func(id string) { pauses.Passes(id) },
 	})
+	trial.host.Store(host)
 	pauses, err = pause.Open(filepath.Join(state, "pause.json"), pause.Sources{Sessions: host.List, Interrupt: host.Interrupt, StopSubagents: host.StopSubagents, Prompt: host.Prompt, PauseStarts: deck.Pause, OnChange: feeds.Changed})
 	if err != nil {
 		return nil, err
@@ -634,15 +635,14 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Stayed:      taken.stayed(),
 		CanTakeOver: func(program string) error { return canTakeOver(program, e.inst, args) },
 		OwnWork: func() string {
-			sync := syncs.View()
 			switch {
 			case missing.Cloning():
 				return "the clone of a repository"
 			case maker.Running().Step != "":
 				return "a new Agent that is being made"
-			case sync.Updating:
+			case syncs.View().Updating:
 				return "the update of kalfa"
-			case sync.Sync != nil && sync.Sync.Busy:
+			case syncs.Syncs():
 				return "the memory sync"
 			case sorts.State().Running:
 				return "the sort of Inbox"

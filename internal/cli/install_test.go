@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/core"
 	"github.com/stevetosak/booster/internal/instance"
 	"github.com/stevetosak/booster/internal/realpath"
@@ -405,7 +406,7 @@ func TestAVersionThatGoesSilentGivesTheSessionsBack(t *testing.T) {
 	}
 }
 
-func TestAPromptThatASilentVersionTypedIsNotTypedAgain(t *testing.T) {
+func TestAFallTellsTheVersionBeforeWhatTheAgentDid(t *testing.T) {
 	i := putInPlace(t)
 	i.args = []string{"-trial", "10m", "-silent", "2s"}
 	bin, turnEnds, log := filepath.Dir(i.at), filepath.Join(i.dir, "turn-ends"), filepath.Join(i.dir, "log")
@@ -439,13 +440,14 @@ func TestAPromptThatASilentVersionTypedIsNotTypedAgain(t *testing.T) {
 	}
 	eventually(t, "the new version types the prompt that waited", func() bool { return got("second") == 1 })
 	i.goesSilent()
-	if _, err := i.client.Prompt(agent.ID, session.Prompt{Text: "third", Submit: true}); err != nil {
+	list, err := i.client.List()
+	if err != nil || len(list) != 1 || list[0].Status == nil || list[0].Status.State != agentstate.Idle {
+		t.Errorf("after the fall the sessions are %+v, %v, want an agent that is idle", list, err)
+	}
+	if _, err := i.client.Prompt(agent.ID, session.Prompt{Text: "third", Submit: true, WhenIdle: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := i.client.Prompt(agent.ID, session.Prompt{Text: "fourth", Submit: true, WhenIdle: true}); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, "the agent gets the prompts that come after", func() bool { return got("fourth") == 1 })
+	eventually(t, "the agent gets the prompt that comes after", func() bool { return got("third") == 1 })
 	if n := got("second"); n != 1 {
 		t.Errorf("the agent got the prompt that waited %d times", n)
 	}

@@ -755,6 +755,45 @@ func TestARunBeforeSleep(t *testing.T) {
 	})
 }
 
+// TestASyncOfAnotherProcess is none of this core, though the View says until the next answer
+// that one goes on.
+func TestASyncOfAnotherProcess(t *testing.T) {
+	inBubble(t, func(m *machine) { m.answer.Busy = true }, func(m *machine) {
+		m.pass(gather + m.takes/2)
+		if !m.Syncs() {
+			t.Error("the run of this core goes on, and it does not say so")
+		}
+		m.pass(m.takes)
+		for waited := time.Duration(0); waited < again/2; waited += again / 10 {
+			if !m.View().Sync.Busy || m.Syncs() {
+				t.Fatalf("%v after the run: busy %v, a sync of this core %v", waited, m.View().Sync.Busy, m.Syncs())
+			}
+			m.pass(again / 10)
+		}
+	})
+}
+
+// TestACoreThatLeavesBeginsNoSync, whatever asks for one; the one that goes on ends.
+func TestACoreThatLeavesBeginsNoSync(t *testing.T) {
+	inBubble(t, func(m *machine) { m.window = true }, func(m *machine) {
+		m.pass(gather + m.takes/2)
+		m.Leave()
+		m.Say(Card)
+		if !m.Syncs() {
+			t.Error("the run that goes on was cut off")
+		}
+		m.pass(m.takes)
+		if m.Syncs() || m.View().Sync.Busy {
+			t.Error("the run did not end")
+		}
+		m.want("after it", m.after(time.Hour))
+		had := len(m.runs)
+		if m.now(kalfa.SyncAsk{}); len(m.runs) != had {
+			t.Error("a run before the sleep began")
+		}
+	})
+}
+
 // TestAWakeAfterTheRunBeforeSleep is one wake, with one run.
 func TestAWakeAfterTheRunBeforeSleep(t *testing.T) {
 	inBubble(t, nil, func(m *machine) {

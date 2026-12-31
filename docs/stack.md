@@ -263,6 +263,12 @@ lost: with three agents it was 62 to 77 ms, with 36 sessions of 10,000 lines eac
 the middle of a command and with an open question. The window attaches again by
 itself.
 
+Of the memory sync a takeover waits only for the run that goes on when it begins
+(2026-12-31). The core begins no other one from then on, since the next core starts with
+one. A sync of another process does not count, because it runs on through the takeover.
+kalfa's answer says `busy` for that one too, and the core keeps the answer until its next
+run: with many sessions at work this held eight takeovers of one day for the whole minute.
+
 On macOS the core does not use Go's `syscall.Exec`, which waits without a limit until
 each preemption signal that Go sent has arrived (Go issue 41702). One can be lost:
 macOS runs a callback on a dispatch thread that blocks `SIGURG`, and Go lets the signal
@@ -284,15 +290,19 @@ sessions are open in its process alone, so nothing outside could give them to an
 version. A new version therefore keeps a second copy of each file that it took, and a
 watch asks its own socket every half second for as long as the trial lasts. After 30
 seconds of silence the watch writes what the core does to `core.log`, puts the version
-before in place and becomes it, with the files as they came. The screens and the states
-of the agents are those of the moment of the takeover, and the programs run on. What
-changed since then is in the saved list of the sessions, which the silent version kept,
-so the fall corrects by it what the version before gets, whichever that is: a prompt that
-was typed waits no more, one that came waits, and a session that ended is gone. A session
-that the silent version had started itself starts again in its conversation when the
-version before is 0.5.0 or later. An older one does not look into that list, so the
-session is not in its list, though the conversation stays with the agent's program. The
-watch cannot help when the whole runtime of the program stands still.
+before in place and becomes it, with the files as they came. The screens are those of
+the moment of the takeover, and the programs run on. What changed since then is in the
+saved list of the sessions, which the silent version kept, so the fall corrects by it
+what the version before gets, whichever that is: a prompt that was typed waits no more,
+one that came waits, and a session that ended is gone. What each agent does is not in
+that list, so the watch asks the silent version's own sessions, for three seconds at
+most. They still read the terminals, which tell the end of a turn also when the agent's
+hook reached nobody. An agent that cannot be asked keeps its state of the takeover until
+its next turn. A session that the silent version had started itself starts again in its
+conversation when the version before is 0.5.0 or later. An older one does not look into
+that list, so the session is not in its list, though the conversation stays with the
+agent's program. The watch cannot help when the whole runtime of the program stands
+still.
 
 A machine that follows `develop` (`internal/devbuild`) asks two sources. `git ls-remote`
 says each minute whether `develop` moved; it needs no login and counts against no limit.

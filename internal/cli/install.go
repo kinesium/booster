@@ -18,6 +18,7 @@ import (
 	"runtime/pprof"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -325,6 +326,7 @@ type trial struct {
 	// it back whatever became of the first one. Nil when it took nothing.
 	kept     *takeover.Taken
 	sessions string // the path of the saved list
+	host     atomic.Pointer[ptyhost.Host]
 
 	mu   sync.Mutex // held for good by a watch that gives this core's place away
 	left bool       // the core ends as it was told to
@@ -337,6 +339,7 @@ const (
 	// that was measured was silent for 2.4 s.
 	silentTime = 30 * time.Second
 	askEvery   = 500 * time.Millisecond
+	agentsWait = 3 * time.Second
 )
 
 // coreAnswers is the question to a core on trial; a test has one that goes silent.
@@ -450,14 +453,20 @@ func (t *trial) back(e env, args []string, taken *takenCore, why error) error {
 
 func (t *trial) withWhatItDid(next takeover.Next, files *takeover.Taken) takeover.Next {
 	var given map[string]json.RawMessage
-	err := files.State(&given)
-	if err == nil {
-		given["host"], err = ptyhost.UpToDate(given["host"], t.sessions)
-	}
-	if err != nil {
-		log.Printf("the version before gets the sessions as they were at the takeover: %v", err)
+	if err := files.State(&given); err != nil {
+		log.Printf("the version before gets all as it was at the takeover: %v", err)
 		return next
 	}
+	sessions, err := ptyhost.UpToDate(given["host"], t.sessions)
+	if host := t.host.Load(); host != nil {
+		var unsaid error
+		sessions, unsaid = host.WithAgentsNow(sessions, agentsWait)
+		err = errors.Join(err, unsaid)
+	}
+	if err != nil {
+		log.Printf("the version before gets some of the sessions as they were at the takeover: %v", err)
+	}
+	given["host"] = sessions
 	next.State = given
 	return next
 }
