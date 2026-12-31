@@ -109,6 +109,8 @@ export function sorts(args, stdin) {
     const other = first && [...fresh, ...(others ?? [])].find((c) => c.notes?.[0] === first);
     return other && { waitsFor: { of: other.id, reason: "The note says that the other one comes first." } };
   };
-  const cards = fresh.map((c) => ({ id: c.id, title: `Card: ${c.notes[0].split(" ").slice(0, 4).join(" ")}`, goal: "The search finds a berth by the name of its boat.", doneWhen: "A test finds every boat of the test harbor by its name.", ...(c.autonomous && isAsked && { kind: "small" }), ...waitOf(c) }));
+  const mayAsk = args.some((a) => a.includes('"asks":{"type":"string"'));
+  const isUnclear = (c) => c.notes.length === 1 && c.notes[0].startsWith("unclear:");
+  const cards = fresh.map((c) => (isUnclear(c) ? { id: c.id, title: "Mark the boats that are late", goal: "The office sees at once which boat is late.", ...(c.autonomous && mayAsk && { kind: "small", asks: "What counts as late?" }) } : { id: c.id, title: `Card: ${c.notes[0].split(" ").slice(0, 4).join(" ")}`, goal: "The search finds a berth by the name of its boat.", doneWhen: "A test finds every boat of the test harbor by its name.", ...(c.autonomous && isAsked && { kind: "small" }), ...waitOf(c) }));
   return JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 1, total_cost_usd: 0, result: "", structured_output: { cards, topics: [] } });
 }

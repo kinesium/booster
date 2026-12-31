@@ -141,6 +141,7 @@ async function waits() {
     await shot("3-an-answered-card");
     holds(second, false);
     await isIn("work", first);
+    await eventually("the answered card has its second start", async () => startsOf(first) === 2);
     await heldBy("work", fourth);
     isTrue("the place that comes free is the answered card's, and it makes no third in work", startsOf(first) === 2 && startsOf(fourth) === 0 && mostAtWork([first, second, third]) === 2);
 

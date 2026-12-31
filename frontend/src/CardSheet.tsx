@@ -56,8 +56,13 @@ function usePlace(sheet: RefObject<HTMLElement>, { card, beside }: Props) {
       putOnGlass(el, { left: keep(x, el.offsetWidth, window.innerWidth), top: keep(r?.top ?? 96, el.offsetHeight, window.innerHeight) }, picture);
     };
     put();
+    const sizes = new ResizeObserver(put);
+    if (sheet.current) sizes.observe(sheet.current);
     window.addEventListener("resize", put);
-    return () => window.removeEventListener("resize", put);
+    return () => {
+      sizes.disconnect();
+      window.removeEventListener("resize", put);
+    };
   });
   return seenWith(picture);
 }
@@ -218,7 +223,7 @@ function ModeLine({ card, now, sessions, onSwitch }: { card: Card; now: Date; se
   const isSelf = isAutonomous(card);
   const start = card.start?.state === "timed" ? startSays(card, sessions, now) : null;
   return (
-    <div className="mode-line">
+    <div className={!isSelf && !isOpen ? "mode-line closed" : "mode-line"}>
       <ModeSwitch autonomous={isSelf} closed={!isSelf && !isOpen} onSwitch={(to) => to !== isSelf && onSwitch(to ? "autonomous" : "guided")} />
       <span title={start?.next}>{isSelf ? (needsSays(card)?.text ?? start?.text ?? "It starts by itself, with no move to Ready.") : !isOpen ? <WhyClosed project={card.project} /> : card.column === "ready" ? "You moved it to Ready." : "An agent starts it once you move it to Ready."}</span>
     </div>
