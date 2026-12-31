@@ -46,7 +46,7 @@ func (s *Server) handleSendCards(w http.ResponseWriter, r *http.Request) {
 		if info.Agent == "" {
 			return cards.Session{}, fmt.Errorf("%w: session %s runs no agent", session.ErrNoPrompt, info.ID)
 		}
-		if _, err := s.backend.Prompt(info.ID, session.Prompt{Text: cards.Prompt(list...), Submit: true}); err != nil {
+		if _, err := s.backend.Prompt(info.ID, session.Prompt{Text: cards.Prompt(list...), Submit: true, Operator: askedBy(r) == cards.Operator}); err != nil {
 			return cards.Session{}, err
 		}
 		return s.named(info), nil

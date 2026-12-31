@@ -460,6 +460,8 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 			briefs.Heard(id, r)
 			pauses.Heard(id, r, own)
 		},
+		Paused: func() bool { return pauses.Holds() },
+		Passes: func(id string) { pauses.Passes(id) },
 	})
 	pauses, err = pause.Open(filepath.Join(state, "pause.json"), pause.Sources{Sessions: host.List, Interrupt: host.Interrupt, Prompt: host.Prompt, PauseStarts: deck.Pause, OnChange: feeds.Changed})
 	if err != nil {

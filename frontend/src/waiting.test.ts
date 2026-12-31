@@ -7,6 +7,7 @@ test("a prompt that waits says why, and whether it is the Operator's to solve", 
   expect(held("draft")).toEqual({ text: "1 prompt waits: your text is not sent", first: "look at the log", yours: true, deliverable: true });
   expect(held("panel", 2)).toMatchObject({ text: "2 prompts wait: a menu is open", yours: true, deliverable: false });
   expect(held("turn", 3)).toMatchObject({ text: "3 prompts wait for the end of the turn", yours: false, deliverable: true });
+  expect(held("pause", 2)).toMatchObject({ text: "2 prompts wait: all work is paused", yours: false, deliverable: true });
   expect(held("question")).toMatchObject({ text: "1 prompt waits: the agent asks you", yours: false, deliverable: false });
 });
 

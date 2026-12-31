@@ -38,7 +38,7 @@ func (w *world) open(t *testing.T, file string) *Pause {
 			if !slices.ContainsFunc(w.sessions, func(s session.Info) bool { return s.ID == id }) {
 				return session.Delivery{}, session.ErrNoSession
 			}
-			if p.Text != GoOnText || !p.Submit || p.Key == "" {
+			if p.Text != GoOnText || !p.Submit || !p.Operator || p.Key == "" {
 				t.Errorf("session %s got the prompt %+v", id, p)
 			}
 			w.told = append(w.told, id)
@@ -142,6 +142,32 @@ func TestTheOperatorsOwnWordPassesWhenTheTitleComesBeforeTheReport(t *testing.T)
 	w.at = w.at.Add(time.Hour)
 	p.look()
 	same(t, "still only stopped once", w.interrupted, "asked")
+}
+
+func TestAPromptFromTheWindowPassesForOneTurn(t *testing.T) {
+	w := &world{at: time.Unix(1000, 0), sessions: []session.Info{agent("asked", agentstate.Working, "")}}
+	p := w.open(t, filepath.Join(t.TempDir(), "pause.json"))
+	p.Passes("asked")
+	do(t, p.All())
+	if !p.Holds() {
+		t.Error("the pause does not hold")
+	}
+	p.Passes("asked")
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted, Woken: true}, false)
+	p.look()
+	same(t, "the woken turn is stopped", w.interrupted, "asked")
+	w.at = w.at.Add(time.Minute)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, false)
+	p.look()
+	same(t, "the Operator's turn goes on", w.interrupted, "asked")
+	p.Heard("asked", agentstate.Report{Event: agentstate.Finished}, false)
+	p.Heard("asked", agentstate.Report{Event: agentstate.Prompted}, false)
+	p.look()
+	same(t, "the turn after it is stopped", w.interrupted, "asked", "asked")
+	do(t, p.GoOn())
+	if p.Holds() {
+		t.Error("the pause holds after Go on")
+	}
 }
 
 func TestATurnThatNoReportTellsOfIsStoppedLater(t *testing.T) {

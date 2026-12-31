@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stevetosak/booster/internal/agentstate"
@@ -60,6 +61,8 @@ type Pause struct {
 	src   Sources
 	clock func() time.Time
 	wake  chan struct{}
+	holds atomic.Bool
+	words sync.Map
 
 	mu        sync.Mutex
 	now       saved
@@ -79,6 +82,7 @@ func Open(file string, src Sources) (*Pause, error) {
 	if p.now.Owed == nil {
 		p.now.Owed = map[string]bool{}
 	}
+	p.holds.Store(p.now.Since != nil)
 	p.ctx, p.stop = context.WithCancel(context.Background())
 	return p, nil
 }
@@ -111,6 +115,14 @@ func (p *Pause) Wake() {
 	}
 }
 
+func (p *Pause) Holds() bool { return p != nil && p.holds.Load() }
+
+func (p *Pause) Passes(id string) {
+	if p.Holds() {
+		p.words.Store(id, true)
+	}
+}
+
 func (p *Pause) State() *State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -131,6 +143,10 @@ func (p *Pause) Heard(id string, r agentstate.Report, own bool) {
 	switch r.Event {
 	case agentstate.Prompted:
 		by := other
+		if !r.Woken && !r.Untyped {
+			_, sent := p.words.LoadAndDelete(id)
+			own = own || sent
+		}
 		if own {
 			by = operator
 		}
@@ -164,6 +180,8 @@ func (p *Pause) All() error {
 		return err
 	}
 	p.now = next
+	p.holds.Store(true)
+	p.words.Clear()
 	clear(p.turns)
 	for id := range next.Owed {
 		p.turns[id] = turn{by: other}
@@ -183,7 +201,7 @@ func (p *Pause) GoOn() error {
 	var faults []error
 	for _, id := range slices.Sorted(maps.Keys(p.now.Owed)) {
 		key := fmt.Sprintf("pause:%d", p.now.Since.UnixNano())
-		_, err := p.src.Prompt(id, session.Prompt{Text: GoOnText, Submit: true, Key: key})
+		_, err := p.src.Prompt(id, session.Prompt{Text: GoOnText, Submit: true, Key: key, Operator: true})
 		if err != nil && !errors.Is(err, session.ErrNoSession) {
 			faults = append(faults, fmt.Errorf("session %s was not told to go on: %w", id, err))
 		}
@@ -193,6 +211,7 @@ func (p *Pause) GoOn() error {
 		return errors.Join(append(faults, err)...)
 	}
 	p.now = next
+	p.holds.Store(false)
 	clear(p.turns)
 	clear(p.stoppedAt)
 	faults = append(faults, p.src.PauseStarts(false))

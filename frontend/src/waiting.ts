@@ -18,6 +18,7 @@ const whys: Record<string, string> = {
   question: ": the agent asks you",
   draft: ": your text is not sent",
   panel: ": a menu is open",
+  pause: ": all work is paused",
 };
 
 /** What holds a session's prompts; null when none waits, or only for the moment that the agent takes to be quiet. */
@@ -29,6 +30,6 @@ export function heldOf(s: Pick<Session, "waiting">): Held | null {
     text: (w.count === 1 ? "1 prompt waits" : `${w.count} prompts wait`) + why,
     first: w.first,
     yours: w.reason === "draft" || w.reason === "panel",
-    deliverable: w.reason === "draft" || w.reason === "turn",
+    deliverable: w.reason === "draft" || w.reason === "turn" || w.reason === "pause",
   };
 }

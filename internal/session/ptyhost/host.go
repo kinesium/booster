@@ -72,6 +72,11 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// Paused, when set, reports whether the Operator paused all work: then what
+	// others than the Operator send waits. Passes, when set, runs before a prompt
+	// of the Operator's is typed. Neither may block or call the Host.
+	Paused func() bool
+	Passes func(id string)
 	// ConversationFolder makes the folder of a new conversation from its first
 	// prompt; nil for a host that starts none.
 	ConversationFolder func(prompt string) (string, error)
@@ -304,7 +309,11 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	if r.First != "" {
 		how.resume, how.prompt = false, r.First
 	}
-	if !prog.takesFirst(how.prompt, h.opts.maxArgument) {
+	held := how.prompt != "" && r.StartedBy != "" && h.paused()
+	if how.prompt != "" && r.StartedBy == "" {
+		h.passes(r.ID)
+	}
+	if held || !prog.takesFirst(how.prompt, h.opts.maxArgument) {
 		how.line = append([]waitingPrompt{{text: how.prompt, submit: true}}, how.line...)
 		how.prompt, r.First = "", ""
 	}
@@ -366,7 +375,7 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 		answered: make(chan struct{}),
 		input:    input{source: prog.Input},
 		aside:    prog.Aside,
-		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged},
+		delivery: delivery{timing: h.opts.timing, changed: h.queueChanged, paused: h.paused, passes: func() { h.passes(r.ID) }},
 		tasks:    tasks{poll: h.opts.tasksPoll},
 		scopes:   h.opts.Scopes,
 	}
@@ -565,6 +574,14 @@ func (h *Host) Write(id string, input []byte) error {
 		}
 		return s.write(input)
 	})
+}
+
+func (h *Host) paused() bool { return h.opts.Paused != nil && h.opts.Paused() }
+
+func (h *Host) passes(id string) {
+	if h.opts.Passes != nil {
+		h.opts.Passes(id)
+	}
 }
 
 func (h *Host) Interrupt(id string) error {

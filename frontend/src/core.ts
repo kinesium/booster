@@ -112,7 +112,7 @@ export interface RestartPlan {
 export interface WaitingPrompts {
   count: number;
   /** Why the first one waits now: the agent works or asks, the Operator's unsent text or a menu is in the input's place, or the agent is not quiet yet. */
-  reason: "turn" | "question" | "draft" | "panel" | "quiet";
+  reason: "turn" | "question" | "draft" | "panel" | "quiet" | "pause";
   /** How the first one starts, on one line. */
   first: string;
 }

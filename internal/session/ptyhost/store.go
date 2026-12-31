@@ -63,9 +63,10 @@ type record struct {
 }
 
 type savedPrompt struct {
-	Text   string `json:"text"`
-	Submit bool   `json:"submit"`
-	Key    string `json:"key,omitempty"`
+	Text     string `json:"text"`
+	Submit   bool   `json:"submit"`
+	Key      string `json:"key,omitempty"`
+	Operator bool   `json:"operator,omitempty"`
 }
 
 func recordOf(i session.Info) record {
