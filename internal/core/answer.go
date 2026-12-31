@@ -10,6 +10,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -52,6 +53,29 @@ func (s *Server) signatureOf(from, text string) string {
 		return ""
 	}
 	return "\n\n" + s.senderLine(from)
+}
+
+func (s *Server) signatureOfFirst(spec session.Spec) string {
+	if cause, ok := s.starts.Cause(spec.Start); ok {
+		return "\n\n" + ownLine(cause)
+	}
+	return s.signatureOf(spec.StartedBy, spec.Prompt)
+}
+
+var cardID = regexp.MustCompile(`^[0-9a-f]{8}$`)
+
+func ownLine(c ownstart.Cause) string {
+	card := "a card"
+	if cardID.MatchString(c.Card) {
+		card = "the card " + c.Card
+	}
+	switch c.Act {
+	case ownstart.Readied:
+		return "Sent by booster, for " + card + " that the user moved to Ready."
+	case ownstart.Marked:
+		return "Sent by booster, for " + card + " that the user marked as autonomous."
+	}
+	return "Sent by booster: the user chose in its window to go on with this work here."
 }
 
 func (s *Server) senderLine(from string) string {

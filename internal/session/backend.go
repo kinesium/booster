@@ -50,6 +50,9 @@ type Spec struct {
 	// StartedBy is the id of the session whose program asks for this one;
 	// none when the Operator does, from the window or outside booster.
 	StartedBy string `json:"startedBy,omitempty"`
+	// Start is the key of a start of booster's own (package ownstart), as the program
+	// that asks for the session got it.
+	Start string `json:"start,omitempty"`
 	// Temporary asks for a shell that ends by itself some time after its last
 	// command finished. It needs a shell that marks its commands (OSC 133).
 	Temporary bool `json:"temporary,omitempty"`

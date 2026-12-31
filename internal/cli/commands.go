@@ -53,6 +53,7 @@ import (
 	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/owners"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
@@ -256,7 +257,9 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	if *kalfaFirst != 0 {
 		syncing.First, syncing.FirstAtMost = builds.First, *kalfaFirst
 	}
+	starts := ownstart.New()
 	comes := elsewhere.Options{
+		Starts: starts,
 		Ended: func(project string) { // the click took in what the machines sent, and says no paths
 			readAgain(nil)
 			tasks.TookIn([]string{"projects/" + project + "/tasks"})
@@ -529,6 +532,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		StartOwner: func(ctx context.Context, s kalfa.OwnerStart) (kalfa.StartedOwner, error) {
 			return kalfaCLI.StartOwner(ctx, e.paths().Socket, s)
 		},
+		Starts:   starts,
 		Changed:  tasks.Changed,
 		OnLooked: func(all cardwork.ProjectsRead) { putAwayStarted(told, kept, waiting, live(), all) },
 		OnChange: feeds.Changed,
@@ -580,6 +584,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	srv, err = core.Listen(core.Config{
 		Paths:     e.paths(),
 		Backend:   host,
+		Starts:    starts,
 		Pause:     pauses,
 		Projects:  projects,
 		Offers:    missing,
@@ -1112,6 +1117,7 @@ func runNew(e env, args []string) error {
 		KalfaAgent: *agent,
 		KalfaRole:  *role,
 		StartedBy:  e.callingSession(),
+		Start:      os.Getenv(ownstart.EnvKey),
 		Prompt:     *prompt,
 		Temporary:  *temporary,
 	})

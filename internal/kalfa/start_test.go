@@ -25,7 +25,7 @@ func TestStartOwner(t *testing.T) {
 }
 
 func TestTheCallOfAStartIsFromNoSession(t *testing.T) {
-	for _, name := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "BOOSTER_SESSION_ID", "BOOSTER_SOCKET", "KALFA_AGENT", "KALFA_AGENT_ROLE", "KALFA_HOST", "KALFA_SESSION", "HERDR_PANE_ID"} {
+	for _, name := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "BOOSTER_SESSION_ID", "BOOSTER_SOCKET", "BOOSTER_START", "KALFA_AGENT", "KALFA_AGENT_ROLE", "KALFA_HOST", "KALFA_SESSION", "HERDR_PANE_ID"} {
 		t.Setenv(name, "of-the-core")
 	}
 	said := filepath.Join(t.TempDir(), "said")
@@ -36,14 +36,14 @@ DOC
 `)
 	for what, environ := range map[string][]string{"the core's own": nil, "the login shell's": os.Environ()} {
 		c.Env = environ
-		if _, err := c.StartOwner(ctx, "/run/this.sock", OwnerStart{Note: "n", Role: RoleWorker, Name: "x", Text: "wait so\nand so"}); err != nil {
+		if _, err := c.StartOwner(ctx, "/run/this.sock", OwnerStart{Note: "n", Role: RoleWorker, Name: "x", Text: "wait so\nand so", Key: "a-key"}); err != nil {
 			t.Fatal(err)
 		}
 		b, err := os.ReadFile(said)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(b), "of-the-core") || !strings.Contains(string(b), "BOOSTER_SOCKET=/run/this.sock\n") || !strings.HasSuffix(string(b), "stdin: wait so\nand so\n") {
+		if strings.Contains(string(b), "of-the-core") || !strings.Contains(string(b), "BOOSTER_SOCKET=/run/this.sock\n") || !strings.Contains(string(b), "BOOSTER_START=a-key\n") || !strings.HasSuffix(string(b), "stdin: wait so\nand so\n") {
 			t.Errorf("%s: %s", what, b)
 		}
 	}

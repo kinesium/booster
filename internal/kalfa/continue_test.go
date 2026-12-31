@@ -2,10 +2,13 @@ package kalfa
 
 import (
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stevetosak/booster/internal/ownstart"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -59,7 +62,9 @@ func TestElsewhere(t *testing.T) {
 
 func TestContinueHere(t *testing.T) {
 	const args = "agents continue feat-tides --project github.com/pier/harbor --json"
-	click := func(c *Client) (Continued, error) { return c.ContinueHere(ctx, "github.com/pier/harbor", "feat-tides") }
+	click := func(c *Client) (Continued, error) {
+		return c.ContinueHere(ctx, "github.com/pier/harbor", "feat-tides", "a-key")
+	}
 
 	got, err := click(prints(t, args, `{"schema":2,"action":"continue","task":"feat-tides","project":"github.com/pier/harbor","agent":"harbor","role":"worker","from":"macbook","how":"started","session":{"host":"booster","id":"cccc3333","machine":"desk"},"dir":"/src/harbor.worktrees/feat-tides","branch":"feat/tides","code":{"commits":3,"edits":true,"files":4,"untracked":2,"leftOut":0,"kept":"refs/kalfa/kept/feat/tides/1"},"notes":["mine.txt stayed on macbook"]}`))
 	want := Continued{From: "macbook", How: HowStarted, Session: HostSession{Host: HostBooster, ID: "cccc3333", Machine: "desk"}, Notes: []string{"mine.txt stayed on macbook"}}
@@ -74,10 +79,21 @@ func TestContinueHere(t *testing.T) {
 	}
 }
 
+func TestAClickGivesKalfaItsKey(t *testing.T) {
+	t.Setenv(ownstart.EnvKey, "of-the-core")
+	c := fake(t, `echo "{\"schema\":2,\"how\":\"started\",\"session\":{\"host\":\"booster\",\"id\":\"$BOOSTER_START\"}}"`)
+	for what, environ := range map[string][]string{"the core's own": nil, "the login shell's": os.Environ()} {
+		c.Env = environ
+		if got, err := c.ContinueHere(ctx, "github.com/pier/harbor", "feat-tides", "a-key"); err != nil || got.Session.ID != "a-key" {
+			t.Errorf("%s: %+v, %v", what, got, err)
+		}
+	}
+}
+
 func TestAClickThatIsRefused(t *testing.T) {
 	click := func(script string) error {
 		t.Helper()
-		_, err := fake(t, script).ContinueHere(ctx, "github.com/pier/harbor", "feat-tides")
+		_, err := fake(t, script).ContinueHere(ctx, "github.com/pier/harbor", "feat-tides", "a-key")
 		return err
 	}
 	// A reason that booster never heard of is one like the others.

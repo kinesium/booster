@@ -15,17 +15,19 @@ import (
 
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/memsync"
+	"github.com/stevetosak/booster/internal/ownstart"
 )
 
 // Kalfa lists the work and moves it; *kalfa.Client is the one that runs kalfa.
 type Kalfa interface {
 	Elsewhere(ctx context.Context) (kalfa.Elsewhere, error)
-	ContinueHere(ctx context.Context, project, id string) (kalfa.Continued, error)
+	ContinueHere(ctx context.Context, project, id, key string) (kalfa.Continued, error)
 }
 
 // Options is what an Elsewhere needs.
 type Options struct {
-	Kalfa Kalfa
+	Kalfa  Kalfa
+	Starts *ownstart.Starts
 	// Ended runs after each click, also one that was refused: kalfa took in what the other
 	// machines sent, and a Task of the project may be here now.
 	Ended func(project string)
@@ -286,7 +288,9 @@ func withClick(clicks []Click, next Click) []Click {
 // for the first, inside its own limit.
 func (e *Elsewhere) run(click Click) {
 	e.one <- struct{}{}
-	came, err := e.opts.Kalfa.ContinueHere(context.Background(), click.Work.Project, click.Work.ID)
+	key, end := e.opts.Starts.Begin(ownstart.Cause{Act: ownstart.Continued})
+	came, err := e.opts.Kalfa.ContinueHere(context.Background(), click.Work.Project, click.Work.ID, key)
+	end()
 	<-e.one
 	if err != nil {
 		var refused *kalfa.Refusal

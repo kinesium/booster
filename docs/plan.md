@@ -717,7 +717,7 @@ The reasons, what the guard does not catch and what was rejected are in
 step (c). The Operator said yes to the statements on 2026-12-31. kalfa's guard is asked for in a
 request; its other parts are, when their step begins.
 
-- [ ] (a) booster: an answer typed under a question in For you reaches its owner unchanged, from the window alone. An agent's prompt says who sent it. Seen with a yes that the check takes, and an agent's, refused. Built, and seen with a choice in the real Claude Code and with an agent's call that is refused (`frontend/scripts/answer-run.mjs`). What is left is a yes that the Operator types in this field, and the sender of a session's first prompt.
+- [ ] (a) booster: an answer typed under a question in For you reaches its owner unchanged, from the window alone. An agent's prompt says who sent it. Seen with a yes that the check takes, and an agent's, refused. Built, and seen with a choice in the real Claude Code and with an agent's call that is refused (`frontend/scripts/answer-run.mjs`). The first prompt of a session says it too, and one from a card in Ready, a marked card or Continue here says that. What is left is a yes that the Operator types in this field.
 - [ ] (b) Both: the payment question and the guard with its list. Seen with an invented shop: refused, asked, run once after the typed yes, refused the second time, and refused after a yes to something else.
 - [ ] (c) Both: the global session with what waits of all Agents beside it. It changes no file. Seen with a question that it answers and with new work for two Agents.
 - [ ] (d) Both: a remark reaches the owner, and the answer comes back beside the talk, also beside a thread. It takes this over from step (e) of part 17. Seen with two owners at once.

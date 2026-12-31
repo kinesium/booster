@@ -43,6 +43,7 @@ import (
 	"github.com/stevetosak/booster/internal/over"
 	"github.com/stevetosak/booster/internal/overview"
 	"github.com/stevetosak/booster/internal/owners"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/past"
 	"github.com/stevetosak/booster/internal/pause"
 	"github.com/stevetosak/booster/internal/project"
@@ -69,6 +70,7 @@ var ErrRunning = errors.New("a core is already running")
 type Config struct {
 	Paths    Paths
 	Backend  session.Backend
+	Starts   *ownstart.Starts
 	Pause    *pause.Pause
 	Projects *project.Registry
 	// Offers brings the repositories of kalfa's Agents here that are no Project.
@@ -175,6 +177,7 @@ type rowsInSight struct {
 // Server serves the API on both listeners.
 type Server struct {
 	backend   session.Backend
+	starts    *ownstart.Starts
 	pause     *pause.Pause
 	projects  *project.Registry
 	offers    *offers.Offers
@@ -281,7 +284,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 		return nil, err
 	}
 	s := &Server{
-		backend: cfg.Backend, pause: cfg.Pause, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, proposals: cmp.Or(cfg.Proposals, proposal.New(proposal.Options{})), names: cmp.Or(cfg.Names, naming.New(naming.Options{})), feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, owners: cfg.Owners, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
+		backend: cfg.Backend, starts: cmp.Or(cfg.Starts, ownstart.New()), pause: cfg.Pause, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, proposals: cmp.Or(cfg.Proposals, proposal.New(proposal.Options{})), names: cmp.Or(cfg.Names, naming.New(naming.Options{})), feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, owners: cfg.Owners, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
 		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), builds: cmp.Or(cfg.Builds, kalfabuilds.New(kalfabuilds.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), stayed: cfg.Stayed, can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -490,6 +493,9 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		info, err := s.openOnDesk(r, req.Spec)
 		s.reply(w, err, info)
 		return
+	}
+	if askedBy(r) != cards.Operator && req.Prompt != "" {
+		req.Prompt += s.signatureOfFirst(req.Spec)
 	}
 	info, err := s.backend.Create(req.Spec)
 	if err == nil && !info.IsConversation() && !info.Temporary {

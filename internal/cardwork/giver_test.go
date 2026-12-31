@@ -16,6 +16,7 @@ import (
 	"github.com/stevetosak/booster/internal/cards"
 	"github.com/stevetosak/booster/internal/jsonfile"
 	"github.com/stevetosak/booster/internal/kalfa"
+	"github.com/stevetosak/booster/internal/ownstart"
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 )
@@ -36,6 +37,7 @@ type desk struct {
 
 	agents     []kalfa.Agent
 	startOwner func(context.Context, kalfa.OwnerStart) (kalfa.StartedOwner, error)
+	starts     *ownstart.Starts
 	changed    []string
 	limits     *agentwork.Limits
 	isUnread   bool
@@ -43,7 +45,7 @@ type desk struct {
 
 func newDesk(t *testing.T) *desk {
 	t.Helper()
-	d := &desk{world: newWorld(t), owners: map[string]string{"harbor": "pilot"}, lines: map[string][]session.Prompt{}, got: map[string][]string{}}
+	d := &desk{world: newWorld(t), owners: map[string]string{"harbor": "pilot"}, lines: map[string][]session.Prompt{}, got: map[string][]string{}, starts: ownstart.New()}
 	d.giver()
 	return d
 }
@@ -112,6 +114,7 @@ func (d *desk) giver() {
 			return d.agents
 		},
 		StartOwner: d.startOwner,
+		Starts:     d.starts,
 		Changed:    func(project string) { d.changed = append(d.changed, project) },
 		Limits:     func() *agentwork.Limits { return d.limits },
 	})
