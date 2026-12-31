@@ -1785,9 +1785,9 @@ its read-only tools.
 
 ### Autonomous cards
 
-This is a design with the Operator's yes (2026-12-29), and the first two of its steps are
-built: the switch in the note box, the fifteen minutes, the start and the brief, and then
-the answers to a card that came back ([what is
+This is a design with the Operator's yes (2026-12-29), and the first three of its steps
+are built: the switch in the note box, the fifteen minutes, the start and the brief, then
+the answers to a card that came back, and then what holds a card ([what is
 there](#what-is-there-of-the-autonomous-cards)). The rest of this section says how it is
 to be. Its statements stand on top of [its part of the Plan](plan.md#15-autonomous-cards);
 here are the form in the window and the reasons.
@@ -1847,7 +1847,10 @@ its other states under `?sheet=a`, and what was built of the holds beside it und
 risk for the sessions at work. With agents that merge alone a release after each merge
 would be many a day. So each release needs the Operator's yes, and a merge of an
 autonomous card waits for the next one. A repair of a booster that does not work or that
-loses data cannot wait, so a release with it is proposed at once.
+loses data cannot wait, so a release with it is proposed at once. A machine that [follows
+develop](command-line.md#the-builds-of-develop) has no such gate: each merge is built
+there, and takes over at a click or in five quiet minutes, with its minute on trial and the
+way back. The yes to a release guards every other machine.
 
 **What kalfa holds**, by its answer of the same day: the mode on the Note, with the time
 and the machine, set only for the Operator; the mode and the end on the Task; the parts
@@ -1988,6 +1991,10 @@ gives it, and the pause too: the socket refuses both, so no agent gets its work 
 turn. On a guided card that waits for another one Give again does the same, as before.
 
 Not there yet are the switch on an open card and a way to open a Project from the window.
+Until then the Operator does both with kalfa, in a terminal that is no agent's: `kalfa agents
+change <name> --autonomous open`, and `kalfa planner note change <card> --mode autonomous
+--operator` for a card that is there already. booster takes such a mark as one of the window,
+and the order of the marks is the order of the starts.
 
 ### The cards on more than one machine
 
