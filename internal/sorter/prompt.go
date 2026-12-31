@@ -31,7 +31,7 @@ var (
 )
 
 func ofGuided(doc []byte) string {
-	marked := regexp.MustCompile(`(?m)^ *"(kind|waitsFor)": .*\n`)
+	marked := regexp.MustCompile(`(?m)^ *"(kind|waitsFor|asks)": .*\n`)
 	return oneLine(marked.ReplaceAll(doc, nil))
 }
 
@@ -73,6 +73,7 @@ type (
 
 		Autonomous bool   `json:"autonomous,omitempty"`
 		Kind       string `json:"kind,omitempty"`
+		Body       string `json:"body,omitempty"`
 	}
 )
 
@@ -90,7 +91,7 @@ func question(r cards.Reading, places []place) []byte {
 				Topic: names[c.Topic], Later: c.Later, Alone: c.Alone() && r.Takes(c), Column: c.Column, Theirs: c.Yours,
 			}
 			if c.Mode != nil {
-				out[i].Autonomous, out[i].Kind = true, c.Kind
+				out[i].Autonomous, out[i].Kind, out[i].Body = true, c.Kind, c.Body
 			}
 			for j, n := range c.Notes {
 				if j == 0 { // the newest
@@ -117,6 +118,7 @@ type answer struct {
 		Goal     string `json:"goal"`
 		DoneWhen string `json:"doneWhen"`
 		Kind     string `json:"kind"`
+		Asks     string `json:"asks"`
 		Owner    string `json:"owner"`
 		Topic    string `json:"topic"`
 		WaitsFor *struct {
@@ -166,7 +168,7 @@ func (a answer) sorting(r cards.Reading, places []place) (out cards.Sorting, unp
 			out.Cards = append(out.Cards, f)
 			continue
 		}
-		f.Title, f.Goal, f.DoneWhen, f.Kind, f.Owner = c.Title, c.Goal, c.DoneWhen, c.Kind, c.Owner
+		f.Title, f.Goal, f.DoneWhen, f.Kind, f.Asks, f.Owner = c.Title, c.Goal, c.DoneWhen, c.Kind, c.Asks, c.Owner
 		if c.WaitsFor != nil {
 			f.WaitsFor, f.WaitsWhy = c.WaitsFor.Of, c.WaitsFor.Reason
 		}

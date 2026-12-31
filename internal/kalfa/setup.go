@@ -98,6 +98,17 @@ func (c *Client) RemoveAgent(ctx context.Context, name string, dryRun bool) (Age
 	return c.changeAgent(ctx, dryRun, []string{"agents", "remove", name})
 }
 
+func (c *Client) OpenAgent(ctx context.Context, name string, open bool) (AgentChange, error) {
+	if err := CheckAgent(name, ""); err != nil {
+		return AgentChange{}, err
+	}
+	to := "closed"
+	if open {
+		to = "open"
+	}
+	return c.changeAgent(ctx, false, []string{"agents", "change", name, "--autonomous", to})
+}
+
 func (c *Client) changeAgent(ctx context.Context, dryRun bool, args []string) (AgentChange, error) {
 	var out AgentChange
 	refused, err := c.change(ctx, dryRun, &out, args)

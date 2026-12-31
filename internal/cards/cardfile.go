@@ -44,6 +44,7 @@ type (
 		Condition   string       `json:"condition,omitempty"`
 		Kind        string       `json:"kind,omitempty"`
 		Owner       string       `json:"owner,omitempty"`
+		Asks        string       `json:"asks,omitempty"`
 		Mode        *modeDoc     `json:"mode,omitempty"`
 		Reply       *Reply       `json:"reply,omitempty"`
 		Topic       string       `json:"topic,omitempty"` // its id
@@ -180,7 +181,7 @@ func (w where) cardForm(c Card, p Folder, left map[string]aside) cardDoc {
 	out := aside{Unasked: c.Unasked}
 	doc := cardDoc{
 		ID: c.ID, Machine: c.Machine, Column: c.Column, Rank: c.Rank, Approved: c.Approved, ReadyOn: c.ReadyOn,
-		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen, Kind: c.Kind, Owner: c.Owner, Reply: c.Reply,
+		Notes: make([]noteDoc, len(c.Notes)), Title: c.Title, Goal: c.Goal, DoneWhen: c.DoneWhen, Kind: c.Kind, Owner: c.Owner, Asks: c.Asks, Reply: c.Reply,
 		Topic: c.Topic, Later: c.Later, Yours: c.Yours, Local: c.Local, Body: c.Body, Condition: c.Condition, Made: c.Added, MadeDay: c.AddedDay,
 	}
 	for i, n := range c.Notes {
@@ -308,7 +309,7 @@ func (w where) cardOf(doc cardDoc, project string, left map[string]aside) Card {
 	own := left[doc.ID]
 	c := Card{
 		ID: doc.ID, Project: project, Machine: doc.Machine, Column: doc.Column, Rank: doc.Rank, Approved: doc.Approved, ReadyOn: doc.ReadyOn,
-		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen, Kind: doc.Kind, Owner: doc.Owner, Reply: doc.Reply,
+		Notes: make([]Note, len(doc.Notes)), Title: doc.Title, Goal: doc.Goal, DoneWhen: doc.DoneWhen, Kind: doc.Kind, Owner: doc.Owner, Asks: doc.Asks, Reply: doc.Reply,
 		Topic: doc.Topic, Later: doc.Later, Yours: slices.Clone(doc.Yours), PullRequest: doc.PullRequest, Unasked: own.Unasked, Local: doc.Local,
 		Body: doc.Body, Condition: doc.Condition, Added: doc.Made, AddedDay: doc.MadeDay,
 	}

@@ -515,6 +515,9 @@ func (s *state) shape(c *Card, sh Shape) error {
 	if err := c.shapeMode(sh.Mode); err != nil {
 		return err
 	}
+	if len(c.Needs()) == 0 {
+		c.Asks = ""
+	}
 	if err := s.shapePlace(c, sh); err != nil {
 		return err
 	}

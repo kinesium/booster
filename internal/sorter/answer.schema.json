@@ -12,6 +12,7 @@
           "doneWhen": { "type": "string", "maxLength": 400 },
           "kind": { "enum": ["small", "screen", "structure", "direction", "research"], "description": "Only for a card with autonomous." },
           "waitsFor": { "type": "object", "properties": { "of": { "type": "string", "description": "The id of the card that is done first." }, "reason": { "type": "string", "maxLength": 200 } }, "required": ["of", "reason"], "additionalProperties": false, "description": "Only for a card with autonomous." },
+          "asks": { "type": "string", "maxLength": 200, "description": "Only for a card with autonomous." },
           "owner": { "enum": ["worker", "orchestrator"], "description": "Only orchestrator needs to be said." },
           "topic": { "type": "string", "maxLength": 60, "description": "The name of the topic. Leave it out for a card that stands alone." },
           "duplicate": {

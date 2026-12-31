@@ -65,7 +65,8 @@ the card shows how many of its steps are done, through the Task it is tied to.
 A card with a "mode" is autonomous: the Operator marked it in the window, which is
 their yes, so it needs no move to ready. With a goal, a Done when that a check can
 prove and a kind of work it stands in ready and starts by itself a while later;
-"needs" names what is missing. Only the Operator gives the mark. An agent may take
+"needs" names what is missing, and "asks" what the sort of Inbox asks the Operator for
+it. Only the Operator gives the mark. An agent may take
 it away: booster card shape -mode guided <id>. An agent changes its words only on the
 machine where it was marked, and not once the Operator has answered it ("reply"), until
 its next Task has started. When kalfa refuses the start of such a card, the session
@@ -304,6 +305,7 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	if c.Mode != nil {
 		row("mode", kalfa.ModeAutonomous)
 		row("needs", strings.Join(partNames(c.Needs), ", "))
+		row("asks", c.Asks)
 	}
 	if m := c.Mark; m != nil {
 		row("marked", strings.TrimSpace(string(m.Kind)+" "+m.Of)+": "+strings.TrimSpace(m.Reason+" "+m.Proof))

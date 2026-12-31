@@ -60,6 +60,13 @@ func (c Card) StartsOn() string {
 	return c.ReadyOn
 }
 
+func (c Card) sortsOn() string {
+	if c.Mode != nil {
+		return c.Mode.Machine
+	}
+	return c.Machine
+}
+
 func (c Card) markedElsewhere(machine string) bool {
 	return c.Mode != nil && c.Mode.Machine != machine
 }
@@ -81,6 +88,57 @@ func (s *state) mark(c *Card, now time.Time) error {
 	}
 	c.Mode = &Mode{At: now, Machine: s.machine}
 	return nil
+}
+
+func (s *Store) MakeAutonomous(id string) (Card, error) {
+	return s.changeOne(Operator, id, func(st *state) error {
+		c, err := st.open(id)
+		if err != nil || c.Mode != nil {
+			return err
+		}
+		if err := st.checkMayMark(*c); err != nil {
+			return err
+		}
+		if err := c.putIn(Inbox, s.clock(), st.machine); err != nil {
+			return err
+		}
+		st.startsFrom(c, nil)
+		return st.mark(c, s.clock())
+	})
+}
+
+func (s *state) checkMayMark(c Card) error {
+	switch g, given := s.starts.Given[c.ID]; {
+	case c.Task != nil:
+		return fmt.Errorf("%w: its work has begun", ErrInvalid)
+	case c.isTopic():
+		return fmt.Errorf("%w: it is a whole topic, whose Plan an agent writes first", ErrInvalid)
+	case c.Later:
+		return fmt.Errorf("%w: it is deferred: take it out of Deferred first", ErrInvalid)
+	case c.Mark != nil:
+		return fmt.Errorf("%w: an agent marked it: confirm the mark or refuse it first", ErrInvalid)
+	case given && g.For(c) && g.State != Refused:
+		return ErrOnItsWay
+	}
+	return nil
+}
+
+func (s *Store) AnswerAsk(id, text string) (Card, error) {
+	if text = strings.TrimSpace(text); text == "" {
+		return Card{}, fmt.Errorf("%w: the answer has no words", ErrInvalid)
+	}
+	return s.changeOne(Operator, id, func(st *state) error {
+		c, err := st.open(id)
+		if err != nil {
+			return err
+		}
+		if c.Asks == "" {
+			return fmt.Errorf("%w: it asks nothing", ErrInvalid)
+		}
+		c.Notes = append([]Note{{Text: text, Written: s.clock(), Context: fmt.Sprintf("the question “%s”", c.Asks), Of: c.Project}}, c.Notes...)
+		c.Asks = ""
+		return nil
+	})
 }
 
 func (c *Card) shapeMode(to *string) error {

@@ -55,6 +55,8 @@ type Found struct {
 	Mark     *Mark
 
 	WaitsFor, WaitsWhy string
+
+	Asks string // of a marked card
 }
 
 // Sorting is what a sort found in a Reading.
@@ -81,7 +83,7 @@ func (c Card) waits() bool { return c.Column == Inbox && c.Task == nil }
 
 // Takes says that a sort may change a card of the Reading.
 func (r Reading) Takes(c Card) bool {
-	return (r.ByHand || c.Machine == r.machine) && !c.markedElsewhere(r.machine)
+	return (r.ByHand || c.sortsOn() == r.machine) && !c.markedElsewhere(r.machine)
 }
 
 // Read gives what a sort works on. A note that is not in it is for the next one,
@@ -105,7 +107,7 @@ func (s *Store) Read(k Kind) Reading {
 		default:
 			r.Others = append(r.Others, st.ownWords(c))
 		}
-		if c.Machine == st.machine && (!c.Fresh || r.Takes(c)) {
+		if c.sortsOn() == st.machine && (!c.Fresh || r.Takes(c)) {
 			c.each(func(p *Card) { r.Seen[p.ID] = p.since() })
 		}
 	}
@@ -140,7 +142,7 @@ func (s *Store) News() News {
 			continue
 		}
 		out.All++
-		if c.Machine != s.state.machine {
+		if c.sortsOn() != s.state.machine {
 			continue
 		}
 		out.Own++
@@ -157,10 +159,14 @@ func (s *state) fresh(c Card) bool {
 	switch {
 	case !c.waits():
 		return false
-	case c.Machine != s.machine:
+	case c.Machine != s.machine && !c.lacksWordsHere(s.machine):
 		return c.Title == "" && c.Alone()
 	}
 	return !s.wasRead(c)
+}
+
+func (c Card) lacksWordsHere(machine string) bool {
+	return len(c.Needs()) > 0 && !c.markedElsewhere(machine)
 }
 
 func (s *state) wasRead(c Card) bool {
@@ -198,12 +204,17 @@ func (s *state) sortedNow(so Sorting) {
 }
 
 // since is when a card came to be as it is: when its newest note was written, or
-// for merged ones when they became one, since no agent has read them so.
+// for merged ones when they became one, since no agent has read them so. A marked one
+// that lacks something is new again from its mark on.
 func (c Card) since() time.Time {
-	if at := c.newest().Written; c.Joined == nil || at.After(c.Joined.At) {
-		return at
+	at := c.newest().Written
+	if c.Joined != nil && c.Joined.At.After(at) {
+		at = c.Joined.At
 	}
-	return c.Joined.At
+	if len(c.Needs()) > 0 && c.Mode.At.After(at) {
+		at = c.Mode.At
+	}
+	return at
 }
 
 // Sort takes over what a sort found, all in one write, with the moment at which
@@ -276,7 +287,7 @@ func (s *state) inInbox(id string) (*Card, error) {
 // in the meantime: what the sort says can have a word of the others.
 func (s *state) ofKind(id string, k Kind) error {
 	c, err := s.card(id)
-	if err == nil && (s.shared(*c) != k.Shared || !k.ByHand && c.Machine != s.machine || c.markedElsewhere(s.machine)) {
+	if err == nil && (s.shared(*c) != k.Shared || !k.ByHand && c.sortsOn() != s.machine || c.markedElsewhere(s.machine)) {
 		return errOtherKind
 	}
 	return nil
@@ -296,7 +307,13 @@ func (s *state) sortCard(f Found) error {
 	if c.Alone() {
 		sh.TopicName = ifEmpty("", f.Topic)
 	}
-	return s.shape(c, sh)
+	if err := s.shape(c, sh); err != nil {
+		return err
+	}
+	if len(c.Needs()) > 0 {
+		c.Asks = oneLine(f.Asks)
+	}
+	return nil
 }
 
 // ifEmpty is value for a field that has nothing yet, else nil.

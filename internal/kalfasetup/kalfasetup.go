@@ -172,6 +172,23 @@ func (s *Setup) removeAgent(ctx context.Context, name string, dryRun bool) (kalf
 	return s.opts.Kalfa.RemoveAgent(ctx, name, dryRun)
 }
 
+func (s *Setup) OpenAgent(ctx context.Context, name string, open bool) (kalfa.AgentChange, error) {
+	if name == "" {
+		return kalfa.AgentChange{}, invalid(errors.New("an Agent needs a name"))
+	}
+	if err := kalfa.CheckAgent(name, ""); err != nil {
+		return kalfa.AgentChange{}, invalid(err)
+	}
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	change, err := s.opts.Kalfa.OpenAgent(context.WithoutCancel(ctx), name, open)
+	if change.Written {
+		log.Printf("kalfa: the Agent %s is open to autonomous work: %v", name, open)
+		s.opts.Changed(change.Agent, false)
+	}
+	return change, err
+}
+
 func (s *Setup) PlanSwitch(ctx context.Context, module string, on bool) (kalfa.ModuleChange, error) {
 	return s.switchModule(ctx, module, on, true)
 }
