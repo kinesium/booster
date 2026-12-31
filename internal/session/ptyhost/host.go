@@ -72,6 +72,10 @@ type Options struct {
 	// session that it waited in (see session.Prompt.Key). It must not block or
 	// call the Host.
 	OnTyped func(id, key string)
+	// OnStaleAnswer, when set, runs after an answer of the Operator's that waited was
+	// dropped, since the agent does not ask that any more. It must not block or call
+	// the Host.
+	OnStaleAnswer func(info session.Info, answer string)
 	// Paused, when set, reports whether the Operator paused all work: then what
 	// others than the Operator send waits. Passes, when set, runs before a prompt
 	// of the Operator's is typed, and at an Enter of theirs. Neither may block or call the Host.
@@ -382,6 +386,9 @@ func (h *Host) newSession(r record, prog Program, isAgent bool) *ptySession {
 	}
 	if h.opts.OnTyped != nil {
 		s.delivery.told = func(key string) { h.opts.OnTyped(r.ID, key) }
+	}
+	if h.opts.OnStaleAnswer != nil {
+		s.delivery.stale = func(answer string) { h.opts.OnStaleAnswer(s.snapshotInfo(), answer) }
 	}
 	if r.Temporary {
 		s.expiry = newExpiry(cmp.Or(h.opts.TemporaryAfter, TemporaryAfter), s.closeQuiet)

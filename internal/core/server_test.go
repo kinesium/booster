@@ -86,7 +86,8 @@ func startCoreAt(t *testing.T, dir string, focus func(window any, session string
 	var gives *cardwork.Giver
 	host = ptyhost.New(ptyhost.Options{
 		Programs: map[session.Kind]ptyhost.Program{
-			"agent": {Argv: []string{"bash", "-c", "cat", "agent"}, Start: []string{"{id}"}},
+			"agent": {Argv: []string{"bash", "-c", `printf '\033[?2004h'; cat`, "agent"}, Start: []string{"{id}"}},
+			"plain": {Argv: []string{"bash", "-c", "cat", "plain"}, Start: []string{"{id}"}},
 			"slow":  {Argv: []string{"bash", "-c", `trap "sleep 0.5; exit" HUP; while :; do sleep 0.05; done`}},
 			"echo":  {Argv: []string{"bash", "-c", `printf 'ready\n'; while read -r l; do printf 'echo:%s\n' "$l"; done`}},
 			// An agent that takes a pasted prompt, as Claude Code and pi do.
@@ -426,12 +427,13 @@ func TestReportOverSocket(t *testing.T) {
 // agent is not ready (this one never reports, so it is starting), and types a
 // prompt sent without it, as the window sends one, at once.
 func TestPromptAsTheNextTurn(t *testing.T) {
-	p, _, _ := startCore(t)
+	p, srv, _ := startCore(t)
 	c := NewClient(p)
 	s, err := c.Create(session.Spec{Kind: "agent", Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
+	screen(t, srv, s.ID, takesPastes)
 	if d, err := c.Prompt(s.ID, session.Prompt{Text: "later", Submit: true, WhenIdle: true}); err != nil || !d.Queued {
 		t.Fatalf("a prompt as the next turn: %+v, %v; want it queued", d, err)
 	}
@@ -533,11 +535,12 @@ func TestAPromptThatWaits(t *testing.T) {
 	if _, err := c.Prompt(id, session.Prompt{Text: "look at\nthe log", Submit: false, WhenIdle: true}); err != nil {
 		t.Fatal(err)
 	}
-	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting == nil || !reflect.DeepEqual(*list[0].Waiting, session.Waiting{Count: 1, Reason: session.WaitTurn, First: "look at the log"}) {
+	if list, err := c.List(); err != nil || len(list) != 1 || list[0].Waiting == nil || !reflect.DeepEqual(*list[0].Waiting, session.Waiting{Count: 1, Reason: session.WaitTurn, First: "look at the log " + srv.senderLine("")}) {
 		t.Fatalf("the list: %+v, %v", list, err)
 	}
 
 	two := createIn(t, srv, "agent", t.TempDir()).ID
+	screen(t, srv, two, takesPastes)
 	for _, text := range []string{"first", "second"} {
 		if d, err := c.Prompt(two, session.Prompt{Text: text, Submit: true, WhenIdle: true}); err != nil || !d.Queued {
 			t.Fatalf("%+v, %v", d, err)

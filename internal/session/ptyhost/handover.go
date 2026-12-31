@@ -261,7 +261,7 @@ func (d *delivery) given() (line []heldPrompt, waits session.WaitReason, typed *
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for _, p := range d.waiting {
-		line = append(line, heldPrompt{savedPrompt: savedPrompt{Text: p.text, Submit: p.submit, Key: p.key}, Close: p.close})
+		line = append(line, heldPrompt{savedPrompt: p.saved(), Close: p.close})
 	}
 	if d.typed != nil {
 		typed = &heldTyped{At: d.typed.at, Begun: d.typed.begun}
@@ -274,7 +274,9 @@ func (d *delivery) goOn(line []heldPrompt, waits session.WaitReason, typed *held
 		if p.Close && p.Finished != nil {
 			continue
 		}
-		d.waiting = append(d.waiting, waitingPrompt{text: p.Text, submit: p.Submit, key: p.Key, close: p.Close})
+		again := p.waiting()
+		again.close = p.Close
+		d.waiting = append(d.waiting, again)
 	}
 	d.reason = waits
 	if typed != nil {

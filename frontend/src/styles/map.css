@@ -66,7 +66,7 @@
     linear-gradient(180deg, color-mix(in oklab, var(--state) 26%, rgb(255 255 255 / 0.12)), color-mix(in oklab, var(--state) 14%, transparent) 60%, color-mix(in oklab, var(--state) 22%, transparent));
   box-shadow: inset 0 1px 0 color-mix(in oklab, var(--state) 70%, white 20%), inset 0 0 0 1px color-mix(in oklab, var(--state) 34%, transparent), var(--clear-shade), 0 0 26px -8px color-mix(in oklab, var(--state) 60%, transparent);
 }
-.map-now > span { position: absolute; left: 32px; right: 12px; top: calc(50% + 0.5px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); line-height: 16px; transition: color 300ms; }
+.map-now > span { position: absolute; left: 38px; right: 12px; top: calc(50% + 0.5px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); line-height: 16px; transition: color 300ms; }
 .map-now > span > * + * { margin-left: 5px; }
 .map-now code { font-size: 11px; }
 .map-now b { color: var(--color-waiting-text); font-weight: 600; }
@@ -75,10 +75,9 @@
 /* A name over its glass: what stands in the tree's row, at the same distance from the same mark. */
 .map-name { white-space: nowrap; text-align: left; pointer-events: auto; }
 .map-name[aria-disabled="true"] { cursor: default; }
-.map-mark { position: absolute; left: 19px; top: calc(50% - 8.5px); display: flex; align-items: center; justify-content: center; width: 0; height: 0; }
+.map-mark { position: absolute; left: 19px; top: max(50% - 8.5px, 12px); display: flex; align-items: center; justify-content: center; width: 0; height: 0; }
 .map-mark > * { flex: none; }
-.map-mark > .sign { width: 13px; height: 13px; color: var(--color-muted); }
-.map-text, .map-topic { position: absolute; left: 32px; right: 12px; top: calc(50% - 17px); overflow: hidden; text-overflow: ellipsis; line-height: 17px; }
+.map-text, .map-topic { position: absolute; left: 38px; right: 12px; top: calc(50% - 17px); overflow: hidden; text-overflow: ellipsis; line-height: 17px; }
 .map-name.leads > .map-text { font-weight: 640; }
 .map-name.thread > .map-text { color: var(--color-ink-2); font-size: var(--text-xs); }
 .map-name.thread b { margin-right: 2px; color: var(--color-ink); font-weight: 600; }

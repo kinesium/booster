@@ -3,13 +3,14 @@ import { statusNames } from "./ChangesTool";
 import type { Core, Project, RecentList, Session, TouchedFile } from "./core";
 import { keepFocus, takeKey } from "./input";
 import { commandOf, keyOf } from "./keys";
-import { sessionState, tabTitle } from "./model";
+import { tabTitle } from "./model";
 import { ageText } from "./overview";
 import { KeyBox, moved, useSelectedInView } from "./popup";
 import { ProjectMark } from "./ProjectMark";
 import { changedRows, recentRows, startAt, type Here } from "./recentRows";
+import { SessionMark } from "./SessionMark";
 import { ShortId } from "./ShortId";
-import { StateMark } from "./StateMark";
+import type { MarkOfSession } from "./tree";
 
 /** A file in a checkout of a Project. */
 export interface FileAt {
@@ -23,6 +24,8 @@ type View = "recent" | "changed";
 interface Props {
   core: Pick<Core, "recent" | "changed">;
   sessions: Session[];
+  /** The marks of the sessions, as the Agents tree has them. */
+  marks: ReadonlyMap<string, MarkOfSession>;
   projects: Project[];
   here: Here;
   now: Date;
@@ -38,7 +41,7 @@ interface Props {
  * the current one. Its Changed view has the files the agents changed last.
  * Ctrl+Shift+E (Ctrl+E in the editor) again goes further back; Tab changes the view.
  */
-export function Recent({ core, sessions, projects, here, now, onSession, onFile, onDismiss }: Props) {
+export function Recent({ core, sessions, marks, projects, here, now, onSession, onFile, onDismiss }: Props) {
   const [view, setView] = useState<View>("recent");
   const [list, setList] = useState<RecentList | null>(null);
   const [changed, setChanged] = useState<TouchedFile[] | null>(null);
@@ -117,7 +120,7 @@ export function Recent({ core, sessions, projects, here, now, onSession, onFile,
               {row.kind === "session" ? (
                 <>
                   <span className="stop">
-                    <StateMark state={sessionState(row.session)} bare />
+                    <SessionMark session={row.session} marks={marks} />
                   </span>
                   <span className="name">{tabTitle(row.session)}</span>
                   <ShortId of={row.session} />

@@ -58,7 +58,7 @@ const talk = { typed: "", choice: 0, since: Date.now() - 72_000, does: "Working"
 let steps = [];
 let round = 0;
 /** The first prompt stands after the options, each of which has a value. */
-const firstPrompt = args.length % 2 && !talk.lines.some((line) => line.text === args.at(-1)) ? args.at(-1) : undefined;
+const firstPrompt = args.length % 2 && !talk.lines.some((line) => line.text === args.at(-1)) ? args.at(-1).replace(/\n\nSent by .*$/, "") : undefined;
 const asked = () => (talk.lines.at(-1)?.kind === "question" ? talk.lines.at(-1) : undefined);
 const works = () => talk.state === "working";
 const showTitle = () => process.stdout.write(`\x1b]0;${works() ? "⠂" : "✳"} ${talk.title || "Claude Code"}\x07`);
@@ -202,7 +202,7 @@ function interrupt() {
 
 function enter() {
   const box = asked();
-  const prompt = talk.typed.trim() || box?.options[talk.choice];
+  const prompt = talk.typed.replace(/ {2}Sent by .*$/, "").trim() || box?.options[talk.choice];
   if (!prompt) return;
   if (box) talk.lines.pop();
   talk.typed = "";

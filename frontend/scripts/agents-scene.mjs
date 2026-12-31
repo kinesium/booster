@@ -106,5 +106,23 @@ esac
     await openingEnds();
   }
   const startsMain = (name) => post(`/api/agents/${name}/main`, { cols: 80, rows: 24 });
-  return { ...page, at, env, booster, boosterIn, writesRequests, get, post, drawn, marks, mark, header, isSeen, stands, focused, key, alt, shift, focuses, middleOf, mouse, drags, rightClicks, clicks, mainOf, openingEnds, opens, bead, comesUp, startsMain };
+  async function startsSession(title, { agent, role, by, prompt, state }) {
+    const id = boosterIn(by, "new", "-kind", "claude", "-dir", at("home/code", agent), ...(role ? ["-agent", agent, "-role", role] : []), "-prompt", prompt).split(/\s/).at(-1);
+    await post(`/api/sessions/${id}/name`, { name: title });
+    await until(`${title} is ${state}`, `fetch("/api/sessions").then((r) => r.json()).then((all) => all.some((s) => s.id === ${JSON.stringify(id)} && (s.shown ?? s.status)?.state === ${JSON.stringify(state)}))`);
+    return id;
+  }
+  const sentBy = (agent, session, to) => (id, summary, more = {}) => ({
+    id, summary, from: { agent, session: { host: "booster", id: session } }, to, status: "open", hops: 1, created: "2026-12-31T09:00:00Z", last: { verb: "request", by: agent, at: "2026-12-31T09:00:00Z" }, ...more,
+  });
+  const takenBy = (session) => ({ status: "taken", sessions: { receiver: { host: "booster", id: session } } });
+  async function readsRequests(requests) {
+    writesRequests(requests);
+    await get("/api/agents?refresh=1");
+    await evaluate("window.isOld = true");
+    await send("Page.reload");
+    await until("the page is there again", `!window.isOld && !!${header(requests[0].to)}`);
+    await openingEnds();
+  }
+  return { ...page, at, env, booster, boosterIn, writesRequests, get, post, drawn, marks, mark, header, isSeen, stands, focused, key, alt, shift, focuses, middleOf, mouse, drags, rightClicks, clicks, mainOf, openingEnds, opens, bead, comesUp, startsMain, startsSession, sentBy, takenBy, readsRequests };
 }

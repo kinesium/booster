@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { Session, ToolNow } from "./core";
 import { agent, node, orchestrator, over, project, session, thread, tree } from "./fixtures";
-import { boxesOf, kinOf, mapScene, shapeOf, wordsOf, type MapNode, type MapScene, type SessionNode, type ThreadNode } from "./mapNodes";
-import { treeView } from "./tree";
+import { sessionState } from "./model";
+import { boxesOf, kinOf, mapScene, sessionOf, shapeOf, wordsOf, type MapNode, type MapScene, type SessionNode, type ThreadNode } from "./mapNodes";
+import { marksOfSessions, treeView } from "./tree";
 
 const now = new Date("2026-12-12T10:26:00Z");
 
@@ -35,6 +36,16 @@ describe("what stands on the map", () => {
   });
 });
 
+test("each box has the state that the mark of its session has in every other place, also in a pause", () => {
+  const stateOf = (s: Session) => (s.id === "crates" ? "paused" : sessionState(s));
+  const view = treeView(tree([quay, infra]), live.map((s) => (s.id === "night" ? session("night@quay:idle") : s)));
+  const { nodes } = mapScene(view, stateOf);
+  const ofBoxes = [...nodes.values()].flatMap((n): [string, string][] => (n.kind !== "head" && sessionOf(n) ? [[sessionOf(n)!.id, n.state]] : []));
+  const marks = marksOfSessions(view, stateOf);
+  expect(ofBoxes).toEqual(ofBoxes.map(([id]) => [id, marks.get(id)!.state]));
+  expect(ofBoxes).toEqual(expect.arrayContaining([["crates", "paused"], ["night", "waits"], ["r", "working"]]));
+});
+
 test("a change of a state moves no box, one more session does", () => {
   const was = shapeOf(sceneOf());
   expect(shapeOf(sceneOf(live.map((s) => (s.id === "crates" ? session("crates@quay:waiting") : s))))).toBe(was);
@@ -50,9 +61,9 @@ test("to a box belong its own branch, the way to its Agent, and the other ends o
 
 describe("the words under a name", () => {
   const tool = (name: string, detail?: string): { tool: ToolNow } => ({ tool: { name, detail, since: "2026-12-12T10:20:00Z" } });
-  const says = (s: Session, more: Partial<SessionNode> = {}) => {
+  const says = (s: Session) => {
     const n = [...mapScene(treeView(tree([agent("quay", { workers: [node(s.id)] })]), [s])).nodes.values()].find((n) => n.id === `s:${s.id}`)!;
-    return wordsOf({ ...n, ...more } as SessionNode, "/home/me", now);
+    return wordsOf(n as SessionNode, "/home/me", now);
   };
   test("of one that works: its tool and what it works on, and nothing new while it thinks", () => {
     expect(says({ ...session("a@quay:working"), ...tool("Edit", "/p/quay/src/crane.ts") })).toEqual({ text: "Edit", code: "src/crane.ts" });
@@ -65,10 +76,9 @@ describe("the words under a name", () => {
     expect(says(wants)).toEqual({ asks: "asks to run", text: undefined, code: "npm install" });
     expect(says({ ...session("a@quay:idle"), stopped: { why: "" } } as unknown as Session)).not.toBeNull();
   });
-  test("of one at rest: since when, and whose it is where the Operator started it", () => {
+  test("of one at rest: since when", () => {
     const rests: Session = { ...session("a@quay"), status: { state: "idle", since: "2026-12-12T10:14:00Z" } };
     expect(says(rests)).toEqual({ text: "idle", age: "12 min" });
-    expect(says(rests, { yours: true })).toEqual({ text: "yours, idle", age: "12 min" });
     expect(says(session("a@quay"))).toEqual({ text: "nothing reported yet" });
   });
   test("none for a session whose work is over: it has no box", () => {

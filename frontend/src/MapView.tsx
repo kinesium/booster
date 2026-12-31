@@ -11,6 +11,7 @@ import { MapLife, type MapNet } from "./mapLife";
 import { Unfolding } from "./mapMotion";
 import { boxesOf, kinOf, mapScene, sessionOf, shapeOf, type MapNode } from "./mapNodes";
 import { boxTowards, mapPlaces, type Direction, type MapPlaces, type MapRoom } from "./mapPlaces";
+import { stateIn } from "./pauseWork";
 import { noMain, type TreeView } from "./tree";
 import { TreeCard } from "./TreeCard";
 import { cardOf } from "./treeCards";
@@ -21,7 +22,7 @@ import type { Rising } from "./useTreeMotion";
 /** What the map has in common with the tree that unfolds into it. */
 type OfTheTree = Pick<
   AgentsToolProps,
-  "core" | "tree" | "view" | "error" | "rising" | "live" | "results" | "home" | "current" | "onSession" | "onOpenAgent" | "opening" | "onMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
+  "core" | "tree" | "view" | "error" | "rising" | "live" | "results" | "pause" | "home" | "current" | "onSession" | "onOpenAgent" | "opening" | "onMenu" | "onAgentMenu" | "onProject" | "offers" | "onOffer" | "onNewAgent"
 >;
 
 export interface MapViewProps extends OfTheTree {
@@ -65,7 +66,7 @@ function OpenMap(p: MapViewProps & { onFolded(): void }) {
   const held = useRef<TreeView | null>(null);
   if ((!flies && open) || !held.current) held.current = p.view;
   const view = held.current;
-  const scene = useMemo(() => view && mapScene(view), [view]);
+  const scene = useMemo(() => view && mapScene(view, stateIn(p.pause)), [view, p.pause]);
   const shape = scene ? shapeOf(scene) : "";
   const places = useMemo(() => scene && room && mapPlaces(scene.trees, room), [shape, room]);
   const lines = useMemo(() => scene && places && linesOf(scene, places), [shape, places]);

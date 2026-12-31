@@ -78,6 +78,7 @@ func boosterIn(t *testing.T, dir, socket string, args ...string) (status int, st
 // TestPrompt: what each way to send a prompt asks of the core, and what the
 // caller learns from the status and the output.
 func TestPrompt(t *testing.T) {
+	t.Setenv(agents.EnvSession, "")
 	const (
 		queued = "queued: the agent gets it as its next turn\n"
 		usage  = "booster: usage: booster prompt [-submit=false] [-now | -if-ready] <id> <text | ->\n"
@@ -127,6 +128,17 @@ func TestPrompt(t *testing.T) {
 				t.Errorf("stderr %q, want %q", stderr, c.stderr)
 			}
 		})
+	}
+}
+
+func TestAPromptSaysWhichSessionSendsIt(t *testing.T) {
+	t.Setenv(agents.EnvSession, "w1")
+	socket, bodies := promptCore(t, &session.Delivery{})
+	if status, _, stderr := booster(t, socket, "prompt", "s1", "x"); status != 0 {
+		t.Fatalf("status %d, stderr %q", status, stderr)
+	}
+	if got := <-bodies; !strings.HasSuffix(got, `{"from":"w1","submit":true,"text":"x","whenIdle":true}`) {
+		t.Errorf("the core got %s", got)
 	}
 }
 

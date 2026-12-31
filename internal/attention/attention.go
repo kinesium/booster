@@ -14,6 +14,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/agentstate"
 	"github.com/stevetosak/booster/internal/feed"
+	"github.com/stevetosak/booster/internal/oneline"
 	"github.com/stevetosak/booster/internal/session"
 )
 
@@ -266,6 +267,18 @@ func NotDelivered(s session.Info) Notice {
 		Urgent: true,
 	}
 }
+
+// NotAnswered gives the Operator's words back that no agent got, since it does not ask
+// that any more.
+func NotAnswered(s session.Info, answer string) Notice {
+	return Notice{
+		Title:  cmp.Or(s.Called(), filepath.Base(s.Dir)),
+		Body:   fmt.Sprintf("%s does not ask this any more, so it did not get your answer: %s", agentName(s.Kind), oneline.Of(answer, maxAnswer)),
+		Urgent: true,
+	}
+}
+
+const maxAnswer = 200
 
 func agentName(k session.Kind) string {
 	if k == session.KindClaude {
