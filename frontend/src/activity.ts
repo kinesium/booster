@@ -194,7 +194,7 @@ function startOf(agent: string | undefined, e: ActivityEvent, session: Session |
   const ofAgent = e.by && (starter?.kind ?? e.by.kind) !== "shell";
   const [who, by] = ofAgent ? [whoOf(agent, e.by, starter), byOf(agent, e.by, starter)] : role && role !== "conversation" ? ["kalfa", "kalfa"] : ["you", "you"];
   const what = role ? roles[role] : "session";
-  return { sign: role === "orchestrator" ? "lead" : "start", title, by: `${what}, started by ${by}`, tip: tipOf(`${who} started ${oneOf(what)}${place}: ${title}`, gone) };
+  return { sign: role === "orchestrator" ? "lead" : "start", title, by: `by ${by}`, tip: tipOf(`${who} started ${oneOf(what)}${place}: ${title}`, gone) };
 }
 
 /** What a move of a thread says; kalfa may have a verb that is not here. */

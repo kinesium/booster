@@ -86,8 +86,9 @@ phone does not, so its turn is stopped too.
 The pause is for this machine and stays over a restart of booster. Only the window pauses the
 work, so no agent can do it.
 
-All of this holds for Claude Code. pi stops at the same points and goes on in the same way, and castro
-has the same extension but was not tried yet.
+All of this holds for Claude Code. pi and castro stop at the same points and go on in the same way. A
+`/handoff` that you type in castro during the pause moves the session to a new conversation, which
+stays paused until Go on. A handoff that castro begins by itself is stopped.
 
 ## The Overview
 
@@ -136,7 +137,17 @@ holds it, and its mark says three things:
 - The dot in the corner is the state: blue works, amber asks you, a grey ring is at rest, and a
   blue ring waits for work that it gave away, or for a task in the background.
 
-The mark says the type and the Agent in words on hover. The workers of an orchestrator and of a
+The mark says the type and the Agent in words on hover. A session has the same mark on
+[the map](#the-map) and in Recent, where a main session has the mark of its Agent.
+
+Below the name stands in at most five words what goes on: what the agent does, what it asks you,
+in amber, or what it waits for, such as another card (by its short id), a part, another Agent or the
+checks. At rest it says what is finished. A small model writes the words with [the
+card](agents.md#what-a-session-is-about), and anew every five minutes while the agent works and
+you can see its row. Without the model the line has the words of the agent's program, such as the
+command that it runs or the start of its question.
+
+The workers of an orchestrator and of a
 request hang below it. A request has a row only at the Agent that does the work, and only while
 a session works on it or it waits for your release, in amber. The Agent that sent it has no
 line for it; the [map](#the-map) shows every request. A row names its repository when that is not
@@ -159,9 +170,8 @@ the [short id](agents.md#the-short-id-of-a-sessions-work) of its work:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
 Esc the old one, and an empty one gives it back to booster), and a right click opens its menu: the copy of the short id, Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
-same checkout. "asks" at a row's end is an agent that waits for you, and "prompt
-waits" says that a prompt is held back by text the Operator has not sent there, or
-by an open menu. A small card beside a row says, on hover and on focus, what the work of
+same checkout. "a prompt waits for you" says that a prompt is held back by text you have not
+sent there, or by an open menu. A small card beside a row says, on hover and on focus, what the work of
 the session is for and where it stands ([What a session is about](agents.md#what-a-session-is-about)).
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right shut and open a group, Right again goes to the buttons at its end, Enter opens,
@@ -195,7 +205,17 @@ opens it in the island. First come the questions, the oldest on top: each agent 
 also one with no Task, and each request that waits for your release. Under Stuck stand the
 agents whose program ended. The bead counts these two. The reports come last and are not
 counted, since amber is what asks you to act. Up and Down choose a row, and Enter or a click
-goes to its session. With nothing that asks there is no bead; "For you" in Search Everywhere
+goes to its session.
+
+A question that an agent asks at the end of its turn has a field below it. What you type there
+goes to the agent with Enter, as it is and with nothing added, and counts as your own word in its
+session; Shift+Enter begins a new line. While the agent works, or your unsent text stands in its
+terminal, the answer waits, and goes in as soon as it can. It answers only the question that stood
+there when you began to type. When the agent asks something else by then, it does not get the
+answer: the words stay in the field, or a notification gives them back. A permission and a menu of
+the program take a choice and no words, so they have no field.
+
+With nothing that asks there is no bead; "For you" in Search Everywhere
 opens the list then too. Ctrl+Shift+J still goes from one agent that waits to the next.
 
 ## Reports
@@ -227,8 +247,9 @@ and one "Seen" takes it from all. Where no thread runs, For you has it and opens
 
 Ctrl+Shift+M, or Map beside the tree's title, unfolds the tree into the map: every
 Agent with its sessions and the threads between the Agents, over the whole window.
-Each box says what its session does now, in the colour of its state, and amber is one
-that waits for you. Lights go along the lines when an agent starts, asks, sends a
+Each box has the mark of its row and says what its session does now, in the colour of its
+state, and amber is one that waits for you. A request that nobody works on yet has its arrow
+without a state. Lights go along the lines when an agent starts, asks, sends a
 message to another one or has ended its work. The pointer on a box shows what belongs to it, and
 then the card of its row. A click goes where a click on the row goes, the arrows and
 Enter do the same, and a right click opens the row's menu. The map folds back when you
@@ -436,8 +457,8 @@ Alt+W, Alt+X) and a file mask such as `*.go, !*_test.go`, lists at most 1000
 lines, and previews the selected one in its file; Enter opens the file at the
 match, and the next Ctrl+Shift+F shows the last search. Both leave out what git
 ignores. Recent (Ctrl+Shift+E, Ctrl+E in the editor) lists the sessions and files
-shown last, each with its time, the one before the current one selected, and the same
-key goes further back; its Changed view lists the files the agents changed last in every
+shown last, each session with its [mark](#the-agents-tree) and each with its time, the one
+before the current one selected, and the same key goes further back; its Changed view lists the files the agents changed last in every
 checkout with a session, and Enter there opens the file's review. A file of
 another checkout opens with that checkout in the code room. The core keeps the
 recent list in `$XDG_STATE_HOME/booster/recent.json`: the last 30 sessions, 50

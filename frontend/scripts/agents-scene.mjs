@@ -5,14 +5,15 @@ import { openPage, root, scratchHome, wait } from "./scratch.mjs";
 
 export const agents = ["harbor", "ledger", "tide-table", "lighthouse", "tally", "atlas", "pier", "buoy", "moor", "signal", "chart-room", "ferry-web"];
 
-export async function agentsScene(folder, instance, { lone = [] } = {}) {
+export async function agentsScene(folder, instance, { lone = [], args = [], model } = {}) {
   const { at, env } = scratchHome(resolve(folder), instance);
 
   const harness = at("bin/harness.mjs");
   copyFileSync(join(root, "frontend/scripts/stand-in-harness.mjs"), harness);
   writeFileSync(at("home/harness-version"), "1.0.0");
+  if (model) copyFileSync(model, at("bin/model.mjs"));
   writeFileSync(at("bin/claude"), `#!/bin/bash
-[ "$1" = -p ] && exit 1
+[ "$1" = -p ] && { ${model ? `exec "${at("bin/node")}" "${at("bin/model.mjs")}"` : "exit 1"}; }
 exec -a claude "${at("bin/node")}" --input-type=module -e 'process.argv.splice(1, 0, "${at("bin/claude")}"); await import("${harness}")' -- "$@"
 `);
   const writesRequests = (requests) => writeFileSync(at("home/requests.json"), JSON.stringify({ schema: 1, requests, problems: [] }));
@@ -36,7 +37,7 @@ esac
     execFileSync("git", ["commit", "-q", "--allow-empty", "-m", "start"], { cwd: dir, env });
   }
 
-  const page = await openPage({ at, env });
+  const page = await openPage({ at, env, args });
   const { base, send, evaluate, shot, until, isTrue } = page;
   const boosterIn = (session, ...args) => {
     const { status, stdout, stderr } = spawnSync(join(root, "bin/booster"), args, { cwd: at("home"), env: { ...env, ...(session && { BOOSTER_SESSION_ID: session, BOOSTER_SOCKET: at(`run/booster-${instance}/core.sock`) }) }, encoding: "utf8" });
@@ -106,5 +107,23 @@ esac
     await openingEnds();
   }
   const startsMain = (name) => post(`/api/agents/${name}/main`, { cols: 80, rows: 24 });
-  return { ...page, at, env, booster, boosterIn, writesRequests, get, post, drawn, marks, mark, header, isSeen, stands, focused, key, alt, shift, focuses, middleOf, mouse, drags, rightClicks, clicks, mainOf, openingEnds, opens, bead, comesUp, startsMain };
+  async function startsSession(title, { agent, role, by, prompt, state }) {
+    const id = boosterIn(by, "new", "-kind", "claude", "-dir", at("home/code", agent), ...(role ? ["-agent", agent, "-role", role] : []), "-prompt", prompt).split(/\s/).at(-1);
+    await post(`/api/sessions/${id}/name`, { name: title });
+    await until(`${title} is ${state}`, `fetch("/api/sessions").then((r) => r.json()).then((all) => all.some((s) => s.id === ${JSON.stringify(id)} && (s.shown ?? s.status)?.state === ${JSON.stringify(state)}))`);
+    return id;
+  }
+  const sentBy = (agent, session, to) => (id, summary, more = {}) => ({
+    id, summary, from: { agent, session: { host: "booster", id: session } }, to, status: "open", hops: 1, created: "2026-12-31T09:00:00Z", last: { verb: "request", by: agent, at: "2026-12-31T09:00:00Z" }, ...more,
+  });
+  const takenBy = (session) => ({ status: "taken", sessions: { receiver: { host: "booster", id: session } } });
+  async function readsRequests(requests) {
+    writesRequests(requests);
+    await get("/api/agents?refresh=1");
+    await evaluate("window.isOld = true");
+    await send("Page.reload");
+    await until("the page is there again", `!window.isOld && !!${header(requests[0].to)}`);
+    await openingEnds();
+  }
+  return { ...page, at, env, booster, boosterIn, writesRequests, get, post, drawn, marks, mark, header, isSeen, stands, focused, key, alt, shift, focuses, middleOf, mouse, drags, rightClicks, clicks, mainOf, openingEnds, opens, bead, comesUp, startsMain, startsSession, sentBy, takenBy, readsRequests };
 }

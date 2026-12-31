@@ -70,7 +70,8 @@ type Info struct {
 	Title string `json:"title"`           // what the program calls itself, an agent's without its state glyph
 	// WorkName is what booster calls an agent's session by the work that it does
 	// now (see package naming); none while booster has no name for it.
-	WorkName string `json:"workName,omitempty"`
+	WorkName  string `json:"workName,omitempty"`
+	WorkTitle string `json:"workTitle,omitempty"`
 	// ShortID is what kalfa calls the work of a worker, an orchestrator or a
 	// request session by, as m3e3. No Backend knows it and nothing keeps it: the
 	// feed and the core's list of the sessions add it. It is no key, since two
@@ -140,6 +141,8 @@ type Info struct {
 type Brief struct {
 	Task   string `json:"task,omitempty"`   // what the work is for
 	Status string `json:"status,omitempty"` // where it stands
+	Now    string `json:"now,omitempty"`    // what goes on, in at most five words; none once another turn began
+	State  string `json:"state,omitempty"`  // of the agent as it was written: works, waits or idle
 	// At is the moment that it speaks of: what the session did later it does not
 	// know.
 	At time.Time `json:"at"`
@@ -420,6 +423,11 @@ type Prompt struct {
 	// Operator says that the Operator sends it, so it passes a pause of all work.
 	// The core sets it from who asks; no client can.
 	Operator bool `json:"-"`
+	// Answers is the question that the Operator answers with it: the agent gets it
+	// only while it asks just that (ErrOtherQuestion).
+	Answers agentstate.Question `json:"-"`
+	// From is the id of the session whose program sends it, as that program says.
+	From string `json:"from,omitempty"`
 }
 
 // Delivery is what became of a prompt.
@@ -444,7 +452,8 @@ var (
 	// ErrNoneWaits says that no prompt waits in the session.
 	ErrNoneWaits = errors.New("no prompt waits in this session")
 	// ErrNoQuestion says that the agent's last text asks nothing.
-	ErrNoQuestion = errors.New("this session's agent asks nothing in its last text")
+	ErrNoQuestion    = errors.New("this session's agent asks nothing in its last text")
+	ErrOtherQuestion = errors.New("the agent does not ask this any more, so it did not get your answer")
 	// ErrDraft refuses a prompt that would submit the Operator's unsent text.
 	ErrDraft = errors.New("the session holds text that is not sent, and it cannot be set aside: send it or clear it first")
 	// ErrNoInput refuses a prompt that would answer a question or a menu.

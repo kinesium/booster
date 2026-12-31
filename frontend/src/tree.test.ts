@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { Session, TreeAgent } from "./core";
 import { agent, node, orchestrator, over, overviewTask, past, project, session, thread, tree } from "./fixtures";
-import { ageOf, agentMoves, footOf, gaveWork, hangsFrom, headerState, lastMove, movedOf, nowOf, readDue, repositoryName, rowOfSession, rowsOf, threadText, toolText, treeView, type TreeGroup, type TreeRow } from "./tree";
+import { sessionState } from "./model";
+import { ageOf, agentMoves, footOf, hangsFrom, headerState, lastMove, marksOfSessions, movedOf, nowOf, readDue, repositoryName, rowOfSession, rowsOf, rowState, threadText, toolText, treeView, type TreeBranch, type TreeGroup, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const ids = (rows: TreeRow[]) => rows.map((r) => `${r.session.id}${r.end ? ` ${r.end}` : ""}`);
@@ -65,9 +66,10 @@ describe("treeView", () => {
     });
 
     test("waits while its workers or the requests that it sent go on", () => {
+      const atRest = (b: TreeBranch) => b.lead && rowState(b.lead, b, () => "idle");
       const [asks] = of(live.filter((s) => s.id !== "w" && s.id !== "c"));
-      expect(asks.branches.map((b) => [b.key, gaveWork(b)])).toEqual([["o", true], ["o2", false], ["in", false]]);
-      expect(gaveWork(treeView(tree([agent("work", { orchestrators: [orchestrator("o", { started: [node("w")] })] })]), live).groups[0].branches[0])).toBe(true);
+      expect(asks.branches.filter((b) => b.lead).map((b) => [b.key, atRest(b)])).toEqual([["o", "waits"], ["o2", "idle"], ["in", "idle"]]);
+      expect(atRest(treeView(tree([agent("work", { orchestrators: [orchestrator("o", { started: [node("w")] })] })]), live).groups[0].branches[0])).toBe("waits");
     });
 
     test("that ended leaves its workers in the main session's line", () => {
@@ -151,7 +153,7 @@ describe("the header of an Agent with several threads", () => {
   });
 
   test("says that one of them asks or works, whichever it names", () => {
-    expect([of(), of({ b: "working" }), of({ a: "working", b: "waiting" })].map(headerState)).toEqual(["idle", "working", "waiting"]);
+    expect([of(), of({ b: "working" }), of({ a: "working", b: "waiting" })].map((g) => headerState(g))).toEqual(["idle", "working", "waiting"]);
   });
 
   test("has a thread that just began before the core's answer has it", () => {
@@ -343,4 +345,23 @@ test("lastMove names the Operator as you", () => {
 test("ageOf", () => {
   expect(["2026-12-12T10:59:30Z", "2026-12-12T10:54:00Z", "2026-12-12T08:00:00Z", "2026-12-09T11:00:00Z", "2026-12-12T11:00:05Z"].map((t) => ageOf(t, now))).toEqual(["now", "6 min", "3 h", "3 d", "now"]);
   expect(ageOf("", now)).toBe("");
+});
+
+describe("the marks of the sessions", () => {
+  const harbor = agent("harbor", {
+    main: "m", mains: ["m", "m2"], workers: [node("w"), node("done")], orchestrators: [orchestrator("o", { started: [node("ow")] })], yours: [node("y")],
+    threads: [thread("t", { from: { agent: "ledger" }, session: "q", workers: [node("qw")] })],
+  });
+  const live = [...["m@harbor:idle", "m2@harbor:working", "w@harbor:working", "o@harbor:idle", "ow@harbor:waiting", "y@harbor:waiting", "q@harbor:idle", "qw@harbor:working", "alone@orchard:idle", "desk:working"].map(session), over("done@harbor:idle")];
+  const owned = [harbor, agent("ledger")].map((a) => ({ ...a, repositories: a.repositories.map((r) => ({ ...r, project: a.name })), store: a.repositories[0].key }));
+  const marks = marksOfSessions(treeView(tree(owned, [node("alone"), node("desk")]), live, [project("orchard")]), (s) => (s.id === "w" ? "paused" : sessionState(s)));
+
+  test("each has the sign of its type, the Agent that the work is for, and the state of its row", () => {
+    const says = [...marks].map(([id, m]) => [id, m.kind, m.kind === "main" ? m.agent : (m.for.asker ?? m.for.project), m.state].join(" "));
+    expect(says.sort()).toEqual([
+      "alone yours orchard idle", "desk yours  working", "done worker harbor idle", "m main harbor idle", "m2 main harbor working", "o orchestrator harbor waits", "ow worker harbor waiting",
+      "q request ledger waits", "qw worker ledger working", "w worker harbor paused", "y yours harbor waiting",
+    ]);
+  });
+  test("none before kalfa's answer is there", () => expect(marksOfSessions(null, sessionState).size).toBe(0));
 });

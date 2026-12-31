@@ -55,12 +55,12 @@ func TestTheWorkNameOutlivesTheCore(t *testing.T) {
 	first := New(o)
 	a := create(t, first, kindAgent, t.TempDir())
 	before := changes
-	first.SetWorkName(a.ID, " Harbor\nmap ")
+	first.SetWorkName(a.ID, " Harbor\nmap ", "Draw the whole map of the harbor")
 	if changes != before+1 {
 		t.Errorf("%d changes told of one name", changes-before)
 	}
-	first.SetWorkName(a.ID, "Harbor map") // the same
-	first.SetWorkName("gone", "Harbor map")
+	first.SetWorkName(a.ID, "Harbor map", "Draw the whole map of the harbor") // the same
+	first.SetWorkName("gone", "Harbor map", "")
 	if changes != before+1 {
 		t.Error("a change told with no other name")
 	}
@@ -79,10 +79,13 @@ func TestTheWorkNameOutlivesTheCore(t *testing.T) {
 	if got := called(); got != "Harbor map" {
 		t.Errorf("after the restart it is called %q", got)
 	}
+	if got := infoOf(t, next, a.ID).WorkTitle; got != "Draw the whole map of the harbor" {
+		t.Errorf("after the restart its whole title is %q", got)
+	}
 	if err := next.Rename(a.ID, "My map"); err != nil {
 		t.Fatal(err)
 	}
-	next.SetWorkName(a.ID, "Ferry times")
+	next.SetWorkName(a.ID, "Ferry times", "")
 	if got := called(); got != "My map" {
 		t.Errorf("with the Operator's name it is called %q", got)
 	}

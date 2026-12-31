@@ -678,7 +678,10 @@ shows the list with six sessions of a stand-in agent.
 
 pi takes the same Esc. Its extension names the command that runs, so that the pause waits for it, and no
 other tool: a turn that is in one of those stops at once. `pause-pi-run.mjs` shows it with the installed
-pi and a scripted model, which costs nothing.
+pi and a scripted model, which costs nothing, and with castro when that is named after the folder.
+
+castro writes a handoff in a turn that looks like one that began by itself, also when the Operator
+typed `/handoff`. The extension reports which of the two it is, since the pause stopped both before.
 
 The global session gets the same list beside its talk once it is built. A pause that is asked for
 in words there needs a click too, since no agent can pause the work.
@@ -717,10 +720,18 @@ The check refused a force push to `main` of a scratch repository, the agent aske
 Operator typed "yes" under the question in the window. The core gave that one word to the
 session, and the check let the same command through. It is one case, of one kind of step.
 
-The other half is that a text from an agent says so. Until now the core typed the prompt of
-`booster prompt` just as it types the Operator's, and Claude Code (2.1.354) records both as typed
-by a human, so nothing but the words themselves can tell them apart. The way in for agents also
-took the keys of a terminal, which no command of booster uses. The terminal is no proof of the
+An answer belongs to the words of its question and to the moment it was asked, so the same words
+asked again are another question. "Shall I go on?" can mean two things within a minute, and a
+refused answer costs a second Enter, where one that goes to the wrong question can allow a step.
+For the same reason the keys never go from a question that went away to the next one in the list.
+
+The other half is that a text from an agent [says so](agents.md#prompts-that-wait). Claude Code
+(2.1.354) records the prompt of `booster prompt` as typed by a human, just as the Operator's, so
+nothing but the words themselves can tell them apart. The first prompt of a new session has no
+such line yet: a worker's comes from kalfa also when the Operator moved a card to Ready, and the
+line would deny that yes. The way in for agents takes no keys of a terminal either, which no
+command of booster uses. So an agent cannot answer the question whether a folder is trusted for a
+session that it started. The terminal is no proof of the
 Operator's words for one more reason: Claude Code proposes a next prompt there, a yes among
 them, that one key accepts. The field under a question proposes nothing.
 
@@ -953,7 +964,7 @@ the same with more lines. Rejected: one fold over all of them, which hides a ses
 The tree is dense, so that ten Agents need little scrolling. A header with a
 main session is 42 px high, one line for the name and one for what the session
 does, and an Agent with no session at all is one line of 27 px. A session's row
-and a heading are 24 px, and nothing that takes a click is lower than 22 px.
+has two lines too and 39 px; a past one and a heading are 24 px, and nothing that takes a click is lower than 22 px.
 What tells one Agent from the next is its mark, with no rule or box, and 9 px of
 space; the Agents of one line read as a list, with none. The heights stand once,
 at the top of the tree's styles, because the lines, the mark and the lights are
@@ -1093,8 +1104,27 @@ brief](#what-a-session-is-about) gives these words as well, since the brief has 
 sentences, of which a row shows half. A turn can last an hour, so the words of a row in
 sight are made anew every five minutes while its agent works. With three such rows in sight
 for eight hours that is some 290 runs a day, where the briefs take about 116: an estimate,
-to be measured when it is built. With no run, the words are those of the agent's program,
-such as the command that it runs.
+to be measured in a day of real work. The 116 are old by now: on 2026-12-30, before any row had
+such words, the core's log had 948 briefs. With no run, the words are those of the agent's
+program, such as the command that it runs.
+
+A question of ten words does not fit in five, and its first five say little ("Do you want a
+list…"), so the model says what is asked ("a list of old tours?"). The whole question is in the
+card, in Activity and in For you. What a row waits for is taken from what is certain first: the card
+that its own card waits for, by the short id of the session that works on it. Then come the
+agent's own words, when they name a wait, and then its parts: the one worker, the Agent that has
+the request, or how many there are. The words at the end of a row, "asks" and "prompt waits", went,
+since the line below says more.
+
+The window says which rows it shows, once a minute and when another Agent opens, and the core
+decides which of them get a run. So a window that is hidden, a group that is shut, a tree under
+the map and a row below the edge cost nothing. In the first minute of a turn there is no run, so a
+short one costs one run, at its end, and not two. The words carry the state that they were
+written in, and a new prompt clears them. A comparison of times did not do: of some 50 live
+sessions ten had a brief some tenths of a second older than their state, since the report of the end
+comes before the state, and a new version of the core sets that moment anew for all.
+`node frontend/scripts/second-line-run.mjs <empty folder>` shows the line in headless Chrome after
+`make build`, first with no run and then with a stand-in for the model.
 
 **The mark of a row says what type of session it is.** The tree told an orchestrator only by
 a bold name and a worker by nothing, and the Operator asked for a difference that the eye
@@ -1118,6 +1148,14 @@ An orchestrator or a request session whose turn has ended while its workers or i
 on is not idle, so its dot is the ring of work in the background. For what it waits comes with
 the second line.
 
+A session has **the same mark on the map and in Recent**, so what the eye learned in the tree
+holds there too, and one rule works all of them out. A main session has no sign there either: it
+has the mark of its Agent, as its header does. The map shows each request, so one on which nobody
+works has its arrow with no dot. The word "yours" is gone from the boxes, since the speech bubble
+says it. The chosen row of Recent had a lit dot in the place of its state. That would hide what the
+row is, so the mark stays and gets a lit ring. A session that the tree does not have shows its
+state alone.
+
 **A request is one row**, at the Agent that does the work, and the line under the
 orchestrator that sent it is gone. The row is that of the request session, with its name, its
 state and its workers. That orchestrator says in its own row that it waits. A
@@ -1130,6 +1168,7 @@ no second row, since a session is in one place only.
 
 `node frontend/scripts/row-marks-run.mjs <empty folder>` shows both in headless Chrome after
 `make build`, with each type of session, a request that is released, and its sender.
+`same-marks-run.mjs` beside it compares the marks of the same sessions in each place.
 
 **Agents at rest** are marks on one line at the foot, with the name on hover. A click opens
 the Agent as before. An Agent is at rest when it has no row and its main session asks nothing
@@ -1239,6 +1278,23 @@ a time, and none from 95 % of one of the account's limits on: the prompt waits
 until there is room again. A run that fails leaves the name as it is and says
 nothing, since the next prompt brings the next one. The names are made from the
 Operator's prompts, so the core's log has neither.
+
+A name has at most 20 characters, which is what a line of the [Activity
+feed](#the-activity-feed) shows whole beside what happened. The titles that kalfa gives are
+sentences: of 162 sessions that had ended, 114 had a longer name, and half had 29 characters
+or more. So a longer title gets a short form, "Stuck work shows" for "Threads, step (e):
+stuck work shows itself", from one more run for each title, and that is the session's name in
+every place. The whole title stays beside it: Search Everywhere finds a session by both, and
+the card, the report and the Board have it as before. A small model miscounts characters.
+Asked for one name of 18, it gave a longer one for 15 titles of 32. Asked for three, each
+shorter than the one before, it gave one that fits for all of them, and the core takes the
+first that does. Until the run has ended, and while the switch is off or a limit is near, the
+session goes by its whole title. A run that gave no name is tried again after ten minutes,
+then after twenty, and so on.
+
+Rejected: a short name for Activity alone, since the Operator would have to match two names
+of one session; the title cut at a word, which leaves "The calm Agents tree" for each of its
+steps; and the short id in the place of the name, which does not say what the work is.
 
 ### The short id of a session's work
 
@@ -1394,8 +1450,12 @@ amber with its question or its command. Every event under them has one
 line of 26 px: a sign for its kind, what happened, then who did it, and the time.
 What happened comes first and in bold, because it is what the Operator looks for:
 the title of the Section or the Task, the name of the new session, or "harbour
-asked ledger". Who did it follows where some words of it fit, and the whole
-sentence is in the line's tip. An event that comes opens its line at the top of
+asked ledger". Who did it keeps its width, for which the names of the sessions
+[are short](#the-name-of-a-session), and a long title gives way. Only a name that
+the Operator gave, or a title with no short form yet, can be too long for that. The
+whole sentence is in the line's tip. `node frontend/scripts/short-names-run.mjs <empty folder>
+<kalfa.mjs>` measures this in headless Chrome after a `make build`, at the 340 px
+of the right side and the 276 px of the left one. An event that comes opens its line at the top of
 the day, and the card of a question that is answered closes. One button in the
 view's head narrows the feed to what waits, Sections, Tasks or threads; it stays
 pressed, and the title names the kind.
@@ -1404,7 +1464,9 @@ At first each line was a sentence ("main started a worker in harbour: Reminders"
 that ran over two or three lines, so most words on the screen were the same, and
 a row of chips stood over them. Rejected: the same events on two lines each, with
 what happened over who did it, and those two lines on a line of time like the
-tree's. Both say who did it in full, and show about half as many events.
+tree's. Both say who did it in full, and show about half as many events. Until
+2026-12-31 the title had the room first and who did it showed only where some
+words of it fitted, so most lines did not say it.
 
 An orchestrator goes by its name, and by its role as well in the tip, since an
 Agent may have several. Where kalfa names the session of a Task, an
@@ -3123,8 +3185,8 @@ asked, and a line of dots comes to it from the one that asks. An Agent with no
 session is a name at the foot, and a Project that no Agent owns stands there only
 while it has one.
 
-A box is clear glass in the light of its session's state, which falls from its
-mark; the one that waits for the Operator is amber as a whole. Under its name
+A box is clear glass in the light of its session's state, which falls from the
+[mark](#the-calm-tree) that its row in the tree has; the one that waits for the Operator is amber as a whole. Under its name
 stands what the session does now. The box under the pointer keeps its light, with
 its branch and the other ends of its threads, while the rest steps back; a moment
 later its card opens, as in the tree. The glass near the pointer shines.

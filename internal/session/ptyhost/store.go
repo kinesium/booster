@@ -34,10 +34,11 @@ type record struct {
 	Agent string       `json:"agent,omitempty"`
 	Name  string       `json:"name,omitempty"`
 	// WorkName and Brief are the last ones, so a restart changes neither.
-	WorkName string         `json:"workName,omitempty"`
-	Brief    *session.Brief `json:"brief,omitempty"`
-	Size     session.Size   `json:"size"`
-	Started  time.Time      `json:"started"`
+	WorkName  string         `json:"workName,omitempty"`
+	WorkTitle string         `json:"workTitle,omitempty"`
+	Brief     *session.Brief `json:"brief,omitempty"`
+	Size      session.Size   `json:"size"`
+	Started   time.Time      `json:"started"`
 	// The kalfa Agent and role, so a restored session keeps them.
 	KalfaAgent string `json:"kalfaAgent,omitempty"`
 	KalfaRole  string `json:"kalfaRole,omitempty"`
@@ -67,6 +68,8 @@ type savedPrompt struct {
 	Submit   bool   `json:"submit"`
 	Key      string `json:"key,omitempty"`
 	Operator bool   `json:"operator,omitempty"`
+
+	Answers agentstate.Question `json:"answers,omitzero"`
 }
 
 func recordOf(i session.Info) record {
@@ -74,7 +77,7 @@ func recordOf(i session.Info) record {
 	if i.IsAsleep() {
 		asleep = i.Stopped.At
 	}
-	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary, Tab: i.Tab, Desk: i.Desk}
+	return record{Asleep: asleep, KalfaPlace: i.KalfaPlace, ID: i.ID, Kind: i.Kind, Dir: i.Dir, Agent: i.Agent, Name: i.Name, WorkName: i.WorkName, WorkTitle: i.WorkTitle, Brief: i.Brief, Size: i.Size, Started: i.Started, KalfaAgent: i.KalfaAgent, KalfaRole: i.KalfaRole, StartedBy: i.StartedBy, Temporary: i.Temporary, Tab: i.Tab, Desk: i.Desk}
 }
 
 func (r record) info() session.Info {
@@ -86,6 +89,7 @@ func (r record) info() session.Info {
 		Agent:      r.Agent,
 		Name:       r.Name,
 		WorkName:   r.WorkName,
+		WorkTitle:  r.WorkTitle,
 		Brief:      r.Brief,
 		Size:       r.Size,
 		Started:    r.Started,

@@ -40,6 +40,7 @@ export interface SessionInfo {
   name?: string;
   /** What the core calls it by the work that it does now. */
   workName?: string;
+  workTitle?: string;
   /** What kalfa calls its work by, as m3e3, for a worker, an orchestrator and a request session. No key: two can have the same one. None from an older kalfa. */
   shortId?: string;
   /** What it is about; none while the core has no words for it. Read it through aboutOf (about.ts). */
@@ -93,10 +94,20 @@ export interface Over {
   holds?: string;
 }
 
-/** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment. */
+/** A question of an agent, by its words and the moment it was asked. */
+export interface Asked {
+  text: string;
+  asked: string;
+}
+
+/** What the work of a session is for and where it stands, each a sentence that a small model wrote at a moment, and what goes on in it in at most five words. */
 export interface Brief {
   task?: string;
   status?: string;
+  /** None once another turn began. */
+  now?: string;
+  /** The agent's state as it was written: "works", "waits" or "idle". */
+  state?: string;
   at: string;
 }
 
@@ -2055,6 +2066,11 @@ export class Core {
     return `${this.socketURL(`/api/projects/${encodeURIComponent(project)}/ask`)}&${new URLSearchParams({ dir })}`;
   }
 
+  /** Gives a session's agent what the Operator typed under its question, as it is, and only while it asks just that. */
+  answer(id: string, question: Asked, text: string): Promise<{ queued: boolean }> {
+    return this.call("POST", `/api/sessions/${encodeURIComponent(id)}/answer`, { text, question });
+  }
+
   /** Says that what a session's agent asks in its last text needs no answer. */
   dropQuestion(id: string): Promise<void> {
     return this.call("DELETE", `/api/sessions/${id}/question`);
@@ -2063,6 +2079,11 @@ export class Core {
   /** Says that the Operator looks at what a session is about; whether new words come, since those there are old. */
   async look(id: string): Promise<boolean> {
     return (await this.call<{ come: boolean }>("POST", `/api/sessions/${id}/brief`)).come;
+  }
+
+  /** Says whose rows the Operator sees: those whose agent works get new words when theirs are five minutes old. */
+  seesRows(sessions: string[]): Promise<void> {
+    return this.call("POST", "/api/briefs/rows", { sessions });
   }
 
   /** Types the first prompt that waits in a session now; the Operator's unsent text stays in the input. */

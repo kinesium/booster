@@ -154,13 +154,13 @@ func (s *ptySession) setTab(place int) {
 	s.info.Tab = place
 }
 
-// setWorkName gives the session the name of its work and reports whether that is
-// another one than before.
-func (s *ptySession) setWorkName(name string) bool {
+// setWorkName gives the session the name of its work, with the title that it
+// shortens, and reports whether either is another one than before.
+func (s *ptySession) setWorkName(name, title string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	changed := s.info.WorkName != name
-	s.info.WorkName = name
+	changed := s.info.WorkName != name || s.info.WorkTitle != title
+	s.info.WorkName, s.info.WorkTitle = name, title
 	return changed
 }
 

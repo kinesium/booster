@@ -3,9 +3,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from "react-dom";
 import { askedText, clockOf } from "./activity";
 import { arranged, beforeStep, holdsPrompt, isAtFoot, isOpenIn, isProjectAtFoot, projectCounts, rowCounts, wantsYou, type Counts, type TreeLook } from "./arrange";
-import { useToday } from "./clock";
-import type { AgentsTree, Core, PastSession, PauseState, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
+import { useNow, useToday } from "./clock";
+import type { AgentsTree, Card, Core, PastSession, PauseState, Session, TreeAgent, TreeRepository, WaitingResult } from "./core";
 import { isEnded } from "./ended";
+import { goesOn, releaseWaits, type GoesOn } from "./goesOn";
 import { keepFocus, takeKey } from "./input";
 import { isKey, keyOf } from "./keys";
 import { KindMark } from "./KindMark";
@@ -15,7 +16,7 @@ import { SessionNameField } from "./NameField";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { plural } from "./overview";
 import { cameOf } from "./past";
-import { pausedRow } from "./pauseWork";
+import { pausedRow, stateIn } from "./pauseWork";
 import { PastMark } from "./PastMark";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
@@ -23,7 +24,7 @@ import { newIn, newOf, type Results } from "./results";
 import { ShortId } from "./ShortId";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
-import { footOf, gaveWork, hangsFrom, headerState, isHeldIn, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, sessionsIn, type ProjectGroup, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, hangsFrom, headerState, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, rowState, sessionsIn, type ProjectGroup, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { Tile } from "./Tile";
 import { TreeCard } from "./TreeCard";
 import { TreeFoot } from "./TreeFoot";
@@ -31,6 +32,7 @@ import { cardOf } from "./treeCards";
 import { useHoverCard } from "./useHoverCard";
 import { usePlate } from "./usePlate";
 import { useRowDrag } from "./useRowDrag";
+import { useRowsInSight } from "./useRowsInSight";
 import { useTreeMotion, type Rising } from "./useTreeMotion";
 
 /** The session has a row or a header on the screen, where its name can be a field. */
@@ -59,6 +61,8 @@ export interface AgentsToolProps extends PlaceRowsProps, OfferLineProps {
   live: Session[];
   /** The results that wait for a session. */
   results: readonly WaitingResult[];
+  /** Those of the Board: one in work can say what its session waits for. */
+  cards: readonly Card[];
   /** The pause of all work, while one holds. */
   pause?: PauseState;
   home: string;
@@ -142,6 +146,8 @@ export function AgentsTool(p: AgentsToolProps) {
   const cardId = useId();
   const card = useHoverCard(root);
   const today = useToday();
+  const around = { view, live, cards: p.cards, home: p.home, now: useNow(30_000) };
+  useRowsInSight(p.core, root, p.covered, [agentOnScreen, look.lastOnScreen, footOpen, ...look.turnedByHand].join("\n"));
   const { stand, foot } = arranged(view?.groups ?? [], look);
   const projects = view?.projects.filter((g) => !isProjectAtFoot(g, look)) ?? [];
   const projectsAtFoot = view?.projects.filter((g) => isProjectAtFoot(g, look)) ?? [];
@@ -263,29 +269,20 @@ export function AgentsTool(p: AgentsToolProps) {
   };
   const field = (s: Session) => <SessionNameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
 
-  const markOf = (s: Session) => (pausedRow(s, p.pause).paused ? "paused" : sessionState(s));
-  const markOfHeader = (g: TreeGroup) => {
-    const state = headerState(g);
-    return g.main && state !== "waiting" && state !== "working" ? markOf(g.main.session) : state;
-  };
-  const wordOf = (s: Session): ReactNode => {
+  const markOf = stateIn(p.pause);
+  const endsIn = (s: Session): ReactNode => {
     const { ends } = pausedRow(s, p.pause);
-    return endWord(s) ?? (ends ? <span className="end" title={ends}>ends {ends}</span> : null);
+    return ends ? <span className="end" title={ends}>ends {ends}</span> : null;
   };
+  const wordOf = (s: Session): ReactNode => endWord(s) ?? endsIn(s);
 
   /** A session's row: on the first line of its group, or a step in on a branch, whose head is an orchestrator or a request. */
   const row = (r: TreeRow, on: "line" | "branch" | "lead", last: boolean, heads?: TreeBranch): ReactNode => (
     <Leaves key={r.session.id} by={(el) => rowGoes(r.session.id, el)}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"), heads)}</Leaves>
   );
 
-  const stateOfRow = (r: TreeRow, heads: TreeBranch | undefined) => {
-    if (heads && isHeldIn(heads)) return "waiting";
-    const state = markOf(r.session);
-    return state === "idle" && !r.moved && heads && gaveWork(heads) ? "waits" : state;
-  };
-
   const stationRow = (r: TreeRow, where: string, heads: TreeBranch | undefined): ReactElement => {
-    const state = stateOfRow(r, heads);
+    const state = rowState(r, heads, markOf);
     const cardKey = heads?.thread ? `t:${heads.key}` : `s:${r.session.id}`;
     const mark = <KindMark kind={r.kind} of={r.for} state={state} />;
     const here = r.session.id === current;
@@ -311,10 +308,15 @@ export function AgentsTool(p: AgentsToolProps) {
         onContextMenu={menu(r.session.id)}
       >
         {mark}
-        <span className="name">{tabTitle(r.session)}</span>
-        <ShortId of={r.session} />
-        <ResultMark of={newIn(results, r.session.id)} />
-        {heads && isHeldIn(heads) ? held : (wordOf(r.session) ?? (r.end && <span className="end">{r.moved && <Laptop className="gaway" />}{r.end}</span>))}
+        <span className="lines">
+          <span className="top">
+            <span className="name">{tabTitle(r.session)}</span>
+            <ShortId of={r.session} />
+            <ResultMark of={newIn(results, r.session.id)} />
+            {endsIn(r.session) ?? (r.end && <span className="end">{r.moved && <Laptop className="gaway" />}{r.end}</span>)}
+          </span>
+          <NowLine of={goesOn(r, heads, around)} />
+        </span>
       </button>
     );
   };
@@ -367,8 +369,12 @@ export function AgentsTool(p: AgentsToolProps) {
       onContextMenu={menu(target?.id)}
     >
       <KindMark kind="request" of={of!} state="waiting" />
-      <span className="name">{thread!.summary}</span>
-      {held}
+      <span className="lines">
+        <span className="top">
+          <span className="name">{thread!.summary}</span>
+        </span>
+        <NowLine of={releaseWaits} />
+      </span>
     </button>
   );
 
@@ -472,7 +478,7 @@ export function AgentsTool(p: AgentsToolProps) {
           {
             group: agent.name,
             name: agent.name,
-            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={markOfHeader(g)} />,
+            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={headerState(g, markOf)} />,
             open,
             counts: rowCounts(g),
             waiting: newOf(results, agent.name),
@@ -659,10 +665,15 @@ const secondLine = (kind: string, says: ReactNode, end?: ReactNode) => (
 
 const yours = (word: string) => <span className="end held">{word}</span>;
 const asksNow = (s: Session) => !isEnded(s) && !holdsPrompt(s) && sessionState(s) === "waiting";
-/** A thread waits for the Operator's release. */
-const held = yours("waits");
 
-/** The one word at the end of a session's row that its mark does not say alone: what it wants of the Operator, or how many tasks run on after its agent's turn. */
+const NowLine = ({ of: { kind, says } }: { of: GoesOn }) => (
+  <span className={words("now", kind)}>
+    {kind === "asks" && <span className="visually-hidden">asks: </span>}
+    {says}
+  </span>
+);
+
+/** The one word at the end of a header that its mark does not say alone: what a session wants of the Operator, or how many tasks run on after its agent's turn. */
 function endWord(s: Session): ReactNode {
   if (isEnded(s)) return yours("ended");
   if (holdsPrompt(s)) return yours("prompt waits");

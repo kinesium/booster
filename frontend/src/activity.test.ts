@@ -31,7 +31,7 @@ describe("what the sessions did", () => {
       { kind: "section", session: undefined, section: "Long ago" },
     ]);
     expect(lines(a)).toEqual([
-      "# Today", "14:05 Read the reports (DMARC reports) > w", "09:30 The mailbox (DMARC reports) > w", "09:01 DMARC reports (worker, started by main) > w",
+      "# Today", "14:05 Read the reports (DMARC reports) > w", "09:30 The mailbox (DMARC reports) > w", "09:01 DMARC reports (by main) > w",
       "# Yesterday", "23:59 The end (Old work) > -", "The start (Old work) > -",
       "# 2 Dec", "08:00 Mail (main session) > m",
       "# Day not known", "Long ago > -",
@@ -55,16 +55,16 @@ describe("what the sessions did", () => {
   test("a session that the Operator started, also from a shell, and one that kalfa did", () => {
     const start = (more: Partial<ActivityEvent>): ActivityEvent => ({ kind: "start", at: at(12, 9, 0), session: { id: "s", kind: "pi" }, place: "infra", ...more });
     expect(lines(of([start({}), start({ by: { id: "sh", kind: "shell" } }), start({ session: { id: "q", role: "request", name: "Ports" } }), start({ session: { id: "c", role: "conversation", name: "The fan" } })])).slice(1)).toEqual([
-      "09:00 pi (session, started by you) > -", "09:00 pi (session, started by you) > -", "09:00 Ports (request session, started by kalfa) > -",
-      "09:00 The fan (conversation, started by you) > -",
+      "09:00 pi (by you) > -", "09:00 pi (by you) > -", "09:00 Ports (by kalfa) > -",
+      "09:00 The fan (by you) > -",
     ]);
   });
 
   test("a session of another Agent by that Agent, for both have a main session", () => {
     const start = (by: ActivityEvent["by"]): ActivityEvent => ({ kind: "start", at: at(12, 9, 0), session: { id: "q", role: "request", name: "Ports" }, by, place: "infra" });
     const said = (by: ActivityEvent["by"]) => [lines(of([start(by)]))[1], tips(of([start(by)]))[0]];
-    expect(said({ id: "x", agent: "work", role: "main" })).toEqual(["09:00 Ports (request session, started by work) > -", "work started a request session in infra: Ports\nIts session ended"]);
-    expect(said({ id: "x", agent: "infra", role: "main" })[0]).toBe("09:00 Ports (request session, started by main) > -");
+    expect(said({ id: "x", agent: "work", role: "main" })).toEqual(["09:00 Ports (by work) > -", "work started a request session in infra: Ports\nIts session ended"]);
+    expect(said({ id: "x", agent: "infra", role: "main" })[0]).toBe("09:00 Ports (by main) > -");
   });
 
   test("an orchestrator by its name, with its role in the tip, since an Agent may have several", () => {
@@ -79,7 +79,7 @@ describe("what the sessions did", () => {
     const a = of(events, [asks]);
     expect(lines(a)).toEqual([
       "# Today", "14:00 The mail moves (Move the mail) > -", "13:00 The parts (Move the mail) > -",
-      "12:00 The mailbox (worker, started by Move the mail) > -", "11:00 Move the mail (orchestrator, started by main) > -",
+      "12:00 The mailbox (by Move the mail) > -", "11:00 Move the mail (by main) > -",
     ]);
     expect(signs(a)).toBe("task section start lead");
     expect(tips(a)[2]).toBe("orchestrator Move the mail started a worker in infra: The mailbox\nIts session ended");
@@ -116,7 +116,7 @@ describe("what the sessions did", () => {
   test("the sessions that no Agent owns have their own, and an Agent that is gone has none", () => {
     const t = tree([agent("infra")], [], { activity: [{ kind: "start", at: at(12, 9, 0), session: { id: "f", name: "Draft" }, place: "tmp" }] });
     const days = (name?: string) => lines(activityOf(t, name, [], live, "/home/me", now));
-    expect(days()).toEqual(["# Today", "09:00 Draft (session, started by you) > -"]);
+    expect(days()).toEqual(["# Today", "09:00 Draft (by you) > -"]);
     const main: Session = { ...live[0], status: { state: "waiting", since: at(12, 14, 0) } };
     expect(activityOf(t, undefined, [main], live, "/home/me", now).waiting.map(told)).toEqual(["14:00 Mail (waits for you) > m"]); // its role says nothing with no Agent
     expect(days("infra")).toEqual([]);

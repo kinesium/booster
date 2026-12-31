@@ -6,9 +6,9 @@
 .atree {
   --line: color-mix(in oklab, var(--color-ink) 30%, transparent);
   --h-head: 42px; --tile: 26px; --h-one: 27px; /* a header with the Agent's mark and two lines, and one with a single line */
-  --h-session: 24px; /* a row; nothing that takes a click is lower than 22 px */
+  --h-row: 39px; /* a row that says what goes on below its name */
+  --h-session: 24px; /* one of a single line; nothing that takes a click is lower than 22 px */
   --trunk: 20px; --mark: 34px; --text: 57px; --head-text: 44px; /* from a row's left edge: the first line, the state of a past row, the names, and the names in a header */
-  --kind: 20px; /* the mark of a row, round the middle of that state */
   --step: 20px; /* how far a branch moves its rows in */
   --bend: 7px;
   --round: 10px;
@@ -130,18 +130,19 @@
 .atree .foot-mark:not(.asks, :hover, :focus-visible) .pmark { opacity: 0.6; }
 .atree :is(.foot-head, .foot-mark):focus-visible { outline-offset: -2px; }
 
-/* A session: its mark, its name and at most one word. */
+/* A session: its mark, its name with at most one word, and below them what goes on. */
+.atree :is(.gr:not(.past), .gbranch.led) { --h-session: var(--h-row); }
+.atree .gr.past { --h-session: 24px; }
 .atree .gr { --in: 0px; display: flex; align-items: center; gap: 9px; width: 100%; min-height: var(--h-session); padding: 0 10px 0 calc(var(--text) + var(--in)); color: var(--color-ink-2); }
 .atree .gr.d1 { --in: var(--step); }
+.atree .gr .lines { display: grid; flex: 1; min-width: 0; line-height: 16px; }
+.atree .gr .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.atree .gr .now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: var(--text-xs); }
+.atree .gr.here .now { color: var(--color-ink-2); }
+.atree .gr .now.rests { color: var(--color-faint); }
+.atree .gr .now.asks { color: var(--color-waiting-text); }
 .atree .gr > :is(.state, .gdone) { position: absolute; left: calc(var(--mark) + var(--in, 0px)); }
-/* The mark of a row: a round one is one session, and one with corners can have others below it. It leaves room for the state in its corner, as an Agent's does. */
-.atree .kind { position: absolute; left: calc(var(--mark) + var(--in, 0px) + 4px - var(--kind) / 2); display: grid; width: var(--kind); height: var(--kind); }
-.atree .kind > i { display: grid; place-items: center; border-radius: 50%; mask: radial-gradient(circle 6px at calc(100% - 1.5px) calc(100% - 1.5px), transparent 96%, black); }
-.atree .kind:is(.orchestrator, .request) > i { border-radius: 6px; }
-.atree .kind > i.plain { background: var(--color-paper-4); color: var(--color-ink-2); }
-.atree .kind > i svg { width: 12px; height: 12px; stroke-width: 2.3; }
-.atree .kind > .state { position: absolute; right: -2.5px; bottom: -2.5px; }
-.atree .kind > .state.waiting { box-shadow: none; }
+.atree .kind { position: absolute; left: calc(var(--mark) + var(--in, 0px) + 4px - var(--kind) / 2); }
 .atree .gr > .gdone { margin-left: -1px; }
 .atree .gr.here { color: var(--color-ink); }
 .atree :is(.gr, .gsub, .gtopic) .end { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
