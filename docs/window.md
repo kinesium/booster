@@ -415,7 +415,8 @@ Search Everywhere (Shift twice, or the magnifier at the top right) finds the Pro
 sessions, the cards of the Board and of its archive, the settings (Enter flips a
 switch there) and the window's commands by name, and in a Project also the files
 of the checkout on the screen; Tab narrows it to one group at a time. It matches
-with VS Code's quick-open scorer and marks the letters that matched. Its last tab,
+with VS Code's quick-open scorer and marks the letters that matched. A command whose whole
+name is typed stands first, above every session, file or card that matches too. Its last tab,
 Output, finds what the agents said and were told, in the transcripts that Claude
 Code, pi and castro keep: the sessions of the Agent on the screen, or every agent's on the
 Overview. Enter opens the transcript at that turn in the terminal's place,
