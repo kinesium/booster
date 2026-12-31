@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -72,6 +73,12 @@ func Key(dir string) string {
 		}
 	}
 	return localHost + "/" + notKeyRuns.ReplaceAllString(strings.ToLower(filepath.Base(dir)), "-")
+}
+
+// IsKey says whether key has the shape of a kalfa project key.
+func IsKey(key string) bool {
+	segments := strings.Split(key, "/")
+	return len(segments) > 1 && !slices.ContainsFunc(segments, func(s string) bool { return s == "." || s == ".." || !keySegment.MatchString(s) })
 }
 
 // KeyAround is the kalfa project key of the repository around dir, as that of its

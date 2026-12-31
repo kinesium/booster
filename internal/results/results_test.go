@@ -35,7 +35,12 @@ func open(t *testing.T, path string, onChange func()) *Store {
 
 func add(t *testing.T, s *Store, agent, session, text string) {
 	t.Helper()
-	if err := s.Add(agent, session, text); err != nil {
+	addOf(t, s, agent, session, "", text)
+}
+
+func addOf(t *testing.T, s *Store, agent, session, repository, text string) {
+	t.Helper()
+	if err := s.Add(agent, session, repository, text); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -181,7 +186,7 @@ func TestText(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ agent, text string }{{"", "x"}, {"Shop", "x"}, {"../x", "x"}, {"shop", ""}, {"shop", " \n "}} {
-		if err := s.Add(c.agent, "", c.text); !errors.Is(err, ErrInvalid) {
+		if err := s.Add(c.agent, "", "", c.text); !errors.Is(err, ErrInvalid) {
 			t.Errorf("Agent %q, text %q: %v", c.agent, c.text, err)
 		}
 	}
@@ -277,6 +282,32 @@ func TestTheLastReportOfAWorkTakesThePlaceOfTheOneBefore(t *testing.T) {
 	}
 	expect(t, "the Tasks", s.Reported(OfTask), "fix-cart")
 	expect(t, "the requests", s.Reported(OfRequest))
+}
+
+func TestTwoRepositoriesWithTheSameTaskIDKeepBothReports(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "results.json")
+	s := open(t, path, nil)
+	addOf(t, s, "shop", "m", "o/shop", "Task fix-cart closed: the shop's")
+	addOf(t, s, "shop", "m", "o/yard", "Task fix-cart closed: the yard's")
+	expect(t, "both", reported(s, shopMain), "Task fix-cart closed: the shop's@m+", "Task fix-cart closed: the yard's@m+")
+	s = open(t, path, nil)
+	addOf(t, s, "shop", "m", "o/shop", "Task fix-cart closed: the shop's again")
+	expect(t, "the shop's is closed again, in the next core", reported(s, shopMain), "Task fix-cart closed: the yard's@m+", "Task fix-cart closed: the shop's again@m+")
+	var of []string
+	for _, r := range s.Reports(nil) {
+		of = append(of, r.Repository)
+	}
+	expect(t, "their repositories", of, "o/yard", "o/shop")
+}
+
+func TestARepositoryIsNamedByItsKey(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "results.json"), nil)
+	for _, bad := range []string{"shop", "o/../shop", "/src/shop", "o/a shop", "O/Shop", "o/shop/"} {
+		if err := s.Add("shop", "", bad, "Task fix-cart closed"); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	expect(t, "none is kept", reported(s))
 }
 
 func TestAFileFromBeforeTheReportsHasThemOfWhatWaits(t *testing.T) {

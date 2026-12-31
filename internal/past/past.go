@@ -63,13 +63,16 @@ type Session struct {
 // not known.
 type Place struct {
 	Project string `json:"project,omitempty"` // by its name in booster
-	Branch  string `json:"branch,omitempty"`
-	Task    string `json:"task,omitempty"` // the id of its kalfa Task
+	// Repository is its kalfa project key, also of one that is no Project; none in the
+	// file of a booster from before 2026-12-31.
+	Repository string `json:"repository,omitempty"`
+	Branch     string `json:"branch,omitempty"`
+	Task       string `json:"task,omitempty"` // the id of its kalfa Task
 }
 
 func (p Place) Or(known Place) Place {
 	if p.Project == "" || p.Project == known.Project {
-		p.Project, p.Branch = known.Project, cmp.Or(p.Branch, known.Branch)
+		p.Project, p.Repository, p.Branch = known.Project, cmp.Or(p.Repository, known.Repository), cmp.Or(p.Branch, known.Branch)
 	}
 	p.Task = cmp.Or(p.Task, known.Task)
 	return p

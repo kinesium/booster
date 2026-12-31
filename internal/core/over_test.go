@@ -32,7 +32,7 @@ func TestASessionStaysUntilItsReportIsSeen(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := c.Result("harbour", "", "Task feat-gate closed by its worker, Done when not met"); err != nil {
+			if err := c.Result("harbour", "", "", "Task feat-gate closed by its worker, Done when not met"); err != nil {
 				t.Fatal(err)
 			}
 			if err := close(c, worker.ID); err != nil {

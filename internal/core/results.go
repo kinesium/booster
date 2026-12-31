@@ -17,7 +17,9 @@ import (
 type resultRequest struct {
 	Agent   string `json:"agent"`             // "" for a conversation
 	Session string `json:"session,omitempty"` // the one that started the work; "" for none
-	Text    string `json:"text"`
+	// Repository is the kalfa project key of the Task's repository; "" for a request.
+	Repository string `json:"repository,omitempty"`
+	Text       string `json:"text"`
 }
 
 func (s *Server) resultRoutes(mux *http.ServeMux) {
@@ -33,7 +35,7 @@ func (s *Server) resultRoutes(mux *http.ServeMux) {
 			}
 			req.Agent = kalfa.RoleConversation
 		}
-		err := s.results.Add(req.Agent, req.Session, req.Text)
+		err := s.results.Add(req.Agent, req.Session, req.Repository, req.Text)
 		if work, _, _ := results.Names(req.Text); work == results.OfRequest {
 			s.overview.ThreadsChanged()
 		} else {
