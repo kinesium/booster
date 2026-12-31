@@ -1620,7 +1620,9 @@ What the main session knew has another place now. Who does the work stands on th
 card, `[worker, orchestrator]`: the sort or an agent writes it where the work has
 several parts that need each other, a topic as one Plan has an orchestrator, and
 any other card a worker. A raw card gets its goal and its Done when from its owner,
-before anything else. Which work changes the same files is looked up by the owner
+before anything else, and also its title, which booster's part of the first prompt asks
+for: without one the work has only the id of the card as its name, in the tree, in
+Activity and in its report. Which work changes the same files is looked up by the owner
 too, since it is the first one that knows which files those are. Rejected: a look by
 the core before the start, which could only compare words, and one owner at a time
 in a repository, which would hold work that has nothing in common.
