@@ -59,6 +59,7 @@ type Card struct {
 	Kind      string `json:"kind,omitempty"`
 	Owner     string `json:"owner,omitempty"`
 	Mode      *Mode  `json:"mode,omitempty"`
+	Freed     bool   `json:"-"`
 	Asks      string `json:"asks,omitempty"`
 	Reply     *Reply `json:"reply,omitempty"`
 	// Topic is the id of the topic that the card belongs to.

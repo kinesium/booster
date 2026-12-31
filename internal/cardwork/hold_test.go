@@ -1114,3 +1114,121 @@ func TestAResultThatTheOperatorTakesOutOfTheFiveCountsNoMore(t *testing.T) {
 		}
 	}
 }
+
+func (d *ownerDesk) guidedByKalfa(id string) {
+	d.t.Helper()
+	was := d.get(id)
+	if _, err := d.home.ApplyNotes(d.t.Context(), false, []kalfa.Change{{"change": id, "set": map[string]any{"mode": nil}}}); err != nil {
+		d.t.Fatal(err)
+	}
+	d.sign(id)
+	if err := d.Store.Told("", cards.Wait{}); err != nil {
+		d.t.Fatal(err)
+	}
+	if c := d.get(id); c.Mode != nil || c.Task == nil || *c.Task != *was.Task || c.Column != was.Column {
+		d.t.Fatalf("made guided with kalfa: %+v", c)
+	}
+}
+
+func TestACardThatKalfaMakesGuidedInWorkKeepsItsPlace(t *testing.T) {
+	for when, guide := range map[string]func(d *ownerDesk, id string){
+		"while the core runs": func(d *ownerDesk, id string) { d.guidedByKalfa(id) },
+		"while the core is down": func(d *ownerDesk, id string) {
+			d.home.edit(id, func(n map[string]any) { delete(n, "mode") })
+			d.core()
+		},
+		"marked on another machine": func(d *ownerDesk, id string) {
+			d.markIsOf(id, "laptop")
+			d.guidedByKalfa(id)
+		},
+	} {
+		t.Run(when, func(t *testing.T) {
+			d := newOwnerDesk(t)
+			ids := d.several(3, "a berth")
+			d.due()
+			d.workWithGuided("before", ids[0], ids[1])
+			guide(d, ids[0])
+			isKept := func(when string) {
+				t.Helper()
+				d.looks()
+				d.called(when, 2)
+				d.held(when, ids[2], HoldWork, heldByWork)
+				if _, err := d.Link(ids[0], cards.Links{Task: &cards.Task{}}); !errors.Is(err, ErrBegun) {
+					t.Errorf("%s, untied: %v", when, err)
+				}
+			}
+			isKept("made guided")
+			d.core()
+			isKept("after a restart")
+			d.finish(ids[0], nil)
+			d.looks()
+			d.called("once it has a result", 3)
+			d.workWithGuided("once it has a result", ids[1], ids[2])
+			if c := d.get(ids[0]); c.Column != ForYou || !c.Work.Result.Counted {
+				t.Errorf("its result: in %s, %+v", c.Column, c.Work)
+			}
+		})
+	}
+}
+
+func TestAResultThatKalfaMakesGuidedStillCounts(t *testing.T) {
+	d := newOwnerDesk(t)
+	ends := d.fiveEnds()
+	next := d.shaped("a berth")
+	d.guidedByKalfa(ends[0])
+	d.due()
+	d.called("made guided with kalfa", 0)
+	d.held("made guided with kalfa", next, HoldEnds, heldByEnds)
+	d.accept(ends[0])
+	d.looks()
+	d.inWork("once it is accepted", next, "w1")
+}
+
+func TestTheOperatorTakesACardInWorkOutOfTheCounts(t *testing.T) {
+	inTheWindow := func(d *ownerDesk, id string) {
+		if c, err := d.Guide(id); err != nil || c.Mode != nil || c.Column != InWork {
+			d.t.Fatalf("made guided in the window: %+v, %v", c, err)
+		}
+	}
+	for how, guide := range map[string]func(d *ownerDesk, id string){
+		"in the window": inTheWindow,
+		"in the window, after kalfa": func(d *ownerDesk, id string) {
+			d.guidedByKalfa(id)
+			inTheWindow(d, id)
+		},
+		"in the window of another machine": func(d *ownerDesk, id string) {
+			here := d.dir
+			d.dir = t.TempDir()
+			d.core()
+			inTheWindow(d, id)
+			d.dir = here
+			d.core()
+		},
+	} {
+		t.Run(how, func(t *testing.T) {
+			d := newOwnerDesk(t)
+			ids := d.several(3, "a berth")
+			d.due()
+			guide(d, ids[0])
+			d.looks()
+			d.called("made guided", 3)
+			d.workWithGuided("made guided", slices.Clone(ids)...)
+			if c, err := d.Link(ids[0], cards.Links{Task: &cards.Task{}}); err != nil || c.Task != nil {
+				t.Errorf("untied: %+v, %v", c.Task, err)
+			}
+		})
+	}
+}
+
+func TestAGuidedCardWithTheTaskOfAnAutonomousOneTakesNoPlace(t *testing.T) {
+	d := newOwnerDesk(t)
+	ids := d.several(1, "a berth")
+	d.due()
+	guided := d.inInbox("Open the gate")
+	task := d.get(ids[0]).Task
+	d.link(guided, task.ID)
+	d.looks()
+	if c, err := d.Link(guided, cards.Links{Task: &cards.Task{}}); err != nil || c.Task != nil {
+		t.Errorf("a wrong link stays: %+v, %v", c.Task, err)
+	}
+}

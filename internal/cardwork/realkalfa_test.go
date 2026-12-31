@@ -1475,6 +1475,44 @@ func TestAFindWithARealKalfa(t *testing.T) {
 	}
 }
 
+func TestACardMadeGuidedInWorkWithARealKalfa(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.kalfa("ledger", "", "agents", "add", ".", "--name", "clerk")
+	agents, _, err := h.client.Agents(t.Context(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || agents[0].Autonomous == nil {
+		t.Skip("this kalfa knows no autonomous work")
+	}
+	h.kalfa("", "", "agents", "change", "clerk", "--autonomous", "open")
+	s := h.store()
+	c := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for each month", Autonomous: true}))(t)
+	h.task(c.ID, "month-one", "status: open\nupdated: 2026-01-05T09:00:00.000Z\n")
+	must(s.Link(c.ID, cards.Links{Task: &cards.Task{ID: "month-one"}}))(t)
+	s = h.store()
+	isCounted := func(when string, want bool) {
+		t.Helper()
+		list, starts := h.store().Board()
+		i := slices.IndexFunc(list, func(o cards.Card) bool { return o.ID == c.ID })
+		if i < 0 || list[i].Mode != nil || list[i].Task == nil || starts.Counted[c.ID] != want {
+			t.Errorf("%s: %+v, counted %v", when, list, starts.Counted)
+		}
+	}
+	h.kalfa("ledger", "", "planner", "note", "change", c.ID, "--mode", "guided")
+	isCounted("with kalfa's own command", true)
+	if s = h.store(); must(s.Guide(c.ID))(t).Task == nil {
+		t.Error("the window took its Task away")
+	}
+	isCounted("in the window", false)
+	if block, _ := h.note(c.ID)["booster"].(map[string]any); block["freed"] != true {
+		t.Errorf("the other machines read %v", block)
+	}
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("the Operator is told %q", p)
+	}
+}
+
 func TestAnAnswerWithARealKalfa(t *testing.T) {
 	const (
 		open    = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"

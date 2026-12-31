@@ -143,13 +143,10 @@ func (s *Store) AnswerAsk(id, text string) (Card, error) {
 	})
 }
 
-func (s *state) shapeMode(c *Card, to *string) error {
+func (c *Card) shapeMode(to *string) error {
 	switch {
 	case to == nil:
 	case *to == modeGuided:
-		if c.Mode != nil && c.Task != nil {
-			s.starts.keepsPlace(c.ID)
-		}
 		c.unmark()
 	case *to == kalfa.ModeAutonomous:
 		return ErrMode
@@ -159,22 +156,25 @@ func (s *state) shapeMode(c *Card, to *string) error {
 	return nil
 }
 
-func (s *Starts) keepsPlace(id string) {
-	if s.GuidedInWork == nil {
-		s.GuidedInWork = map[string]bool{}
+func (s *state) countMarked() {
+	for _, c := range s.board {
+		if c.Closed == nil && c.Mode != nil && c.Task != nil {
+			put(&s.starts.Counted, c.ID, true)
+		}
 	}
-	s.GuidedInWork[id] = true
 }
 
-func (s *state) dropGuidedInWork() {
-	maps.DeleteFunc(s.starts.GuidedInWork, func(id string, _ bool) bool {
+func (s *state) dropCounted() {
+	maps.DeleteFunc(s.starts.Counted, func(id string, _ bool) bool {
 		c, err := s.open(id)
 		if err != nil {
 			return !(s.unsure && errors.Is(err, ErrNotFound))
 		}
-		return c.Mode != nil || !c.HasWork()
+		return c.Task == nil || c.isFreed()
 	})
 }
+
+func (c Card) isFreed() bool { return c.Freed && c.Mode == nil && c.Task != nil }
 
 func (c *Card) shapeKind(kind *string) error {
 	if kind == nil {
