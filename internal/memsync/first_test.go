@@ -243,16 +243,24 @@ func TestARunByItsTimeAloneLooksForAWakeFirst(t *testing.T) {
 }
 
 func TestWhatComesAfterASyncWaitsForWhatComesFirst(t *testing.T) {
-	afterFirst(t, time.Minute, func(m *machine, b *before) {
-		m.pass(time.Second)
-		began := time.Now()
-		m.mu.Unlock()
-		m.Settled(m.t.Context())
-		m.mu.Lock()
-		if waited := time.Since(began); waited < time.Minute+m.takes || waited > time.Minute+m.takes+gather {
-			t.Errorf("it waited %v", waited)
-		}
-	})
+	for when, takes := range map[string]time.Duration{"at the start": time.Minute, "before the clock sees the wake": 0} {
+		t.Run(when, func(t *testing.T) {
+			afterFirst(t, takes, func(m *machine, b *before) {
+				m.pass(time.Second)
+				if takes == 0 {
+					m.pass(time.Minute)
+					b.takes, m.slept = time.Minute, time.Hour
+				}
+				began := time.Now()
+				m.mu.Unlock()
+				m.Settled(m.t.Context())
+				m.mu.Lock()
+				if waited := time.Since(began); waited < time.Minute+m.takes || waited > time.Minute+m.takes+2*gather {
+					t.Errorf("it waited %v", waited)
+				}
+			})
+		})
+	}
 }
 
 func TestWhatComesFirstComesAlsoWithNoSync(t *testing.T) {

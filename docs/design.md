@@ -2027,8 +2027,8 @@ again all that it has from kalfa, and only then the sync comes.
   two texts. What waits is not lost by such a run, and has its own after it.
 - The two minutes and the wait after a failed run hold back meanwhile, and look for a wake
   first, because they can be over in the seconds before a wake is seen.
-- booster's look for its own version waits for the sync, and so for kalfa, on every machine. A
-  click on **Look now** ends that wait.
+- booster's look for its own version waits for the sync, and so for kalfa, on every machine. It
+  looks for a wake first too. A click on **Look now** or on the new version ends that wait.
 
 While a window is open kalfa is asked each minute, and no sync waits for that run. A kalfa
 that follows its releases, or that has no such command, builds nothing, so it is asked each

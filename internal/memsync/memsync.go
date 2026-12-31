@@ -389,8 +389,9 @@ func (r *Runner) poke() {
 }
 
 // Settled returns once no run goes on and no event waits for one or for Options.First, or
-// when ctx ends.
+// when ctx ends. A wake that the clock did not see yet is an event too.
 func (r *Runner) Settled(ctx context.Context) {
+	r.clock.look()
 	for r.stirs() {
 		select {
 		case <-ctx.Done():
