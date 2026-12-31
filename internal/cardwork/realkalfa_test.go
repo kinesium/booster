@@ -1596,30 +1596,30 @@ func TestATaskThatARealKalfaTakesOffItsCardKeepsItsPlace(t *testing.T) {
 func TestAnOwnerWhoseTaskARealKalfaTakesOffItsCardIsWoken(t *testing.T) {
 	h := newRealHome(t, newKalfaEnv)
 	const (
-		open  = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"
-		done  = "status: closed\nclosed: 2026-01-06\nclosed-at: 2026-01-06T10:00:00.000Z\nupdated: 2026-01-06T10:00:00.000Z\n"
-		owned = "session:\n  host: booster\n  id: w2\n  machine: laptop\n"
+		open = "status: open\nupdated: 2026-01-05T09:00:00.000Z\n"
+		done = "status: closed\nclosed: 2026-01-06\nclosed-at: 2026-01-06T10:00:00.000Z\nupdated: 2026-01-06T10:00:00.000Z\n"
 	)
 	s := h.store()
-	inWork := func(task, header string) string {
+	inWork := func(task string) string {
 		t.Helper()
 		c := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for " + task}))(t)
 		must(s.Place(c.ID, cards.Place{Column: new(cards.Ready)}))(t)
-		h.task(c.ID, task, header)
+		h.task(c.ID, task, open)
 		must(s.Link(c.ID, cards.Links{Task: &cards.Task{ID: task}}))(t)
 		return c.ID
 	}
-	first, second := inWork("month-one", open), inWork("month-two", owned+open)
+	first, second := inWork("month-one"), inWork("month-two")
 
 	closed, err := closings.Open(filepath.Join(h.dir, "card-results.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ledger := h.projects[slices.IndexFunc(h.projects, func(p project.Project) bool { return p.Name == "ledger" })]
+	worktree := filepath.Join(realpath.Or(h.dir), "src", "ledger.worktrees", "month-two")
 	projects := func() (project.Overview, error) {
-		return project.Overview{Projects: []project.Detail{{Project: ledger}}}, nil
+		return project.Overview{Projects: []project.Detail{{Project: ledger, Worktrees: []project.Worktree{{Dir: realpath.Or(ledger.Dir), Branch: "main"}, {Dir: worktree, Branch: "feat/month-two"}}}}}, nil
 	}
-	owner := session.Info{ID: "w2", Kind: session.KindClaude, Dir: ledger.Dir, KalfaAgent: "clerk", KalfaRole: kalfa.RoleWorker, Started: time.Now()}
+	owner := session.Info{ID: "w2", Kind: session.KindClaude, Dir: worktree, KalfaAgent: "clerk", KalfaRole: kalfa.RoleWorker, Started: time.Now()}
 	sessions := func() []session.Info { return []session.Info{owner} }
 	var prompts []session.Prompt
 	nextCore := func(do func(d *Deck, g *Giver)) {
