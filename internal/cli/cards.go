@@ -65,12 +65,13 @@ the card shows how many of its steps are done, through the Task it is tied to.
 A card with a "mode" is autonomous: the Operator marked it in the window, which is
 their yes, so it needs no move to ready. With a goal, a Done when that a check can
 prove and a kind of work it stands in ready and starts by itself a while later;
-"needs" names what is missing. Only the Operator gives the mark. An agent may take
-it away: booster card shape -mode guided <id>. One in work then keeps its place among the
-two in work, and its Task, until that has a result. An agent changes the words of a card
-with a mode only on the machine where it was marked, and not once the Operator has
-answered it ("reply"), until its next Task has started. When kalfa refuses the start of
-such a card, the session that was asked says so on it with booster card refused.
+"needs" names what is missing, and "asks" what the sort of Inbox asks the Operator for
+it. Only the Operator gives the mark. An agent may take it away: booster card shape
+-mode guided <id>. One in work then keeps its place among the two in work, and its Task,
+until that has a result. An agent changes the words of a card with a mode only on the
+machine where it was marked, and not once the Operator has answered it ("reply"), until
+its next Task has started. When kalfa refuses the start of such a card, the session that
+was asked says so on it with booster card refused.
 
 Nobody moves a card to work or you: it stands there by its kalfa Task and that
 Task's session ("work" in -json). So tie a card to its Task as soon as you start
@@ -305,6 +306,7 @@ func printCard(w io.Writer, c cardwork.Card, topics []cards.Topic) {
 	if c.Mode != nil {
 		row("mode", kalfa.ModeAutonomous)
 		row("needs", strings.Join(partNames(c.Needs), ", "))
+		row("asks", c.Asks)
 	}
 	if m := c.Mark; m != nil {
 		row("marked", strings.TrimSpace(string(m.Kind)+" "+m.Of)+": "+strings.TrimSpace(m.Reason+" "+m.Proof))

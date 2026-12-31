@@ -18,7 +18,7 @@ type Reply struct {
 
 func (c Card) HasWork() bool { return c.Task != nil && c.Reply == nil }
 
-func (c *Card) unmark() { c.Mode, c.Reply = nil, nil }
+func (c *Card) unmark() { c.Mode, c.Reply, c.Asks = nil, nil, "" }
 
 func (s *Store) Reply(id, is, text string, of Task) (Card, error) {
 	text = strings.TrimSpace(text)

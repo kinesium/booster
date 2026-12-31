@@ -14,6 +14,7 @@ export interface AgentsTreeState {
   /** Reads it now; kalfa too, with refresh. */
   read(refresh: boolean): void;
   took(change: AgentChange, gone: boolean): void;
+  opened(agent: string): void;
   /** Shows a change of the Operator's order at once, and sends it after those before it. */
   arrange(edit: (tree: AgentsTree) => AgentsTree, send: () => Promise<void>): Promise<void>;
 }
@@ -84,6 +85,14 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     [change, read],
   );
 
+  const opened = useCallback(
+    (agent: string) => {
+      change((tree) => ({ ...tree, agents: tree.agents.map((a) => (a.name === agent ? { ...a, autonomous: true } : a)) }));
+      read(false);
+    },
+    [change, read],
+  );
+
   const arrange = useCallback(
     (edit: (tree: AgentsTree) => AgentsTree, send: () => Promise<void>) => {
       const queue = sending.current;
@@ -127,5 +136,5 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     return () => clearInterval(t);
   }, [reads, read]);
 
-  return { ...state, read, took, arrange };
+  return { ...state, read, took, opened, arrange };
 }

@@ -59,6 +59,7 @@ type Card struct {
 	Kind      string `json:"kind,omitempty"`
 	Owner     string `json:"owner,omitempty"`
 	Mode      *Mode  `json:"mode,omitempty"`
+	Asks      string `json:"asks,omitempty"`
 	Reply     *Reply `json:"reply,omitempty"`
 	// Topic is the id of the topic that the card belongs to.
 	Topic string `json:"topic,omitempty"`
@@ -391,6 +392,9 @@ func (c *Card) edit(e Edit, now time.Time) error {
 			return err
 		}
 	}
+	if e.Text != nil || e.Goal != nil || e.DoneWhen != nil {
+		c.Asks = ""
+	}
 	return c.setWords(Operator, e.Title, e.Goal, e.DoneWhen)
 }
 
@@ -417,7 +421,7 @@ func (c *Card) setWords(by By, title, goal, doneWhen *string) error {
 }
 
 func (c Card) byAgent() bool {
-	return len(c.own()) == 0 && !slices.ContainsFunc(c.Yours, func(p Part) bool { return p != PartMark && p != PartKind })
+	return c.Mode == nil && len(c.own()) == 0 && !slices.ContainsFunc(c.Yours, func(p Part) bool { return p != PartMark && p != PartKind })
 }
 
 // setText changes the words of a card with one note. Those of a card with

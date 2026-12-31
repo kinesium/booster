@@ -1,8 +1,8 @@
 import { ArrowRight, Check, ChevronDown, CircleAlert, Copy, Hourglass, Inbox, Laptop, Navigation, PackageCheck, Pause, Pencil, PenLine, Play, Reply, RotateCcw, SendHorizontal, Split, SquarePlus, SquareTerminal, Undo2, X, CircleCheck, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { endWord, isAutonomous, needsSays } from "./autonomous";
+import { useContext, useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { endWord, isAutonomous, mayChooseMode, needsSays, startsItself } from "./autonomous";
 import { askOf, takesAnswer } from "./cardAnswer";
-import { Decisions, EarlierTasks, UndoForm, useAnswering, type Answering } from "./AnswerForm";
+import { Decisions, EarlierTasks, UndoForm, useAnswering, useAsked, type Answering, type Asked } from "./AnswerForm";
 import { agentsGroup, agentsLater, groupOf, topicOf, type BoardSource, type CardMode } from "./board";
 import { asksMenu, asksMove, cardKey, cardWays, type CardCommand, type Way } from "./cardCommands";
 import { draftOf, editOf, fieldNames, isChanged, mayKeep, type FieldName } from "./cardDraft";
@@ -15,6 +15,7 @@ import { findCard, isTopic, partsOf, progressText } from "./joined";
 import { isKey, keyOf } from "./keys";
 import { ageOf } from "./tree";
 import { dayAndTime, listed } from "./overview";
+import { ModeSwitch, ProjectModes, WhyClosed } from "./ModeSwitch";
 import { ProjectMark } from "./ProjectMark";
 import { StateMark } from "./StateMark";
 import type { Point } from "./popup";
@@ -55,8 +56,13 @@ function usePlace(sheet: RefObject<HTMLElement>, { card, beside }: Props) {
       putOnGlass(el, { left: keep(x, el.offsetWidth, window.innerWidth), top: keep(r?.top ?? 96, el.offsetHeight, window.innerHeight) }, picture);
     };
     put();
+    const sizes = new ResizeObserver(put);
+    if (sheet.current) sizes.observe(sheet.current);
     window.addEventListener("resize", put);
-    return () => window.removeEventListener("resize", put);
+    return () => {
+      sizes.disconnect();
+      window.removeEventListener("resize", put);
+    };
   });
   return seenWith(picture);
 }
@@ -78,6 +84,9 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
   const { card, board, mode } = p;
   const style = usePlace(board.sheet, p);
   const answering = useAnswering(card, board, mode, p.source.answered);
+  const asked = useAsked(card, board, mode);
+  const modes = useContext(ProjectModes);
+  const hasSwitch = mayChooseMode(card) && (isAutonomous(card) || modes.of(card.project) !== "none");
   const undoes = mode === "undo" && !!answering;
   useEffect(() => {
     if (mode === "read") board.sheet.current?.focus({ preventScroll: true });
@@ -116,11 +125,12 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
 
   return (
     <article className="board-sheet of-glass on-glass" role="dialog" aria-label={nameOf(card)} tabIndex={-1} ref={board.sheet} style={style} onKeyDown={onKeyDown}>
-      <Head {...p} board={board} onClose={close} />
+      <Head {...p} board={board} onClose={close} hasSwitch={hasSwitch} />
+      {hasSwitch && <ModeLine card={card} now={p.now} sessions={p.sessions} onSwitch={(to) => run(to)} />}
       {mode === "edit" ? (
         <EditForm card={card} board={board} now={p.now} />
       ) : (
-        <Told {...p} answering={undoes ? null : answering} onOther={() => run("other")}>
+        <Told {...p} answering={undoes ? null : answering} asked={asked} hasSwitch={hasSwitch} onOther={() => run("other")}>
           {mode === "back" && <BackForm card={card} board={board} />}
           {undoes && <UndoForm card={card} board={board} />}
         </Told>
@@ -129,9 +139,9 @@ export function CardSheet(p: Props & { board: BoardWays; mode: CardMode; onNext(
         <div className="board-ways">
           {waysNow(card, p.source.answered, answering).map((w) => {
             const Icon = wayIcons[w.command];
-            const sends = !!answering && (w.command === "answer" || (w.command === "change" && answering.isOpen));
+            const form = w.command === "answer" ? (answering ?? asked) : w.command === "change" && answering?.isOpen ? answering : null;
             return (
-              <button key={w.command} className={["btn", w.primary && "primary", w.asks && "asks"].filter(Boolean).join(" ")} type="button" title={w.tip} disabled={sends && !answering.ready} onClick={() => (sends ? answering.send() : run(w.command))}>
+              <button key={w.command} className={["btn", w.primary && "primary", w.asks && "asks"].filter(Boolean).join(" ")} type="button" title={w.tip} disabled={!!form && !form.ready} onClick={() => (form ? form.send() : run(w.command))}>
                 {Icon && <Icon />}
                 {w.label}
               </button>
@@ -160,7 +170,7 @@ const wayIcons: Partial<Record<CardCommand, LucideIcon>> = {
 };
 
 /** Whose card it is and where it stands: buttons where the Operator may change it. */
-function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onClose?(): void }) {
+function Head({ card, source, board, onClose, hasSwitch }: Props & { board?: BoardWays; onClose?(): void; hasSwitch?: boolean }) {
   const at = (ev: { currentTarget: HTMLElement }) => {
     const r = ev.currentTarget.getBoundingClientRect();
     return { x: r.left, y: r.bottom + 4 };
@@ -190,7 +200,7 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
           <span className="board-topic dim">{group}</span>
         )}
         {card.task && <span className="board-task dim" title={card.work?.record}>Task {card.task.id}</span>}
-        {isAutonomous(card) && (
+        {isAutonomous(card) && !hasSwitch && (
           <span className="on-self says-self">
             <Navigation />
             Autonomous
@@ -208,6 +218,18 @@ function Head({ card, source, board, onClose }: Props & { board?: BoardWays; onC
   );
 }
 
+function ModeLine({ card, now, sessions, onSwitch }: { card: Card; now: Date; sessions: readonly Session[]; onSwitch(to: "autonomous" | "guided"): void }) {
+  const isOpen = useContext(ProjectModes).of(card.project) === "open";
+  const isSelf = isAutonomous(card);
+  const start = card.start?.state === "timed" ? startSays(card, sessions, now) : null;
+  return (
+    <div className={!isSelf && !isOpen ? "mode-line closed" : "mode-line"}>
+      <ModeSwitch autonomous={isSelf} closed={!isSelf && !isOpen} onSwitch={(to) => to !== isSelf && onSwitch(to ? "autonomous" : "guided")} />
+      <span title={start?.next}>{isSelf ? (needsSays(card)?.text ?? start?.text ?? "It starts by itself, with no move to Ready.") : !isOpen ? <WhyClosed project={card.project} /> : card.column === "ready" ? "You moved it to Ready." : "An agent starts it once you move it to Ready."}</span>
+    </div>
+  );
+}
+
 /** The group of Inbox that a card stands in, by name. */
 function placeName(card: Card, source: BoardSource): string {
   const names: Record<string, string> = { new: "New", close: "To close", later: "Deferred", alone: "On its own", [agentsGroup]: "From agents", [agentsLater]: "Deferred by agents" };
@@ -215,7 +237,7 @@ function placeName(card: Card, source: BoardSource): string {
 }
 
 /** What the card says: what it needs from the Operator now, its goal, what was done, and the Operator's own words. */
-function Told({ card, cards, source, sessions, home, now, answering, onOther, children }: Props & { answering?: Answering | null; onOther?(): void; children?: ReactNode }) {
+function Told({ card, cards, source, sessions, home, now, answering, asked, hasSwitch, onOther, children }: Props & { answering?: Answering | null; asked?: Asked | null; hasSwitch?: boolean; onOther?(): void; children?: ReactNode }) {
   const { end, brief } = card.work?.result ?? {};
   if (end && brief)
     return (
@@ -229,10 +251,11 @@ function Told({ card, cards, source, sessions, home, now, answering, onOther, ch
   const raw = isRaw(card);
   const said = saidOf(card.notes);
   const done = card.work?.result?.done ?? card.closed?.done;
-  const written = !raw && card.notes.length > 0 && card.column === "inbox" && writtenParts(card); // without a note, anybody can have written it with kalfa
+  const written = !raw && card.notes.length > 0 && (card.column === "inbox" || startsItself(card)) && writtenParts(card); // without a note, anybody can have written it with kalfa
   return (
     <div className="board-body">
-      <Lead card={card} cards={cards} sessions={sessions} home={home} now={now} onOther={onOther} />
+      <Lead card={card} cards={cards} sessions={sessions} home={home} now={now} hasSwitch={hasSwitch} onOther={onOther} />
+      {asked?.field}
       <PlanPage card={card} />
       <Part title="Goal" text={card.goal} />
       <Part title="Done when" text={card.doneWhen} />
@@ -247,7 +270,11 @@ function Told({ card, cards, source, sessions, home, now, answering, onOther, ch
         </>
       )}
       {card.joined ? <Parts card={card} now={now} /> : raw && said.length === 1 && !card.title ? <Quote note={said[0]} now={now} whole /> : <Words notes={card.notes} now={now} />}
-      {written && <p className="dim">An agent wrote {written}.</p>}
+      {written && (
+        <p className="dim">
+          An agent wrote {written}.{startsItself(card) && card.kind && ` Kind of work: ${card.kind}.`}
+        </p>
+      )}
       {mayPlace(card) && card.yours?.includes("place") && <p className="dim board-yours">You put it here, so the agent leaves it here.</p>}
       {children}
     </div>
@@ -409,7 +436,7 @@ function Quote({ note, now, whole }: { note: CardNote; now: Date; whole?: boolea
 }
 
 /** What stands over the goal: what an agent found or asks, what came of the yes or of the work, or what its session does. */
-function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "source"> & { card: Card; onOther?(): void }) {
+function Lead({ card, cards, sessions, home, now, hasSwitch, onOther }: Omit<SheetOf, "source"> & { card: Card; hasSwitch?: boolean; onOther?(): void }) {
   const { work, mark, closed } = card;
   if (mark && !closed) {
     const twin = findCard(cards, mark.of);
@@ -475,14 +502,15 @@ function Lead({ card, cards, sessions, home, now, onOther }: Omit<SheetOf, "sour
       <div className="board-lead self">
         <Navigation />
         <div>
-          <p>{needs.text}</p>
+          {!hasSwitch && <p>{needs.text}</p>}
+          {needs.ask && <p>{needs.ask}</p>}
           <p className="dim">{needs.next}</p>
         </div>
       </div>
     );
   }
   const start = startSays(card, sessions, now);
-  if (start) {
+  if (start && !(hasSwitch && card.start?.state === "timed")) {
     const Icon = start.bad ? CircleAlert : startsElsewhere(card) ? Laptop : card.start?.state === "timed" ? Navigation : card.start?.hold === "pause" ? Pause : card.start?.hold ? Hourglass : SendHorizontal;
     return (
       <div className={card.start?.state === "timed" ? "board-lead self" : "board-lead"}>

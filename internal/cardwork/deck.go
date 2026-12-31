@@ -350,6 +350,20 @@ func (d *Deck) Reply(id string, a Answer) (Card, error) {
 	return d.shown(d.Store.Reply(id, a.Is, a.Text, *c.Task))
 }
 
+func (d *Deck) MakeAutonomous(id string) (Card, error) {
+	if err := d.free(id); err != nil {
+		return Card{}, err
+	}
+	return d.shown(d.Store.MakeAutonomous(id))
+}
+
+func (d *Deck) AnswerAsk(id, text string) (Card, error) {
+	if err := d.free(id); err != nil {
+		return Card{}, err
+	}
+	return d.shown(d.Store.AnswerAsk(id, text))
+}
+
 func (d *Deck) Guide(id string) (Card, error) {
 	if err := d.own(id); err != nil {
 		return Card{}, err

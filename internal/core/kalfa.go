@@ -17,6 +17,9 @@ type (
 	switchRequest struct {
 		On bool `json:"on"`
 	}
+	openAgentRequest struct {
+		Open bool `json:"open"`
+	}
 	installRequest struct {
 		Shown []kalfasetup.Shown `json:"shown"`
 	}
@@ -72,6 +75,13 @@ func (s *Server) kalfaRoutes(mux *http.ServeMux) {
 			s.forgetPlace(r.PathValue("name"))
 		}
 		s.reply(w, err, change)
+	})
+	operators("POST /api/agents/{name}/autonomous", func(w http.ResponseWriter, r *http.Request) {
+		var req openAgentRequest
+		if decode(w, r, &req) {
+			change, err := s.kalfa.OpenAgent(r.Context(), r.PathValue("name"), req.Open)
+			s.reply(w, err, change)
+		}
 	})
 	mux.HandleFunc("GET /api/kalfa/modules/{name}/switch", func(w http.ResponseWriter, r *http.Request) {
 		plan, err := s.kalfa.PlanSwitch(r.Context(), r.PathValue("name"), r.URL.Query().Get("on") == "1")

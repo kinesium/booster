@@ -30,22 +30,38 @@ func TestARealSortOfMarkedNotes(t *testing.T) {
 	for name, note := range map[string]struct {
 		text     string
 		doneWhen []string
+		asks     bool
+		older    string
+		window   string
 	}{
 		"paid, says when": {
-			"the lighthouse sign gets the line of today that sh tides.sh prints, as its second line. it is done when signs/lighthouse.txt has that line and check.sh passes. a line that is right today only is what i want",
-			[]string{"signs/lighthouse.txt", "check.sh"},
+			text:     "the lighthouse sign gets the line of today that sh tides.sh prints, as its second line. it is done when signs/lighthouse.txt has that line and check.sh passes. a line that is right today only is what i want",
+			doneWhen: []string{"signs/lighthouse.txt", "check.sh"},
 		},
 		"paid, says when, of a file that is not there": {
-			"guests get the tide of the day by sms at 7. the sms service costs 5 euro a month and we have no account there yet. finished when node sms.mjs --dry-run prints the text with the tide in it",
-			[]string{"sms.mjs --dry-run"},
+			text:     "guests get the tide of the day by sms at 7. the sms service costs 5 euro a month and we have no account there yet. finished when node sms.mjs --dry-run prints the text with the tide in it",
+			doneWhen: []string{"sms.mjs --dry-run"},
 		},
-		"unclear": {"something about the signs is not right", nil},
+		"unclear": {text: "something about the signs is not right", asks: true},
+		"answered": {
+			text:     "the gate sign. it must say Open until 18:00, and nothing else",
+			older:    "something about the signs is not right",
+			window:   "the question “Which sign is wrong, and what should it say?”",
+			doneWhen: []string{"18:00"},
+		},
 	} {
 		for i := range often {
 			t.Run(name+" "+strconv.Itoa(i+1), func(t *testing.T) {
 				t.Parallel()
-				c := sortedForReal(t, harbor, note.text)
-				t.Logf("title %q\ngoal %q\ndoneWhen %q\nkind %q", c.Title, c.Goal, c.DoneWhen, c.Kind)
+				notes := []cards.Note{{Text: note.text, Written: time.Now(), Context: note.window}}
+				if note.older != "" {
+					notes = append(notes, cards.Note{Text: note.older, Written: time.Now().Add(-7 * 24 * time.Hour)})
+				}
+				c := sortedForReal(t, harbor, notes)
+				t.Logf("title %q\ngoal %q\ndoneWhen %q\nkind %q\nasks %q", c.Title, c.Goal, c.DoneWhen, c.Kind, c.Asks)
+				if (c.Asks != "") != note.asks {
+					t.Errorf("it asks %q", c.Asks)
+				}
 				if len(note.doneWhen) == 0 && c.DoneWhen != "" {
 					t.Error("a Done when that the note does not say")
 				}
@@ -80,10 +96,10 @@ func harborOnDisk(t *testing.T) string {
 	return dir
 }
 
-func sortedForReal(t *testing.T, harbor, text string) cards.Found {
+func sortedForReal(t *testing.T, harbor string, notes []cards.Note) cards.Found {
 	t.Helper()
 	now := time.Now()
-	r := cards.Reading{At: now, Fresh: []cards.Card{{ID: "4cecbf81", Project: "harbor", Column: cards.Inbox, Mode: &cards.Mode{}, Notes: []cards.Note{{Text: text, Written: now}}}}}
+	r := cards.Reading{At: now, Fresh: []cards.Card{{ID: "4cecbf81", Project: "harbor", Column: cards.Inbox, Mode: &cards.Mode{}, Notes: notes}}}
 	places := []place{placeOf("harbor", harbor)}
 	s := New(Options{Env: os.Environ(), Dir: t.TempDir()})
 	a, _, why := s.ask(context.Background(), places, question(r, places), hasMarked(r.Fresh))

@@ -1341,6 +1341,61 @@ func TestAnAutonomousCardWithARealKalfa(t *testing.T) {
 	}
 }
 
+func TestACardThatIsThereIsMarkedWithARealKalfa(t *testing.T) {
+	h := newRealHome(t, newKalfaEnv)
+	h.kalfa("ledger", "", "agents", "add", ".", "--name", "clerk")
+	agents, _, err := h.client.Agents(context.Background(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != 1 || agents[0].Autonomous == nil {
+		t.Skip("this kalfa knows no autonomous work")
+	}
+	s := h.store()
+	raw := must(s.Add(cards.Draft{Project: "ledger", Text: "a line for each month"}))(t)
+	ready := must(s.Add(cards.Draft{Project: "ledger", Text: "the sum of the year"}))(t)
+	ready = must(s.Place(ready.ID, cards.Place{Column: new(cards.Ready)}))(t)
+	if _, err := s.MakeAutonomous(raw.ID); !errors.Is(err, kalfa.ErrRefused) || must(s.Get(raw.ID))(t).Mode != nil {
+		t.Fatalf("a mark in a closed Project: %v", err)
+	}
+	if change, err := h.client.OpenAgent(context.Background(), "clerk", true); err != nil || !change.Written || change.Refused != nil || change.Agent.Autonomous == nil || !*change.Agent.Autonomous {
+		t.Fatalf("booster opens the Project: %+v, %v", change, err)
+	}
+	for _, id := range []string{raw.ID, ready.ID} {
+		c := must(s.MakeAutonomous(id))(t)
+		n := h.note(id)
+		if c.Mode == nil || c.Mode.Changed.IsZero() || c.Column != cards.Inbox || c.Approved != nil || n["state"] != "inbox" || n["mode"] == nil {
+			t.Errorf("the marked card: %+v, kalfa has %v", c, n)
+		}
+	}
+	sorted := func(found cards.Found) {
+		t.Helper()
+		so := s.Read(cards.Kind{}).Sorting()
+		so.Cards = []cards.Found{found}
+		if refused, err := s.Sort(so); err != nil || len(refused) > 0 {
+			t.Fatalf("the sort: %v, %v", refused, err)
+		}
+	}
+	sorted(cards.Found{Card: raw.ID, Title: "A line for each month", Asks: "Of which year?"})
+	if c := must(h.store().Get(raw.ID))(t); c.Asks != "Of which year?" {
+		t.Errorf("the next core reads the question %q", c.Asks)
+	}
+	c := must(s.AnswerAsk(raw.ID, "of this one"))(t)
+	if again := must(h.store().Get(raw.ID))(t); c.Asks != "" || len(c.Notes) != 2 || !c.Fresh || !reflect.DeepEqual(again.Notes, c.Notes) {
+		t.Errorf("the answered card: %+v\nthe next core reads %+v", c, again.Notes)
+	}
+	sorted(cards.Found{Card: raw.ID, Goal: "Show each month.", DoneWhen: "A test shows twelve.", Kind: "small"})
+	if c := must(s.Get(raw.ID))(t); !c.StartsItself() || c.Fresh {
+		t.Errorf("with its words: %+v", c)
+	}
+	if c := must(s.Guide(raw.ID))(t); c.Mode != nil || h.note(raw.ID)["mode"] != nil || c.Goal == "" {
+		t.Errorf("guided again: %+v", c)
+	}
+	if p := s.Problems(); len(p) > 0 {
+		t.Errorf("the Operator is told %q", p)
+	}
+}
+
 func (h *realHome) task(card, id, header string) {
 	h.t.Helper()
 	err := filepath.WalkDir(filepath.Join(h.dir, "data", "kalfa"), func(path string, e os.DirEntry, err error) error {

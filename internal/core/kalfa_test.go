@@ -36,13 +36,18 @@ case "$1 $2" in
 "defer list") echo '{"schema":2,"items":[],"problems":[]}' ;;
 "agents request") echo '{"schema":2,"requests":[],"problems":[]}' ;;
 "agents list")
-  list=$(while read -r n k; do printf '{"name":"%s","store":"github.com/acme/%s","systems":[]},' "$n" "$k"; done < "$here/registry")
+  list=$(while read -r n k; do open=false; [ -f "$here/open-$n" ] && open=true; printf '{"name":"%s","store":"github.com/acme/%s","systems":[],"autonomous":%s},' "$n" "$k" "$open"; done < "$here/registry")
   echo "{\"schema\":2,\"agents\":[${list%,}],\"problems\":[]}" ;;
 "agents add")
   repo=$(basename "$3"); name=${name:-$repo}
   [ "$name" = taken ] && refuse name-taken "another Agent has the name taken"
   [ -n "$dry" ] && { agent false "$name" "$repo"; exit; }
   echo "$*" >> "$here/wrote"; echo "$name $repo" >> "$here/registry"; agent true "$name" "$repo" ;;
+"agents change")
+  grep -q "^$3 " "$here/registry" || refuse unknown-agent "no Agent has the name $3"
+  echo "$*" >> "$here/wrote"
+  if [ "$5" = open ]; then : > "$here/open-$3"; else rm -f "$here/open-$3"; fi
+  agent true "$3" "$3" ;;
 "agents remove")
   [ "$3" = busy ] && refuse live-threads "Agent busy has live request threads"
   [ -n "$dry" ] && { agent false "$3" "$3"; exit; }
@@ -132,6 +137,34 @@ func TestAProjectGetsAnAgentAndLosesIt(t *testing.T) {
 	}
 }
 
+func TestTheOperatorOpensAProject(t *testing.T) {
+	p, wrote := kalfaCore(t, "harbour boats\n")
+	isOpen := func() bool {
+		t.Helper()
+		var tree overview.Tree
+		if code := callAsWindow(t, p, http.MethodGet, "/api/agents?refresh=1", nil, &tree); code != http.StatusOK || len(tree.Agents) != 1 || tree.Agents[0].Autonomous == nil {
+			t.Fatalf("GET /api/agents: %d, %+v", code, tree.Agents)
+		}
+		return *tree.Agents[0].Autonomous
+	}
+	if isOpen() {
+		t.Fatal("the Project is open before")
+	}
+	for _, to := range []bool{true, false} {
+		var said kalfa.AgentChange
+		if code := callAsWindow(t, p, http.MethodPost, "/api/agents/harbour/autonomous", openAgentRequest{to}, &said); code != http.StatusOK || !said.Written || isOpen() != to {
+			t.Errorf("open %v: %d, %+v, it is open: %v", to, code, said, isOpen())
+		}
+	}
+	if got := wrote(); !slices.Equal(got, []string{"agents change harbour --autonomous open --json", "agents change harbour --autonomous closed --json"}) {
+		t.Errorf("kalfa wrote: %q", got)
+	}
+	var said kalfa.AgentChange
+	if code := callAsWindow(t, p, http.MethodPost, "/api/agents/pier/autonomous", openAgentRequest{true}, &said); code != http.StatusOK || said.Written || said.Refused == nil {
+		t.Errorf("an Agent that is not there: %d, %+v", code, said)
+	}
+}
+
 func TestKalfaKeepsAnAgentWithLiveThreads(t *testing.T) {
 	p, _ := kalfaCore(t, "busy boats\n")
 	for method, path := range map[string]string{http.MethodGet: "/api/agents/busy/removal", http.MethodDelete: "/api/agents/busy"} {
@@ -188,6 +221,7 @@ func TestAgentsSetUpNothingInKalfa(t *testing.T) {
 		{http.MethodDelete, "/api/agents/making", nil},
 		{http.MethodGet, "/api/github/repositories", nil},
 		{http.MethodDelete, "/api/agents/harbour", nil},
+		{http.MethodPost, "/api/agents/harbour/autonomous", openAgentRequest{true}},
 		{http.MethodPost, "/api/kalfa/modules/meter/switch", switchRequest{true}},
 		{http.MethodPost, "/api/kalfa/install", installRequest{[]kalfasetup.Shown{{Name: "claude", Changes: []string{"hooks: write kalfa-hook"}}}}},
 	} {
@@ -211,6 +245,7 @@ func TestWhatTheWindowAsksOfKalfaIsChecked(t *testing.T) {
 		{http.MethodPost, "/api/projects/boats/agent", makeAgentRequest{"--dry-run"}, http.StatusBadRequest},
 		{http.MethodPost, "/api/projects/boats/agent", makeAgentRequest{"a; b"}, http.StatusBadRequest},
 		{http.MethodDelete, "/api/agents/Harbour", nil, http.StatusBadRequest},
+		{http.MethodPost, "/api/agents/--json/autonomous", openAgentRequest{true}, http.StatusBadRequest},
 		{http.MethodPost, "/api/kalfa/modules/--json/switch", switchRequest{true}, http.StatusBadRequest},
 	} {
 		if code := callAsWindow(t, p, c.method, c.path, c.in, nil); code != c.want {

@@ -13,7 +13,7 @@ await steps(async () => {
   await click("Write a note");
   await until("the note box", `!!document.querySelector(".note-face textarea")`);
   await eventually("the page has read the Agents", async () => (await evaluate("window.agentsRead ?? 0")) > 0);
-  isTrue("while every Project is closed the note box has no switch", !(await evaluate(`!!document.querySelector(".note-face .ways")`)) && (await evaluate(says("It goes to Inbox. Esc keeps the draft.", ".note-face"))));
+  await until("while every Project is closed the switch cannot be chosen", `document.querySelector(".note-face .is-self")?.disabled && ${says("is closed for autonomous cards.", ".note-face")}`);
   await key("Escape");
   await opensHarbor();
 

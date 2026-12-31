@@ -65,6 +65,9 @@ type (
 	refusedRequest struct {
 		Reason string `json:"reason"`
 	}
+	askedRequest struct {
+		Text string `json:"text"`
+	}
 	pauseRequest struct {
 		Paused bool `json:"paused"`
 	}
@@ -175,6 +178,15 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 				s.putAwayReportsOn(*c.Task)
 			}
 			return c, err
+		})
+	})
+	operators("POST /api/cards/{id}/autonomous", func(w http.ResponseWriter, r *http.Request) {
+		c, err := s.cards.MakeAutonomous(r.PathValue("id"))
+		s.reply(w, err, c)
+	})
+	operators("POST /api/cards/{id}/asked", func(w http.ResponseWriter, r *http.Request) {
+		changeCard(s, w, r, func(id string, req askedRequest) (cardwork.Card, error) {
+			return s.cards.AnswerAsk(id, req.Text)
 		})
 	})
 	operators("POST /api/cards/{id}/guided", func(w http.ResponseWriter, r *http.Request) {

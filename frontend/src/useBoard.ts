@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { archiveGroup, groupOf, inColumn, isOpen, keyInInbox, nextTo, rowKey, takes, topicCards, topicGroup, type BoardChange, type BoardSource, type BoardState, type CardGroup, type Destination } from "./board";
 import { beforeWork, cardsText, fixedWhy, mayGo, mayPlace, mayTake, newestNote, quoted, readyText, startSession, startsElsewhere } from "./cards";
-import { startsItself } from "./autonomous";
+import { mayChooseMode, startsItself } from "./autonomous";
 import { noAnswer, takesAnswer, type CardAnswer } from "./cardAnswer";
 import type { CardCommand, GroupCommand } from "./cardCommands";
 import type { CardDraft } from "./cardDraft";
@@ -76,6 +76,7 @@ export interface BoardWays {
   edit(card: Card, edit: CardEdit): void;
   sendBack(card: Card, words: string): void;
   reply(card: Card, is: CardReply["is"], text: string): void;
+  answerAsk(card: Card, text: string): void;
   /** Keeps the name that the Operator typed for a topic; null keeps the old one. */
   rename(name: string | null): void;
   confirm(cards: readonly Card[]): void;
@@ -182,7 +183,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     clearTimeout(leave.current);
     leave.current = setTimeout(() => setWord(null), undo ? wordFor.undo : wordFor.plain);
   }, []);
-  const sayOf = useCallback((card: Card, text: string) => say(text, false, !!card.reply || takesAnswer(card, now.current.source.answered)), [say]);
+  const sayOf = useCallback((card: Card, text: string) => say(text, false, !!card.reply || now.current.state.open === card.id || takesAnswer(card, now.current.source.answered)), [say]);
+  const sayUnlessOpen = useCallback((card: Card, text: string) => now.current.state.open !== card.id && say(text), [say]);
   const fades = useRef<ReturnType<typeof setTimeout>>(undefined);
   const land = useCallback((keys: readonly string[]) => {
     setLanded(new Set(keys));
@@ -530,8 +532,13 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
           return change({ do: "card", card: card.id, mode: "undo" });
         case "guided":
           return void core.guideCard(card.id).then(
-            () => sayOf(card, `${quoted(card)} is guided now: nothing starts it by itself.`),
+            () => (mayChooseMode(card) ? sayUnlessOpen : sayOf)(card, `${quoted(card)} is guided now: nothing starts it by itself.`),
             (e: unknown) => sayOf(card, `${quoted(card)} stays autonomous: ${why(e)}`),
+          );
+        case "autonomous":
+          return void core.makeAutonomous(card.id).then(
+            (c) => sayUnlessOpen(card, c.needs?.length ? `${quoted(card)} is autonomous now. It starts by itself once it has what it lacks.` : `${quoted(card)} is autonomous now. It starts by itself, and until then you can take it back.`),
+            (e: unknown) => sayOf(card, `${quoted(card)} stays guided: ${why(e)}`),
           );
         case "leave":
           return void changeCards([card], (c) => core.leaveCard(c.id), () => `${quoted(card)} is back in Inbox as a guided card. Its work stays on its branch.`, { reveals: true });
@@ -718,6 +725,21 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
     [core, oneAnswer, replies, answers, change, goTo, land, say, sayOf, byKeys],
   );
 
+  const answerAsk = useCallback(
+    (card: Card, text: string) => {
+      const send = () => core.answerAsk(card.id, text).then(
+        () => {
+          answers.delete(card.id);
+          if (now.current.state.open === card.id) change({ do: "card", card: card.id });
+          sayUnlessOpen(card, "Your answer is on the card. The agent that sorts Inbox reads it next.");
+        },
+        (e: unknown) => sayOf(card, `${quoted(card)} still asks: ${why(e)}`),
+      );
+      void oneAnswer(card.id, send);
+    },
+    [core, oneAnswer, answers, change, sayOf, sayUnlessOpen],
+  );
+
   const remove = useCallback(
     (card: Card) => {
       dialog(null);
@@ -751,8 +773,8 @@ export function useBoard({ core, state, source, dispatch, size, asks, onTakenBac
   );
 
   return useMemo(
-    () => ({ state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, pause, say, word, renames, landed, at, goTo, edits, answers, replies, root, sheet, fieldKeys, takeKeys, focus }),
-    [state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, pause, say, word, renames, landed, at, goTo, edits, answers, replies, focus],
+    () => ({ state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, answerAsk, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, pause, say, word, renames, landed, at, goTo, edits, answers, replies, root, sheet, fieldKeys, takeKeys, focus }),
+    [state, source, archive, readArchive, find, change, run, startNext, openMenu, askProject, runGroup, move, merge, topicToReady, place, edit, sendBack, reply, answerAsk, rename, confirm, remove, answerShare, letTopicGo, add, undo, refuseMove, pause, say, word, renames, landed, at, goTo, edits, answers, replies, focus],
   );
 }
 

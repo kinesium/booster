@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { endWord, modeOf, startsIn } from "./autonomous";
+import { endWord, mayChooseMode, modeOf, needsText, projectsWith, startsIn } from "./autonomous";
 import { aboutColumn, type BoardSource } from "./board";
 import { cardMenu, cardWays } from "./cardCommands";
 import { mayGiveAgain, mayGo, startSays, startText } from "./cards";
@@ -27,15 +27,20 @@ describe("the mode of a Project", () => {
   const pilot = { name: "pilot", repositories: [{ key: "k", project: "harbor" }] };
   const clerk = { name: "clerk", repositories: [{ key: "l", project: "ledger" }] };
 
-  test("is none before the Agents are read, with a kalfa that has no such cards, and while every Project is closed", () => {
+  test("is none before the Agents are read, and with a kalfa that has no such cards", () => {
     expect(modeOf("harbor", null)).toBe("none");
     expect(modeOf("harbor", tree(pilot, clerk))).toBe("none");
-    expect(modeOf("harbor", tree({ ...pilot, autonomous: false }, { ...clerk, autonomous: false }))).toBe("none");
   });
 
-  test("is open or closed as soon as one Project is open", () => {
+  test("is that of its Agent, also while every Project is closed, and a Project with no Agent has none to open", () => {
     const one = tree({ ...pilot, autonomous: true }, { ...clerk, autonomous: false });
-    expect(["harbor", "ledger", "scratch"].map((p) => modeOf(p, one))).toEqual(["open", "closed", "closed"]);
+    expect(["harbor", "ledger", "scratch"].map((p) => modeOf(p, one))).toEqual(["open", "closed", "unowned"]);
+    expect(modeOf("harbor", tree({ ...pilot, autonomous: false }, { ...clerk, autonomous: false }))).toBe("closed");
+  });
+
+  test("goes for each Project of the Agent", () => {
+    const both = { name: "clerk", repositories: [{ key: "l", project: "ledger" }, { key: "x" }, { key: "o", project: "orchard" }] };
+    expect([projectsWith("ledger", tree(pilot, both)), projectsWith("scratch", tree(pilot, both))]).toEqual([["ledger", "orchard"], []]);
   });
 });
 
@@ -45,6 +50,31 @@ describe("an autonomous card before its start", () => {
     expect(textOf(tile(raw))).toContain("Needs a goal, a Done when and a kind of work");
     expect(textOf(sheet(raw))).toContain("It starts by itself once it has a goal, a Done when and a kind of work.");
     expect(textOf(sheet(raw))).toContain("|Autonomous|");
+  });
+
+  test("says the question of the sort, and what it did not find", () => {
+    const asks = card("m3@harbor", { mode, needs: ["doneWhen"], asks: "What counts as late?" });
+    expect(needsText(asks)).toBe("Needs from you: what counts as late?");
+    expect(needsText({ ...asks, asks: "Alba or Berta?" })).toBe("Needs from you: Alba or Berta?");
+    expect(textOf(tile(asks))).toContain("Needs from you: what counts as late?");
+    expect(textOf(sheet(asks))).toContain("It needs one answer from you: what counts as late?|Without it no check can prove that the work is done.");
+    expect(textOf(sheet({ ...asks, asks: undefined, fresh: true }))).toContain("The agent that sorts Inbox writes what it can.");
+    expect(textOf(sheet({ ...asks, asks: undefined }))).toContain("The agent that sorts Inbox did not find it in your words.");
+    expect(needsText({ ...asks, needs: [] })).toBe("");
+  });
+
+  test("has the ways of an answer and of an edit in Inbox, and no move to Ready", () => {
+    const asks = card("m3@harbor", { mode, needs: ["doneWhen"], asks: "What counts as late?" });
+    expect(cardWays(asks).map((w) => [w.command, !!w.primary])).toEqual([["answer", true], ["edit", false], ["later", false], ["hand", false]]);
+    expect(cardWays({ ...asks, asks: undefined }).map((w) => [w.command, !!w.primary])).toEqual([["edit", true], ["later", false], ["hand", false]]);
+    expect(cardWays({ ...asks, asks: undefined, mode: undefined }).map((w) => w.command)).toEqual(["ready", "edit", "later", "hand"]);
+  });
+
+  test("can get the mark in Inbox and in Ready, and nowhere else", () => {
+    const raw = card("r1@harbor", {});
+    expect([raw, guided, timed].map(mayChooseMode)).toEqual([true, true, true]);
+    const others: Partial<Card>[] = [{ later: true }, { mark: { kind: "built", reason: "r" } }, { column: "done" }, { column: "work" }, { task: { project: "harbor", id: "t" } }, { project: "" }, { personal: true }, { column: "ready", start: { state: "given" } }, { column: "ready", start: { state: "starting" } }];
+    expect(others.map((o) => mayChooseMode({ ...raw, ...o }))).toEqual(others.map(() => false));
   });
 
   test("says in Ready when it starts", () => {
