@@ -1,6 +1,7 @@
-import { Check, CornerDownRight, Folder, Mail, MessageCircleQuestion } from "lucide-react";
+import { Check, Folder, Mail, MessageCircleQuestion } from "lucide-react";
 import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { TreeAgent } from "./core";
+import { KindMark } from "./KindMark";
 import { Leaves } from "./Leaves";
 import type { Letter } from "./mapLife";
 import { boxesOf, sessionOf, wordsOf, type HeadNode, type MapNode, type MapScene, type MapWords, type ThreadNode } from "./mapNodes";
@@ -9,7 +10,6 @@ import { arrowPath, branchPath, threadWays } from "./mapWays";
 import { tabTitle } from "./model";
 import { fadeOut, isCalm } from "./motion";
 import { ShortId } from "./ShortId";
-import { StateMark } from "./StateMark";
 import { Tile } from "./Tile";
 import { projectOfAgent } from "./tree";
 import { roundPath } from "./treeWay";
@@ -210,7 +210,9 @@ function NameOf({ node: n, none }: { node: MapNode; none?: string }) {
   if (n.kind === "head") return <HeadName node={n} none={none} />;
   return (
     <>
-      <span className="map-mark">{n.kind === "thread" ? <CornerDownRight className="sign" /> : <StateMark state={n.state} bare />}</span>
+      <span className="map-mark">
+        <KindMark {...(n.kind === "thread" ? { kind: "request", of: n.for } : { kind: n.row.kind, of: n.row.for })} state={n.state} />
+      </span>
       <span className="map-text named">
         <span className="name">{n.kind === "thread" ? <Asks thread={n} /> : tabTitle(n.row.session)}</span>
         <ShortId of={n.kind === "thread" ? n.line.session : n.row.session} />

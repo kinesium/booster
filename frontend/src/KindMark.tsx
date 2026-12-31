@@ -14,7 +14,7 @@ const kinds: Record<RowKind, { Sign: LucideIcon; name: string }> = {
 
 export const kindText = (kind: RowKind, { asker }: WorkFor): string => (asker ? `${kinds[kind].name} for ${asker}` : kinds[kind].name);
 
-/** The mark of a session: its sign is the type, its colour the Agent that the work is for, and the dot in its corner the state. */
+/** The mark of a session: its sign is the type, its colour the Agent that the work is for, and the dot in its corner the state. A request that nobody works on yet has no dot. */
 export function KindMark({ kind, of, state }: { kind: RowKind; of: WorkFor; state: string }) {
   const mark = useContext(ProjectMarks).get(of.project ?? "");
   const { ground, ink } = mark ? colourOf(mark) : {};
@@ -25,7 +25,7 @@ export function KindMark({ kind, of, state }: { kind: RowKind; of: WorkFor; stat
       <i className={mark ? undefined : "plain"} style={mark && { backgroundColor: ground, color: ink }} role="img" aria-label={says} title={says}>
         <Sign />
       </i>
-      <StateMark state={state} bare />
+      {state !== "none" && <StateMark state={state} bare />}
     </span>
   );
 }

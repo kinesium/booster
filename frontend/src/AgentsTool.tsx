@@ -16,7 +16,7 @@ import { SessionNameField } from "./NameField";
 import { OfferLine, type OfferLineProps } from "./OfferLine";
 import { plural } from "./overview";
 import { cameOf } from "./past";
-import { pausedRow } from "./pauseWork";
+import { pausedRow, stateIn } from "./pauseWork";
 import { PastMark } from "./PastMark";
 import { PlaceRows, type PlaceRowsProps } from "./PlaceRows";
 import type { Point } from "./popup";
@@ -24,7 +24,7 @@ import { newIn, newOf, type Results } from "./results";
 import { ShortId } from "./ShortId";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
-import { footOf, gaveWork, hangsFrom, headerState, isHeldIn, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, sessionsIn, type ProjectGroup, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, hangsFrom, headerState, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, rowState, sessionsIn, type ProjectGroup, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { Tile } from "./Tile";
 import { TreeCard } from "./TreeCard";
 import { TreeFoot } from "./TreeFoot";
@@ -269,11 +269,7 @@ export function AgentsTool(p: AgentsToolProps) {
   };
   const field = (s: Session) => <SessionNameField session={s} onEnd={(name) => p.onRenamed(s.id, name)} />;
 
-  const markOf = (s: Session) => (pausedRow(s, p.pause).paused ? "paused" : sessionState(s));
-  const markOfHeader = (g: TreeGroup) => {
-    const state = headerState(g);
-    return g.main && state !== "waiting" && state !== "working" ? markOf(g.main.session) : state;
-  };
+  const markOf = stateIn(p.pause);
   const endsIn = (s: Session): ReactNode => {
     const { ends } = pausedRow(s, p.pause);
     return ends ? <span className="end" title={ends}>ends {ends}</span> : null;
@@ -285,14 +281,8 @@ export function AgentsTool(p: AgentsToolProps) {
     <Leaves key={r.session.id} by={(el) => rowGoes(r.session.id, el)}>{stationRow(r, words("gr", on === "branch" && "d1", on === "lead" && "lead", last && "last"), heads)}</Leaves>
   );
 
-  const stateOfRow = (r: TreeRow, heads: TreeBranch | undefined) => {
-    if (heads && isHeldIn(heads)) return "waiting";
-    const state = markOf(r.session);
-    return state === "idle" && !r.moved && heads && gaveWork(heads) ? "waits" : state;
-  };
-
   const stationRow = (r: TreeRow, where: string, heads: TreeBranch | undefined): ReactElement => {
-    const state = stateOfRow(r, heads);
+    const state = rowState(r, heads, markOf);
     const cardKey = heads?.thread ? `t:${heads.key}` : `s:${r.session.id}`;
     const mark = <KindMark kind={r.kind} of={r.for} state={state} />;
     const here = r.session.id === current;
@@ -488,7 +478,7 @@ export function AgentsTool(p: AgentsToolProps) {
           {
             group: agent.name,
             name: agent.name,
-            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={markOfHeader(g)} />,
+            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={headerState(g, markOf)} />,
             open,
             counts: rowCounts(g),
             waiting: newOf(results, agent.name),

@@ -30,6 +30,12 @@ type Question struct {
 	Asked time.Time `json:"asked"`
 }
 
+func (q Question) IsNone() bool { return q == Question{} }
+
+func (q Question) Is(other Question) bool {
+	return q.Text == other.Text && q.Asked.Equal(other.Asked)
+}
+
 // maxQuestion is how many characters of a question are kept; it is shown on one
 // line.
 const maxQuestion = 300
@@ -123,6 +129,23 @@ func (t *Tracker) Typed() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.typed, t.typedAt = t.typed+1, t.now()
+}
+
+// TypedAnswer says that the core types what the Operator answers, so the turn that
+// begins next is theirs.
+func (t *Tracker) TypedAnswer() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.typed = 0
+}
+
+// MayAsk reports whether an Enter could answer a dialog of the agent's: one that is
+// open, or one that it may show before it reports anything.
+func (t *Tracker) MayAsk() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.update()
+	return t.status.State == Waiting || !t.heard && t.source.mayAskFirst()
 }
 
 // ProgramsRun says how many of the programs that the agent left running the

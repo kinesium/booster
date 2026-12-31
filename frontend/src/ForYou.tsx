@@ -1,5 +1,6 @@
 import { Bot } from "lucide-react";
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useReducer, useRef, useState } from "react";
+import { leftOver, type AnswerDrafts } from "./answerDraft";
 import type { NextCard, Report, Session } from "./core";
 import { countsIn, rowsIn, type ForYouList, type Wait } from "./forYouList";
 import { ageText } from "./overview";
@@ -7,12 +8,16 @@ import { KeyBox, moved, useSelectedInView } from "./popup";
 import { ProjectMark, ProjectMarks } from "./ProjectMark";
 import { ReportCard } from "./ReportCard";
 import { ShortId } from "./ShortId";
+import { TypedAnswer, type SendAnswer } from "./TypedAnswer";
 
 interface Props {
   list: ForYouList;
   now: Date;
   sessions: readonly Session[];
   onSession(id: string): void;
+  /** The words that are typed and not sent, which stay when the list closes. */
+  drafts: AnswerDrafts;
+  onAnswer: SendAnswer;
   /** Opens a report beside its session. */
   onReport(of: Wait): void;
   onSeen(of: Report): void;
@@ -21,22 +26,30 @@ interface Props {
 }
 
 const parts = [
-  { of: "questions", title: "Questions", act: "Answer" },
+  { of: "questions", title: "Questions", act: "Go to it" },
   { of: "stuck", title: "Stuck", act: "Look" },
   { of: "reports", title: "Reports", act: "Open" },
 ] as const;
 
 /** For you: all that waits for the Operator, of every Agent and of the Desk, in one list, the oldest question first. */
-export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onStart, onDismiss }: Props) {
+export function ForYou({ list, now, sessions, onSession, drafts, onAnswer, onReport, onSeen, onStart, onDismiss }: Props) {
   /** By its key, so that a row that goes above it does not move the choice. */
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useState(() => rowsIn(list)[0]?.key ?? "");
+  const [, drawAgain] = useReducer((n: number) => n + 1, 0);
   /** A report with no session to lie beside opens here. */
   const [read, setRead] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const marks = useContext(ProjectMarks);
   const rows = rowsIn(list);
-  const at = Math.max(0, rows.findIndex((r) => r.key === chosen));
+  const at = rows.findIndex((r) => r.key === chosen);
+  const isGone = at < 0;
   useSelectedInView(box, at);
+  // The keys never go from a question that went away to the next one by themselves: what is half typed would answer it.
+  useEffect(() => {
+    const root = box.current;
+    (root?.querySelector<HTMLElement>(".asked:has([aria-current=true]) textarea") ?? root?.closest<HTMLElement>("[role=dialog]"))?.focus({ preventScroll: true });
+  }, [chosen, isGone]);
+  const point = (w: Wait) => w.key !== chosen && !drafts.has(chosen) && setChosen(w.key);
   const open = (w: Wait | undefined) => {
     if (!w) return;
     if (!w.session) return w.report && setRead(read === w.key ? "" : w.key);
@@ -49,7 +62,7 @@ export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onSta
       className="for-you"
       onDismiss={onDismiss}
       onKeyDown={(ev) => {
-        const next = moved(ev, at, rows.length, "ArrowUp", "ArrowDown");
+        const next = moved(ev, isGone && ev.key === "ArrowUp" ? 0 : at, rows.length, "ArrowUp", "ArrowDown");
         if (next !== null) setChosen(rows[next].key);
         else if (ev.key === "Enter") open(rows[at]);
       }}
@@ -57,6 +70,14 @@ export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onSta
       <h2>
         For you <span>{countsIn(list) || "Nothing waits."}</span>
       </h2>
+      {leftOver(drafts, list).map(([key, draft]) => (
+        <p className="left-over" role="status" key={key}>
+          {draft.name} does not ask that any more, and did not get “{draft.text}”.{" "}
+          <button type="button" tabIndex={-1} onClick={() => (drafts.delete(key), drawAgain())}>
+            Drop it
+          </button>
+        </p>
+      ))}
       <div className="results" ref={box}>
         {parts.map(
           ({ of, title, act }) =>
@@ -67,18 +88,21 @@ export function ForYou({ list, now, sessions, onSession, onReport, onSeen, onSta
                   read === w.key && w.report ? (
                     <ReportCard key={w.key} report={w.report} open now={now} sessions={sessions} onToggle={() => setRead("")} onSeen={() => onSeen(w.report!)} onStart={(next) => onStart(w.report!, next)} onSession={onSession} />
                   ) : (
-                    <button key={w.key} type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onMouseMove={() => rows[at] !== w && setChosen(w.key)} onClick={() => open(w)}>
-                      {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}
-                      <span className="who">
-                        <b>{w.name}</b>
-                        <ShortId of={w} />
-                      </span>
-                      <time dateTime={w.since}>{w.since && ageText(w.since, now)}</time>
-                      <span className="says">
-                        {w.says} {w.code && <code>{w.code}</code>}
-                      </span>
-                      <span className="does">{act}</span>
-                    </button>
+                    <div key={w.key} className={w.asks && "asked"} onMouseMove={() => point(w)}>
+                      <button type="button" tabIndex={-1} className="wait" aria-current={rows[at] === w} disabled={!w.session && !w.report} onClick={() => open(w)}>
+                        {marks.has(w.project ?? "") ? <ProjectMark project={w.project} named /> : <Bot />}
+                        <span className="who">
+                          <b>{w.name}</b>
+                          <ShortId of={w} />
+                        </span>
+                        <time dateTime={w.since}>{w.since && ageText(w.since, now)}</time>
+                        <span className="says">
+                          {w.says} {w.code && <code>{w.code}</code>}
+                        </span>
+                        <span className="does">{act}</span>
+                      </button>
+                      {w.asks && <TypedAnswer row={w} drafts={drafts} onAnswer={onAnswer} onFocus={() => setChosen(w.key)} onDraft={drawAgain} />}
+                    </div>
                   ),
                 )}
               </section>

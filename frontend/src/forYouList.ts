@@ -1,9 +1,9 @@
 /** For you: everything that waits for the Operator, of all Agents and the Desk. No DOM, no React. */
 
-import type { AgentsTree, Report, Session } from "./core";
+import type { AgentsTree, Asked, Report, Session } from "./core";
 import { isEnded } from "./ended";
 import { islandQuestion } from "./islandQuestion";
-import { sessionState, shownOf, tabTitle } from "./model";
+import { questionIn, sessionState, shownOf, tabTitle } from "./model";
 import { reportLine } from "./reports";
 import { isHeld } from "./tree";
 
@@ -17,6 +17,8 @@ export interface Wait {
   /** The command or the file that a question is about. */
   code?: string;
   since?: string;
+  /** What the Operator can answer with words of their own, under it. */
+  asks?: Asked;
   /** The session that a click opens. */
   session?: string;
   /** The report that a click opens. */
@@ -27,6 +29,12 @@ export interface ForYouList {
   questions: Wait[];
   stuck: Wait[];
   reports: Wait[];
+}
+
+/** The question in an agent's last text; a dialog takes a choice and no words. */
+function askedIn(s: Session): Asked | undefined {
+  const text = questionIn(s);
+  return text && !isEnded(s) ? { text, asked: s.shown!.since } : undefined;
 }
 
 const oldestFirst = (a: Wait, b: Wait) => (a.since ?? "").localeCompare(b.since ?? "");
@@ -40,7 +48,7 @@ export function forYouList(sessions: readonly Session[], tree: AgentsTree | null
   const waiting = sessions.filter((s) => sessionState(s) === "waiting");
   const of = (s: Session): Wait => {
     const { text, code } = islandQuestion(s, home);
-    return { key: `session ${s.id}`, project: s.project, name: tabTitle(s), shortId: s.shortId, says: text, code, since: isEnded(s) ? s.stopped!.at : shownOf(s)?.since, session: s.id };
+    return { key: `session ${s.id}`, project: s.project, name: tabTitle(s), shortId: s.shortId, says: text, code, since: isEnded(s) ? s.stopped!.at : shownOf(s)?.since, asks: askedIn(s), session: s.id };
   };
   const projectOf = (agent: string) => tree?.agents.find((a) => a.name === agent)?.repositories.find((r) => r.project)?.project;
   const held = (tree?.agents ?? []).flatMap((a) =>
