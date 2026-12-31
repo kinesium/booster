@@ -8,6 +8,7 @@
 import schema from "../../internal/settings/schema.json";
 import type { AgentKind } from "./core";
 import type { FrameLook } from "./frame";
+import { agentKinds } from "./model";
 import { readSchema, valueOf, type SettingDef } from "./settingDefs";
 
 /** The settings the Settings place draws, from the schema the core checks with. */
@@ -55,7 +56,7 @@ function read<T>(settings: Readonly<Record<string, unknown>>, key: string, is: (
 const isString = (v: unknown): v is string => typeof v === "string";
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const isKind = (v: unknown): v is AgentKind => v === "claude" || v === "pi";
+const isKind = (v: unknown): v is AgentKind => agentKinds.some((k) => k === v);
 
 export function pageSettings(settings: Readonly<Record<string, unknown>>): PageSettings {
   return {

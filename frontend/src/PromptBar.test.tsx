@@ -14,12 +14,12 @@ describe("the prompt bar", () => {
 
   test("asks what to talk about, and says what runs and where", () => {
     expect(draw({})).toContain('placeholder="What do you want to talk about?"');
-    expect(text(draw({}))).toEqual(["Claude Code", "pi", "A folder of its own", "Enter", "It gets a folder in ~/Conversations. Tab changes what runs, Shift+Tab the folder."]);
+    expect(text(draw({}))).toEqual(["Claude Code", "pi", "castro", "A folder of its own", "Enter", "It gets a folder in ~/Conversations. Tab changes what runs, Shift+Tab the folder."]);
   });
   test("names the folder that the Operator chose", () => {
     const html = draw({ folder: { dir: "/home/op/work/ferry-web" } });
     expect(html).toContain('placeholder="What should it do in ferry-web?"');
-    expect(text(html)).toEqual(["Claude Code", "pi", "ferry-web", "Enter", "It works in ~/work/ferry-web. Tab changes what runs, Shift+Tab the folder."]);
+    expect(text(html)).toEqual(["Claude Code", "pi", "castro", "ferry-web", "Enter", "It works in ~/work/ferry-web. Tab changes what runs, Shift+Tab the folder."]);
   });
   test("leads to the Agent that owns the folder", () => {
     const said = text(draw({ folder: { dir: "/home/op/harbour", agent: "harbour" } }));
@@ -29,7 +29,7 @@ describe("the prompt bar", () => {
     const html = draw({ text: "Why is the sea salt?", sent: true });
     expect(html).not.toContain("<textarea");
     expect(html).toMatch(/<button class="choice folder"[^>]* disabled=""/);
-    expect(text(html)).toEqual(["Why is the sea salt?", "Claude Code", "pi", "A folder of its own", "starts…", "Esc shows the terminal."]);
+    expect(text(html)).toEqual(["Why is the sea salt?", "Claude Code", "pi", "castro", "A folder of its own", "starts…", "Esc shows the terminal."]);
   });
   test("a start that did not work leaves the words, with the reason", () => {
     const html = draw({ text: "Why?", fault: "the folder lies in a git repository" });

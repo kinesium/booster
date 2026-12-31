@@ -45,9 +45,10 @@ const (
 	toolRg     = "rg"
 	toolGh     = "gh"
 	toolPi     = "pi"
+	toolCastro = "castro"
 )
 
-var toolIDs = []string{toolGit, toolClaude, toolKalfa, toolRg, toolGh, toolPi}
+var toolIDs = []string{toolGit, toolClaude, toolKalfa, toolRg, toolGh, toolPi, toolCastro}
 
 func toolsSuffice(tools []Tool) bool {
 	return !slices.ContainsFunc(tools, func(t Tool) bool { return t.Needed && !t.Found })
@@ -94,7 +95,7 @@ func (t *Tools) Harnesses(ctx context.Context, renew bool) []Tool {
 	if renew && t.renew != nil {
 		t.renew()
 	}
-	return []Tool{t.tool(ctx, toolClaude), t.tool(ctx, toolPi)}
+	return []Tool{t.tool(ctx, toolClaude), t.tool(ctx, toolPi), t.tool(ctx, toolCastro)}
 }
 
 func (t *Tools) look(ctx context.Context) []Tool {
@@ -112,7 +113,7 @@ func (t *Tools) look(ctx context.Context) []Tool {
 		case toolGit:
 			tools[i].Needed = true
 		case toolClaude:
-			tools[i].Needed = found(toolClaude) || !found(toolPi)
+			tools[i].Needed = found(toolClaude) || !found(toolPi) && !found(toolCastro)
 		}
 	}
 	return tools

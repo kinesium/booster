@@ -3,6 +3,7 @@ package ptyhost
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"math"
 	"slices"
 	"strings"
 
@@ -21,6 +22,9 @@ type Program struct {
 	// Prompt follows Start when a new session has a first prompt; "{prompt}"
 	// in it is that prompt. A program without it takes none.
 	Prompt []string
+	// FileMark begins an argument that the program reads as a file, so a first
+	// prompt that begins with it is typed; "" when there is none.
+	FileMark string
 	// Env is added to the program's environment.
 	Env []string
 	// Source is what tells the state of an agent beside its reports.
@@ -39,6 +43,21 @@ const (
 	idArg     = "{id}"
 	promptArg = "{prompt}"
 )
+
+// maxArgument is how many bytes one argument of a program has at most: Linux
+// takes 128 KiB with the zero byte at its end (MAX_ARG_STRLEN), and macOS
+// counts only all of them together.
+func maxArgument(system string) int {
+	if system == "linux" {
+		return 128<<10 - 1
+	}
+	return math.MaxInt
+}
+
+// takesFirst reports whether a first prompt may be an argument of limit bytes at most.
+func (p Program) takesFirst(prompt string, limit int) bool {
+	return len(prompt) <= limit && (p.FileMark == "" || !strings.HasPrefix(prompt, p.FileMark))
+}
 
 func (p Program) hasSession() bool { return len(p.Start) > 0 }
 
