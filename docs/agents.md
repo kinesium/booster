@@ -40,12 +40,16 @@ its place in [the row of tabs](window.md#the-agents-room) (`PUT /api/tabs`) and 
 yet. A thread that the Operator closes is a [past session](#past-sessions), and Bring it
 back works while others live.
 
-The thread that has lived longest is the first one. What is meant for the Agent and for
-no certain session goes there: the click that opens an Agent, a prompt about a card, and a
-result whose starter is gone. The agent of one thread knows nothing of the others. When
-the Operator asks it to go on from another one, `booster transcript <id>` gives it the end
-of that talk as plain text: the last 20 turns that say something, at most 20,000
-characters, without the tools that ran.
+The thread that has lived longest is the first one. What is meant for the Agent and for no
+certain session goes there: a prompt about a card, and the click that opens an Agent none
+of whose threads was on the screen yet. A result that no live thread started waits for all
+of them, and the Operator's next prompt in any one brings it, once.
+
+The agent of one thread knows nothing of the talk in the others. kalfa's session start names
+the ones that live then, each with the command that reads it. When the Operator asks an agent
+to go on from another thread, `booster transcript <id>` gives it the end of that talk as plain
+text: the last 20 turns that say something, at most 20,000 characters, without the tools that
+ran.
 
 A thread that is down stands among the past sessions meanwhile. That matters for a core from
 before 0.6, which knows one main session: when it takes over while two threads of an Agent
