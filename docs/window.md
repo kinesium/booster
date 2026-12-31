@@ -138,7 +138,16 @@ holds it, and its mark says three things:
   blue ring waits for work that it gave away, or for a task in the background.
 
 The mark says the type and the Agent in words on hover. A session has the same mark on
-[the map](#the-map) and in Recent, where a main session has the mark of its Agent. The workers of an orchestrator and of a
+[the map](#the-map) and in Recent, where a main session has the mark of its Agent.
+
+Below the name stands in at most five words what goes on: what the agent does, what it asks you,
+in amber, or what it waits for, such as another card (by its short id), a part, another Agent or the
+checks. At rest it says what is finished. A small model writes the words with [the
+card](agents.md#what-a-session-is-about), and anew every five minutes while the agent works and
+you can see its row. Without the model the line has the words of the agent's program, such as the
+command that it runs or the start of its question.
+
+The workers of an orchestrator and of a
 request hang below it. A request has a row only at the Agent that does the work, and only while
 a session works on it or it waits for your release, in amber. The Agent that sent it has no
 line for it; the [map](#the-map) shows every request. A row names its repository when that is not
@@ -161,9 +170,8 @@ the [short id](agents.md#the-short-id-of-a-sessions-work) of its work:
 Ctrl+Shift+R makes its name a field (Enter or a click beside it keeps the name,
 Esc the old one, and an empty one gives it back to booster), and a right click opens its menu: the copy of the short id, Rename, Close (asked about
 when the agent works or waits, or a prompt waits in it) and New session in the
-same checkout. "asks" at a row's end is an agent that waits for you, and "prompt
-waits" says that a prompt is held back by text the Operator has not sent there, or
-by an open menu. A small card beside a row says, on hover and on focus, what the work of
+same checkout. "a prompt waits for you" says that a prompt is held back by text you have not
+sent there, or by an open menu. A small card beside a row says, on hover and on focus, what the work of
 the session is for and where it stands ([What a session is about](agents.md#what-a-session-is-about)).
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right shut and open a group, Right again goes to the buttons at its end, Enter opens,
@@ -317,6 +325,17 @@ state and the menu, the keys and the moves of the tabs of [the Desk](agents.md#t
 the column and the reports are those of the thread on the screen. A closed thread is a past
 session, and with one left the row goes. What the threads share and what each one keeps is in
 [Several threads](agents.md#several-threads).
+
+When the words that were just sent open another subject, the bar over the terminal says which
+one, with two buttons in the place of the plain New thread. New thread begins a thread with
+these words and shows it, and Stay here takes the offer away.
+
+### A session that sleeps
+
+A thread sleeps after an hour without use, and so does a session whose work is over. Its
+terminal keeps the last screen, and under it stands a field that has the keys. Enter there
+sends the words and wakes the session, and Shift+Enter begins a new line. What is typed and
+not sent stays with its session while the window is open. An empty field sends nothing.
 
 Activity lists what the Agent's sessions did,
 the newest first: the starts, the closed Sections and Tasks, and the moves of

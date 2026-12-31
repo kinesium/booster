@@ -507,8 +507,8 @@ question whether a next step may begin, and none began one. So the chat was a qu
 questions with a yes or a no, between which the talk had to find its way. The design of
 2026-12-30 takes the two apart. Its statements and its steps stand in
 [plan.md](plan.md#17-threads-owners-and-reports). Built are the report that starts no turn, the
-column with its plate, For you, and the threads with their tabs; the sleep of a thread and the
-rest of what an owner does come next. The mockup
+column with its plate, For you, the threads with their tabs, their sleep, and the offer of a new
+one; the rest of what an owner does comes next. The mockup
 [`design/mockup/threads.html`](../design/mockup/threads.html) has the three forms that were
 drawn, and with `?picked` the one that the Operator chose.
 
@@ -520,10 +520,38 @@ context stays mixed. A thread that was idle for an hour goes to sleep: its progr
 gives back the 130 to 190 MB that Claude Code takes, and the next message starts it again in
 its talk. After an hour the prompt cache is gone too, so the new start costs no more tokens
 than the message would. A background task, a planned wakeup, text that is not sent and a
-question of the program itself keep it awake. This sleep was built for Conversations. A thread
+question of the program itself keep it awake, and so does the window while the thread stands in
+it with the keys, since a program that stops under the eyes looks like a fault. An open question
+at the end of an answer does not: the question is still there after the sleep, and a thread
+would else stay awake for days over one that nobody means to answer. A thread
 and a tab of [the Desk](#the-desk) look the same and begin in the same prompt bar. The
 difference is what they may do: a thread gives work to owners, and the agent on the Desk does
 the work itself while the Operator watches.
+
+**The words that wake a thread** go into a field under its terminal. The terminal itself cannot
+take them: its program is gone, and what is typed there would reach the new one while it still
+starts. booster holds the words of the field until the agent can take them, and they count as
+typed by the Operator, so the thread is named and judged by them as by any others. The field
+stands under every session that sleeps, also under a worker whose work is over, because the way
+back is the same.
+
+**The offer of a new thread** comes from booster and not from the agent in the thread. After
+each longer prompt of the Operator a small model says whether it opens another subject. It
+first has to write in a few words what the talk and the prompt are about, and then judges. Over
+16 real prompts, asked twice, this form found 13 of 14 new subjects and offered one thread too
+many; forms that asked for the verdict alone offered two to five too many. The prompts that
+measure it are the ones that shaped it, so the true share is lower. Rejected: an instruction
+in each agent to offer a thread by itself, which costs every turn a part of its attention, needs
+a form for each harness, and is forgotten in a long talk, the one place where it is needed.
+
+The offer comes some three seconds after the words, when the agent has them already. Holding each
+prompt back until it is judged would delay all of them for the few that open a subject. So a
+yes begins the new thread with the same words and stops the turn that they began in the old one,
+since two agents would else do the same work. What the old agent did in these seconds stays in
+its talk. The offer names the subject and stands in the bar over the terminal, in the place of
+the plain button for a new thread; it takes no keys and moves nobody. The [global
+session](#the-global-session) is to use the same offer. There its agent asks booster for one,
+because that session holds no subject from which a small model could tell a new one.
 
 **An owner** holds one Task from its start to its report, so there is one session to ask and
 one that asks. An orchestrator for every Task was the first idea. It does not remove the
@@ -964,7 +992,7 @@ the same with more lines. Rejected: one fold over all of them, which hides a ses
 The tree is dense, so that ten Agents need little scrolling. A header with a
 main session is 42 px high, one line for the name and one for what the session
 does, and an Agent with no session at all is one line of 27 px. A session's row
-and a heading are 24 px, and nothing that takes a click is lower than 22 px.
+has two lines too and 39 px; a past one and a heading are 24 px, and nothing that takes a click is lower than 22 px.
 What tells one Agent from the next is its mark, with no rule or box, and 9 px of
 space; the Agents of one line read as a list, with none. The heights stand once,
 at the top of the tree's styles, because the lines, the mark and the lights are
@@ -1104,8 +1132,27 @@ brief](#what-a-session-is-about) gives these words as well, since the brief has 
 sentences, of which a row shows half. A turn can last an hour, so the words of a row in
 sight are made anew every five minutes while its agent works. With three such rows in sight
 for eight hours that is some 290 runs a day, where the briefs take about 116: an estimate,
-to be measured when it is built. With no run, the words are those of the agent's program,
-such as the command that it runs.
+to be measured in a day of real work. The 116 are old by now: on 2026-12-30, before any row had
+such words, the core's log had 948 briefs. With no run, the words are those of the agent's
+program, such as the command that it runs.
+
+A question of ten words does not fit in five, and its first five say little ("Do you want a
+list…"), so the model says what is asked ("a list of old tours?"). The whole question is in the
+card, in Activity and in For you. What a row waits for is taken from what is certain first: the card
+that its own card waits for, by the short id of the session that works on it. Then come the
+agent's own words, when they name a wait, and then its parts: the one worker, the Agent that has
+the request, or how many there are. The words at the end of a row, "asks" and "prompt waits", went,
+since the line below says more.
+
+The window says which rows it shows, once a minute and when another Agent opens, and the core
+decides which of them get a run. So a window that is hidden, a group that is shut, a tree under
+the map and a row below the edge cost nothing. In the first minute of a turn there is no run, so a
+short one costs one run, at its end, and not two. The words carry the state that they were
+written in, and a new prompt clears them. A comparison of times did not do: of some 50 live
+sessions ten had a brief some tenths of a second older than their state, since the report of the end
+comes before the state, and a new version of the core sets that moment anew for all.
+`node frontend/scripts/second-line-run.mjs <empty folder>` shows the line in headless Chrome after
+`make build`, first with no run and then with a stand-in for the model.
 
 **The mark of a row says what type of session it is.** The tree told an orchestrator only by
 a bold name and a worker by nothing, and the Operator asked for a difference that the eye
@@ -1259,6 +1306,23 @@ a time, and none from 95 % of one of the account's limits on: the prompt waits
 until there is room again. A run that fails leaves the name as it is and says
 nothing, since the next prompt brings the next one. The names are made from the
 Operator's prompts, so the core's log has neither.
+
+A name has at most 20 characters, which is what a line of the [Activity
+feed](#the-activity-feed) shows whole beside what happened. The titles that kalfa gives are
+sentences: of 162 sessions that had ended, 114 had a longer name, and half had 29 characters
+or more. So a longer title gets a short form, "Stuck work shows" for "Threads, step (e):
+stuck work shows itself", from one more run for each title, and that is the session's name in
+every place. The whole title stays beside it: Search Everywhere finds a session by both, and
+the card, the report and the Board have it as before. A small model miscounts characters.
+Asked for one name of 18, it gave a longer one for 15 titles of 32. Asked for three, each
+shorter than the one before, it gave one that fits for all of them, and the core takes the
+first that does. Until the run has ended, and while the switch is off or a limit is near, the
+session goes by its whole title. A run that gave no name is tried again after ten minutes,
+then after twenty, and so on.
+
+Rejected: a short name for Activity alone, since the Operator would have to match two names
+of one session; the title cut at a word, which leaves "The calm Agents tree" for each of its
+steps; and the short id in the place of the name, which does not say what the work is.
 
 ### The short id of a session's work
 
@@ -1414,8 +1478,12 @@ amber with its question or its command. Every event under them has one
 line of 26 px: a sign for its kind, what happened, then who did it, and the time.
 What happened comes first and in bold, because it is what the Operator looks for:
 the title of the Section or the Task, the name of the new session, or "harbour
-asked ledger". Who did it follows where some words of it fit, and the whole
-sentence is in the line's tip. An event that comes opens its line at the top of
+asked ledger". Who did it keeps its width, for which the names of the sessions
+[are short](#the-name-of-a-session), and a long title gives way. Only a name that
+the Operator gave, or a title with no short form yet, can be too long for that. The
+whole sentence is in the line's tip. `node frontend/scripts/short-names-run.mjs <empty folder>
+<kalfa.mjs>` measures this in headless Chrome after a `make build`, at the 340 px
+of the right side and the 276 px of the left one. An event that comes opens its line at the top of
 the day, and the card of a question that is answered closes. One button in the
 view's head narrows the feed to what waits, Sections, Tasks or threads; it stays
 pressed, and the title names the kind.
@@ -1424,7 +1492,9 @@ At first each line was a sentence ("main started a worker in harbour: Reminders"
 that ran over two or three lines, so most words on the screen were the same, and
 a row of chips stood over them. Rejected: the same events on two lines each, with
 what happened over who did it, and those two lines on a line of time like the
-tree's. Both say who did it in full, and show about half as many events.
+tree's. Both say who did it in full, and show about half as many events. Until
+2026-12-31 the title had the room first and who did it showed only where some
+words of it fitted, so most lines did not say it.
 
 An orchestrator goes by its name, and by its role as well in the tip, since an
 Agent may have several. Where kalfa names the session of a Task, an

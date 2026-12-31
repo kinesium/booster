@@ -148,13 +148,13 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	nudge := flags.Bool("nudge", e.inst.Name == instance.Main, "nudge the kalfa Agents that have not taken a request when the Overview is read (default: in the main instance only)")
 	sortAfter := flags.Duration("sort-after", sortAfter(e.inst), "how long after the last new note an agent sorts Inbox by itself, 0 for never (default: 5m in the main instance, never in any other, since each sort takes some of the Operator's Claude plan)")
 	startAfter := flags.Duration("autonomous-after", cardwork.StartAfter, "how long an autonomous card waits before it starts by itself; only an instance that is not main takes another time")
-	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
+	nameSessions := flags.Bool("name-sessions", e.inst.Name == instance.Main, "name the main sessions by the Operator's prompts, shorten the long titles of the others, and offer a new thread for another subject, each with a run of a small model (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	briefSessions := flags.Bool("brief-sessions", e.inst.Name == instance.Main, "say what each session is about, with a run of a small model after each turn of an agent (default: in the main instance only, since each run takes a little of the Operator's Claude plan)")
 	cardPlaces := flags.Bool("kalfa-places", e.inst.Name == instance.Main, "keep the cards at the places that kalfa names for their Projects (default: in the main instance only, since any other one would write to the Operator's memory)")
 	startSyncs := flags.Bool("syncs", e.inst.Name == instance.Main, "start kalfa's memory sync with the Operator's other machines (default: in the main instance only, since any other one would send and change the Operator's memory)")
 	kalfaFirst := flags.Duration("kalfa-first", kalfaFirst(e.inst), "where kalfa follows its develop, bring it up to date by itself, and how long the memory sync at the start, after a wake and at the return of the network waits for that, 0 for never (default: 5m in the main instance, never in any other, since the Operator's sessions run on that kalfa)")
 	temporaryAfter := flags.Duration("temporary-after", ptyhost.TemporaryAfter, "how long a temporary shell stays with no command that runs")
-	restAfter := flags.Duration("rest-after", over.After, "how long a session whose work is over rests before it sleeps, or ends where there is no report on it")
+	restAfter := flags.Duration("rest-after", over.After, "how long a thread that nobody uses, or a session whose work is over, rests before it sleeps; one with no report on its work ends instead")
 	conversationsDir := flags.String("conversations", conversationsIn(e.inst), "the folder in which each talk of the Desk gets a folder of its own, while the setting desk.talks names none (default: ~/Conversations in the main instance, and a folder in its state folder in any other)")
 	updatesEvery := flags.Duration("updates-every", updatesEvery(e.inst), "how often it looks for a new release of booster, and at most each minute for a commit of develop on a machine that follows it, 0 for a booster that does not update itself (default: 1h in the main instance, never in any other)")
 	trialTime := flags.Duration("trial", versions.TrialTime, "how long a new version has to run before it stays")
@@ -394,7 +394,7 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 	names = naming.New(naming.Options{
 		Sessions:  live,
 		WorkNames: deck.WorkNames,
-		Set:       func(id, name string) { host.SetWorkName(id, name) },
+		Set:       func(id, name, title string) { host.SetWorkName(id, name, title) },
 		On:        func() bool { return *nameSessions && settings.Get[bool](prefs, "sessions.names") },
 		Holds:     func(id string) bool { return proposals.Holds(id) },
 		Limits:    func() *agentwork.Limits { return host.Limits() },

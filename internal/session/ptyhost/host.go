@@ -230,7 +230,7 @@ func (h *Host) Create(spec session.Spec) (session.Info, error) {
 	case r.info().IsThread():
 		r.First = spec.Prompt
 	}
-	info, err := h.start(r, launch{prompt: spec.Prompt})
+	info, err := h.start(r, launch{prompt: spec.Prompt, words: spec.Words})
 	switch {
 	case err == nil:
 		h.save()
@@ -285,6 +285,7 @@ func (h *Host) startAll(saved []record) (started []session.Info, errs []error) {
 type launch struct {
 	resume bool
 	prompt string
+	words  bool // the Operator typed the prompt (see session.Spec)
 	// restarted says that it takes the place of a program that a restart ended,
 	// talks that the conversation of that one had a prompt, and line is what
 	// waited in it.
@@ -318,7 +319,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 		h.passes(r.ID)
 	}
 	if held || !prog.takesFirst(how.prompt, h.opts.maxArgument) {
-		how.line = append([]waitingPrompt{{text: how.prompt, submit: true}}, how.line...)
+		how.line = append([]waitingPrompt{{text: how.prompt, submit: true, words: how.words}}, how.line...)
 		how.prompt, r.First = "", ""
 	}
 	argv := prog.command(r.Agent, how.resume, how.prompt)
@@ -356,7 +357,7 @@ func (h *Host) start(r record, how launch) (session.Info, error) {
 	}
 	if s.agent != nil {
 		s.agent.SetQuestion(r.Question)
-		if how.prompt != "" {
+		if how.prompt != "" && !how.words {
 			s.agent.Typed()
 		}
 		s.work = agentwork.NewLog(r.Work)
@@ -810,11 +811,12 @@ func (h *Host) Arrange(tabs []string) {
 	h.save()
 }
 
-// SetWorkName gives a session the name of its work, "" to take it away; the next
-// core has it too. The Operator's name stays before it (see session.Info.Called).
-func (h *Host) SetWorkName(id, name string) {
+// SetWorkName gives a session the name of its work, "" to take it away, with the
+// whole title where the name is a short form of it; the next core has both too.
+// The Operator's name stays before it (see session.Info.Called).
+func (h *Host) SetWorkName(id, name, title string) {
 	s, err := h.get(id)
-	if err != nil || !s.setWorkName(session.CleanName(name)) {
+	if err != nil || !s.setWorkName(session.CleanName(name), title) {
 		return // it ended a moment ago, or has the name
 	}
 	h.opts.OnChange()

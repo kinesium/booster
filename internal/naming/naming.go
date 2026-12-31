@@ -43,8 +43,11 @@ const (
 	promptEnd = 150 // of them, from the end of a long one
 	maxAnswer = 600
 	// maxGiven is how many characters of a card's title, or of what a thread
-	// asks, name a session; the thread's is a whole sentence.
+	// asks, name a session until it has a short form; the thread's is a whole
+	// sentence.
 	maxGiven = 60
+	maxTitle = 300
+	tryAgain = 10 * time.Minute
 	// timeout ends a run that hangs; one takes some 3 s.
 	timeout = 45 * time.Second
 )
@@ -54,11 +57,12 @@ type Options struct {
 	Sessions func() []session.Info
 	// WorkNames gives the names that come from kalfa (cardwork.Deck.WorkNames).
 	WorkNames func([]session.Info, []project.Detail) map[string]string
-	// Set gives a session another name of its work, "" to take it away.
-	Set func(id, name string)
 	// Holds says that the last prompt of a session may be for another one, so the name
 	// waits; nil for never.
 	Holds func(id string) bool
+	// Set gives a session another name of its work, "" to take it away; title is
+	// the whole title that the name shortens, "" where it shortens none.
+	Set func(id, name, title string)
 	// On says whether sessions are named by the Operator's prompts; nil for yes.
 	On func() bool
 	// Limits are the account's usage limits; nil, or a nil one, for none known.
@@ -70,8 +74,9 @@ type Options struct {
 	Env []string
 	// Dir is an empty folder of the core's, where the runs stand.
 	Dir string
-	// Timeout ends a run that hangs; 0 for the default.
-	Timeout time.Duration
+	// Timeout ends a run that hangs, and TryAgain is the time from a run that
+	// gave no short form to the next one; 0 for the defaults.
+	Timeout, TryAgain time.Duration
 }
 
 // Namer names the sessions while Run runs, with one run of the model at a time.
@@ -80,8 +85,20 @@ type Namer struct {
 	wake chan struct{}
 
 	mu      sync.Mutex
-	talks   map[string]*talk // by the session's id
+	talks   map[string]*talk   // by the session's id
+	failed  map[string]failure // by the title that got no short form
 	running bool
+}
+
+type failure struct {
+	again time.Time
+	wait  time.Duration
+}
+
+type job struct {
+	session string
+	asked   question
+	long    longTitle
 }
 
 // talk is what the Operator and an agent said last in one conversation.
@@ -108,8 +125,11 @@ func New(opts Options) *Namer {
 	if opts.Timeout == 0 {
 		opts.Timeout = timeout
 	}
+	if opts.TryAgain == 0 {
+		opts.TryAgain = tryAgain
+	}
 	opts.Env = headless.Env(opts.Env)
-	return &Namer{opts: opts, wake: make(chan struct{}, 1), talks: map[string]*talk{}}
+	return &Namer{opts: opts, wake: make(chan struct{}, 1), talks: map[string]*talk{}, failed: map[string]failure{}}
 }
 
 // Changed says that the settings or what kalfa says may have changed; not each
@@ -182,9 +202,13 @@ func (n *Namer) Run(ctx context.Context, views <-chan feed.View) {
 		sessions := n.opts.Sessions()
 		names := n.opts.WorkNames(sessions, projects)
 		n.give(sessions, names)
-		if id, q, ok := n.next(sessions, names, projects); ok {
+		if j, ok := n.next(sessions, names, projects); ok {
 			runs.Go(func() {
-				n.name(ctx, id, q)
+				if j.long.Title != "" {
+					n.shorten(ctx, j)
+				} else {
+					n.name(ctx, j.session, j.asked)
+				}
 				n.mu.Lock()
 				n.running = false
 				n.mu.Unlock()
@@ -198,40 +222,65 @@ func (n *Namer) Run(ctx context.Context, views <-chan feed.View) {
 func (n *Namer) give(sessions []session.Info, names map[string]string) {
 	on := n.opts.On()
 	for _, s := range sessions {
-		name, hasWork := names[s.ID]
+		given, hasWork := names[s.ID]
+		name := oneline.Of(given, maxGiven)
 		switch {
-		case hasWork:
-			if name = oneline.Of(name, maxGiven); name != s.WorkName {
-				n.opts.Set(s.ID, name)
-			}
+		case hasWork && on && s.WorkTitle == oneline.Of(given, maxTitle):
+		case hasWork && (name != s.WorkName || s.WorkTitle != ""):
+			n.opts.Set(s.ID, name, "")
 		case !on && byPrompts(s) && s.WorkName != "":
-			n.opts.Set(s.ID, "") // it would stay as it is now for good
+			n.opts.Set(s.ID, "", "") // it would stay as it is now for good
 		}
 	}
 }
 
-// next is the session for which a run starts now, with its question; ok is false
-// for none. A session that waits is looked at again with the next view.
-func (n *Namer) next(sessions []session.Info, names map[string]string, projects []project.Detail) (id string, q question, ok bool) {
+func unshortened(s session.Info, names map[string]string) (title string, ok bool) {
+	title = s.WorkName
+	if given := names[s.ID]; given != "" {
+		title = oneline.Of(given, maxTitle)
+	} else if s.WorkTitle != "" || !byPrompts(s) {
+		return "", false
+	}
+	return title, !isShort(title, maxShort) && title != s.WorkTitle
+}
+
+// next is the run that starts now; ok is false for none. A session that waits is
+// looked at again with the next view.
+func (n *Namer) next(sessions []session.Info, names map[string]string, projects []project.Detail) (j job, ok bool) {
 	mayRun := n.opts.On() && !n.opts.Limits().NearlyUsed()
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	live := map[string]bool{}
+	live, long := map[string]bool{}, map[string]bool{}
 	for _, s := range sessions {
 		live[s.ID] = true
-		t := n.talks[s.ID]
-		if ok || n.running || !mayRun || t == nil || !t.fresh || s.Name != "" || names[s.ID] != "" || !byPrompts(s) || n.opts.Holds(s.ID) {
+		title, isLong := unshortened(s, names)
+		if isLong {
+			long[title] = true
+		}
+		if ok || n.running || !mayRun || s.Name != "" {
 			continue
 		}
-		t.fresh, n.running = false, true
-		id, q, ok = s.ID, questionOf(s, t, projects), true
+		t := n.talks[s.ID]
+		switch {
+		case t != nil && t.fresh && names[s.ID] == "" && byPrompts(s) && !n.opts.Holds(s.ID):
+			t.fresh = false
+			j, ok = job{session: s.ID, asked: questionOf(s, t, projects)}, true
+		case isLong && !time.Now().Before(n.failed[title].again):
+			j, ok = job{session: s.ID, long: longTitle{Title: title, Repository: project.NameAt(s.Dir, projects)}}, true
+		}
+		n.running = ok
 	}
 	for gone := range n.talks {
 		if !live[gone] {
 			delete(n.talks, gone)
 		}
 	}
-	return id, q, ok
+	for title := range n.failed {
+		if !long[title] {
+			delete(n.failed, title)
+		}
+	}
+	return j, ok
 }
 
 // byPrompts says that a session is one that the Operator leads, so that their
@@ -244,7 +293,7 @@ func byPrompts(s session.Info) bool {
 // that fails changes nothing: the next prompt brings the next run.
 func (n *Namer) name(ctx context.Context, id string, q question) {
 	began := time.Now()
-	a, why := n.ask(ctx, q)
+	a, why := n.ask(ctx, instruction, q)
 	if ctx.Err() != nil {
 		return // the core stops
 	}
@@ -262,8 +311,37 @@ func (n *Namer) name(ctx context.Context, id string, q question) {
 	if name != "" && name != q.Present {
 		says = "has another name"
 		if n.opts.On() {
-			n.opts.Set(id, name)
+			n.opts.Set(id, name, "")
 		}
 	}
 	log.Printf("names: session %s %s (%.1f s, %d tokens in, %d out)", id, says, time.Since(began).Seconds(), a.Usage.In, a.Usage.Out)
+}
+
+func (n *Namer) shorten(ctx context.Context, j job) {
+	began := time.Now()
+	a, why := n.ask(ctx, shortenInstruction, j.long)
+	if ctx.Err() != nil {
+		return
+	}
+	name, ok := shortIn(a.Text)
+	if why == "" && !ok {
+		why = "no name in its answer is short enough"
+	}
+	if why != "" {
+		wait := n.failsAgainAfter(j.long.Title)
+		log.Printf("names: session %s keeps its long name, and the next try is in %s: %s", j.session, wait, why)
+		return
+	}
+	if n.opts.On() {
+		n.opts.Set(j.session, name, j.long.Title)
+	}
+	log.Printf("names: session %s has a short name (%.1f s, %d tokens in, %d out)", j.session, time.Since(began).Seconds(), a.Usage.In, a.Usage.Out)
+}
+
+func (n *Namer) failsAgainAfter(title string) time.Duration {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	wait := max(n.opts.TryAgain, 2*n.failed[title].wait)
+	n.failed[title] = failure{again: time.Now().Add(wait), wait: wait}
+	return wait
 }

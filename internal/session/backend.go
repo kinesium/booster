@@ -39,6 +39,9 @@ type Spec struct {
 	// so an agent resumed after a core restart does not get it again; that of a
 	// conversation, a tab of the Desk and a thread it keeps until the agent takes it.
 	Prompt string `json:"prompt,omitempty"`
+	// Words says that the Operator typed the first prompt in the window, so the first
+	// turn is theirs. No request can say it of itself.
+	Words bool `json:"-"`
 	// KalfaAgent names the kalfa Agent the session works for and KalfaRole
 	// its role; the program gets both in its environment, also after a core
 	// restart. Only an agent takes them. A conversation has the role alone.
@@ -70,7 +73,8 @@ type Info struct {
 	Title string `json:"title"`           // what the program calls itself, an agent's without its state glyph
 	// WorkName is what booster calls an agent's session by the work that it does
 	// now (see package naming); none while booster has no name for it.
-	WorkName string `json:"workName,omitempty"`
+	WorkName  string `json:"workName,omitempty"`
+	WorkTitle string `json:"workTitle,omitempty"`
 	// ShortID is what kalfa calls the work of a worker, an orchestrator or a
 	// request session by, as m3e3. No Backend knows it and nothing keeps it: the
 	// feed and the core's list of the sessions add it. It is no key, since two
@@ -149,6 +153,8 @@ type Proposal struct {
 type Brief struct {
 	Task   string `json:"task,omitempty"`   // what the work is for
 	Status string `json:"status,omitempty"` // where it stands
+	Now    string `json:"now,omitempty"`    // what goes on, in at most five words; none once another turn began
+	State  string `json:"state,omitempty"`  // of the agent as it was written: works, waits or idle
 	// At is the moment that it speaks of: what the session did later it does not
 	// know.
 	At time.Time `json:"at"`

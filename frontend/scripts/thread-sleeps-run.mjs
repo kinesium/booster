@@ -55,11 +55,11 @@ await steps(async () => {
   await shot("1-offer");
   await click("New thread", { within: ".offer" });
   const second = await eventually("a click begins the new thread with the same words", async () => (await threads()).find((s) => s.id !== lamps.id && promptsOf(s.id)[0] === boats), 20_000);
-  named(second, "The boats");
-  await until("which is on the screen, and the offer is gone", `(${row}) === "The lamps | The boats*" && (${offer}) === ""`, 15_000);
+  await until("which is on the screen, and the offer is gone", `document.querySelector('.tab-row [data-session="${second.id}"]')?.getAttribute("aria-current") === "true" && (${offer}) === ""`, 15_000);
 
   await saysInTerminal(second, gate);
-  await until("the second thread gets an offer too", `(${offer}) === "Another subject: Paint the gate"`, 15_000);
+  await until("the second thread, which has no name yet, gets an offer too", `(${offer}) === "Another subject: Paint the gate"`, 15_000);
+  named(second, "The boats");
   await click("Stay here", { within: ".offer" });
   await until("Stay here takes it away", `(${offer}) === ""`);
   isTrue("and begins nothing", (await threads()).length === 2);

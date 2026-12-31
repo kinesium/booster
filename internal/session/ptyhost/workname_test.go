@@ -47,6 +47,38 @@ func TestOnReport(t *testing.T) {
 	}
 }
 
+// TestTheFirstWordsOfTheOperatorAreTheirOwn: what they typed in the window begins the
+// session, by the program's arguments or typed after its start.
+func TestTheFirstWordsOfTheOperatorAreTheirOwn(t *testing.T) {
+	for name, maxBytes := range map[string]int{"as an argument": 100, "typed": 10} {
+		t.Run(name, func(t *testing.T) {
+			o := restoreOptions(t)
+			o.timing, o.maxArgument = fastTiming, maxBytes
+			p := o.Programs[kindAgent]
+			p.Prompt = []string{"--", promptArg}
+			o.Programs[kindAgent] = p
+			told := make(chan bool, 1)
+			o.OnReport = func(_ string, r agentstate.Report, own bool) {
+				if r.Event == agentstate.Prompted {
+					told <- own
+				}
+			}
+			h := New(o)
+			defer h.Shutdown()
+			a, err := h.Create(session.Spec{Kind: kindAgent, Dir: t.TempDir(), Size: testSize, Prompt: "draw the harbor map", Words: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			report(t, h, a.ID, agentstate.Report{Event: agentstate.Started, Agent: a.Agent})
+			eventually(t, "the prompt has left the line", func() bool { return infoOf(t, h, a.ID).Waiting == nil })
+			report(t, h, a.ID, agentstate.Report{Event: agentstate.Prompted, Prompt: "draw the harbor map"})
+			if !<-told {
+				t.Error("the first prompt is not the Operator's own")
+			}
+		})
+	}
+}
+
 // TestTheWorkNameOutlivesTheCore, and the Operator's name stands before it.
 func TestTheWorkNameOutlivesTheCore(t *testing.T) {
 	o := restoreOptions(t)
@@ -55,12 +87,12 @@ func TestTheWorkNameOutlivesTheCore(t *testing.T) {
 	first := New(o)
 	a := create(t, first, kindAgent, t.TempDir())
 	before := changes
-	first.SetWorkName(a.ID, " Harbor\nmap ")
+	first.SetWorkName(a.ID, " Harbor\nmap ", "Draw the whole map of the harbor")
 	if changes != before+1 {
 		t.Errorf("%d changes told of one name", changes-before)
 	}
-	first.SetWorkName(a.ID, "Harbor map") // the same
-	first.SetWorkName("gone", "Harbor map")
+	first.SetWorkName(a.ID, "Harbor map", "Draw the whole map of the harbor") // the same
+	first.SetWorkName("gone", "Harbor map", "")
 	if changes != before+1 {
 		t.Error("a change told with no other name")
 	}
@@ -79,10 +111,13 @@ func TestTheWorkNameOutlivesTheCore(t *testing.T) {
 	if got := called(); got != "Harbor map" {
 		t.Errorf("after the restart it is called %q", got)
 	}
+	if got := infoOf(t, next, a.ID).WorkTitle; got != "Draw the whole map of the harbor" {
+		t.Errorf("after the restart its whole title is %q", got)
+	}
 	if err := next.Rename(a.ID, "My map"); err != nil {
 		t.Fatal(err)
 	}
-	next.SetWorkName(a.ID, "Ferry times")
+	next.SetWorkName(a.ID, "Ferry times", "")
 	if got := called(); got != "My map" {
 		t.Errorf("with the Operator's name it is called %q", got)
 	}

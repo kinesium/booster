@@ -36,15 +36,17 @@ func TestMain(m *testing.M) {
 }
 
 type fakeRun struct {
-	Args  []string `json:"args"`
-	Env   []string `json:"env"`
-	Asked question `json:"asked"`
+	Args  []string  `json:"args"`
+	Env   []string  `json:"env"`
+	Asked question  `json:"asked"`
+	Long  longTitle `json:"long"`
 }
 
 func fakeClaude(dir string) {
 	run := fakeRun{Args: os.Args[1:], Env: os.Environ()}
 	stdin, _ := io.ReadAll(os.Stdin)
 	_ = json.Unmarshal(stdin, &run.Asked)
+	_ = json.Unmarshal(stdin, &run.Long)
 	line, _ := json.Marshal(run)
 	f, err := os.OpenFile(filepath.Join(dir, "runs"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -99,10 +101,11 @@ func newWorld(t *testing.T, sessions ...session.Info) *world {
 			defer w.mu.Unlock()
 			return maps.Clone(w.work)
 		},
-		Set: func(id, name string) {
+		Set: func(id, name, title string) {
 			w.change(func() {
 				w.sets++
-				w.sessions[w.at(id)].WorkName = name
+				s := &w.sessions[w.at(id)]
+				s.WorkName, s.WorkTitle = name, title
 			})
 		},
 		On:      func() bool { w.mu.Lock(); defer w.mu.Unlock(); return !w.off },
@@ -110,6 +113,8 @@ func newWorld(t *testing.T, sessions ...session.Info) *world {
 		Program: exe,
 		Env:     append(os.Environ(), fakeEnv+"="+w.dir, "ANTHROPIC_API_KEY=k"),
 		Dir:     filepath.Join(w.dir, "names"),
+
+		TryAgain: 300 * time.Millisecond,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	ended := make(chan struct{})
@@ -379,6 +384,108 @@ func TestAnotherConversation(t *testing.T) {
 	w.called("m", "Ferry times")
 	if q := w.runs()[1].Asked; len(q.Before) != 0 || q.Agent != "" || q.Present != "Harbor map" {
 		t.Errorf("the question after /clear: %+v", q)
+	}
+}
+
+const (
+	aTitle   = "The new pier, step (c): lamps on the rail that show the way when a boat comes in at night"
+	itsStart = "The new pier, step (c): lamps on the rail that show the way…"
+	three    = "Lamps on the rail of the pier\nrail lamps\nLamps"
+)
+
+func (w *world) titled(id, want string) {
+	w.t.Helper()
+	w.until("the whole title of session "+id, func() bool {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return w.sessions[w.at(id)].WorkTitle == want
+	})
+}
+
+func TestALongTitleGetsAShortName(t *testing.T) {
+	w := newWorld(t, claude("w", kalfa.RoleWorker), claude("short", kalfa.RoleWorker), claude("mine", kalfa.RoleWorker))
+	w.says("wait")
+	w.change(func() {
+		w.sessions[2].Name = "My lamps"
+		w.work = map[string]string{"w": aTitle, "short": "Twenty characters ok", "mine": aTitle}
+	})
+	w.called("w", itsStart)
+	w.says(three)
+	w.called("w", "Rail lamps")
+	w.titled("w", aTitle)
+	w.called("short", "Twenty characters ok")
+	w.called("mine", "My lamps")
+	w.stays(1)
+	run := w.runs()[0]
+	if run.Long != (longTitle{Title: aTitle, Repository: "harbor"}) || strings.Contains(strings.Join(run.Args, " "), "when a boat comes") {
+		t.Errorf("the run: %+v", run)
+	}
+
+	w.says("Ferry times")
+	w.change(func() { w.work["w"] = "The times of the ferry stand at the pier" })
+	w.called("w", "Ferry times")
+	w.titled("w", "The times of the ferry stand at the pier")
+	w.stays(2)
+
+	w.change(func() { w.off = true })
+	w.called("w", "The times of the ferry stand at the pier")
+	w.titled("w", "")
+	w.stays(2)
+}
+
+func TestALongNameFromPromptsGetsAShortOne(t *testing.T) {
+	w := newWorld(t, claude("m", kalfa.RoleMain))
+	w.says("The map of the whole harbor\nHarbor map")
+	w.prompt("m", aPrompt)
+	w.called("m", "Harbor map")
+	w.titled("m", "The map of the whole harbor")
+	w.stays(2)
+	w.says("=")
+	w.prompt("m", "Now draw the piers too")
+	w.ended(3)
+	w.stays(3)
+	w.called("m", "Harbor map")
+}
+
+func TestAShortNameIsKeptOverARestart(t *testing.T) {
+	was := claude("w", kalfa.RoleWorker)
+	was.WorkName, was.WorkTitle = "Rail lamps", aTitle
+	w := newWorld(t, was)
+	w.says("Another name")
+	w.stays(0)
+	w.change(func() { w.work = map[string]string{"w": aTitle} })
+	w.stays(0)
+	w.called("w", "Rail lamps")
+}
+
+func TestATitleWithNoShortNameIsTriedAgainLater(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	w := newWorld(t, claude("w", kalfa.RoleWorker))
+	w.says("crash")
+	w.change(func() { w.work = map[string]string{"w": aTitle} })
+	w.ended(1)
+	w.stays(1)
+	w.called("w", itsStart)
+	w.says(three)
+	time.Sleep(300 * time.Millisecond)
+	w.Changed()
+	w.called("w", "Rail lamps")
+	w.ended(2)
+	if said := strings.ToLower(out.String()); strings.Contains(said, "lamps") || strings.Contains(said, "pier") || !strings.Contains(said, "session w keeps its long name") {
+		t.Errorf("the log: %s", out.String())
+	}
+}
+
+func TestShortIn(t *testing.T) {
+	for answer, want := range map[string]string{
+		three: "Rail lamps", "Lamps on the rail\nRail lamps\nLamps": "Lamps on the rail", "\n\n \"Rail lamps\"\n": "Rail lamps", "Twenty characters ok": "Twenty characters ok",
+		"": "", "=": "", "Twenty-one characters\nThis one is longer still": "",
+	} {
+		if got, ok := shortIn(answer); got != want || ok != (want != "") {
+			t.Errorf("%q: %q, %v; want %q", answer, got, ok, want)
+		}
 	}
 }
 

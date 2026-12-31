@@ -59,7 +59,7 @@ export function ActivityTool({ frame, tree, error, agent, project, members, live
         onClick={() => l.session && onSession(l.session)}
       >
         {Icon ? <Icon /> : <StateMark state="waiting" bare />}
-        <span className="says name-first">
+        <span className="says">
           <b>{l.title}</b> {l.by && <span className="by">{l.by}</span>}
           {l.code && <code>{l.code}</code>}
         </span>

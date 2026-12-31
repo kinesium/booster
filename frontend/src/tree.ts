@@ -63,7 +63,7 @@ export const isHeldIn = (b: TreeBranch): boolean => !!b.thread && isHeld(b.threa
 export const hangsFrom = (g: TreeGroup): (TreeRow | TreeBranch)[] => [...g.line, ...g.branches.flatMap((b): (TreeRow | TreeBranch)[] => (hasHead(b) ? [b] : b.rows))];
 
 /** The one at the head gave work away that still goes on, so at rest it waits for that. */
-const gaveWork = (b: TreeBranch): boolean => b.rows.length + b.sent.length > 0;
+export const gaveWork = (b: TreeBranch): boolean => b.rows.length + b.sent.length > 0;
 
 /** The state of a session as its mark shows it. */
 export type StateOf = (s: Session) => string;

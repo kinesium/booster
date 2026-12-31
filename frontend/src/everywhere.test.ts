@@ -41,6 +41,11 @@ describe("sectionsOf", () => {
     expect(titles("", "projects")).toEqual([["Projects", ["booster", "kalfa", "Desk"]]]);
   });
 
+  test("a session with a short name is found by its whole title too", () => {
+    const lamps = { ...session("w@booster:working"), workName: "Rail lamps", workTitle: "The new pier, step (c): lamps on the rail" };
+    expect(sectionsOf({ ...sources(), sessions: [lamps] }, "new pier", "sessions", now)[0].rows.map((r) => r.label)).toEqual(["Rail lamps"]);
+  });
+
   test("files show with no query only in their own scope", () => {
     expect(titles("").map(([t]) => t)).not.toContain("Files in booster");
     expect(titles("", "files")).toEqual([["Files in booster", ["notes.go", "NotesPlace.tsx", "README.md"]]]);
@@ -124,7 +129,7 @@ describe("the settings", () => {
     expect(found("autosave")).toEqual([["Save on its own", "editor.autosave", "On", true]]);
   });
   test("show with no query only in their own scope", () => {
-    expect(found("")).toHaveLength(22);
+    expect(found("")).toHaveLength(23);
     expect(found("", "all")).toEqual([]);
     expect(found("font size", "all")).toHaveLength(1);
   });
