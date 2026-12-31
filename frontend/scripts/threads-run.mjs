@@ -88,6 +88,10 @@ await steps(async () => {
   const second = await begins("How many lamps has the pier?");
   named(second.id, "The lamps");
   await until("the row has both threads", `(${row}) === "The reminder | The lamps*"`, 15_000);
+  await evaluate(`document.querySelector('.tab-row [data-session="${second.id}"] > .open').dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+  await until("a name changes in its tab, and in no second place", `document.querySelectorAll(".name-field").length === 1 && document.activeElement?.closest(".tab-row") !== null`);
+  await key("Escape");
+  await until("Escape keeps the name", `!document.querySelector(".name-field") && (${row}) === "The reminder | The lamps*"`);
   isTrue("the second one runs in the store of the Agent, in the role main", (await threadsOf("harbor")).length === 2 && (await sessions()).find((s) => s.id === second.id).dir === (await sessions()).find((s) => s.id === first.id).dir);
 
   const reminder = await gives(first, "feat/evening-reminder", "Evening reminder");

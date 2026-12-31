@@ -839,13 +839,13 @@ function WindowPage() {
     [attempt],
   );
 
-  /** The session whose name is a field now: in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
+  /** The session whose name is a field now: in its tab, else in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
   const renaming = ui.dialog?.kind === "rename" ? ui.dialog.session : null;
   const inTree = useCallback((id: string) => isOpen(layoutHere, slotPlace, "agents", false) && hasRow(tree, folded, id), [layoutHere, slotPlace, tree, folded]);
-  const renamedInTree = renaming !== null && inTree(renaming);
   const renamedInShells = shellsOpen && ui.shells.some((s) => s.id === renaming);
   const inTabs = useCallback((id: string | null) => showsTabs && talk.tabs.some((s) => s.id === id), [showsTabs, talk.tabs]);
   const renamedInTabs = inTabs(renaming);
+  const renamedInTree = renaming !== null && !renamedInTabs && inTree(renaming);
   const renameNowhere = renaming !== null && !renamedInTree && !renamedInTabs && !renamedInShells && renaming !== shown?.id;
   useEffect(() => {
     if (renameNowhere) dispatch({ type: "dialog", dialog: null, only: "rename" });
