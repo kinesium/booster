@@ -698,6 +698,12 @@ on the Board.
 An answer that comes while the last turn of the old session still runs also covers the question
 with which that turn ends. A question that it asks after a later prompt counts again.
 
+Accept, Change, Answer and Undo the work also settle the old session when they were given on
+another of your machines, as soon as a sync brings the card. A sync can come late, so the time of
+the answer decides: a question goes when its turn had begun by then. Put it back leaves nothing on
+the card that says so, and the question stays until "Needs no answer" or "Seen". The report on
+the Task stays until "Seen" after each of these answers from another machine but Accept.
+
 A session that has not ended after an hour at rest sleeps: its program stops, and a prompt or
 Enter in its terminal starts it again in its conversation, with its Agent, its role and its
 Task. The one on the screen neither sleeps nor ends by the hour. An end takes neither the

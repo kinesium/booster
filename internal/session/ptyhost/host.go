@@ -732,7 +732,7 @@ func (h *Host) DropQuestion(id string) error {
 	return nil
 }
 
-func (h *Host) Settle(id string) error {
+func (h *Host) Settle(id string, answered time.Time) error {
 	s, err := h.get(id)
 	if err != nil {
 		return err
@@ -740,8 +740,9 @@ func (h *Host) Settle(id string) error {
 	if s.agent == nil {
 		return session.ErrNoQuestion
 	}
-	s.agent.Settle()
-	h.save()
+	if s.agent.Settle(answered) {
+		h.save()
+	}
 	return nil
 }
 

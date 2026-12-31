@@ -4,7 +4,7 @@
  * keys. No DOM, no React.
  */
 
-import { isAsked, isAutonomous, isStopped, startsItself } from "./autonomous";
+import { countsInWork, isAsked, isAutonomous, isStopped, startsItself } from "./autonomous";
 import { awaitsWords, takesAnswer } from "./cardAnswer";
 import type { CardGroup } from "./board";
 import { beforeWork, cardsText, mayGiveAgain, mayGo, mayStartNow, mayPlace, mayTake, startSession, startsElsewhere, startStuck, ownerStarts } from "./cards";
@@ -104,8 +104,8 @@ export function cardMenu(c: Card, answered: readonly string[] = []): Offer<CardC
     ...(work?.result ? resultMenu(c, answered) : []),
     mayGiveAgain(c) && againWay(c),
     mayStartNow(c) && nowWay,
-    !!c.reply && guidedWay,
     hasSession(c) && { command: "session", label: sessionLabel(c), keys: keyOf("cardSession") },
+    ...guideWays(c),
   );
   if (maySend(c)) group({ command: "send", label: "Send to a session…" }, { command: "start", label: "New session with it…" });
   if (beforeWork(c)) group(mayEdit(c) && { command: "edit", label: "Edit", keys: "F2" }, maySplit(c) && splitWay(c), { command: "pick", label: "Pick it with others", keys: "Space" }, { command: "hand", label: "Done by hand" }, mayTake(c) && { command: "drop", label: "Close, not to be done" });
@@ -114,6 +114,12 @@ export function cardMenu(c: Card, answered: readonly string[] = []): Offer<CardC
 }
 
 const guidedWay = { command: "guided" as const, label: "Make it guided", tip: "Nothing starts it by itself any more: you accept it or send it back" };
+
+const guideWays = (c: Card): Way[] => {
+  if (c.reply) return [guidedWay];
+  if (!countsInWork(c)) return [];
+  return [isAutonomous(c) ? { ...guidedWay, tip: "Its agent goes on and can ask you, and the card takes no place among the two in work" } : { ...guidedWay, label: "Free its place", tip: "It is guided, and still takes one of the two places in work: a new autonomous card gets it" }];
+};
 
 const resultMenu = (c: Card, answered: readonly string[]): Offer<CardCommand>[] =>
   takesAnswer(c, answered)
@@ -199,7 +205,7 @@ export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
   }
   if (c.reply) {
     const stuck = startStuck(c) && mayGiveAgain(c);
-    return [...(stuck ? [{ ...againWay(c), primary: true }] : []), ...(mayStartNow(c) ? [{ ...nowWay, primary: true }] : []), ...(startSession(c) ? [{ ...session, primary: !stuck && !mayStartNow(c) }] : []), guidedWay];
+    return [...(stuck ? [{ ...againWay(c), primary: true }] : []), ...(mayStartNow(c) ? [{ ...nowWay, primary: true }] : []), ...(startSession(c) ? [{ ...session, primary: !stuck && !mayStartNow(c) }] : []), ...guideWays(c)];
   }
   if (takesAnswer(c, answered)) return answerWays(c);
   if (c.work?.result) {
@@ -209,7 +215,7 @@ export function cardWays(c: Card, answered: readonly string[] = []): Way[] {
     ];
     return c.work.session ? [...answers, session] : answers;
   }
-  return [{ ...session, primary: true }];
+  return [{ ...session, primary: true }, ...guideWays(c)];
 }
 
 /** The menu of a group's row in Inbox. */

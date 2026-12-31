@@ -334,7 +334,7 @@ type Backend interface {
 	// DropQuestion says that what the session's agent asks in its last text
 	// needs no answer; ErrNoQuestion when it asks nothing there.
 	DropQuestion(id string) error
-	Settle(id string) error
+	Settle(id string, answered time.Time) error
 	// ReportWork takes what the session's agent says of its work.
 	ReportWork(id string, r agentwork.Report) error
 	// Files are the files the session's agent wrote, the first written first.

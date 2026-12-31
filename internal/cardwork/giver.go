@@ -169,6 +169,7 @@ func (g *Giver) look(ctx context.Context) {
 	g.takeOutcome()
 	g.withdrawStrays()
 	g.untieFinds()
+	g.deck.settleAnsweredElsewhere(g.projects)
 	list, starts := g.deck.Store.Board()
 	for _, id := range slices.Sorted(maps.Keys(starts.Given)) {
 		given, ok := g.settle(id, starts.Given[id], typed)

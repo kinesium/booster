@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const inHarbor = "two are in work in harbor";
-const parts = { ends, waits, pause };
+const parts = { ends, waits, pause, place };
 const [folder, kalfa, part] = process.argv.slice(2);
 if (!folder || !kalfa) throw new Error("usage, after make build: node frontend/scripts/holds-run.mjs <empty folder with a short path> <kalfa.mjs>");
 if (part) await parts[part]();
@@ -239,6 +239,53 @@ async function pause() {
     await shot("5-the-limit");
     await started(buoy);
     isTrue("it starts by itself after the reset, and not before", Date.now() >= reset * 1000 && startsOf(buoy) === 1);
+  });
+  process.exit();
+}
+
+async function place() {
+  const { at, steps, send, until, shot, click, key, says, isTrue, eventually, opensHarbor, run, startsOf, cardOf, holds, marks, become, isIn, heldBy, open } = await scene();
+  const offers = (name) => `[...document.querySelectorAll(".board-sheet .board-ways button")].some((b) => b.innerText.trim() === "${name}")`;
+  const free = async (id, name, words, picture) => {
+    await open(id);
+    await until(`the open card has ${name}`, offers(name));
+    await shot(picture);
+    await click(name, { within: ".board-sheet" });
+    await until(`${name} goes with the click`, `!${offers(name)}`);
+    await until("the window says it", says(words));
+    await key("Escape");
+  };
+  await steps(async () => {
+    await opensHarbor();
+    await send("Page.reload");
+    await click("Board");
+
+    const [first, second] = [await marks("the first rope is old", { works: true }), await marks("the second rope is old", { works: true })];
+    await isIn("work", first, second);
+    const third = await marks("the third rope is old", { works: true });
+    await heldBy("work", third);
+    const { task } = await cardOf(first);
+    await free(first, "Make it guided", "is guided now. Its agent goes on and can ask you", "1-in-work");
+    await isIn("work", third);
+    const now = await cardOf(first);
+    isTrue("a card made guided in work goes on with its Task, and its place is the next one's", !now.mode && now.column === "work" && now.task.id === task.id && startsOf(first) === 1 && startsOf(third) === 1);
+
+    const fourth = await marks("the fourth rope is old", { works: true });
+    await heldBy("work", fourth);
+    run("kalfa", ["planner", "note", "change", second, "--mode", "guided"], { cwd: at("home/code/harbor") });
+    await become("guided with kalfa", [second], ([c]) => !c.mode && c.work?.counted);
+    isTrue("a card that kalfa makes guided keeps its place", (await cardOf(fourth)).start?.hold === "work" && startsOf(fourth) === 0);
+    await free(second, "Free its place", "takes no place among the two in work any more", "2-guided-and-counted");
+    await isIn("work", fourth);
+    isTrue("and the window frees it", startsOf(fourth) === 1 && startsOf(second) === 1);
+
+    for (const id of [first, second, third, fourth]) holds(id, false);
+    await isIn("you", first, second, third, fourth);
+    await eventually("the results of the two guided cards count no more", async () => {
+      const counted = await Promise.all([first, second, third, fourth].map(async (id) => !!(await cardOf(id)).work.result.counted));
+      return counted.join() === "false,false,true,true";
+    });
+    isTrue("all four come to For you, and only the two autonomous ones count there", true);
   });
   process.exit();
 }

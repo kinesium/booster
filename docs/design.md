@@ -2151,7 +2151,10 @@ cards that have a mark and a Task while it sees the mark. So it does not matter 
 card shape`, kalfa's own command or another machine takes the mark away, and a find or a wrong
 link of a guided card never counts. A card that the Operator makes guided in the window or sends
 back as a guided one is out of both counts, and its Note says so to the other machines. kalfa
-does not keep who took a mark away, so its command frees no place for the Operator either.
+does not keep who took a mark away, so its command frees no place for the Operator either. The
+window is the way for that: the core says of each card in work whether it counts, and one that
+does has the button, as Make it guided while it has the mark and as Free its place after that.
+The click asks nothing first, since no work is lost by it.
 
 kalfa's own command can also take the Task off such a card, tie the card to another Task, or
 close or remove its Note, and booster cannot refuse that. So each machine writes down the Task
@@ -3000,6 +3003,14 @@ session too. The agent closes its Task before its turn ends, and the answer can 
 the two. So it also covers the question with which that turn ends, and no later one. Only a
 session that was started for the work is settled: a main session that closed a Task itself may
 ask about something else.
+
+An answer that was given on another machine settles the old session here too. No click tells this
+core of it, but the card does: kalfa keeps each answer in its words, with the Task that it is for
+and its time, also once the next Task is tied to the card. So the core compares that time with
+the begin of the turn that asked, at each look at the cards. Such a look can come late, after a
+restart, or twice, and gives the same. Rejected: to settle once when a new answer shows, which
+would miss one that came while no core ran, and would take away a question that is newer than an
+answer whose sync was late.
 
 A dialog, such as Claude Code's question with its options or a permission, does
 not outlive its program: the resumed agent stands at an empty input, in the
