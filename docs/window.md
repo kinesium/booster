@@ -197,7 +197,17 @@ opens it in the island. First come the questions, the oldest on top: each agent 
 also one with no Task, and each request that waits for your release. Under Stuck stand the
 agents whose program ended. The bead counts these two. The reports come last and are not
 counted, since amber is what asks you to act. Up and Down choose a row, and Enter or a click
-goes to its session. With nothing that asks there is no bead; "For you" in Search Everywhere
+goes to its session.
+
+A question that an agent asks at the end of its turn has a field below it. What you type there
+goes to the agent with Enter, as it is and with nothing added, and counts as your own word in its
+session; Shift+Enter begins a new line. While the agent works, or your unsent text stands in its
+terminal, the answer waits, and goes in as soon as it can. It answers only the question that stood
+there when you began to type. When the agent asks something else by then, it does not get the
+answer: the words stay in the field, or a notification gives them back. A permission and a menu of
+the program take a choice and no words, so they have no field.
+
+With nothing that asks there is no bead; "For you" in Search Everywhere
 opens the list then too. Ctrl+Shift+J still goes from one agent that waits to the next.
 
 ## Reports

@@ -720,10 +720,18 @@ The check refused a force push to `main` of a scratch repository, the agent aske
 Operator typed "yes" under the question in the window. The core gave that one word to the
 session, and the check let the same command through. It is one case, of one kind of step.
 
-The other half is that a text from an agent says so. Until now the core typed the prompt of
-`booster prompt` just as it types the Operator's, and Claude Code (2.1.354) records both as typed
-by a human, so nothing but the words themselves can tell them apart. The way in for agents also
-took the keys of a terminal, which no command of booster uses. The terminal is no proof of the
+An answer belongs to the words of its question and to the moment it was asked, so the same words
+asked again are another question. "Shall I go on?" can mean two things within a minute, and a
+refused answer costs a second Enter, where one that goes to the wrong question can allow a step.
+For the same reason the keys never go from a question that went away to the next one in the list.
+
+The other half is that a text from an agent [says so](agents.md#prompts-that-wait). Claude Code
+(2.1.354) records the prompt of `booster prompt` as typed by a human, just as the Operator's, so
+nothing but the words themselves can tell them apart. The first prompt of a new session has no
+such line yet: a worker's comes from kalfa also when the Operator moved a card to Ready, and the
+line would deny that yes. The way in for agents takes no keys of a terminal either, which no
+command of booster uses. So an agent cannot answer the question whether a folder is trusted for a
+session that it started. The terminal is no proof of the
 Operator's words for one more reason: Claude Code proposes a next prompt there, a yes among
 them, that one key accepts. The field under a question proposes nothing.
 

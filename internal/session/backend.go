@@ -420,6 +420,11 @@ type Prompt struct {
 	// Operator says that the Operator sends it, so it passes a pause of all work.
 	// The core sets it from who asks; no client can.
 	Operator bool `json:"-"`
+	// Answers is the question that the Operator answers with it: the agent gets it
+	// only while it asks just that (ErrOtherQuestion).
+	Answers agentstate.Question `json:"-"`
+	// From is the id of the session whose program sends it, as that program says.
+	From string `json:"from,omitempty"`
 }
 
 // Delivery is what became of a prompt.
@@ -444,7 +449,8 @@ var (
 	// ErrNoneWaits says that no prompt waits in the session.
 	ErrNoneWaits = errors.New("no prompt waits in this session")
 	// ErrNoQuestion says that the agent's last text asks nothing.
-	ErrNoQuestion = errors.New("this session's agent asks nothing in its last text")
+	ErrNoQuestion    = errors.New("this session's agent asks nothing in its last text")
+	ErrOtherQuestion = errors.New("the agent does not ask this any more, so it did not get your answer")
 	// ErrDraft refuses a prompt that would submit the Operator's unsent text.
 	ErrDraft = errors.New("the session holds text that is not sent, and it cannot be set aside: send it or clear it first")
 	// ErrNoInput refuses a prompt that would answer a question or a menu.

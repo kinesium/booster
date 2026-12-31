@@ -196,8 +196,8 @@ func TestTitlesAndEsc(t *testing.T) {
 	wait("idle again", agentstate.Idle)
 	report(t, h, id, agentstate.Report{Event: agentstate.Asked, Detail: "Bash"})
 	wait("waiting", agentstate.Waiting)
-	if _, err := h.Prompt(id, session.Prompt{Text: "\x1b"}); err != nil { // an Action is not the Operator's key
-		t.Fatal(err)
+	if _, err := h.Prompt(id, session.Prompt{Text: "\x1b"}); !errors.Is(err, session.ErrNoInput) { // an Action is not the Operator's key
+		t.Errorf("an Action's text into a question: %v", err)
 	}
 	if got := stateOf(t, h, id); got != agentstate.Waiting {
 		t.Errorf("after an Action's text: %s", got)

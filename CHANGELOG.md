@@ -21,6 +21,11 @@ planned wakeup, no subagent and no prompt from another agent. What you type your
 answer. Go on tells each agent to take up its work where it was. It works with Claude Code, pi and
 castro.
 
+A question of an agent can be answered [where it stands](docs/window.md#for-you), under it in For
+you, without a way to its session. The agent gets your words as you typed them, and only for the
+question that you answered. No agent can send such an answer, and a prompt from another agent
+[says who sent it](docs/agents.md#prompts-that-wait).
+
 Inbox is yours again. What agents wrote by themselves stands in one row under New,
 [From agents](docs/board.md#cards-from-agents), by Project, and does not count as yours. Start,
 Take or Close one card, several, or all of a Project.
