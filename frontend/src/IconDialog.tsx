@@ -1,5 +1,5 @@
 import { Bot } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Fault } from "./AgentDialogs";
 import { Becomes, WayInput } from "./Becomes";
 import type { Core, IconLook, ProjectIcon } from "./core";
@@ -32,6 +32,7 @@ export function IconDialog({ core, project, onDismiss }: Props) {
   const [words, setWords] = useState("");
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const read = useCallback(() => core.projectIcon(project).then(setIcon, (e: unknown) => setFailed(messageOf(e))), [core, project]);
   const drawing = icon?.state === "drawing";
 
@@ -50,6 +51,10 @@ export function IconDialog({ core, project, onDismiss }: Props) {
       .finally(() => setBusy(false));
   };
   const rests = !!icon && !drawing && !busy;
+  useEffect(() => {
+    const held = document.activeElement;
+    if (held === document.body || held?.matches(":disabled")) field.current?.focus({ preventScroll: true });
+  }, [rests]);
   const draw = () => rests && icon.established && act(core.drawIcon(project, words.trim()));
   const show = (look: IconLook) => rests && act(core.showIcon(project, look));
   const fault = failed || (icon?.state === "failed" ? `No icon came: ${icon.error}` : "");
@@ -59,7 +64,7 @@ export function IconDialog({ core, project, onDismiss }: Props) {
       <Becomes
         mark={<MarkOf name={project} plain={Bot} />}
         title={`The icon of ${project}`}
-        field={<WayInput aria-label="What it should show" value={words} readOnly={!rests || !icon.established} maxLength={mostWords} placeholder={icon?.established ? "What should it show?" : project} onChange={(ev) => setWords(ev.target.value)} />}
+        field={<WayInput ref={field} aria-label="What it should show" value={words} readOnly={!rests || !icon.established} maxLength={mostWords} placeholder={icon?.established ? "What should it show?" : project} onChange={(ev) => setWords(ev.target.value)} />}
       >
         <p className="says">{icon?.established ? "In your words, or empty for what the agent finds" : "Two letters on a colour"}</p>
       </Becomes>

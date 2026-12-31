@@ -77,6 +77,14 @@ async function openIcon(name) {
   await click("Icon…");
   await until("the dialog says how the icon stands", `document.querySelector("${dialog} [role=status][aria-busy=false]")?.innerText.length > 20`);
 }
+async function closeByKey() {
+  await key("Escape");
+  await until("Escape closes the dialog", `!document.querySelector("${dialog}")`);
+}
+async function set(name, value) {
+  const { status } = await fetch(`${base}/api/settings/${name}`, { method: "PUT", body: JSON.stringify(value) });
+  if (status >= 300) throw new Error(`the setting ${name} is not taken: ${status}`);
+}
 const button = (name) => `[...document.querySelectorAll("${dialog} button")].find((b) => b.innerText.startsWith("${name}"))`;
 
 await run(async () => {
@@ -95,7 +103,7 @@ await run(async () => {
   await openIcon("sprout");
   isTrue("the dialog of a new Project says when an icon comes", (await evaluate(says("A new Project keeps its letters", dialog))) && (await evaluate(`${button("Draw an icon")}.disabled`)));
   await shot("1-new-project");
-  await key("Escape");
+  await closeByKey();
 
   await openIcon("harbor");
   await shot("2-before");
@@ -113,25 +121,24 @@ await run(async () => {
   await shot("4-letters");
   await click("Show the icon", { within: dialog });
   await until("the icon is back", isDrawn("harbor"));
-  await key("Escape");
+  await closeByKey();
 
   const handed = booster(["icon", "set", at("book.svg")], repository("ledger"));
   isTrue("an agent in a session hands one in", handed.status === 0);
   await until("it is shown", isDrawn("ledger"));
 
   const off = await evaluate(hasLetters("kiln"));
-  await fetch(`${base}/api/settings/agents.icons`, { method: "PUT", body: JSON.stringify({ value: true }) });
+  await set("agents.icons", true);
   isTrue("with the setting off no icon came by itself", off);
   await until("with it on, the established Agent draws its own", isDrawn("kiln"), patience);
   isTrue("and the new one keeps its letters", await evaluate(hasLetters("sprout")));
   console.log(`     kiln shows ${(await iconOf("kiln")).icon.shows}`);
 
   await shot("5-tree");
-  await key("Escape");
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "o", code: "KeyO", modifiers: (process.platform === "darwin" ? 4 : 2) | 8, windowsVirtualKeyCode: 79 });
+  await click("Overview");
   await until("the Overview shows them", `!!document.querySelector(".overview .drawn")`);
   await shot("6-overview");
-  await fetch(`${base}/api/settings/theme`, { method: "PUT", body: JSON.stringify({ value: "frost" }) });
+  await set("theme", "frost");
   await until("the light theme is on", `document.documentElement.dataset.ground === "light"`);
   await shot("7-light");
 });
