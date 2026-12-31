@@ -191,7 +191,7 @@ func TestANewFolderBecomesAnAgent(t *testing.T) {
 	if projects, agents := h.names(); !slices.Equal(projects, []string{"pier"}) || agents != "pier local/pier" {
 		t.Errorf("Projects %v, Agents %q", projects, agents)
 	}
-	if len(h.opened) != 1 || h.opened[0].agent != "pier" || !strings.Contains(h.opened[0].prompt, "\n\nMy sailing log.\n\n") || !strings.Contains(h.opened[0].prompt, "the stack and the first docs") {
+	if len(h.opened) != 1 || h.opened[0].agent != "pier" || !strings.Contains(h.opened[0].prompt, "\n\nMy sailing log.\n\n") || !strings.Contains(h.opened[0].prompt, "the stack and the first docs") || !strings.Contains(h.opened[0].prompt, "give the work to a worker") {
 		t.Errorf("the main session: %q", h.opened)
 	}
 }
