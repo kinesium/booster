@@ -1,0 +1,44 @@
+.pz-bars { display: inline-grid; flex: none; place-items: center; width: 12px; height: 12px; margin: 0 -2px; color: var(--color-ink-2); }
+.pz-bars svg { width: 10px; height: 10px; stroke-width: 3; }
+.atree .gr > .pz-dot { position: absolute; left: calc(var(--mark) + var(--in, 0px)); display: grid; place-items: center; width: 8px; height: 100%; }
+.pz-globe svg { display: block; width: 15px; height: 15px; }
+.pz-pill { display: inline-flex; align-items: center; gap: 7px; margin-left: 14px; padding-left: 14px; border-left: 1px solid rgb(255 255 255 / 0.18); color: var(--color-ink-2); font-size: 13px; white-space: nowrap; }
+.pz-pill svg { width: 13px; height: 13px; }
+.pz-pill b { color: var(--color-ink); font-weight: 640; }
+.pz-on { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 26px; margin-left: 12px; padding: 0 12px 0 10px; border-radius: 13px; background: var(--color-working); color: #0c1620; font-size: 12.5px; font-weight: 640; }
+.pz-on svg { width: 11px; height: 11px; stroke-width: 3; }
+.island .pz-on { margin-right: -9px; }
+.pz-sheet { box-sizing: border-box; color: var(--color-ink); font-size: 13.5px; }
+.pz-sheet h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 17px; font-weight: 640; }
+.pz-sheet h2 svg { width: 16px; height: 16px; }
+.pz-sheet h2 span { color: var(--color-muted); font-size: 12.5px; font-weight: 400; }
+.pz-sheet h3 { margin: 16px 0 6px; color: var(--color-muted); font-size: 12.5px; font-weight: 400; }
+.pz-names { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
+.pz-names > span { display: inline-flex; align-items: center; gap: 8px; }
+.pz-row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.pz-row b { font-weight: 620; white-space: nowrap; }
+.pz-row code { color: var(--color-ink-2); font: 12.5px var(--font-code); white-space: nowrap; }
+.pz-row .end { margin-left: auto; color: var(--color-faint); font-size: 12px; white-space: nowrap; }
+.pz-row button { height: 26px; padding: 0 11px; border-radius: 9px; background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink); font-size: 12.5px; white-space: nowrap; }
+.pz-row.asks .says { color: var(--color-waiting-text); }
+.pz-foot { margin: 14px 0 0; color: var(--color-ink-2); font-size: 13px; line-height: 19px; }
+.pz-sheet h3 + .pz-foot { margin-top: 0; }
+.pz-names + .pz-foot { margin-top: 8px; }
+.pz-sheet .thr-acts { margin-top: 18px; }
+.pz-island { position: absolute; z-index: 4; top: 9px; left: 420px; width: 600px; padding: 20px 24px 22px; border-radius: 28px; background: var(--black-island); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 14px 40px rgb(0 0 0 / 0.5); }
+.pz-card { position: absolute; z-index: 4; top: 92px; left: 290px; width: 560px; padding: 18px 20px 20px; border-radius: 16px; background: #22262b; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.13), 0 18px 44px rgb(0 0 0 / 0.55); }
+.pz-card.low { top: 104px; }
+.agents-tool header .pz-key { margin-left: auto; }
+.agents-tool header .pz-key + .map-key { margin-left: 4px; }
+.pz-band { display: flex; align-items: center; gap: 10px; margin: 2px 8px 8px; padding: 9px 9px 9px 12px; border-radius: 12px; background: color-mix(in oklab, var(--color-ink) 11%, transparent); color: var(--color-ink-2); font-size: 12.5px; line-height: 17px; }
+.pz-band > svg { flex: none; width: 15px; height: 15px; color: var(--color-ink); }
+.pz-band b { color: var(--color-ink); font-weight: 640; }
+.pz-band .pz-on { margin-left: auto; }
+.pz-band.open { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3); }
+.pz-split { display: grid !important; grid-template-columns: minmax(0, 1fr) 400px; }
+.pz-split > section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pz-side { padding: 18px 18px; border-left: 1px solid var(--sheet-line); }
+.pz-side .pz-row { flex-wrap: wrap; gap: 3px 9px; padding: 4px 0; }
+.pz-side .pz-row .says { flex-basis: 100%; padding-left: 29px; line-height: 18px; }
+.atree .row .end.pz-word { color: var(--color-ink); font-weight: 600; }
+:is(.glass-key, .rail .row) > .lucide { width: 16px; height: 16px; }
