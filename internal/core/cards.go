@@ -167,7 +167,13 @@ func (s *Server) cardRoutes(mux *http.ServeMux) {
 		changeCard(s, w, r, s.cards.Place)
 	})
 	operators("POST /api/cards/{id}/close", func(w http.ResponseWriter, r *http.Request) {
-		changeCard(s, w, r, s.cards.Close)
+		changeCard(s, w, r, func(id string, how cards.Closing) (cardwork.Card, error) {
+			c, err := s.cards.Close(id, how)
+			if err == nil && c.Task != nil {
+				s.putAwayReportsOn(*c.Task)
+			}
+			return c, err
+		})
 	})
 	operators("POST /api/cards/{id}/sendback", s.handleSendBack)
 	operators("POST /api/cards/{id}/reply", func(w http.ResponseWriter, r *http.Request) {

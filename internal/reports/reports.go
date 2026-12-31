@@ -70,6 +70,8 @@ type Report struct {
 	// Repository is the one of the Task, by its kalfa project key; none where kalfa
 	// did not name it with the result.
 	Repository string `json:"-"`
+
+	cardClosed bool
 }
 
 // Starter is the session to which the report of a next card comes back; none where it is
@@ -99,6 +101,10 @@ const maxName = 60
 // Reports are those that the Operator has not put away, the oldest first. A result
 // whose card was closed after it came has no report any more.
 func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []Report {
+	return slices.DeleteFunc(s.kept(sessions, projects), func(r Report) bool { return r.cardClosed })
+}
+
+func (s Sources) kept(sessions []session.Info, projects []project.Detail) []Report {
 	left := s.Results(sessions)
 	out := make([]Report, 0, len(left)) // in JSON a list is never null
 	if len(left) == 0 {
@@ -117,12 +123,10 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 		case results.OfTask:
 			if t, ok := taskOf(id, l, tasks, projects, agents); ok {
 				title, closed := s.Card(t.Project, t.ID)
-				if !closed.Before(l.At) {
-					continue
-				}
+				r.cardClosed = !closed.Before(l.At)
 				r.ofTask(t, title)
 				r.By = workerOn(func(w overview.SessionWork) bool { return w.Task == id && w.Repository == t.Repository }, l.Agent, works)
-				if len(t.NextCards) > 0 {
+				if len(t.NextCards) > 0 && !r.cardClosed {
 					find := cards()
 					for _, id := range t.NextCards {
 						r.NextCards = append(r.NextCards, nextCardOf(id, find))
