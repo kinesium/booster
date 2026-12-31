@@ -72,3 +72,28 @@ func TestAReportGoesOnceAllItsNextCardsStarted(t *testing.T) {
 		}
 	}
 }
+
+func TestManyReportsLookAtTheCardsOnce(t *testing.T) {
+	w := world{kalfa: oneKalfa{closes: map[string]kalfa.Close{}}}
+	for _, id := range []string{"feat-gate", "fix-gate", "docs-gate"} {
+		task, how := closed(id, kalfa.PartDoneWhen, "holds — seen")
+		task.NextCards = []string{"inbox"}
+		w.kalfa.tasks, w.kalfa.closes[id] = append(w.kalfa.tasks, task), how
+		w.lines = append(w.lines, [2]string{"shop", "Task " + id + " closed"})
+	}
+	s := w.sources(t)
+	looks := 0
+	s.Cards = func([]session.Info, []project.Detail) func(string) (cardwork.Card, bool) {
+		looks++
+		return func(id string) (cardwork.Card, bool) { c, ok := onBoard()[id]; return c, ok }
+	}
+	got := s.Reports(nil, projects)
+	if len(got) != 3 || looks != 1 {
+		t.Fatalf("%d reports with %d looks at the cards, want 3 with 1", len(got), looks)
+	}
+	for _, r := range got {
+		if len(r.NextCards) != 1 || r.NextCards[0].Name != "Paint the gate" {
+			t.Errorf("%s: %+v", r.Name, r.NextCards)
+		}
+	}
+}

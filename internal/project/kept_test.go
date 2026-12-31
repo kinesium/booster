@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,6 +40,7 @@ func TestGitRunsAgainOnlyWhenTheRepositoryChanged(t *testing.T) {
 	}{
 		{"a new worktree", git(app, "worktree", "add", "-q", "-b", "late", late)},
 		{"another branch in a worktree", git(gate, "switch", "-q", "-c", "other")},
+		{"a branch with a name as long", git(gate, "switch", "-q", "-c", "ahead")},
 		{"a commit in a worktree", git(gate, "commit", "-q", "--allow-empty", "-m", "second")},
 		{"no branch in the main checkout", git(app, "checkout", "-q", "--detach")},
 		{"an origin", git(app, "remote", "add", "origin", "git@github.com:someone/app.git")},
@@ -92,5 +94,44 @@ func TestARepositoryWhoseFilesSayTooLittleIsReadEachTime(t *testing.T) {
 		if ran := runs(); len(ran) == 0 {
 			t.Error("git did not run")
 		}
+	}
+}
+
+func TestAFileOfTheRepositoryIsOpenedAgainOnlyWhenItChanged(t *testing.T) {
+	gittest.Isolate(t)
+	root := gittest.Dir(t)
+	app := gittest.Repo(t, filepath.Join(root, "app"))
+	gittest.Worktree(t, app, filepath.Join(root, "gate"), "gate")
+	own := filepath.Join(app, ".git", "worktrees", "gate")
+	head := filepath.Join(own, "HEAD")
+	was, files, isKnown := repositoryState(app, nil)
+	if !isKnown {
+		t.Fatal("the state is not known")
+	}
+	for _, file := range []string{filepath.Join(app, ".git", "HEAD"), head, filepath.Join(own, "gitdir")} {
+		if err := os.Chmod(file, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	is, files, _ := repositoryState(app, files)
+	if is != was {
+		t.Errorf("with files that did not change and cannot be opened:\n%s\nwant\n%s", is, was)
+	}
+	next := filepath.Join(own, "HEAD.lock")
+	if err := os.WriteFile(next, []byte("ref: refs/heads/tide\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(next, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(next, head); err != nil {
+		t.Fatal(err)
+	}
+	if is, _, _ := repositoryState(app, files); !strings.Contains(is, "refs/heads/tide") {
+		t.Errorf("another file of the same size and time is not read:\n%s", is)
 	}
 }

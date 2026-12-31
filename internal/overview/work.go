@@ -68,7 +68,16 @@ func (t Tasks) WorkOf(s session.Info) (_ SessionWork, ok bool) {
 
 func (t Tasks) isElsewhere(project int, task string) bool {
 	for i, w := range t.work {
-		if i != project && slices.ContainsFunc(slices.Concat(w.tasks, w.old), func(o kalfa.Task) bool { return o.ID == task }) {
+		if i != project && (hasTask(w.tasks, task) || hasTask(w.old, task)) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasTask(tasks []kalfa.Task, id string) bool {
+	for i := range tasks {
+		if tasks[i].ID == id {
 			return true
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stevetosak/booster/internal/cardwork"
@@ -104,6 +105,8 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 		return out
 	}
 	tasks, agents := s.Tasks(sessions, projects), s.Agents()
+	works := worksOf(sessions, tasks)
+	cards := sync.OnceValue(func() func(string) (cardwork.Card, bool) { return s.Cards(sessions, projects) })
 	for _, l := range left {
 		r := Report{ID: l.ID, Agent: l.Agent, Session: l.Session, OfAgent: l.OfAgent, At: l.At, Name: l.Text, Waits: l.Waits, Repository: l.Repository}
 		if r.Agent == kalfa.RoleConversation {
@@ -118,9 +121,9 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 					continue
 				}
 				r.ofTask(t, title)
-				r.By = workerOn(func(w overview.SessionWork) bool { return w.Task == id && w.Repository == t.Repository }, l.Agent, sessions, tasks)
+				r.By = workerOn(func(w overview.SessionWork) bool { return w.Task == id && w.Repository == t.Repository }, l.Agent, works)
 				if len(t.NextCards) > 0 {
-					find := s.Cards(sessions, projects)
+					find := cards()
 					for _, id := range t.NextCards {
 						r.NextCards = append(r.NextCards, nextCardOf(id, find))
 					}
@@ -129,7 +132,7 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 		case results.OfRequest:
 			if thread, answer, ok := tasks.Thread(id); ok {
 				r.ofRequest(thread, answer)
-				r.By = workerOn(func(w overview.SessionWork) bool { return w.Thread == id }, thread.To, sessions, tasks)
+				r.By = workerOn(func(w overview.SessionWork) bool { return w.Thread == id }, thread.To, works)
 			}
 		}
 		out = append(out, r)
@@ -198,13 +201,28 @@ func (r *Report) ofRequest(t kalfa.Request, answer string) {
 	}
 }
 
+type liveWork struct {
+	overview.SessionWork
+	session, agent string
+}
+
+func worksOf(sessions []session.Info, tasks overview.Tasks) []liveWork {
+	var out []liveWork
+	for _, s := range sessions {
+		if w, ok := tasks.WorkOf(s); ok {
+			out = append(out, liveWork{w, s.ID, s.KalfaAgent})
+		}
+	}
+	return out
+}
+
 // workerOn is the live session of an Agent that did the work of a Task or a request,
 // else another one on it.
-func workerOn(is func(overview.SessionWork) bool, agent string, sessions []session.Info, tasks overview.Tasks) string {
+func workerOn(is func(overview.SessionWork) bool, agent string, works []liveWork) string {
 	found := ""
-	for _, s := range sessions {
-		if w, ok := tasks.WorkOf(s); ok && is(w) && (found == "" || s.KalfaAgent == agent) {
-			found = s.ID
+	for _, w := range works {
+		if is(w.SessionWork) && (found == "" || w.agent == agent) {
+			found = w.session
 		}
 	}
 	return found
