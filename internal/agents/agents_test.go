@@ -294,6 +294,24 @@ func TestPiExtension(t *testing.T) {
 	}; !slices.Equal(written, want) {
 		t.Errorf("the written files:\n got %q\nwant %q", written, want)
 	}
+	tools, _ := run(`[["session_start",{"reason":"startup"},{"id":"i1"}],
+		["tool_execution_start",{"toolCallId":"c1","toolName":"bash","args":{"command":"go test ./..."}},{}],
+		["tool_execution_start",{"toolCallId":"c2","toolName":"read","args":{"path":"a.go"}},{}],["tool_execution_end",{"toolCallId":"c2","toolName":"read"},{}],
+		["tool_execution_start",{"toolCallId":"c1/1","toolName":"bash","parentToolCallId":"c1","args":{"command":"ls"}},{}],["tool_execution_end",{"toolCallId":"c1/1","toolName":"bash"},{}],
+		["tool_execution_end",{"toolCallId":"c1","toolName":"bash"},{}],
+		["tool_execution_start",{"toolCallId":"c3","toolName":"bash","args":{"command":"sleep 9"}},{}],["agent_settled",{},{}],["agent_settled",{},{}],
+		["tool_execution_start",null,{}],["tool_execution_end",null,{}]]`, inSession...)
+	if want := []string{
+		`POST /api/sessions/s1/agent {"event":"started","agent":"i1"}`,
+		`POST /api/sessions/s1/work {"tool":{"event":"started","id":"c1","name":"Bash","detail":"go test ./..."}}`,
+		`POST /api/sessions/s1/work {"tool":{"event":"ended","id":"c1"}}`,
+		`POST /api/sessions/s1/work {"tool":{"event":"started","id":"c3","name":"Bash","detail":"sleep 9"}}`,
+		`POST /api/sessions/s1/work {"tool":{"event":"ended"}}`,
+		`POST /api/sessions/s1/agent {"event":"finished"}`,
+		`POST /api/sessions/s1/agent {"event":"finished"}`,
+	}; !slices.Equal(tools, want) {
+		t.Errorf("the commands:\n got %q\nwant %q", tools, want)
+	}
 	// Whether text stands in its editor, and the text set aside for a prompt of
 	// the core's.
 	aside, _ := json.Marshal(PiAside)

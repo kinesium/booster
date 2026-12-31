@@ -18,8 +18,8 @@ itself.
 the top right show which agents stop at once and which first end the command that runs; the yes
 stops them, and nothing starts by itself until you say Go on, also over a restart: no card, no
 planned wakeup, no subagent and no prompt from another agent. What you type yourself still gets its
-answer. Go on tells each agent to take up its work where it was. It works with Claude Code; pi and
-castro follow.
+answer. Go on tells each agent to take up its work where it was. It works with Claude Code and pi;
+castro follows.
 
 Inbox is yours again. What agents wrote by themselves stands in one row under New,
 [From agents](docs/board.md#cards-from-agents), by Project, and does not count as yours. Start,
