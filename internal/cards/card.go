@@ -210,6 +210,10 @@ type Task struct {
 	ID      string `json:"id"`
 }
 
+const MadeID = "task:"
+
+func (t Task) Key() string { return MadeID + strings.ToLower(t.Project) + ":" + t.ID }
+
 // Topic is a group of cards of Inbox that are about one thing.
 type Topic struct {
 	ID    string `json:"id"`

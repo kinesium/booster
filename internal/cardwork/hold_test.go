@@ -1126,7 +1126,7 @@ func (d *ownerDesk) byKalfa(id string, change kalfa.Change) {
 		d.t.Fatal(err)
 	}
 	d.sign(id)
-	if err := d.Store.Told("", cards.Wait{}); err != nil {
+	if err := d.Store.DropWait("", cards.Wait{}); err != nil {
 		d.t.Fatal(err)
 	}
 }

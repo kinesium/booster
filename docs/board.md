@@ -85,7 +85,8 @@ can neither free its place while its owner works nor take the result out of For 
 that is made guided once its work has begun, with `booster card shape` or with kalfa, keeps all
 of this: its place, its Task, and its result among the five. Only what you do with the card
 takes it out of them. When kalfa's own command takes the Task off a card in work, or closes the
-card, the place stays taken until that Task has a result.
+card, the place stays taken until that Task has a result, and an owner that waits for another
+card is still woken.
 
 An autonomous card in work has Make it guided when it is open, and in its menu. Its agent goes
 on with the same Task and can ask you from then on, and the place is free for the next card. The

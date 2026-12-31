@@ -86,6 +86,8 @@ type Wait struct {
 	Over bool `json:"over,omitempty"`
 
 	Task    string    `json:"task,omitempty"`
+	Project string    `json:"project,omitempty"`
+	Card    string    `json:"card,omitempty"`
 	Told    GiveState `json:"told,omitempty"`
 	Session string    `json:"session,omitempty"`
 }
@@ -154,12 +156,42 @@ func (s *state) isTiedByCallToMake(id string) bool {
 	return err == nil && g.IsCallToMake() && g.MadeWork(*c)
 }
 
-// dropWaits forgets the waits of the cards that do not stand in Ready any more.
-func (s *state) dropWaits() {
-	maps.DeleteFunc(s.starts.Waits, func(id string, w Wait) bool {
-		_, err := s.waitable(id, w.Task)
-		return err != nil && !(s.unsure && errors.Is(err, ErrNotFound))
-	})
+func (s *state) settleWaits(before *state) {
+	taken := map[string]Wait{}
+	for id, w := range s.starts.Waits {
+		c, err := s.waitable(id, w.Task)
+		switch {
+		case err == nil && w.Task != "" && w.Project == "":
+			w.Card, w.Project = id, c.Task.Project
+			s.starts.Waits[id] = w
+		case err == nil, s.unsure && errors.Is(err, ErrNotFound) && id != w.ofTask().Key():
+		default:
+			delete(s.starts.Waits, id)
+			if w.Project != "" && !before.isAtWork(id, w.Task) {
+				taken[id] = w
+			}
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(taken)) {
+		w := taken[id]
+		to := w.ofTask().Key()
+		if s.isAtWork(w.Card, w.Task) {
+			to = w.Card
+		}
+		if _, has := s.starts.Waits[to]; !has {
+			s.starts.Waits[to] = w
+		}
+	}
+}
+
+func (w Wait) ofTask() Task { return Task{Project: w.Project, ID: w.Task} }
+
+func (s *state) isAtWork(id, task string) bool {
+	c, err := s.open(id)
+	return err == nil && c.Task != nil && c.Task.ID == task
+}
+
+func (s *state) dropFrom() {
 	maps.DeleteFunc(s.starts.From, func(id string, _ StartedFrom) bool {
 		c, err := s.open(id)
 		if err != nil {
@@ -223,9 +255,8 @@ func (s *Store) Board() ([]Card, Starts) {
 func (s *Store) WaitsForCard(project, task string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, c := range s.state.listed() {
-		w, waits := s.state.starts.Waits[c.ID]
-		if waits && !w.Over && c.Task != nil && c.Task.ID == task && w.Task == task && strings.EqualFold(c.Task.Project, project) {
+	for _, w := range s.state.starts.Waits {
+		if !w.Over && w.Task != "" && w.Task == task && strings.EqualFold(w.Project, project) {
 			return true
 		}
 	}
@@ -423,7 +454,7 @@ func (s *Store) Telling(id string, w Wait, session string, far GiveState) (Wait,
 	})
 }
 
-func (s *Store) Told(id string, w Wait) error {
+func (s *Store) DropWait(id string, w Wait) error {
 	return s.changeHere(func(st *state) error {
 		if now, ok := st.starts.Waits[id]; ok && now == w {
 			delete(st.starts.Waits, id)

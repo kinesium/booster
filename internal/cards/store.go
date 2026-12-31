@@ -795,7 +795,8 @@ func (s *Store) settled(c change) (now state, gone map[string]Card, err error) {
 		next.settleTopics(base, s.clock())
 		next.follows = ""
 		next.settleMarks()
-		next.dropWaits()
+		next.settleWaits(base)
+		next.dropFrom()
 		next.dropStartsNow()
 		next.dropCounted()
 		next.dropTies(base)
