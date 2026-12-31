@@ -22,6 +22,7 @@ import (
 	"github.com/stevetosak/booster/internal/project"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/shellenv"
+	"github.com/stevetosak/booster/internal/transcript"
 )
 
 // ErrNoCore means no core listens on the Unix socket.
@@ -104,6 +105,13 @@ const takeoverWait = ownWorkWait + time.Minute
 func (c *Client) List() ([]session.Info, error) {
 	var out []session.Info
 	return out, c.do(http.MethodGet, "/api/sessions", nil, &out)
+}
+
+// TalkEnd gives the last turns of a session's conversation, live or past.
+func (c *Client) TalkEnd(id string) ([]transcript.Turn, error) {
+	var out conversation
+	err := c.do(http.MethodGet, "/api/sessions/"+url.PathEscape(id)+"/transcript?end=1", nil, &out)
+	return out.Turns, err
 }
 
 func (c *Client) Create(spec session.Spec) (session.Info, error) {

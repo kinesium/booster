@@ -59,6 +59,18 @@ func TestASessionComesBackAsItWas(t *testing.T) {
 	}
 }
 
+func TestAThreadComesBackBesideAnotherOne(t *testing.T) {
+	y, r := newYard(t)
+	y.past.KalfaRole = kalfa.RoleMain
+	y.live = []session.Info{{ID: "x", Agent: "other", KalfaAgent: "harbour", KalfaRole: kalfa.RoleMain}}
+	if way, err := r.Way("w"); err != nil || !way.Open {
+		t.Errorf("the way: %+v, %v", way, err)
+	}
+	if got, err := r.Bring("w", session.Size{}); err != nil || got.ID != "w" || got.KalfaRole != kalfa.RoleMain {
+		t.Errorf("it came back as %+v, %v", got, err)
+	}
+}
+
 func TestItsCheckoutIsMadeAgainFromItsBranch(t *testing.T) {
 	for name, gone := range map[string]func(*testing.T, *yard){
 		"removed by git":      func(t *testing.T, y *yard) { gittest.Run(t, y.repo, "worktree", "remove", y.past.Dir) },
@@ -97,10 +109,6 @@ func TestASessionThatCannotComeBackSaysWhy(t *testing.T) {
 			y.live = []session.Info{{ID: "x", Name: "Paint", Agent: "conversation"}}
 		}, "goes on in the session “Paint”", "x"},
 		"its transcript is gone": {func(_ *testing.T, y *yard) { y.deleted = true }, "transcript that it would go on from was deleted", ""},
-		"another main session": {func(_ *testing.T, y *yard) {
-			y.past.KalfaRole = kalfa.RoleMain
-			y.live = []session.Info{{ID: "x", Agent: "other", KalfaAgent: "harbour", KalfaRole: kalfa.RoleMain}}
-		}, "harbour has another main session now", "x"},
 		"its branch is gone too": {func(t *testing.T, y *yard) {
 			remove(t, y)
 			gittest.Run(t, y.repo, "branch", "-D", "feat/cart")

@@ -8,7 +8,7 @@ import (
 
 // openRequest is what a window asks for when the Operator opens an Agent.
 type openRequest struct {
-	Size session.Size `json:"size"` // of the terminal of a main session that starts
+	Size session.Size `json:"size"` // of the terminal of a thread that starts
 }
 
 // The Overview's API. `refresh=1` reads every Project again, whatever the age
@@ -34,7 +34,7 @@ func (s *Server) overviewRoutes(mux *http.ServeMux) {
 		v, err := s.overview.Tree(r.Context(), q.Get("refresh") == "1", past)
 		s.reply(w, err, v)
 	})
-	// The main session of an Agent that the Operator opens: the one that lives,
+	// The first thread of an Agent that the Operator opens: the one that lives,
 	// else a new one.
 	mux.HandleFunc("POST /api/agents/{name}/main", func(w http.ResponseWriter, r *http.Request) {
 		var req openRequest
@@ -43,4 +43,11 @@ func (s *Server) overviewRoutes(mux *http.ServeMux) {
 			s.reply(w, err, info)
 		}
 	})
+	mux.HandleFunc("POST /api/agents/{name}/threads", s.operatorOnly(func(w http.ResponseWriter, r *http.Request) {
+		var req session.Spec
+		if decode(w, r, &req) {
+			info, err := s.keeper.Begin(r.Context(), r.PathValue("name"), req)
+			s.reply(w, err, info)
+		}
+	}))
 }

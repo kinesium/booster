@@ -62,7 +62,7 @@ func (s *Server) handleStartNext(w http.ResponseWriter, r *http.Request) {
 		if !ok || !report.HasNext(req.Card) {
 			return cardwork.Card{}, fmt.Errorf("%w: no report here has it as a next step", cards.ErrNotFound)
 		}
-		return s.cards.Place(req.Card, cards.Place{Column: new(cards.Ready), Share: req.Share, From: &cards.StartedFrom{Report: report.ID, Session: report.Session}})
+		return s.cards.Place(req.Card, cards.Place{Column: new(cards.Ready), Share: req.Share, From: &cards.StartedFrom{Report: report.ID, Session: report.Starter()}})
 	})
 }
 

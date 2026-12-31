@@ -19,7 +19,7 @@ checkout of the store.
 
 A main session whose program ends by itself (a crash or `/exit`) comes back at once
 in its conversation. One that ended within a minute of its start keeps its place
-and waits for the Operator, and one with no conversation yet starts as a new one, at
+and waits for the Operator, and one with no conversation yet begins one anew, at
 the latest with the next round, which comes every five minutes. A core restart brings back the main
 sessions that were open and no other: one the Operator closed stays closed until
 they open the Agent again. Which ones are open stands only in the saved session
@@ -27,6 +27,25 @@ list above, which keeps a main session also while its program is down.
 `core.log` says of each start why it came: the Operator opened the Agent, the
 last one is down and was not closed, or it was open when the last core stopped.
 Every instance keeps the ones that were opened in it.
+
+### Several threads
+
+An Agent can have several main sessions at once, each for a subject of its own: its
+threads. The first begins when the Operator opens the Agent, and each further one with
+its first words, by `POST /api/agents/<name>/threads` with `kind`, `prompt` and `size`,
+which only the window may ask. It runs Claude Code, pi or castro in the same main
+checkout of the store. Each thread is kept as above on its own: over the end of its
+program, a restart and a takeover of the core it stays the same session, with its name,
+its place in the row of tabs (`PUT /api/tabs`) and the words that its agent has not taken
+yet. A thread that the Operator closes is a [past session](#past-sessions), and Bring it
+back works while others live.
+
+The thread that has lived longest is the first one. What is meant for the Agent and for
+no certain session goes there: the click that opens an Agent, a prompt about a card, and a
+result whose starter is gone. The agent of one thread knows nothing of the others. When
+the Operator asks it to go on from another one, `booster transcript <id>` gives it the end
+of that talk as plain text: the last 20 turns that say something, at most 20,000
+characters, without the tools that ran.
 
 ## A new Agent
 
@@ -188,7 +207,8 @@ core restart.
 A session started from inside another one, by `booster new` or by kalfa, keeps
 which one it was (`startedBy`, from `BOOSTER_SESSION_ID`). `GET /api/agents`
 joins that with kalfa's registry, threads and Tasks into the Agents tree: for
-each Agent its main session, its workers, its orchestrators with their workers
+each Agent its [threads](#several-threads) (`main` is the first one, `mains` are all), its
+workers, whichever thread started them, its orchestrators with their workers
 and the ids of the live threads they sent, each live thread it received with
 the session on it and that session's workers, the sessions the Operator
 started themselves, and its repositories; last, the sessions no Agent owns.
@@ -473,8 +493,9 @@ booster result -agent shop -session 1a2b3c4d 'Task fix-cart closed by its worker
 required, and since no main session stands behind it, it waits for that one alone. The text says what
 ended; `-` reads it from stdin. It is kept as one line of at most 300
 characters: each run of blank space becomes one space, and a longer text is cut.
-The result waits for that session while an agent lives in it, else for the
-Agent's main session, the live one or the next one that starts. So a session
+The result waits for that session while an agent lives in it. Otherwise it is the
+Agent's: it lies at each of the Agent's threads, or waits for the next one that
+starts, and the first prompt in any of them ends its wait. So a session
 that has ended is no fault, and neither is a call without one. Who gets it is
 worked out anew each time, as kalfa does it. Like `booster prompt`, the command
 reaches the core that runs the calling session. It prints nothing when the core
@@ -488,9 +509,10 @@ took the result.
 
 The notification names the text and comes also with no window open. There is one
 for each session that results wait for, with their number and the last text, and
-it stands beside that session's own notifications. It stays until the Operator
-looks at the session, and a click opens it; for an Agent with no main session,
-the click starts one. The Agents tree marks the Agent's header, and the row of a
+it stands beside that session's own notifications; what is the Agent's has one with
+the Agent's name. It stays until the Operator
+looks at the session, or at any thread of the Agent, and a click opens it; for an
+Agent with no thread, the click starts one. The Agents tree marks the Agent's header, and the row of a
 session that is not the main one, until the same moment. The result's
 [report](#reports) says that the next prompt tells the agent of it, until a prompt
 begins a turn. `/clear` and a turn that the end of a background task begins change
@@ -498,8 +520,8 @@ nothing there, since kalfa gives no result with them.
 
 The core keeps what waits in `results.json` in its state folder, with the
 session in which the Operator saw it. After a core restart the notifications of
-those not seen come again. When a session ends, its results wait for the Agent's
-main session and count as not seen. One that no prompt brought in 30 days is
+those not seen come again. When a session ends, its results become the Agent's
+and count as not seen. One that no prompt brought in 30 days is
 dropped, as in kalfa. The feed has them as `results`, `POST /api/results` takes
 one (`agent`, `session`, `text`), and the core's log has none of the text.
 
@@ -525,14 +547,19 @@ one comes back to the same session.
 The session that did the work has [no row](#finished-sessions) any more, so the report has the
 way to it: "Ask it" shows it while it lives. It ends when the report goes.
 
+A report whose starter lives lies beside that session. Any other is the Agent's, as that of
+a card that the Operator moved to Ready or of a thread that is closed: it lies beside each
+thread of the Agent and once in For you, and one "Seen" takes it from all. The work that
+Start begins from it has no session as its starter either, so what comes back is again the
+Agent's.
+
 A later result of the same Task or request takes the place of the report before it. A
 Task whose card was accepted on the Board has none, and after 30 days one goes in any
-case. It lies beside the session that gets the result, by the same rule as above, and
-beside none while its Agent has no main session.
+case. It lies beside none while its Agent has no thread.
 
 The reports are in `results.json` too. The feed has them as `reports`, the oldest first:
 `id`, `at`, `name`, `by` (the session that did the work, while it lives), `end` (`done`, `not-done`, or `asks` for a question on a request), and
-where there is one `agent`, `session`, `task`, `shortId`, `project`, `to`, `says`,
+where there is one `agent`, `session`, `ofAgent` (it lies at each thread, and `session` is the first), `task`, `shortId`, `project`, `to`, `says`,
 `proof`, `notChecked`, `next`, `nextCards` (each with `id`, `name`, `project`, `state` of
 `open`, `ready`, `begun` or `gone`, and its `start`), and `waits` until a prompt has brought
 the result. `DELETE /api/reports/{id}` takes one away. `POST /api/reports/{id}/start` with

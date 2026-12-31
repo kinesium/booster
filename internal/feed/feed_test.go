@@ -345,7 +345,7 @@ func TestViewsFollowTheResults(t *testing.T) {
 	w := &world{}
 	f, views := w.start(t)
 	until(t, views, "the first view", func(v View) bool { return true })
-	w.set(func() { w.results = []results.Waiting{{ID: "r1", Agent: "shop", Main: true, Text: "done"}} })
+	w.set(func() { w.results = []results.Waiting{{ID: "r1", Agent: "shop", OfAgent: true, Text: "done"}} })
 	f.Changed()
 	until(t, views, "the result", func(v View) bool { return len(v.Results) == 1 && v.Results[0].Session == "" })
 	w.set(func() { w.sessions = []session.Info{{ID: "m", Dir: "/tmp"}} })

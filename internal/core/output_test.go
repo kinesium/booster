@@ -73,6 +73,13 @@ func TestOutputOfTheSessions(t *testing.T) {
 		t.Fatalf("the transcript: %d %s", code, b)
 	}
 
+	if turns, err := NewClient(p).TalkEnd(claude.ID); err != nil || len(turns) != 2 || turns[1].Text != got.Turns[1].Text {
+		t.Errorf("the end of the talk: %+v, %v", turns, err)
+	}
+	if _, err := NewClient(p).TalkEnd("none"); err == nil || !strings.Contains(err.Error(), session.ErrNoSession.Error()) {
+		t.Errorf("the end of the talk of no session: %v", err)
+	}
+
 	// What the core does not know it does not read, whatever the name leads to.
 	for _, id := range []string{"none", claude.Agent, "a-session-of-a-terminal", filepath.Join(projects, "a-session-of-a-terminal.jsonl"), "../" + claude.ID, ""} {
 		if code, _, body := search("layout", claude.ID, id); code != http.StatusNotFound || strings.Contains(body, "program") {

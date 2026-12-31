@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Session, TreeAgent } from "./core";
 import { agent, node, orchestrator, over, overviewTask, past, project, session, thread, tree } from "./fixtures";
-import { ageOf, agentMoves, footOf, lastMove, movedOf, nowOf, readDue, repositoryName, rowOfSession, threadText, toolText, treeView, type TreeRow } from "./tree";
+import { ageOf, agentMoves, footOf, headerState, lastMove, movedOf, nowOf, readDue, repositoryName, rowOfSession, rowsOf, threadText, toolText, treeView, type TreeRow } from "./tree";
 
 const now = new Date("2026-12-12T11:00:00Z");
 const ids = (rows: TreeRow[]) => rows.map((r) => `${r.session.id}${r.end ? ` ${r.end}` : ""}`);
@@ -101,6 +101,36 @@ describe("treeView", () => {
     expect(count(["waiting"], { threads: [thread("r", { session: "s0" })] })).toBe("1 waits");
   });
 
+});
+
+describe("the header of an Agent with several threads", () => {
+  const live = (states: Record<string, string> = {}) =>
+    [["a", 2], ["b", 1], ["w", 0]].map(([id, tab]) => ({ ...session(`${id}@quay:${states[id] ?? "idle"}`), ...(tab ? { tab: tab as number } : { startedBy: "b" }) }));
+  const quay = tree([agent("quay", { main: "a", mains: ["a", "b"], workers: [node("w")], threads: [thread("r")] })]);
+  const of = (states?: Record<string, string>, lastShown?: Record<string, string>) => treeView(quay, live(states), [], lastShown).groups[0];
+
+  test("names the one that was on the screen last, else the first one, and none of them is a row", () => {
+    expect([of().main, of({}, { quay: "b" }).main, of({}, { quay: "gone" }).main].map((r) => r?.session.id)).toEqual(["a", "b", "a"]);
+    expect(of().threads.map((r) => r.session.id)).toEqual(["b", "a"]);
+    expect([...of().line, ...of().branches.flatMap(rowsOf)].map((r) => r.session.id)).toEqual(["w"]);
+    expect(of({}, { quay: "b" }).branches[0].target?.id).toBe("b");
+  });
+
+  test("says that one of them asks or works, whichever it names", () => {
+    expect([of(), of({ b: "working" }), of({ a: "working", b: "waiting" })].map(headerState)).toEqual(["idle", "working", "waiting"]);
+    expect([of(), of({ b: "waiting" })].map((g) => g.count?.text)).toEqual(["1 idle", "1 waits"]);
+  });
+
+  test("goes on with the thread that lives when the first one ends", () => {
+    const [g] = treeView(quay, live().filter((s) => s.id !== "a")).groups;
+    expect([g.main?.session.id, g.threads.length]).toEqual(["b", 1]);
+  });
+
+  test("finds each thread, and tells the header of what ends under it", () => {
+    const view = treeView(quay, [...live().slice(0, 2), over("w@quay:idle", { startedBy: "b" })]);
+    expect(rowOfSession(view, "b")?.session.id).toBe("b");
+    expect(view.over.map((o) => o.to)).toEqual(["a"]);
+  });
 });
 
 test("a session whose Task another machine has now: its row says where, and one that has the branch since is no such session", () => {

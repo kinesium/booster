@@ -21,7 +21,7 @@ import { ShortId } from "./ShortId";
 import { Skeleton } from "./Skeleton";
 import { ViewFrame, type FrameOf } from "./Slots";
 import { StateMark } from "./StateMark";
-import { footOf, isHeld, listedProjects, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
+import { footOf, headerState, isHeld, listedProjects, noMain, onlyRepository, projectGroup, projectOfAgent, repositoryName, rowsOf, sessionsIn, type Count, type ProjectGroup, type ThreadLine, type TreeBranch, type TreeGroup, type TreeRow, type TreeView } from "./tree";
 import { Tile } from "./Tile";
 import { TreeCard } from "./TreeCard";
 import { cardOf } from "./treeCards";
@@ -411,14 +411,14 @@ export function AgentsTool(p: AgentsToolProps) {
           {
             group: agent.name,
             name: agent.name,
-            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={main && sessionState(main.session)} />,
+            mark: <Tile name={agent.name} project={projectOfAgent(agent)} state={headerState(g)} />,
             open,
             count: g.count,
             waiting: newOf(results, agent.name),
             main: !quiet && (
               <span className={main ? "gtopic" : "gtopic off"}>
                 <span className="name">{main ? tabTitle(main.session) : none(agent).says}</span>
-                {main && endWord(main.session)}
+                {main && endWord(sessionsIn(g.threads).find(wantsYou) ?? main.session)}
               </span>
             ),
           },
@@ -576,6 +576,7 @@ export function AgentsTool(p: AgentsToolProps) {
 /** A prompt waits in the session until the Operator sends or clears their text, or closes a menu. */
 const isStuck = (s: Session) => !!heldOf(s)?.yours;
 const yours = (word: string) => <span className="end held">{word}</span>;
+const wantsYou = (s: Session) => isEnded(s) || isStuck(s) || sessionState(s) === "waiting";
 /** A thread waits for the Operator's release. */
 const held = yours("waits");
 

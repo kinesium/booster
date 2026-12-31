@@ -33,9 +33,13 @@ type Report struct {
 	ID string `json:"id"`
 	// Agent is the one whose work it was; none for a request of a conversation.
 	Agent string `json:"agent,omitempty"`
-	// Session is the live session that it lies beside; none while the Agent has
-	// no main session, and for a conversation that is closed.
-	Session string    `json:"session,omitempty"`
+	// Session is the live session that it lies beside; for one of the Agent the
+	// first thread. None while no thread of the Agent lives, and for a conversation
+	// that is closed.
+	Session string `json:"session,omitempty"`
+	// OfAgent says that it lies beside each thread of the Agent, since no live
+	// session started the work.
+	OfAgent bool      `json:"ofAgent,omitempty"`
 	At      time.Time `json:"at"`
 	End     End       `json:"end,omitempty"`
 	// Task is the closed Task; none for a request.
@@ -54,13 +58,22 @@ type Report struct {
 
 	NotChecked string     `json:"notChecked,omitempty"`
 	NextCards  []NextCard `json:"nextCards,omitempty"`
-	// Waits says that the session's next prompt still brings it to the agent.
+	// Waits says that the next prompt still brings it to the agent.
 	Waits bool `json:"waits,omitempty"`
 	// By is the live session that did the work.
 	By string `json:"by,omitempty"`
 
 	Work   results.Work `json:"-"`
 	WorkID string       `json:"-"`
+}
+
+// Starter is the session to which the report of a next card comes back; none where it is
+// the Agent's, as this one is.
+func (r Report) Starter() string {
+	if r.OfAgent {
+		return ""
+	}
+	return r.Session
 }
 
 // Sources is what the reports are made from.
@@ -88,7 +101,7 @@ func (s Sources) Reports(sessions []session.Info, projects []project.Detail) []R
 	}
 	tasks, agents := s.Tasks(sessions, projects), s.Agents()
 	for _, l := range left {
-		r := Report{ID: l.ID, Agent: l.Agent, Session: l.Session, At: l.At, Name: l.Text, Waits: l.Waits}
+		r := Report{ID: l.ID, Agent: l.Agent, Session: l.Session, OfAgent: l.OfAgent, At: l.At, Name: l.Text, Waits: l.Waits}
 		if r.Agent == kalfa.RoleConversation {
 			r.Agent = ""
 		}

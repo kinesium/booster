@@ -7,8 +7,9 @@
 // it. Neither ends the other.
 //
 // A result is for the session that started the work. When that one does not
-// live it is for the Agent's main session, the live one or the next one that
-// starts. Who that is, is worked out from the live sessions each time, as
+// live, or no session started it, it is the Agent's: it waits for the next prompt
+// in any of its threads, also one that is yet to start, and its report lies beside
+// each of them. Who gets it is worked out from the live sessions each time, as
 // kalfa does it, so a session that ends in the meantime loses none.
 //
 // The result of a request that a conversation sent is for that conversation
@@ -51,8 +52,8 @@ type Result struct {
 	Session string    `json:"session,omitempty"`
 	Text    string    `json:"text"` // one line
 	At      time.Time `json:"at"`
-	// SeenIn is the session in which the Operator saw that it waits. When it
-	// waits for another one since, they did not see that yet.
+	// SeenIn is the session in which the Operator saw that it waits. When that
+	// one does not get it any more, they did not see it where it waits now.
 	SeenIn string `json:"seenIn,omitempty"`
 }
 
@@ -60,27 +61,36 @@ type Result struct {
 type Waiting struct {
 	ID    string `json:"id"`
 	Agent string `json:"agent"`
-	// Session is the live session whose next prompt brings it; none while it
-	// waits for a main session to start, and for a conversation that is closed.
+	// Session is the live session whose next prompt brings it, for one of the
+	// Agent the first thread; none while no thread lives, and for a conversation
+	// that is closed.
 	Session string `json:"session,omitempty"`
-	// Main says that it waits for the Agent's main session.
-	Main bool   `json:"main"`
-	Text string `json:"text"`
-	// Seen says that the Operator opened that session since it waits.
+	// OfAgent says that it is the Agent's: no live session started the work, and
+	// the next prompt in any thread brings it.
+	OfAgent bool   `json:"ofAgent,omitempty"`
+	Text    string `json:"text"`
+	// Seen says that the Operator opened a session that gets it since it waits.
 	Seen bool `json:"seen"`
 }
 
+// IsFor says that the next prompt in s brings the result.
+func (w Waiting) IsFor(s session.Info) bool {
+	return w.Session != "" && s.ID == w.Session || w.OfAgent && s.IsThreadOf(w.Agent)
+}
+
+func (w Waiting) isForOne(id string, live []session.Info) bool {
+	return slices.ContainsFunc(live, func(s session.Info) bool { return s.ID == id && w.IsFor(s) })
+}
+
 // For finds the live session that gets a result of an Agent's work, as kalfa
-// does: the one that started the work, else the first main session of the
-// Agent; "" while none lives. main says that the Agent's main session gets it,
-// also one that is yet to start. No agent listens in a shell.
-func For(agent, starter string, live []session.Info) (id string, main bool) {
-	isMain := func(s session.Info) bool { return s.KalfaAgent == agent && s.KalfaRole == kalfa.RoleMain }
-	if i := slices.IndexFunc(live, isMain); i >= 0 {
-		id = live[i].ID
-	}
-	if starter != "" && starter != id && slices.ContainsFunc(live, func(s session.Info) bool { return s.ID == starter && s.Kind != session.KindShell }) {
+// does: the one that started the work, else the first thread of the Agent; "" while
+// none lives. ofAgent says that it is the Agent's. No agent listens in a shell.
+func For(agent, starter string, live []session.Info) (id string, ofAgent bool) {
+	if starter != "" && slices.ContainsFunc(live, func(s session.Info) bool { return s.ID == starter && s.Kind != session.KindShell }) {
 		return starter, false
+	}
+	if i := slices.IndexFunc(live, func(s session.Info) bool { return s.IsThreadOf(agent) }); i >= 0 {
+		id = live[i].ID
 	}
 	return id, agent != kalfa.RoleConversation
 }
@@ -88,8 +98,8 @@ func For(agent, starter string, live []session.Info) (id string, main bool) {
 // waiting is r with the one that gets it.
 func (r Result) waiting(live []session.Info) Waiting {
 	w := Waiting{ID: r.ID, Agent: r.Agent, Text: r.Text}
-	w.Session, w.Main = For(r.Agent, r.Session, live)
-	w.Seen = w.Session != "" && w.Session == r.SeenIn
+	w.Session, w.OfAgent = For(r.Agent, r.Session, live)
+	w.Seen = w.isForOne(r.SeenIn, live)
 	return w
 }
 
@@ -97,8 +107,7 @@ func (r Result) waiting(live []session.Info) Waiting {
 type Report struct {
 	Waiting
 	At time.Time
-	// Waits says that the next prompt of the session still brings it to the
-	// agent.
+	// Waits says that the next prompt still brings it to the agent.
 	Waits bool
 }
 
@@ -173,8 +182,8 @@ func Open(path string, onChange func()) (*Store, error) {
 	return s, nil
 }
 
-// Add keeps a new result for the session, or with none for the Agent's main
-// session. A session that does not live is no fault.
+// Add keeps a new result for the session, or with none for the Agent. A session that
+// does not live is no fault.
 func (s *Store) Add(agent, session, text string) error {
 	if agent == "" {
 		return fmt.Errorf("%w: it names no Agent", ErrInvalid)
@@ -251,7 +260,7 @@ func (s *Store) PutAway(id string) error {
 func (s *Store) Saw(id string, live []session.Info) error {
 	return s.change(func(f *file) {
 		for i, r := range f.Results {
-			if r.waiting(live).Session == id {
+			if r.waiting(live).isForOne(id, live) {
 				f.Results[i].SeenIn = id
 			}
 		}
@@ -262,7 +271,7 @@ func (s *Store) Saw(id string, live []session.Info) error {
 // prompt, and kalfa gives them with it.
 func (s *Store) Given(id string, live []session.Info) error {
 	return s.change(func(f *file) {
-		f.Results = slices.DeleteFunc(f.Results, func(r Result) bool { return r.waiting(live).Session == id })
+		f.Results = slices.DeleteFunc(f.Results, func(r Result) bool { return r.waiting(live).isForOne(id, live) })
 	})
 }
 

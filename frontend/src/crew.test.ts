@@ -68,6 +68,13 @@ describe("the crew of the agents' room", () => {
   });
 });
 
+test("the threads of an Agent stand together, before the others, and one that it names is in the first seat", () => {
+  const all = ["a@infra:idle", "b@infra:idle", "w@infra:idle"].map(session);
+  const c = crewOf(treeView(tree([agent("infra", { main: "a", mains: ["a", "b"], workers: [node("w")] })]), all, [], { infra: "b" }), null, all[0]);
+  expect([c.threads, c.others, membersOf(c)].map((l) => l.map((s) => s.id).join(" "))).toEqual(["a b", "w", "a b w"]);
+  expect([seatOf(c, 0)?.id, seatOf(c, 1)?.id]).toEqual(["b", "w"]);
+});
+
 test("Alt+1 is the main session, also when there is none, and the others follow", () => {
   const seats = (c: Crew) => [0, 1, 2, 9].map((i) => seatOf(c, i)?.id ?? "-").join(" ");
   expect(seats(crew("y"))).toBe("m w q -");

@@ -30,10 +30,12 @@ type Group struct {
 	// Autonomous is as in kalfa.Agent.
 	Autonomous *bool    `json:"autonomous,omitempty"`
 	Replies    []string `json:"replies,omitempty"`
-	// Main is the id of the Agent's main session; none when it has none live.
+	// Main is the id of the Agent's first thread; none when none lives.
 	Main string `json:"main,omitempty"`
-	// Workers are the sessions that the main session started, and the workers
-	// whose starter is not in this group.
+	// Mains are the ids of all its threads, the first started first.
+	Mains []string `json:"mains"`
+	// Workers are the sessions that a thread started, and the workers whose
+	// starter is not in this group.
 	Workers []Node `json:"workers"`
 	// Orchestrators are the Agent's orchestrators, whoever started them.
 	Orchestrators []Orchestrator `json:"orchestrators"`
@@ -168,7 +170,7 @@ func (p *placer) tree(did map[int][]Event) Tree {
 	}
 	for i, a := range k.agents.agents {
 		g := Group{
-			Name: a.Name, Store: a.Store, Systems: list(a.Systems), Autonomous: a.Autonomous, Replies: a.Replies, Main: p.main[i],
+			Name: a.Name, Store: a.Store, Systems: list(a.Systems), Autonomous: a.Autonomous, Replies: a.Replies, Main: p.main(i), Mains: list(p.mains[i]),
 			Workers: p.nodes(spot{i, workers, ""}), Orchestrators: []Orchestrator{}, Threads: []Thread{}, Yours: p.nodes(spot{i, yours, ""}), Repositories: []Repository{}, Activity: list(did[i]),
 		}
 		for _, n := range p.nodes(spot{i, orchestrators, ""}) {
@@ -195,7 +197,7 @@ type placer struct {
 	owners   owners
 	sessions []session.Info          // the live ones that are no shells, the first started first
 	live     map[string]session.Info // the same by id
-	main     map[int]string          // each Agent's main session
+	mains    map[int][]string        // each Agent's threads
 	received map[int][]kalfa.Request // each Agent's threads
 	sent     map[string][]string     // the threads that each live session sent
 	onThread map[string]string       // the session on each thread
@@ -206,7 +208,7 @@ type placer struct {
 
 func newPlacer(k known, all []session.Info) *placer {
 	p := &placer{
-		known: k, owners: ownersOf(k.agents.agents), live: map[string]session.Info{}, main: map[int]string{},
+		known: k, owners: ownersOf(k.agents.agents), live: map[string]session.Info{}, mains: map[int][]string{},
 		received: map[int][]kalfa.Request{}, sent: map[string][]string{}, onThread: map[string]string{}, heads: map[string]string{}, agent: map[string]int{}, lists: map[spot][]Node{},
 	}
 	for _, s := range byStart(all) {
@@ -215,8 +217,8 @@ func newPlacer(k known, all []session.Info) *placer {
 		}
 		p.sessions = append(p.sessions, s)
 		p.live[s.ID] = s
-		if i, ok := p.owners.agentOf(s, k.projects); ok && s.KalfaRole == kalfa.RoleMain && p.main[i] == "" {
-			p.main[i] = s.ID
+		if i, ok := p.owners.agentOf(s, k.projects); ok && s.KalfaRole == kalfa.RoleMain {
+			p.mains[i] = append(p.mains[i], s.ID)
 		}
 	}
 	for _, r := range k.agents.threads {
@@ -246,6 +248,13 @@ func newPlacer(k known, all []session.Info) *placer {
 	return p
 }
 
+func (p *placer) main(agent int) string {
+	if len(p.mains[agent]) == 0 {
+		return ""
+	}
+	return p.mains[agent][0]
+}
+
 func (p *placer) isLive(ref *kalfa.HostSession) bool {
 	if ref == nil || ref.Host != kalfa.HostBooster {
 		return false
@@ -263,7 +272,7 @@ func (p *placer) place(s session.Info) {
 	}
 	n := Node{ID: s.ID, Role: s.KalfaRole}
 	_, n.Task = p.taskOf(s)
-	if i == noAgent || p.main[i] != s.ID && p.heads[s.ID] == "" {
+	if i == noAgent || !slices.Contains(p.mains[i], s.ID) && p.heads[s.ID] == "" {
 		at := p.spotOf(s, i, &n)
 		p.lists[at] = append(p.lists[at], n)
 	}
@@ -275,8 +284,8 @@ func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
 		return spot{agent, orchestrators, ""}
 	}
 	starter := starterOf(s, n.Task)
-	// The Task says it also where the thread's session was replaced, or is
-	// the main session, which starts workers for the Operator too.
+	// The Task says it also where the session on the request thread was replaced, or
+	// is a thread of the Agent, which starts workers for the Operator too.
 	if s.KalfaRole == kalfa.RoleWorker && n.Task != nil && p.hasThread(agent, n.Task.Thread) {
 		return spot{agent, onThread, n.Task.Thread}
 	}
@@ -294,7 +303,7 @@ func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
 	_, live := p.live[starter]
 	from, placed := p.agent[starter]
 	switch {
-	case placed && from == agent && agent != noAgent && p.main[agent] == starter:
+	case placed && from == agent && slices.Contains(p.mains[agent], starter):
 		return spot{agent, workers, ""}
 	case placed && from == agent && p.heads[starter] != "":
 		return spot{agent, onThread, p.heads[starter]}
@@ -302,9 +311,9 @@ func (p *placer) spotOf(s session.Info, agent int, n *Node) spot {
 		return spot{noAgent, startedBy, starter}
 	case agent == noAgent:
 		return spot{noAgent, folders, ""}
-	case s.KalfaRole == kalfa.RoleMain, s.KalfaRole == "" && !live:
-		// A second main session, or one that no live agent started: the
-		// starter may be a shell of the Operator's.
+	case s.KalfaRole == "" && !live:
+		// One that no live agent started: the starter may be a shell of the
+		// Operator's.
 		return spot{agent, yours, ""}
 	}
 	return spot{agent, workers, ""}

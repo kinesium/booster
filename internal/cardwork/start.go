@@ -411,10 +411,11 @@ func (b *book) again(id string, ended *cards.Wait) {
 	b.asked = with(b.asked, id, ended)
 }
 
-// mainOf is the main session of an Agent that lives.
+// mainOf is the first thread of an Agent that lives: a prompt for the Agent and for no
+// certain session goes there.
 func mainOf(agent string, sessions []session.Info) (session.Info, bool) {
 	for _, s := range sessions {
-		if s.KalfaAgent == agent && s.KalfaRole == kalfa.RoleMain {
+		if s.IsThreadOf(agent) {
 			return s, true
 		}
 	}

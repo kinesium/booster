@@ -245,3 +245,22 @@ func TestAReportNamesTheLiveSessionOfItsWork(t *testing.T) {
 		w.sessions = w.sessions[:1]
 	}
 }
+
+func TestAReportOfTheAgentHasNoStarter(t *testing.T) {
+	ofAgent := func(is bool) Report {
+		s := Sources{
+			Results: func([]session.Info) []results.Report {
+				return []results.Report{{Waiting: results.Waiting{ID: "r", Agent: "shop", Session: "m", OfAgent: is, Text: "it says no name"}, At: at}}
+			},
+			Tasks:  func([]session.Info, []project.Detail) overview.Tasks { return overview.Tasks{} },
+			Agents: func() []kalfa.Agent { return nil },
+		}
+		return s.Reports(nil, nil)[0]
+	}
+	if r := ofAgent(true); !r.OfAgent || r.Session != "m" || r.Starter() != "" {
+		t.Errorf("one of the Agent: %+v, its starter %q", r, r.Starter())
+	}
+	if r := ofAgent(false); r.OfAgent || r.Starter() != "m" {
+		t.Errorf("one of a session: %+v, its starter %q", r, r.Starter())
+	}
+}
