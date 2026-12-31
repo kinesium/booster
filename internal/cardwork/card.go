@@ -71,12 +71,11 @@ type Work struct {
 	// Plan is how far the Plan of a card that is one is.
 	Plan *overview.CardPlan `json:"plan,omitempty"`
 	// Problem says why the work is not known as it is now.
-	Problem  string   `json:"problem,omitempty"`
-	Waits    *Waiting `json:"waits,omitempty"`
-	Starting bool     `json:"starting,omitempty"`
-	Counted  bool     `json:"counted,omitempty"`
-
-	lacksOwner bool
+	Problem    string   `json:"problem,omitempty"`
+	Waits      *Waiting `json:"waits,omitempty"`
+	Starting   bool     `json:"starting,omitempty"`
+	Counted    bool     `json:"counted,omitempty"`
+	LacksOwner bool     `json:"lacksOwner,omitempty"`
 }
 
 // Result is what a closed Task gave.
@@ -197,7 +196,7 @@ func (n now) addStart(c cards.Card, w *Work) {
 	}
 	w.Starting, w.Problem = true, ""
 	if t, ok := n.troubles[c.ID]; ok {
-		w.Starting, w.Problem, w.lacksOwner = false, t.reason, true
+		w.Starting, w.Problem, w.LacksOwner = false, t.reason, true
 	}
 }
 

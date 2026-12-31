@@ -394,7 +394,7 @@ func (d *Deck) GiveAgain(id string) (Card, error) {
 		return Card{}, err
 	case c.Work != nil && c.Work.Starting:
 		return Card{}, fmt.Errorf("%w: %s", cards.ErrOnItsWay, Start{State: StartStarting}.Text())
-	case c.Start == nil && (c.Work == nil || !c.Work.lacksOwner):
+	case c.Start == nil && (c.Work == nil || !c.Work.LacksOwner):
 		return Card{}, cards.ErrNotReady
 	case c.Start != nil && (c.Start.State == StartLine || c.Start.State == StartStarting):
 		return Card{}, fmt.Errorf("%w: %s", cards.ErrOnItsWay, c.Start.Text())

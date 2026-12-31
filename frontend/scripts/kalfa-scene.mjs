@@ -21,6 +21,7 @@ export function kalfaScene({ acts }) {
 booster="${join(root, "bin/booster")}"
 holds() { while [ "$(cat "${holdsNew}" 2>/dev/null)" = "$1" ]; do touch "${holdsNew}-reached"; kill -0 $PPID || exit 1; sleep 0.05; done; }
 [ "$1" = new ] || exec "$booster" "$@"
+[ "$(cat "${holdsNew}" 2>/dev/null)" = fails ] && { echo "no room for a session" >&2; exit 1; }
 holds before
 said=$("$booster" "$@") || exit
 holds after

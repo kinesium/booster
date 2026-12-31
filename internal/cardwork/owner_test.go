@@ -381,7 +381,7 @@ func TestAStartThatFailedAfterTheTieIsGivenAgain(t *testing.T) {
 				d.seesTheTie(id)
 				d.looks()
 				calls = 2
-				if c := d.get(id); c.Column != InWork || c.Work.Problem != errCutOff.Error() || c.Work.Starting {
+				if c := d.get(id); c.Column != InWork || c.Work.Problem != errCutOff.Error() || c.Work.Starting || !c.Work.LacksOwner {
 					t.Fatalf("after the second cut: in %s, %s", c.Column, jsonOf(t, c.Work))
 				}
 			} else {
@@ -401,6 +401,9 @@ func TestAStartThatFailedAfterTheTieIsGivenAgain(t *testing.T) {
 			if _, err := d.GiveAgain(id); !errors.Is(err, cards.ErrOnItsWay) {
 				t.Errorf("given again while its owner starts: %v", err)
 			}
+			if c := d.get(id); c.Work != nil && c.Work.LacksOwner {
+				t.Errorf("while its owner starts: %s", jsonOf(t, c.Work))
+			}
 			release <- struct{}{}
 			d.looks()
 			if again := d.called("given again", calls+1); again != d.calls[0] {
@@ -412,6 +415,9 @@ func TestAStartThatFailedAfterTheTieIsGivenAgain(t *testing.T) {
 			d.inWork("then", id, "w1")
 			if _, err := d.GiveAgain(id); !errors.Is(err, cards.ErrNotReady) {
 				t.Errorf("given again with its owner at work: %v", err)
+			}
+			if c := d.get(id); c.Work.LacksOwner {
+				t.Errorf("with its owner at work: %s", jsonOf(t, c.Work))
 			}
 			d.looks()
 			d.called("at the end", calls+1)
