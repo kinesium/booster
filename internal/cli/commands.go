@@ -346,7 +346,6 @@ func serveCore(e env, args []string, taken *takenCore, trial *trial) (*successor
 		Reported: func() []string { return waiting.Reported(results.OfRequest) },
 		Closed:   closed,
 		Plans:    kept.Plans,
-		Machine:  kept.Machine,
 		OnTasks: func() {
 			feeds.Changed()
 			gives.Wake() // a card may wait for a Task that is closed now
