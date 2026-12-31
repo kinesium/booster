@@ -78,7 +78,8 @@ const (
 
 type waiting struct {
 	session.Info
-	why cause
+	why  cause
+	turn int // of Briefer.turns as its run began
 }
 
 // Briefer writes the briefs while Run runs, with one run of the model at a time.
@@ -96,6 +97,8 @@ type Briefer struct {
 	last map[string]string
 	// ended are those whose turn ended, which the state says a moment later.
 	ended map[string]bool
+	// turns counts the prompts that a session's agent took.
+	turns map[string]int
 	// all says that each session with no brief, or one with no state from an older
 	// core, is to get one.
 	all bool
@@ -122,7 +125,7 @@ func New(opts Options) *Briefer {
 		opts.Now = time.Now
 	}
 	opts.Env = headless.Env(opts.Env)
-	return &Briefer{opts: opts, wake: make(chan struct{}, 1), began: map[string]time.Time{}, last: map[string]string{}, ended: map[string]bool{}, all: true}
+	return &Briefer{opts: opts, wake: make(chan struct{}, 1), began: map[string]time.Time{}, last: map[string]string{}, ended: map[string]bool{}, turns: map[string]int{}, all: true}
 }
 
 // Changed says that the settings may have changed. It does not block.
@@ -150,6 +153,7 @@ func (b *Briefer) Heard(id string, r agentstate.Report) {
 	case agentstate.Prompted:
 		b.mu.Lock()
 		delete(b.ended, id)
+		b.turns[id]++
 		b.mu.Unlock()
 		s, ok := b.live(id)
 		switch {
@@ -157,9 +161,7 @@ func (b *Briefer) Heard(id string, r agentstate.Report) {
 		case s.Brief == nil:
 			time.AfterFunc(b.opts.First, func() { b.first(id) })
 		case s.Brief.Now != "":
-			before := *s.Brief
-			before.Now = ""
-			b.opts.Set(id, &before)
+			b.opts.Set(id, ofTheTurnBefore(*s.Brief))
 		}
 	case agentstate.Finished, agentstate.Asked:
 		s, ok := b.live(id)
@@ -174,6 +176,11 @@ func (b *Briefer) Heard(id string, r agentstate.Report) {
 		b.mu.Unlock()
 		b.woken()
 	}
+}
+
+func ofTheTurnBefore(b session.Brief) *session.Brief {
+	b.Now = ""
+	return &b
 }
 
 // first gives a session its first words, unless a run began for it already.
@@ -241,10 +248,23 @@ func (b *Briefer) mayRun() bool { return b.opts.On() && !b.opts.Limits().NearlyU
 // isOld says that the agent went on since the last run; the lock is held.
 func (b *Briefer) isOld(s session.Info) bool {
 	last := b.lastRun(s)
-	if last.IsZero() || s.Status.Since.After(last) {
+	if last.IsZero() || s.Status.Since.After(last) && !standsAsWritten(s) {
 		return true
 	}
 	return (s.Brief == nil || s.Status.State == agentstate.Working) && b.opts.Now().Sub(last) >= lookAgain
+}
+
+// standsAsWritten says that the agent rests or asks as it did when its brief was
+// written. The moment of the state does not tell that: it comes after the report
+// that starts the run, and a new core sets it anew.
+func standsAsWritten(s session.Info) bool {
+	if s.Brief == nil || s.Brief.Now == "" {
+		return false
+	}
+	if stateOf(s) == "waits" {
+		return s.Brief.State == "waits" && !s.Brief.At.Before(s.Shown.Since)
+	}
+	return s.Brief.State == "idle" && s.Status.State != agentstate.Working
 }
 
 func (b *Briefer) lastRun(s session.Info) time.Time {
@@ -324,6 +344,7 @@ func (b *Briefer) next() (w waiting, ok bool) {
 	if i := slices.IndexFunc(sessions, func(l session.Info) bool { return l.ID == w.ID }); i >= 0 {
 		w.Info = sessions[i] // it went on while it waited
 	}
+	w.turn = b.turns[w.ID]
 	b.began[w.ID], b.runs = b.opts.Now(), w.ID
 	return w, true
 }
@@ -359,6 +380,11 @@ func (b *Briefer) forget(sessions []session.Info) {
 			delete(b.ended, id)
 		}
 	}
+	for id := range b.turns {
+		if !stays[id] {
+			delete(b.turns, id)
+		}
+	}
 }
 
 // write runs the model for a session and gives it the answer. After a run that
@@ -390,7 +416,19 @@ func (b *Briefer) write(ctx context.Context, w waiting) {
 		says.Task = q.Present
 	}
 	if b.opts.On() {
-		b.opts.Set(s.ID, &session.Brief{Task: says.Task, Status: says.Status, Now: says.Now, State: q.State, At: began})
+		b.give(w, session.Brief{Task: says.Task, Status: says.Status, Now: says.Now, State: q.State, At: began})
 	}
 	log.Printf("briefs: session %s has new ones for its %s (%.1f s, %d tokens in, %d out)", s.ID, w.why, time.Since(started).Seconds(), a.Usage.In, a.Usage.Out)
+}
+
+// give sets the brief before it looks for a prompt that came during the run, so
+// one that comes later finds it and takes its Now away (see Heard).
+func (b *Briefer) give(w waiting, says session.Brief) {
+	b.opts.Set(w.ID, &says)
+	b.mu.Lock()
+	isBefore := b.turns[w.ID] != w.turn
+	b.mu.Unlock()
+	if isBefore {
+		b.opts.Set(w.ID, ofTheTurnBefore(says))
+	}
 }
