@@ -4,6 +4,7 @@ import { actionsAt } from "./actions";
 import { ActivityTool } from "./ActivityTool";
 import { AgentsTool, hasRow } from "./AgentsTool";
 import { agentsOf, AskWatch, draftOf, noteOf, turnKey } from "./ask";
+import { arranged, beforeStep, hiddenAgent, movedAgent, placeOfAgent } from "./arrange";
 import { AskDrawer } from "./AskDrawer";
 import { modeOf } from "./autonomous";
 import { answeredProjects, awaitsAnswer } from "./cardAnswer";
@@ -121,7 +122,7 @@ import { RestartDialog } from "./RestartDialog";
 import { SendDialog } from "./SendDialog";
 import { ShareDialog } from "./ShareDialog";
 import { RoomBar } from "./RoomBar";
-import { agentMenu, sessionMenu, type SessionCommand } from "./sessionMenu";
+import { agentMenu, sessionMenu, type ArrangeCommand, type SessionCommand } from "./sessionMenu";
 import { setCurrentLook, terminalTheme, type AttachedTerminal, type AttachState, type TerminalLook } from "./terminal";
 import { PastPage, type FocusPast } from "./PastPage";
 import { PastSessionPage } from "./PastSessionPage";
@@ -409,6 +410,7 @@ function WindowPage() {
   }, [talk.strayBar, mainId]);
   useEffect(() => store(lastThreadsKey, JSON.stringify(ui.lastThreads)), [ui.lastThreads]);
   const [folded, setFolded] = useState(storedFolded);
+  const [footOpen, setFootOpen] = useState(false);
   /** The Agents view is to take the keys, once it is there. */
   const [treeKeys, setTreeKeys] = useState(false);
   const treeKeysTaken = useCallback(() => setTreeKeys(false), []);
@@ -841,7 +843,9 @@ function WindowPage() {
 
   /** The session whose name is a field now: in its tab, else in its row of the tree, else in the room's bar while it is on the screen; a shell's in its tab. */
   const renaming = ui.dialog?.kind === "rename" ? ui.dialog.session : null;
-  const inTree = useCallback((id: string) => isOpen(layoutHere, slotPlace, "agents", false) && hasRow(tree, folded, id), [layoutHere, slotPlace, tree, folded]);
+  const agentOnScreen = room ? crew.agent?.name : undefined;
+  const treeLook = useMemo(() => ({ folded, agent: agentOnScreen, foot: footOpen }), [folded, agentOnScreen, footOpen]);
+  const inTree = useCallback((id: string) => isOpen(layoutHere, slotPlace, "agents", false) && hasRow(tree, treeLook, id), [layoutHere, slotPlace, tree, treeLook]);
   const renamedInShells = shellsOpen && ui.shells.some((s) => s.id === renaming);
   const inTabs = useCallback((id: string | null) => showsTabs && talk.tabs.some((s) => s.id === id), [showsTabs, talk.tabs]);
   const renamedInTabs = inTabs(renaming);
@@ -870,6 +874,15 @@ function WindowPage() {
   };
   const tabIds = talk.tabs.map((t) => t.id);
 
+  const moveAgent = (name: string, before: string) => attempt(agents.arrange((t) => movedAgent(t, name, before), () => core.moveAgent(name, before)));
+  const hideAgent = (name: string, hidden: boolean) => attempt(agents.arrange((t) => hiddenAgent(t, name, hidden), () => core.hideAgent(name, hidden)));
+  const agentPlace = (name: string | undefined) => (tree && name !== undefined ? placeOfAgent(tree.groups, agentOnScreen, name) : undefined);
+  const arrangeAgent = (name: string, c: ArrangeCommand) => {
+    if (c === "hideAgent" || c === "showAgent") return hideAgent(name, c === "hideAgent");
+    const names = tree ? arranged(tree.groups, agentOnScreen).stand.map((g) => g.agent.name) : [];
+    const before = beforeStep(names, name, c === "agentUp" ? -1 : 1);
+    if (before !== null) moveAgent(name, before);
+  };
   /** The commands of a session's menu. */
   const sessionCommand = (s: Session, c: SessionCommand) => {
     dispatch({ type: "dialog", dialog: null });
@@ -885,6 +898,11 @@ function WindowPage() {
       case "moveLeft":
       case "moveRight":
         return arrangeTabs(movedTab(tabIds, s.id, tabIds.indexOf(s.id) + (c === "moveLeft" ? -1 : 1)));
+      case "agentUp":
+      case "agentDown":
+      case "hideAgent":
+      case "showAgent":
+        return s.kalfaAgent && arrangeAgent(s.kalfaAgent, c);
       case "close":
         return close(s);
       case "new":
@@ -1524,8 +1542,11 @@ function WindowPage() {
               covered={ui.map}
               onMap={() => dispatch({ type: "map", open: true })}
               onScreen={room && !past ? ui.group : null}
-              folded={folded}
+              look={treeLook}
               onFolded={setFolded}
+              onFoot={setFootOpen}
+              onMoveAgent={moveAgent}
+              onHideAgent={hideAgent}
               wantsKeys={treeKeys}
               onKeysTaken={treeKeysTaken}
               onLeave={keysBack}
@@ -2467,14 +2488,15 @@ function WindowPage() {
           <Menu
             label={`The Agent ${dialog.agent}`}
             at={{ x: dialog.x, y: dialog.y }}
-            items={agentMenu(dialog.agent, projectOfNamed(dialog.agent)).map(({ command, ...entry }): MenuItem => ({
+            items={agentMenu(dialog.agent, projectOfNamed(dialog.agent), agentPlace(dialog.agent)).map(({ command, ...entry }): MenuItem => ({
               ...entry,
               run: () => {
                 dismiss();
                 const project = projectOfNamed(dialog.agent);
                 if (command === "open") openAgent(dialog.agent);
                 else if (command === "icon") project && dispatch({ type: "dialog", dialog: { kind: "icon", project } });
-                else dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: dialog.agent } });
+                else if (command === "removeAgent") dispatch({ type: "dialog", dialog: { kind: "removeAgent", agent: dialog.agent } });
+                else arrangeAgent(dialog.agent, command);
               },
             }))}
             onDismiss={dismiss}
@@ -2514,7 +2536,7 @@ function WindowPage() {
           <Menu
             label={`The session ${tabTitle(about)}`}
             at={{ x: dialog.x, y: dialog.y }}
-            items={sessionMenu(about, inTabs(about.id) ? { at: tabIds.indexOf(about.id), of: tabIds.length } : undefined).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => sessionCommand(about, command) }))}
+            items={sessionMenu(about, inTabs(about.id) ? { at: tabIds.indexOf(about.id), of: tabIds.length } : undefined, agentPlace(about.kalfaAgent)).map(({ command, ...entry }): MenuItem => ({ ...entry, run: () => sessionCommand(about, command) }))}
             onDismiss={dismiss}
           />
         )}

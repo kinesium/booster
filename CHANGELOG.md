@@ -24,6 +24,10 @@ as tabs over the terminal. What a thread gives away comes back beside that threa
 report of a card or of a closed thread lies beside each of them. `booster transcript` gives
 the end of a talk to the agent of another one.
 
+The Agents tree is yours to arrange. [Drag an Agent](docs/window.md#the-agents-tree) to its
+place, or hide one that you do not work on now: it is a mark at the foot of the tree, still
+works, and still tells you when it asks.
+
 [castro](docs/agents.md#castro) is an agent of booster's own beside Claude Code and pi: in New
 session, in the bar of a new tab, in Settings and in the setup. When castro hands its session
 off to a new conversation, the session keeps its name, its Task and what waits for it, comes

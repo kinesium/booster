@@ -18,6 +18,7 @@ import (
 
 	"github.com/stevetosak/booster/internal/activity"
 	"github.com/stevetosak/booster/internal/agentstate"
+	"github.com/stevetosak/booster/internal/arrangement"
 	"github.com/stevetosak/booster/internal/closings"
 	"github.com/stevetosak/booster/internal/kalfa"
 	"github.com/stevetosak/booster/internal/past"
@@ -79,6 +80,8 @@ type Sources struct {
 	Activity *activity.Log
 	// Past are the sessions that ended; nil for none.
 	Past *past.Store
+	// Arranged is how the Operator arranged the Agents; nil for the order of the registry.
+	Arranged func() (arrangement.Arrangement, error)
 }
 
 // View is the Overview at one moment.

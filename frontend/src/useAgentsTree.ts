@@ -14,6 +14,8 @@ export interface AgentsTreeState {
   /** Reads it now; kalfa too, with refresh. */
   read(refresh: boolean): void;
   took(change: AgentChange, gone: boolean): void;
+  /** Shows a change of the Operator's order at once, and sends it after those before it. */
+  arrange(edit: (tree: AgentsTree) => AgentsTree, send: () => Promise<void>): Promise<void>;
 }
 
 /**
@@ -34,6 +36,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
   const wanted = useRef(past);
   wanted.current = past;
   const turns = useRef({ last: 0, from: 0 });
+  const sending = useRef({ last: Promise.resolve(), open: 0 });
   const projects = useRef(feed?.projects ?? []);
   projects.current = feed?.projects ?? [];
   /** When kalfa was read for the tree, and when an agent last changed its state, with the states then. */
@@ -49,7 +52,7 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
       const turn = ++turns.current.last;
       core.agents(refresh, past).then(
         (tree) => {
-          if (wanted.current !== past || turn < turns.current.from) return;
+          if (wanted.current !== past || turn < turns.current.from || sending.current.open > 0) return;
           times.current.readAt = Date.parse(tree.readAt);
           const says = JSON.stringify({ ...tree, readAt: "" });
           if (says === last.current) return;
@@ -66,14 +69,37 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     [core, past],
   );
 
+  /** No read that runs now may bring back what the change took away. */
+  const change = useCallback((edit: (tree: AgentsTree) => AgentsTree) => {
+    turns.current.from = turns.current.last + 1;
+    last.current = "";
+    setState((s) => (s.tree ? { ...s, tree: edit(s.tree) } : s));
+  }, []);
+
   const took = useCallback(
-    (change: AgentChange, gone: boolean) => {
-      turns.current.from = turns.current.last + 1;
-      last.current = "";
-      setState((s) => (s.tree ? { ...s, tree: withChange(s.tree, change, gone, projects.current) } : s));
+    (by: AgentChange, gone: boolean) => {
+      change((tree) => withChange(tree, by, gone, projects.current));
       read(false);
     },
-    [read],
+    [change, read],
+  );
+
+  const arrange = useCallback(
+    (edit: (tree: AgentsTree) => AgentsTree, send: () => Promise<void>) => {
+      const queue = sending.current;
+      change(edit);
+      queue.open++;
+      const sent = queue.last.then(send);
+      queue.last = sent
+        .catch(() => {})
+        .then(() => {
+          if (--queue.open > 0) return;
+          change((tree) => tree);
+          read(false);
+        });
+      return sent;
+    },
+    [change, read],
   );
 
   const open = feed ? feed.sessions.map((s) => (s.over ? `${s.id} over` : s.id)).concat(feed.projects.map((p) => p.name)).join("\n") : null;
@@ -101,5 +127,5 @@ export function useAgentsTree(core: Core, on: boolean, connected: boolean, feed:
     return () => clearInterval(t);
   }, [reads, read]);
 
-  return { ...state, read, took };
+  return { ...state, read, took, arrange };
 }

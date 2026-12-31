@@ -99,7 +99,24 @@ the session is for and where it stands ([What a session is about](agents.md#what
 Ctrl+Shift+1 gives the tree the keys (Up, Down, Home and End move, Left and
 Right fold and open a group, Right again goes to the buttons at its end, Enter opens,
 P shows or hides the recent
-[past sessions](agents.md#past-sessions), Esc goes back) and, pressed there, folds it. Two rings at the foot of the left side show how
+[past sessions](agents.md#past-sessions), Esc goes back) and, pressed there, folds it.
+
+The order of the Agents is yours. Drag a header to its new place, or press Alt+Shift+Up or
+Down on it; its menu has both steps too. Nothing else moves an Agent, and a
+new one comes after all others. An Agent that you do not work on now can be hidden: with the
+button at its header's end, with H on the header, or in its menu. It is then a mark at the
+foot of the tree, in the same order, under a line that says how many are hidden. Hiding ends
+no session and stops no work. The mark has the strongest state of the Agent's sessions, and
+when one of them asks, the mark is in full colour with an amber dot, the line counts it, and
+the bead and [For you](#for-you) have it as before. A click on the mark opens the Agent, and
+a click on the line, or Right on it, opens the hidden Agents as headers with their rows. The
+eye at such a header, H on it or on the mark, and "Show … again" in the menu bring the Agent
+back to its place. A hidden Agent whose session is on the screen, however you came there,
+stands in its place with the word "hidden" and goes to the foot again when you leave it. The
+map shows the hidden ones too. The core keeps the order and the hidden Agents on this machine
+([why it is so](design.md#the-order-of-the-agents-and-the-hidden-ones)).
+
+Two rings at the foot of the left side show how
 much of the Claude account's 5-hour limit (the outer one) and 7-day limit is used; their tip
 has the numbers and the resets.
 

@@ -58,6 +58,10 @@ _Avoid_: plugin, feature, setting (booster's own)
 The view that groups the sessions by the kalfa Agent they work for, with the Agent's [threads](docs/agents.md#several-threads) behind the group's header and a line that shows which session started which. A Project that no Agent owns is a group of its own. A finished session has no row in it, unless its agent works or asks again.
 _Avoid_: rail (the Projects view), Sessions view (its old name), map (every Agent at once)
 
+**Hidden Agent**:
+A kalfa Agent that the Operator put at the foot of the Agents tree, where it is a mark with its state. Its sessions work and ask as before, and only the Operator brings it back.
+_Avoid_: at rest (nothing goes on in it), folded (its rows are shut, and its header stays in its place)
+
 **Map**:
 Every kalfa Agent with its sessions and the request threads between them, all at once over the whole window. The Agents tree unfolds into it and folds back.
 _Avoid_: graph, flow, Overview (which is of the work, not of the sessions)

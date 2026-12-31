@@ -29,11 +29,11 @@ const tree: AgentsTree = {
   folders: [{ id: "f", started: [] }], activity: [], readAt: "", problems: ["a thread file is bad"], errors: [],
 };
 
-type More = { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string };
+type More = { live?: Session[]; results?: WaitingResult[]; renaming?: string; opening?: string[]; offers?: Offer[]; past?: boolean; pastSession?: string; projects?: Project[]; onScreen?: string; agent?: string; foot?: boolean };
 const html = (...of: Parameters<typeof tool>) => renderToStaticMarkup(tool(...of));
 const tool = (t: AgentsTree | null, folded: string[] = [], current: string | null = null, error = "", more: More = {}) => (
   <AgentsTool
-    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} folded={new Set(folded)} onFolded={nothing} rising={new Map()} covered={false} onMap={nothing}
+    frame={frame} core={core} tree={t} view={t && treeView(t, more.live ?? live, more.projects)} error={error} live={more.live ?? live} results={more.results ?? []} home="/home/me" place={null} forYou={2} onPlace={nothing} current={current} look={{ folded: new Set(folded), agent: more.agent, foot: more.foot }} onFolded={nothing} onFoot={nothing} onMoveAgent={nothing} onHideAgent={nothing} rising={new Map()} covered={false} onMap={nothing}
     wantsKeys={false} onKeysTaken={nothing} onLeave={nothing} onSession={nothing} onOpenAgent={nothing} opening={new Set(more.opening)}
     renaming={more.renaming ?? null} onRenamed={nothing} onMenu={nothing} onAgentMenu={nothing} onNewAgent={nothing} onMakeAgent={nothing} past={more.past ?? false} onPast={nothing} pastSession={more.pastSession ?? null} onPastSession={nothing} onAllPast={nothing} onRepository={nothing} offers={more.offers ?? []} onOffer={nothing} onProjects={nothing} onProject={nothing} onNewIn={nothing} onScreen={more.onScreen ?? null} onRefresh={nothing}
   />
@@ -294,7 +294,7 @@ describe("the Agents tree", () => {
     test("has a name that can be a field, as a row has", () => {
       expect(show(undefined, { renaming: "o" }).match(/<input[^>]*>/g)).toEqual([expect.stringContaining('value="Move the mail"')]);
       const view = treeView(with_(), sessions);
-      expect([hasRow(view, new Set(), "o"), hasRow(view, new Set(["infra"]), "o"), hasRow(view, new Set(), "q")]).toEqual([true, false, false]);
+      expect([hasRow(view, { folded: new Set() }, "o"), hasRow(view, { folded: new Set(["infra"]) }, "o"), hasRow(view, { folded: new Set() }, "q")]).toEqual([true, false, false]);
     });
 
     test("leaves the session on a thread it sent in its own place, and says that the thread waits for a release", () => {
@@ -358,7 +358,7 @@ describe("the Agents tree", () => {
       expect(says(folded)).not.toContain("Paint the pier");
       expect(section(folded, "pier")).toMatch(/aria-expanded="false"/);
       expect(section(folded, "crane")).not.toMatch(/aria-expanded|gfold/);
-      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], lone), new Set(keys), "p");
+      const rows = (keys: string[]) => hasRow(treeView({ ...tree, folders: [{ id: "p", started: [] }] }, [start], lone), { folded: new Set(keys) }, "p");
       expect([rows([]), rows(["project pier"])]).toEqual([true, false]);
     });
 
@@ -404,11 +404,48 @@ describe("the Agents tree", () => {
   test("a session has a row unless its group is folded or a thread's heading stands for it", () => {
     const all = [...live, { ...session("q@infra:idle"), kalfaRole: "request" as const }];
     const t: AgentsTree = { ...tree, agents: [{ ...tree.agents[0], threads: [{ ...tree.agents[0].threads[0], session: "q" }] }] };
-    const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), new Set(folded), s.id)).map((s) => s.id).join("");
+    const rows = (folded: string[]) => all.filter((s) => hasRow(treeView(t, all), { folded: new Set(folded) }, s.id)).map((s) => s.id).join("");
     expect(rows([])).toBe("mwy");
     expect(rows(["infra"])).toBe("m");
-    expect(hasRow(null, new Set(), "m")).toBe(false);
+    expect(hasRow(null, { folded: new Set() }, "m")).toBe(false);
   });
 
   test("says why there is no tree", () => expect(says(html(null, [], null, "core gone"))).toContain("The Agents cannot be read: core gone"));
+});
+
+describe("the foot of the tree", () => {
+  const [infra] = tree.agents;
+  const hidden = { ...tree, agents: [{ ...infra, hidden: true }, agent("harbor", { main: "h" })] };
+  const more = { live: [...live, { ...session("h:idle"), title: "Release 2.4" }] };
+  const seen = (look: More, id: string) => hasRow(treeView(hidden, more.live), { folded: new Set(), ...look }, id);
+
+  test("a hidden Agent is a mark with its state under the count, which says how many ask; its rows are not there", () => {
+    const page = html(hidden, [], null, "", more);
+    const text = says(page);
+    expect(text.slice(text.indexOf("harbor"), text.indexOf("harbor") + 4)).toEqual(["harbor", "Release 2.4", "1 hidden", "1 asks"]);
+    expect(page).toMatch(/class="foot-mark asks"[^>]*aria-label="infra, hidden: waits for you"/);
+    expect(text).not.toContain("DMARC reports");
+    expect(seen({}, "w")).toBe(false);
+  });
+
+  test("opened, it has the group with the way back", () => {
+    const page = html(hidden, [], null, "", { ...more, foot: true });
+    expect(says(page).join("|")).toMatch(/1 hidden\|1 asks\|infra\|Mail reports\|DMARC reports/);
+    expect(page).toContain('title="Show infra again (H)"');
+    expect(page).not.toContain("foot-mark");
+    expect(seen({ foot: true }, "w")).toBe(true);
+  });
+
+  test("on the screen it stands in its own place and says that it is hidden, and with no other one there is no foot", () => {
+    const page = html(hidden, [], "m", "", { ...more, agent: "infra" });
+    expect(says(page).join("|")).toMatch(/infra\|hidden\|Mail reports\|DMARC reports[^]*harbor\|Release 2.4/);
+    expect(page).not.toContain("tree-foot");
+    expect(seen({ agent: "infra" }, "w")).toBe(true);
+  });
+
+  test("with none hidden there is no foot, and each Agent can be hidden", () => {
+    const page = html(tree);
+    expect(page).not.toContain("tree-foot");
+    expect(page.match(/title="Hide [a-z]+ at the foot of the tree \(H\)"/g)).toHaveLength(2);
+  });
 });

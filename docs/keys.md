@@ -35,7 +35,7 @@ this document names the keys of Linux.
 | F4 | F4 | Edit the file of a review at the same line |
 | Alt+1 | Cmd+1 | The Agent's thread that was on the screen last, as Esc outside the terminal |
 | Alt+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | Cmd+2 to 9, Ctrl+Tab, Ctrl+Shift+Tab | The Agent's other sessions in the tree's order, and with Ctrl+Tab its threads before them; in the code room these and the key of the thread pick the files, and on the Desk the tabs |
-| Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move the focused rail row |
+| Alt+Shift+Up, Alt+Shift+Down | Option+Shift+Up, Option+Shift+Down | Move the focused Project in the rail, or the focused Agent in the tree |
 | Alt+Shift+Left, Alt+Shift+Right | Option+Shift+Left, Option+Shift+Right | Move the focused tab, of a thread or of the Desk |
 | Alt+A | Cmd+Option+A | Add the repository as a Project, in the folder field of a new tab on the Desk |
 | Alt+T | Cmd+Option+T | Tick the chosen repository, in Import Projects and in the missing repositories |

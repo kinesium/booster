@@ -1,7 +1,9 @@
 package overview
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/stevetosak/booster/internal/kalfa"
@@ -15,7 +17,7 @@ import (
 // its work is over (see package over), so that it has a place here and no row.
 // Shells are not in it: they are the Operator's own and do no Agent's work.
 type Tree struct {
-	Agents  []Group `json:"agents"`  // in the registry's order
+	Agents  []Group `json:"agents"`  // in the Operator's order, and the registry's for those they never placed
 	Folders []Node  `json:"folders"` // the first started first, as in every list of nodes
 	// Activity is what the sessions that no Agent owns did.
 	Activity []Event `json:"activity"`
@@ -43,7 +45,9 @@ type Group struct {
 	// them.
 	Threads []Thread `json:"threads"`
 	// Yours are the sessions the Operator started themselves.
-	Yours        []Node       `json:"yours"`
+	Yours []Node `json:"yours"`
+	// Hidden is the Operator's choice, and changes nothing of what its sessions do.
+	Hidden       bool         `json:"hidden,omitempty"`
 	Repositories []Repository `json:"repositories"` // the Store first
 	// Activity is what its sessions did, the newest first.
 	Activity []Event `json:"activity"`
@@ -125,6 +129,24 @@ func (o *Overview) treeOf(k known, recent bool) Tree {
 			t.Agents[i].Past = past[i]
 		}
 	}
+	return o.arranged(t)
+}
+
+// arranged has the Agents in the Operator's order. With a fault in it they stand in
+// that of the registry, none is hidden, and the tree says why.
+func (o *Overview) arranged(t Tree) Tree {
+	if o.src.Arranged == nil {
+		return t
+	}
+	a, err := o.src.Arranged()
+	if err != nil {
+		t.Errors = append(slices.Clone(t.Errors), fmt.Sprintf("the order of the Agents cannot be read: %v", err))
+		return t
+	}
+	for i := range t.Agents {
+		t.Agents[i].Hidden = a.Hides(t.Agents[i].Name)
+	}
+	slices.SortStableFunc(t.Agents, func(x, y Group) int { return cmp.Compare(a.Place(x.Name), a.Place(y.Name)) })
 	return t
 }
 
