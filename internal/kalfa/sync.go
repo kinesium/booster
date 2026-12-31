@@ -93,6 +93,10 @@ type SyncAsk struct {
 // syncGrace is how long after its limit a run is given to end by itself.
 const syncGrace = 5 * time.Second
 
+// machinesTimeout is long, since the names are asked for again after each run until they
+// come: a call that is cut off on a busy machine costs more than one that is waited for.
+const machinesTimeout = 30 * time.Second
+
 // RunSync has kalfa do one sync, and gives how the machine stands after it.
 func (c *Client) RunSync(ctx context.Context, ask SyncAsk) (SyncAnswer, error) {
 	limit := max(ask.Limit.Truncate(time.Second), time.Second)
@@ -111,7 +115,7 @@ func (c *Client) SyncState(ctx context.Context) (SyncAnswer, error) {
 // OtherMachines are the names of the Operator's machines that share the memory with this
 // one; none where it does not sync. A kalfa from before RunSync knows them too.
 func (c *Client) OtherMachines(ctx context.Context) ([]string, error) {
-	stdout, err := c.runFor(ctx, defaultTimeout, outside, nil, "sync", "machines", "--json")
+	stdout, err := c.runFor(ctx, machinesTimeout, outside, nil, "sync", "machines", "--json")
 	switch {
 	case isOff(err, "sync"):
 		return nil, nil
