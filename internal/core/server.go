@@ -32,6 +32,7 @@ import (
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
 	"github.com/stevetosak/booster/internal/icon"
+	"github.com/stevetosak/booster/internal/kalfabuilds"
 	"github.com/stevetosak/booster/internal/kalfasetup"
 	"github.com/stevetosak/booster/internal/keeper"
 	"github.com/stevetosak/booster/internal/lsp"
@@ -124,6 +125,8 @@ type Config struct {
 	Briefs *brief.Briefer
 	// Syncs starts the memory syncs; nil for one that starts none.
 	Syncs *memsync.Runner
+	// Builds brings kalfa up to date where it follows its develop; nil for nothing.
+	Builds *kalfabuilds.Runner
 	// Elsewhere has the work of the Operator's other machines; nil for none.
 	Elsewhere *elsewhere.Elsewhere
 	// Updates looks for a new release of booster; nil for a booster that does not
@@ -192,6 +195,7 @@ type Server struct {
 	briefs      *brief.Briefer
 	syncs       *memsync.Runner
 	joins       joiner
+	builds      *kalfabuilds.Runner
 	elsewhere   *elsewhere.Elsewhere
 	updates     *updates.Updater
 	// busyEvery is how often the changes of a checkout in which an agent
@@ -259,7 +263,7 @@ func Listen(cfg Config) (_ *Server, err error) {
 	}
 	s := &Server{
 		backend: cfg.Backend, projects: cfg.Projects, offers: cfg.Offers, setup: cfg.Setup, kalfa: cfg.Kalfa, newAgent: cfg.NewAgent, overview: cfg.Overview, arranged: cfg.Arranged, keeper: cfg.Keeper, feed: cfg.Feed, cards: cfg.Cards, sorter: cfg.Sorter, results: cfg.Results, reports: cfg.Reports, ends: cfg.Ends, past: cfg.Past, returns: cfg.Returns, recent: cfg.Recent, settings: cfg.Settings, themes: cfg.Themes, configDir: cfg.ConfigDir, focus: cfg.Focus, origin: cfg.PageOrigin, paths: p, beforeStop: cfg.BeforeStop, harnesses: cfg.Harnesses,
-		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
+		changes: changes.NewTracker(changes.Read), busyEvery: cmp.Or(cfg.BusyEvery, busyEvery), servers: cmp.Or(cfg.Servers, lsp.NewPool(nil, nil)), asker: cmp.Or(cfg.Asker, ask.New(ask.Options{})), walks: cmp.Or(cfg.Walks, walk.New(walk.Options{})), voice: cmp.Or(cfg.Voice, voice.New(voice.Options{})), icons: cmp.Or(cfg.Icons, icon.NewMaker(icon.Options{})), transcripts: cmp.Or(cfg.Transcripts, transcript.New(os.Environ())), briefs: cfg.Briefs, syncs: cmp.Or(cfg.Syncs, memsync.New(memsync.Options{})), builds: cmp.Or(cfg.Builds, kalfabuilds.New(kalfabuilds.Options{})), elsewhere: cmp.Or(cfg.Elsewhere, elsewhere.New(elsewhere.Options{})), updates: cmp.Or(cfg.Updates, updates.New(updates.Options{Own: versions.Self()})),
 		token: hex.EncodeToString(tok[:32]), image: hex.EncodeToString(tok[32:]), takeover: takeover{gate: newGate(), stayed: cfg.Stayed, can: cfg.CanTakeOver, ownWork: cfg.OwnWork, endOwnWork: cfg.EndOwnWork, giveOn: cfg.GiveOn}, lock: lock, uds: uds, tcp: tcp, stopping: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	program, build := ownProgram()
@@ -371,6 +375,7 @@ func (s *Server) routes() http.Handler {
 	s.offerRoutes(mux)
 	s.setupRoutes(mux)
 	s.kalfaRoutes(mux)
+	s.buildRoutes(mux)
 	s.overviewRoutes(mux)
 	s.cardRoutes(mux)
 	s.resultRoutes(mux)

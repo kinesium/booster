@@ -16,6 +16,7 @@ import (
 	"github.com/stevetosak/booster/internal/elsewhere"
 	"github.com/stevetosak/booster/internal/feed"
 	"github.com/stevetosak/booster/internal/files"
+	"github.com/stevetosak/booster/internal/kalfabuilds"
 	"github.com/stevetosak/booster/internal/memsync"
 	"github.com/stevetosak/booster/internal/session"
 	"github.com/stevetosak/booster/internal/settings"
@@ -48,6 +49,10 @@ type (
 	updateMessage struct {
 		Type string `json:"type"` // "update"
 		updates.View
+	}
+	buildsMessage struct {
+		Type string `json:"type"` // "builds"
+		kalfabuilds.View
 	}
 	elsewhereMessage struct {
 		Type string `json:"type"` // "elsewhere"
@@ -214,6 +219,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	defer stopWorks()
 	versions, stopVersions := s.updates.Subscribe()
 	defer stopVersions()
+	builds, stopBuilds := s.builds.Subscribe()
+	defer stopBuilds()
 	var changed <-chan struct{} // none without a watch
 	watch, err := files.NewWatch()
 	if err != nil {
@@ -266,6 +273,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			msg = elsewhereMessage{"elsewhere", v}
 		case v := <-versions:
 			msg = updateMessage{"update", v}
+		case v := <-builds:
+			msg = buildsMessage{"builds", v}
 		case id := <-win.show:
 			msg = showMessage{"show", id}
 		case <-changed:

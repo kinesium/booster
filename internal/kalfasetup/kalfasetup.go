@@ -21,6 +21,7 @@ type Options struct {
 	Env []string
 	// Updating runs when an update of kalfa begins, and done at its end; nil for nothing.
 	Updating func() (done func(updated bool))
+	Develop  Develop
 }
 
 type Setup struct {
